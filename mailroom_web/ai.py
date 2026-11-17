@@ -119,7 +119,7 @@ def build_request(subject, text):
     # Redact everything first, cut afterwards: a secret straddling the limit
     # must not be cut into a piece no pattern recognises.
     body, c2 = redact(text)
-    if c2.get("card"):
+    if c1.get("card") or c2.get("card"):
         raise AiError(PRIVATE_MESSAGE)         # card details present: security digits may remain
     body = body[:MAX_CHARS]
     counts = dict(c1)

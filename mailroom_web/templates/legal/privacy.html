@@ -1,0 +1,30 @@
+{% extends "legal/_base.html" %}
+{% block title %}Privacy - Mailroom{% endblock %}
+{% block legal %}
+<h1>Privacy</h1>
+<h2>What Mailroom is</h2>
+<p>Mailroom is a follow-up desk. It reads the mailboxes you connect and shows you who is waiting on you for a reply. Your mail stays in your own mailbox.</p>
+<h2>What we keep</h2>
+<ul>
+  <li>Your email address, to sign you in.</li>
+  <li>For each connected mailbox: the server details you typed and the password (encrypted) or Microsoft sign-in token (encrypted).</li>
+  <li>For each message: who sent it and to whom (including Cc and Reply-To), the date, the subject, the message and thread identifiers, a few flags (read, list mail), and a preview of at most 200 characters. Never the full text. The full text is read from your mailbox only while you have the message open, and is not saved.</li>
+  <li>Your own settings: reminders, corrections, "needs no reply" rules, morning mail time and timezone, whether AI drafts are on and how many you used this month.</li>
+  <li>Replies you send through Mailroom: the text, recipients and subject are held only from the moment you press Send until it has been sent or undone, then erased. What stays is a record: time, status, number of recipients, the length of the reply and a fingerprint (hash) of it.</li>
+  <li>Sign-in: your session (a cookie), and the sign-in links you requested (stored as one-way hashes). A security cookie is also set for every visitor.</li>
+  <li>Our servers keep technical logs. The application writes only numbers and error types to its logs, never mail content, addresses or passwords. The web server may log IP addresses and the pages visited.</li>
+</ul>
+<p>Mail details (headers and previews) are deleted after {{ limits.retention_months }} months. Your reminders, corrections and rules stay until you delete them or delete your account.</p>
+<h2>What we do with it</h2>
+<p>We use it to show your Today screen, to send replies you write and confirm, and to email you: sign-in links, the weekday morning mail (on unless you switch it off, with an unsubscribe link in every mail), a notice if a mailbox cannot be read for an hour, and the monthly data export link if you switch it on. We do not sell it and do not use it for advertising. Our policy is not to read customer mail; technically the operator can see headers and previews in the database, and nothing in the software hides them.</p>
+<h2>Your mailbox</h2>
+<p>Mailroom reads your mail and changes nothing in it. The only things it writes are a reply you wrote and pressed Send on, and a copy of that reply in your Sent folder.</p>
+<h2>AI drafts</h2>
+<p>Off unless you switch it on. When you press the button on a reply, the subject and the newest message (not the earlier mails quoted in it) are sent to Anthropic to write a first draft. Before that we remove secrets: passwords, codes, card and bank numbers, ID numbers, keys, long numbers and links with private parts. Names, email addresses and the rest of what the message says are still sent. We try never to send a message that mentions passwords, codes or card numbers, but that check is automatic and cannot be perfect. Anthropic does not train on this data and deletes it within 30 days [Owner: confirm against Anthropic's current terms].</p>
+<h2>Your rights</h2>
+<p>Under Your data you can download your contacts, reminders, corrections, rules and the list of your conversations (headers only), see every change Mailroom made to your mailboxes, and delete everything yourself. Backups of deleted data are kept for at most {{ limits.backup_days }} days [Owner: the backup job must enforce this before launch].</p>
+<h2>Where it lives</h2>
+<p>On servers in the EU. Exceptions: Anthropic (only when you press an AI draft button) and possibly the mail and payment services. See the list of sub-processors.</p>
+<h2>Contact</h2>
+<p>[Owner: contact address to be added before launch.]</p>
+{% endblock %}

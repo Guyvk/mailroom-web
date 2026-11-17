@@ -356,6 +356,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             False, user.morning_time, user.timezone)
         return render(request, "unsubscribe.html", ok=True, u="", t="", done=True)
 
+    # --- Legal pages (drafts, public) --------------------------------------------
+    def legal_page(name):
+        def page(request: Request, user=Depends(current_user)):
+            limits = dict(retention_months=round(settings.retention_days / 30.4), backup_days=settings.backup_days,
+                          ai_limit=settings.ai_monthly_limit, mailbox_limit=settings.mailbox_limit)
+            return render(request, f"legal/{name}.html", user=user, limits=limits)
+        return page
+    for _name in ("privacy", "terms", "subprocessors", "dpa"):
+        app.add_api_route(f"/{_name}", legal_page(_name), methods=["GET"])
+
     # --- Your data ---------------------------------------------------------------
     def zip_response(scope):
         body = export.make_zip(scope.export_data())

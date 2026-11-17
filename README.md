@@ -202,6 +202,13 @@ outbox journal: replies sent and Sent copies), and "Disconnect and delete everyt
 (type `delete`): every row of the user is deleted and the page says backups are gone
 after 30 days (`backup_days`).
 
+## Legal pages (slice 12)
+
+`/privacy`, `/terms`, `/subprocessors`, `/dpa` are public, plain-language drafts, each
+headed "Draft, not yet reviewed", linked from every page footer. Placeholders in
+square brackets ([Owner: ...]) mark what only the owner can fill in: contact address,
+company details, governing law, sub-processor names. Not legal advice; review before beta.
+
 ## Next slices (not built)
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
