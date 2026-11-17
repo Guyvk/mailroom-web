@@ -11,9 +11,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 
 1. **Fetching is read-only.** Folders are opened with EXAMINE
    (`select(..., readonly=True)`), messages fetched with `BODY.PEEK[]` only, so
-   `\Seen` is never set. No STORE, APPEND, COPY, MOVE, EXPUNGE, DELETE, CREATE,
-   RENAME, ever. All IMAP lives in `imap_client.py`; widening it is a decision
-   for the owner, not an edit.
+   `\Seen` is never set. Sync and `imap_client.py` never issue STORE, APPEND,
+   COPY, MOVE, EXPUNGE, DELETE, CREATE or RENAME. Reading lives in
+   `imap_client.py`; widening it is a decision for the owner, not an edit.
+   **Only two mailbox writes exist, both in `sender.py` and nowhere else
+   (`test_mailbox_writes_confined_to_sender_module`):** (a) SMTP submission of a
+   reply the user wrote and confirmed, via the mailbox's own SMTP server;
+   (b) one IMAP APPEND (flag `\Seen`) of that same message into the Sent
+   folder after the send succeeded. No mark-read, drafts, flags, delete, move
+   or archive, ever. Adding a third write is the owner's call.
 2. **No mail content or secrets in logs.** Log ids, counts and exception class
    names only. Subjects, bodies, addresses and passwords count as content.
    `last_error` shown to users must also be content-free (scrub the password).
@@ -26,11 +32,20 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted
    (key derived from `MAILROOM_SECRET_KEY`, bound to the user id). Pages show
    only "set (N characters)"; an empty password box on edit means keep.
-   Plaintext is decrypted only server-side (sync, Test connection).
-5. **No bulk send, ever.** Nothing sends mail on a customer's behalf yet. When
-   sending is built: one deliberate press, one recipient taken from the message
-   being answered, no loops, no scheduled or bulk send. Same rule as the
-   single-user app; changing it is the owner's call.
+   Plaintext is decrypted only server-side (sync, Test connection, sending a reply).
+5. **Sending is narrow (replies only).** One reply, to the recipient(s) of the
+   stored original (Reply-To, else From); no request field can set or add a To
+   address. Cc can only be UNticked from the original's other To/Cc people
+   (anything else is refused). Flow: compose -> review page (full message,
+   From account, recipients) -> Send needs an explicit `confirm=yes` -> outbox
+   row, undo window (`UNDO_SECONDS`, default 10) -> the worker hands it to SMTP.
+   The hand-off is a guarded UPDATE (queued -> sending); a row goes out at most
+   once; a crash mid-send ends as `uncertain`, never retried. If the Sent
+   APPEND fails the send still counts as done and is never resent. No bulk
+   send, no scheduling beyond the undo window, no multi-recipient fan-out.
+   Outbox content (body, recipients, subject) is wiped when the row is final;
+   the journal keeps status, times, ids, counts, a body hash and length, and
+   error class names. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
    against the visitor's cookie (`test_every_post_route_requires_csrf`). New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.

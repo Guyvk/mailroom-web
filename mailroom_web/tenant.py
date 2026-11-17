@@ -7,13 +7,15 @@ that does not exist: 404. Routes must not query models directly (a test
 checks this).
 """
 
+import json
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from .config import Settings
-from .models import Mailbox, Message, User
+from . import sender
+from .models import Mailbox, Message, Outbox, User, utcnow
 from .security import SecretBox
 
 
@@ -113,3 +115,75 @@ class TenantScope:
         if msg is None:
             raise HTTPException(404, "Not found")
         return msg
+
+    # --- replies -----------------------------------------------------------
+    def reply_context(self, message_id: int) -> dict:
+        """What the compose/review pages show. Recipients are derived here from
+        the stored original and nowhere else. 404 for anyone else's message."""
+        msg = self.message(message_id)
+        if msg.direction != "inbox":
+            raise HTTPException(404, "Not found")
+        mb = self.mailbox(msg.mailbox_id)
+        own = {m.username for m in self.mailboxes() if "@" in m.username}
+        own |= {m.from_addr for m in self.messages("sent")
+                if m.mailbox_id == mb.id and m.from_addr}
+        to = sender.reply_recipients(msg)
+        return dict(message=msg, mailbox=mb, to=to,
+                    cc_options=sender.cc_options(msg, own, to),
+                    subject=sender.reply_subject(msg.subject),
+                    can_send=bool(mb.smtp_host) and sender.valid_address(mb.username) is not None)
+
+    def check_reply(self, message_id, body, cc_wanted) -> dict:
+        """Validate a draft; returns the context plus clean body and chosen Cc.
+        Raises sender.ReplyError (safe to show)."""
+        ctx = self.reply_context(message_id)
+        if not ctx["can_send"]:
+            raise sender.ReplyError("This mailbox has no outgoing (SMTP) server set up. "
+                                    "Add one under Mailboxes first.")
+        ctx["body"] = sender.clean_body(body)
+        ctx["cc"] = sender.validate_cc(ctx["cc_options"], cc_wanted)
+        return ctx
+
+    def queue_reply(self, message_id, body, cc_wanted, now=None) -> Outbox:
+        now = now or utcnow()
+        ctx = self.check_reply(message_id, body, cc_wanted)
+        digest = sender.body_hash(ctx["body"])
+        # Double-press / retry guard: the same reply to the same message is
+        # refused while one is in flight or was sent in the last 10 minutes.
+        recent = self.db.scalars(select(Outbox).where(
+            Outbox.user_id == self.user.id, Outbox.message_ref == message_id,
+            Outbox.body_hash == digest,
+            Outbox.status.in_(("queued", "sending", "sent")),
+            Outbox.created_at >= now - timedelta(minutes=10))).first()
+        if recent is not None:
+            return recent
+        irt, refs = sender.threading_headers(ctx["message"])
+        row = Outbox(
+            user_id=self.user.id, mailbox_id=ctx["mailbox"].id, message_ref=message_id,
+            status="queued", created_at=now,
+            send_after=now + timedelta(seconds=self.settings.undo_seconds),
+            body_hash=digest, body_len=len(ctx["body"]), to_count=len(ctx["to"]),
+            cc_count=len(ctx["cc"]), body_text=ctx["body"],
+            to_json=json.dumps(ctx["to"]), cc_json=json.dumps(ctx["cc"]),
+            subject=ctx["subject"], in_reply_to=irt, references=refs)
+        self.db.add(row)
+        self.db.commit()
+        return row
+
+    def outbox_item(self, outbox_id: int) -> Outbox:
+        row = self.db.scalar(select(Outbox).where(
+            Outbox.id == outbox_id, Outbox.user_id == self.user.id))
+        if row is None:
+            raise HTTPException(404, "Not found")
+        return row
+
+    def cancel_outbox(self, outbox_id: int, now=None) -> bool:
+        """Undo. Only a still-queued row can be cancelled (guarded UPDATE)."""
+        self.outbox_item(outbox_id)
+        res = self.db.execute(update(Outbox).where(
+            Outbox.id == outbox_id, Outbox.user_id == self.user.id,
+            Outbox.status == "queued").values(
+                status="cancelled", cancelled_at=now or utcnow(), body_text="",
+                to_json="[]", cc_json="[]", subject="", in_reply_to="", references=""))
+        self.db.commit()
+        return res.rowcount == 1

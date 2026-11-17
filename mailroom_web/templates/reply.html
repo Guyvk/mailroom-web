@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Reply - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Reply</h1>
+  {% for e in errors %}<p class="error">{{ e }}</p>{% endfor %}
+  {% if not ctx.can_send %}<p class="error">This mailbox has no outgoing (SMTP) server set up, so it cannot send. <a href="/mailboxes/{{ ctx.mailbox.id }}/edit">Add one</a>.</p>{% endif %}
+  <p class="label">From: {{ ctx.mailbox.username }} ({{ ctx.mailbox.label }})</p>
+  <p class="label">To: {{ ctx.to|join(', ') }} (taken from the message you are answering)</p>
+  <p class="label">Subject: {{ ctx.subject }}</p>
+  <details><summary>The message you are answering</summary>
+    <p><strong>{{ ctx.message.from_name or ctx.message.from_addr }}</strong>: {{ ctx.message.subject }}</p>
+    <pre class="quote">{{ ctx.message.body_text }}</pre>
+  </details>
+  <form method="post" action="/messages/{{ ctx.message.id }}/reply/review">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if ctx.cc_options %}
+    <fieldset><legend>Also copy (untick to leave someone out)</legend>
+      {% for a in ctx.cc_options %}
+      <label><input type="checkbox" name="cc" value="{{ a }}" {% if a in chosen %}checked{% endif %}> {{ a }}</label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <label for="body">Your reply</label>
+    <textarea id="body" name="body" rows="10" required>{{ body }}</textarea>
+    <div class="actions">
+      <button class="primary" type="submit" {% if not ctx.can_send %}disabled{% endif %}>Review</button>
+      <a href="/">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

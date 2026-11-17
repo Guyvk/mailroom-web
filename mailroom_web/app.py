@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, digest, imap_client
+from . import auth, digest, imap_client, sender
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -268,5 +268,60 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def mailbox_sync(mailbox_id: int, scope=Depends(scope_for)):
         scope.request_sync(mailbox_id)      # the worker picks this up
         return RedirectResponse("/mailboxes?syncing=1", status_code=303)
+
+    # --- replies -----------------------------------------------------------
+    # The recipient is never read from the request: To comes from the stored
+    # original, Cc may only be unticked. Anything named `to` is ignored.
+    def reply_page(request, scope, message_id, body="", cc=None, errors=None,
+                   status=200, review=False):
+        ctx = scope.reply_context(message_id)
+        chosen = ctx["cc_options"] if cc is None else cc
+        return render(request, "reply_review.html" if review else "reply.html",
+                      user=scope.user, ctx=ctx, undo_seconds=settings.undo_seconds, body=body, chosen=chosen,
+                      errors=errors or [], status=status)
+
+    @app.get("/messages/{message_id}/reply")
+    def reply_compose(request: Request, message_id: int, scope=Depends(scope_for)):
+        return reply_page(request, scope, message_id)
+
+    @app.post("/messages/{message_id}/reply/edit")
+    def reply_edit(request: Request, message_id: int, body: str = Form(""),
+                   cc: list[str] = Form([]), scope=Depends(scope_for)):
+        return reply_page(request, scope, message_id, body=body, cc=cc)
+
+    @app.post("/messages/{message_id}/reply/review")
+    def reply_review(request: Request, message_id: int, body: str = Form(""),
+                     cc: list[str] = Form([]), scope=Depends(scope_for)):
+        try:
+            scope.check_reply(message_id, body, cc)
+        except sender.ReplyError as e:
+            return reply_page(request, scope, message_id, body=body, cc=cc,
+                              errors=[str(e)], status=400)
+        return reply_page(request, scope, message_id, body=sender.clean_body(body),
+                          cc=cc, review=True)
+
+    @app.post("/messages/{message_id}/reply/send")
+    def reply_send(request: Request, message_id: int, body: str = Form(""),
+                   cc: list[str] = Form([]), confirm: str = Form(""),
+                   scope=Depends(scope_for)):
+        try:
+            if confirm != "yes":
+                raise sender.ReplyError("Tick the box to confirm before sending.")
+            row = scope.queue_reply(message_id, body, cc)
+        except sender.ReplyError as e:
+            return reply_page(request, scope, message_id, body=body, cc=cc,
+                              errors=[str(e)], status=400)
+        return RedirectResponse(f"/outbox/{row.id}", status_code=303)
+
+    @app.get("/outbox/{outbox_id}")
+    def outbox_page(request: Request, outbox_id: int, scope=Depends(scope_for)):
+        row = scope.outbox_item(outbox_id)
+        wait = max(0, int((row.send_after - utcnow()).total_seconds())) if row.status == "queued" else 0
+        return render(request, "outbox.html", user=scope.user, row=row, wait=wait)
+
+    @app.post("/outbox/{outbox_id}/undo")
+    def outbox_undo(outbox_id: int, scope=Depends(scope_for)):
+        scope.cancel_outbox(outbox_id)
+        return RedirectResponse(f"/outbox/{outbox_id}", status_code=303)
 
     return app

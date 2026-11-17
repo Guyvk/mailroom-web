@@ -80,6 +80,7 @@ def _store(db, mailbox, direction, result, now):
             thread_id=rec["thread_id"],
             from_addr=rec["from_addr"], from_name=rec["from_name"],
             to_json=json.dumps(rec["to"]), cc_json=json.dumps(rec["cc"]),
+            reply_to_json=json.dumps(rec.get("reply_to") or []),
             subject=rec["subject"],
             date=datetime.fromisoformat(rec["date"]) if rec["date"] else None,
             body_text=rec["body_text"], bulk=rec["bulk"],

@@ -3,7 +3,7 @@
 Multi-user web version of Mailroom, sold at mailroom.studio. Plan: https://claude.ai/artifact/7m4bVKkTgvZqZ6RmPEaSqp
 
 A follow-up desk that tells you who you owe a reply to, across every mailbox.
-Customers connect mailboxes over IMAP with app passwords; Mailroom only reads.
+Customers connect mailboxes over IMAP with app passwords. Mailroom reads; the only things it ever writes are a reply you wrote and confirmed (sent through the mailbox's own SMTP server, after a short undo window) and a copy of that reply in the mailbox's Sent folder.
 
 ## Run it (development)
 
@@ -48,6 +48,7 @@ is ever issued.
 | `MAIL_BACKEND` | `console` (log the link) or `smtp`. |
 | `MAIL_FROM`, `MAIL_SMTP_*` | Sender and server for the smtp backend. |
 | `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 300). |
+| `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
@@ -65,7 +66,8 @@ mailroom_web/
   normalize.py  message parsing (adapted from single-user Mailroom)
   classify.py   generic bucket rules (adapted, owner-specific lists removed)
   digest.py     "Waiting on you" + recent mail
-  mailer.py     console / memory / smtp mailers
+  sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
+  mailer.py     console / memory / smtp mailers (sign-in links)
   templates/, static/   Kinetic Utility look, light + dark
 tests/
 scripts/dev.sh
@@ -88,7 +90,8 @@ scripts/dev.sh
 
 ## Next slices (not built)
 
-- Sending replies (and the rules around it: one recipient, explicit press, no bulk send ever).
+- Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
+- Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
 - AI draft replies (redact first: adapt `mailroom/redact.py` from the single-user app).
 - Reminders / snooze / "handled" marking inside Mailroom (never in the mailbox).
 - Contacts / CRM, corrections UI for buckets.
