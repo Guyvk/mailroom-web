@@ -1,0 +1,142 @@
+"""The same app on a real Postgres (a throwaway local cluster; skipped if unavailable)."""
+
+import zipfile, io
+from datetime import timedelta
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, inspect, select, text
+
+from mailroom_web import backup, db as dbmod
+from mailroom_web.db import Base
+from mailroom_web.models import Mailbox, Message, Outbox, User, UserDay, utcnow
+
+from .conftest import NOW, Site, d
+from .fakeimap import FakeServer, make_raw
+from .pgfixture import pg_cluster, pg_url  # noqa: F401  (fixtures)
+from .test_hosting import PASS, alembic_cfg
+from .test_store_less import run as sync_run
+
+
+def test_migrations_build_the_schema_on_postgres(pg_url):
+    command.upgrade(alembic_cfg(pg_url), "head")
+    eng = create_engine(pg_url)
+    with eng.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), Base.metadata)
+    assert diff == [], diff
+    assert set(inspect(eng).get_table_names()) == set(Base.metadata.tables) | {"alembic_version"}
+    eng.dispose()
+
+
+def test_startup_on_a_migrated_postgres_is_a_no_op_and_create_all_also_works(pg_url):
+    command.upgrade(alembic_cfg(pg_url), "head")
+    eng = dbmod.make_engine(pg_url)
+    dbmod.init_db(eng)                      # the ALTER shortcuts must see the columns and do nothing
+    eng.dispose()
+    fresh = pg_url + "_x"
+    from sqlalchemy.engine import make_url
+    u = make_url(pg_url)
+    admin = create_engine(u.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        c.execute(text(f'CREATE DATABASE "{u.database}_x"'))
+    try:
+        e2 = dbmod.make_engine(u.set(database=u.database + "_x").render_as_string(hide_password=False))
+        dbmod.init_db(e2)                   # the development path on Postgres
+        assert "users" in inspect(e2).get_table_names()
+        e2.dispose()
+    finally:
+        with admin.connect() as c:
+            c.execute(text(f'DROP DATABASE IF EXISTS "{u.database}_x" WITH (FORCE)'))
+        admin.dispose()
+
+
+def pg_site(pg_url):
+    s = Site(database_url=pg_url)
+    return s
+
+
+def test_the_whole_flow_runs_on_postgres(pg_url):
+    site = pg_site(pg_url)
+    c = site.login("owner@example.com")
+    assert site.add_mailbox(c, username="me@example.com").status_code == 303
+    srv = FakeServer()
+    srv.add("INBOX", 1, make_raw("Pat <pat@x.org>", "me@example.com", "Hello there", "Body text", d(3), "p1@x"), d(3))
+    srv.add("Sent", 1, make_raw("me@example.com", "lee@y.org", "Hi", "x", d(1), "s1@me"), d(1))
+    site.imap = srv
+    with site.factory() as db:
+        mb = db.scalars(select(Mailbox)).one().id
+    assert sync_run(site, mb, srv)
+    with site.factory() as db:
+        mid = db.scalars(select(Message).where(Message.direction == "inbox")).one().id
+        m = db.get(Message, mid)
+        assert m.date.tzinfo is not None and m.date == d(3)             # tz-aware round trip
+    today = c.get("/").text
+    assert "Hello there" in today and "waiting 3 days" in today
+    assert c.get(f"/messages/{mid}").status_code == 200                  # live read
+    # reply + undo + journal
+    r = site.post(c, f"/messages/{mid}/reply/send", {"body": "Thanks", "confirm": "yes", "cc": []})
+    assert r.status_code == 303
+    with site.factory() as db:
+        o = db.scalars(select(Outbox)).one()
+        assert o.status == "queued"
+    site.post(c, f"/outbox/{o.id}/undo")
+    assert "Undone" in c.get("/data/changes").text
+    # later, piles, export, settings, legal, health
+    assert site.post(c, f"/messages/{mid}/later", {"choice": "tomorrow"}).status_code == 303
+    assert c.get("/piles/people").status_code == 200
+    z = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
+    assert "pat@x.org" in z.read("contacts.csv").decode()
+    assert site.post(c, "/settings", {"morning_enabled": "yes", "morning_time": "07:30", "timezone": "Europe/Lisbon"}).status_code == 303
+    assert site.client().get("/health").json() == {"status": "ok"} and site.client().get("/privacy").status_code == 200
+    # opens are counted once a day even when two requests race the unique index
+    c.get("/"), c.get("/")
+    with site.factory() as db:
+        assert len(db.scalars(select(UserDay)).all()) == 1
+    # delete everything
+    assert site.post(c, "/data/delete", {"confirm": "delete"}).status_code == 200
+    with site.factory() as db:
+        assert db.scalars(select(User)).all() == [] and db.scalars(select(Message)).all() == []
+
+
+def test_isolation_and_unique_constraints_hold_on_postgres(pg_url):
+    site = pg_site(pg_url)
+    a = site.login("a@example.com")
+    b = site.login("b@example.com")
+    site.add_mailbox(a, username="a@a.org")
+    with site.factory() as db:
+        mb = db.scalars(select(Mailbox)).one().id
+    assert b.get(f"/mailboxes/{mb}/edit").status_code == 404
+    assert site.post(b, f"/mailboxes/{mb}/delete").status_code == 404
+    # five mailboxes at most, enforced server side
+    for i in range(6):
+        site.add_mailbox(a, username=f"x{i}@a.org", label=f"L{i}")
+    with site.factory() as db:
+        assert len(db.scalars(select(Mailbox)).all()) == 5
+
+
+def test_backup_and_restore_test_on_postgres(pg_url, tmp_path):
+    site = pg_site(pg_url)
+    c = site.login("owner@example.com")
+    site.add_mailbox(c)
+    path = backup.make_backup(pg_url, tmp_path / "bk", PASS)
+    assert path.read_bytes().startswith(b"MRBK1") and b"owner@example.com" not in path.read_bytes()
+    assert backup.verify_backup(path, PASS, pg_url) == {"users": 1, "mailboxes": 1}
+    # a real restore into a second empty database
+    from sqlalchemy.engine import make_url
+    u = make_url(pg_url)
+    admin = create_engine(u.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as cn:
+        cn.execute(text(f'CREATE DATABASE "{u.database}_r"'))
+    try:
+        target = u.set(database=u.database + "_r").render_as_string(hide_password=False)
+        backup.restore_database(backup.decrypt_bytes(path.read_bytes(), PASS), target)
+        e = create_engine(target)
+        with e.connect() as cn:
+            assert cn.execute(text("select count(*) from users")).scalar() == 1
+        e.dispose()
+    finally:
+        with admin.connect() as cn:
+            cn.execute(text(f'DROP DATABASE IF EXISTS "{u.database}_r" WITH (FORCE)'))
+        admin.dispose()

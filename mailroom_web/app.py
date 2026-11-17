@@ -358,6 +358,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             False, user.morning_time, user.timezone)
         return render(request, "unsubscribe.html", ok=True, u="", t="", done=True)
 
+    # --- Health (public, for the load balancer / uptime check; no data) -------------
+    @app.get("/health")
+    def health(db=Depends(get_db)):
+        try:
+            db.execute(__import__("sqlalchemy").text("SELECT 1"))
+        except Exception as e:
+            log.warning("health check failed error_type=%s", type(e).__name__)
+            return JSONResponse({"status": "down"}, status_code=503)
+        return {"status": "ok"}
+
     # --- Admin: counts and measures, for ADMIN_EMAILS only ---------------------------
     @app.get("/admin")
     def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):

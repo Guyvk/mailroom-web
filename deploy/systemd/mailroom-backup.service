@@ -1,0 +1,11 @@
+[Unit]
+Description=Mailroom encrypted backup (30-day rotation)
+
+[Service]
+Type=oneshot
+User=mailroom
+WorkingDirectory=/opt/mailroom
+EnvironmentFile=/etc/mailroom/env
+Environment=BACKUP_DIR=/var/backups/mailroom
+ExecStart=/opt/mailroom/venv/bin/python -m mailroom_web.backup backup
+ExecStartPost=/opt/mailroom/venv/bin/python -m mailroom_web.backup verify
