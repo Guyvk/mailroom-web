@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Settings - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Settings</h1>
+  {% if saved %}<p class="hint ok" role="status">Saved.</p>{% endif %}
+  <h2>Morning mail</h2>
+  <p>On weekdays Mailroom can email you the people who have been waiting on you longest, with a link to each. Nothing is sent when nobody is waiting.</p>
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="morning_enabled">Send me the morning mail</label>
+    <select id="morning_enabled" name="morning_enabled">
+      <option value="yes" {% if user.morning_enabled %}selected{% endif %}>Yes, on weekdays</option>
+      <option value="no" {% if not user.morning_enabled %}selected{% endif %}>No</option>
+    </select>
+    <label for="morning_time">Time</label>
+    <input id="morning_time" name="morning_time" type="time" value="{{ user.morning_time }}" required>
+    <label for="timezone">Timezone</label>
+    <select id="timezone" name="timezone" data-detect-zone="{{ user.timezone }}">
+      {% for z in zones %}<option value="{{ z }}" {% if z == user.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}
+    </select>
+    <div class="actions"><button class="primary" type="submit">Save</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Morning mail - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  {% if done %}
+  <h1>Done</h1>
+  <p>You will not get the morning mail any more. You can switch it back on under Settings.</p>
+  {% elif ok %}
+  <h1>Stop the morning mail?</h1>
+  <form method="post" action="/unsubscribe">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="u" value="{{ u }}"><input type="hidden" name="t" value="{{ t }}">
+    <button class="primary" type="submit">Stop the morning mail</button>
+  </form>
+  {% else %}
+  <h1>Link not valid</h1>
+  <p class="error">This unsubscribe link is not valid. You can switch the morning mail off under Settings after you sign in.</p>
+  {% endif %}
+</div>
+{% endblock %}

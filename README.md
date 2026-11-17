@@ -72,6 +72,7 @@ mailroom_web/
   timeago.py    "3 minutes ago"
   providers.py  Connect screen text per provider, host/port presets, plain error messages
   msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
+  morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -159,6 +160,19 @@ the user). Revoked sign-in gives a plain "Sign in with Microsoft again" message.
 The OAuth `code` appears once in the callback URL (single use, useless without
 the PKCE verifier). Built and tested against a fake client only; needs the Azure
 app registration to go live.
+
+## Morning mail (slice 9)
+
+Settings (new page) holds the morning mail switch, time (default 08:00) and
+timezone (default UTC; the page preselects the browser's zone). On weekdays after
+that local time the worker mails the 3-5 people waiting longest (up to five, plus
+"and N more"), each with a link to the message. Nothing is sent when nobody is
+waiting; each day is handled once; a mail more than 6 hours late is skipped. It goes
+through the app's own mailer, never a customer's mailbox. Links carry no login: a
+deep link sends you to sign-in and then back to the page (`?next=`, same-site paths
+only). Each mail has an unsubscribe link (`List-Unsubscribe` header too) that opens a
+page with one button (a POST, so mail scanners cannot trigger it). The dev console
+mailer never prints these mails (they hold names and subjects); it logs a count.
 
 ## Next slices (not built)
 

@@ -58,6 +58,7 @@ def init_db(engine):
     Base.metadata.create_all(engine)
     _store_less_cleanup(engine)
     _add_freshness_columns(engine)
+    _add_morning_columns(engine)
 
 
 def _store_less_cleanup(engine):
@@ -107,3 +108,24 @@ def _add_freshness_columns(engine):
         with engine.begin() as conn:
             conn.execute(text("UPDATE mailboxes SET months_read = 3 "
                               "WHERE last_sync_at IS NOT NULL"))
+
+
+def _add_morning_columns(engine):
+    """Databases made before slice 9: add the user's morning-mail settings."""
+    from sqlalchemy import inspect, text
+    cols = {
+        "morning_enabled": "BOOLEAN DEFAULT TRUE",
+        "morning_time": "VARCHAR(5) DEFAULT '08:00'",
+        "timezone": "VARCHAR(64) DEFAULT 'UTC'",
+        "morning_last_date": "VARCHAR(10)",
+    }
+    have = {c["name"] for c in inspect(engine).get_columns("users")}
+    for name, ddl in cols.items():
+        if name in have:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+        except Exception:
+            if name not in {c["name"] for c in inspect(engine).get_columns("users")}:
+                raise
