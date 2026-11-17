@@ -5,9 +5,9 @@
 <p>The companies that handle data for Mailroom, and why.</p>
 <ul>
   <li><strong>Server host (EU)</strong> [Owner: name to be added]. Runs the app and the database.</li>
-  <li><strong>Transactional mail service</strong> [Owner: name to be added]. Sends sign-in links, the morning mail and the monthly export link. It sees your email address and the mail it delivers.</li>
+  <li><strong>Transactional mail service</strong> [Owner: name to be added]. Sends sign-in links, the morning mail and the monthly export link. It sees your email address and the mail it delivers, which can include names and subjects (morning mail).</li>
   <li><strong>Payment provider</strong> [Owner: name to be added]. Takes the one-time payment. It sees your payment details; Mailroom never does.</li>
-  <li><strong>Anthropic</strong>, only when you press an AI draft button. It receives the newest message with private details removed. It does not train on API data and deletes it within 30 days. Its processing is not limited to the EU.</li>
+  <li><strong>Anthropic</strong>, only when you press an AI draft button. It receives the subject and the newest message, with secrets removed (names and addresses stay). It does not train on API data and deletes it within 30 days [Owner: confirm]. Its processing is not limited to the EU.</li>
 </ul>
 <p>We will update this page, and tell you, before adding a sub-processor.</p>
 {% endblock %}

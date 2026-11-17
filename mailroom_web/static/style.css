@@ -112,3 +112,4 @@ details.more summary { cursor: pointer; color: var(--press); }
 .legal { max-width: 720px; }
 .legal h2 { margin-top: 24px; }
 .foot { max-width: 1040px; margin: 0 auto; padding: 0 16px 32px; color: var(--ink-soft); font-size: 13px; }
+.card.draft { background: var(--waiting); border-color: transparent; }

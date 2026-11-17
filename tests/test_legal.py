@@ -15,8 +15,10 @@ def test_each_legal_page_is_public_and_marked_as_a_draft(site, path, title):
 def test_privacy_matches_what_the_app_really_does(site):
     t = site.client().get("/privacy").text
     for phrase in ("200 characters", "Never the full text", "12 months", "changes nothing in it",
-                   "30 days", "AI drafts", "download everything"):
+                   "30 days", "AI drafts", "Names, email addresses", "hash", "unless you switch it off",
+                   "technically the operator can see"):
         assert phrase in t
+    assert "download everything" not in t and "you asked for" not in t
 
 
 def test_subprocessors_lists_the_four_kinds_and_anthropic_terms(site):
@@ -41,3 +43,19 @@ def test_footer_links_are_on_every_page_and_signed_in_users_see_the_pages(site):
 
 def test_legal_pages_are_get_only(site):
     assert site.client().post("/privacy", data={}).status_code in (403, 405)
+
+
+def test_numbers_in_the_legal_text_follow_the_settings():
+    from .conftest import Site
+    site = Site(ai_monthly_limit=7, mailbox_limit=3, backup_days=45, retention_days=730)
+    c = site.client()
+    assert "3 mailboxes" in c.get("/terms").text and "7 AI drafts" in c.get("/terms").text
+    assert "24 months" in c.get("/terms").text and "45 days" in c.get("/privacy").text
+    assert "45 days" in c.get("/dpa").text
+
+
+def test_a_card_number_in_the_subject_stops_the_ai_too():
+    import pytest as _p
+    from mailroom_web.ai import AiError, build_request
+    with _p.raises(AiError):
+        build_request("Re: card 4111 1111 1111 1111", "hello there")

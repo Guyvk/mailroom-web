@@ -8,12 +8,12 @@
 <h2>Our promises</h2>
 <ul>
   <li>We process the data only on your instructions (your use of the service).</li>
-  <li>People with access are bound to confidentiality; the operator does not read customer mail.</li>
+  <li>People with access are bound to confidentiality; our policy is that the operator does not read customer mail (the software does not technically prevent access to headers and previews).</li>
   <li>Passwords and tokens are encrypted; each customer's data is separated from everyone else's.</li>
   <li>We use only the sub-processors on the sub-processors page, under written terms, and tell you before we add one.</li>
-  <li>We help you answer requests from the people whose data is in your mail: you can export and delete everything yourself.</li>
+  <li>We help you answer requests from the people whose data is in your mail: you can download the contacts and conversation list Mailroom holds, and delete everything yourself.</li>
   <li>We tell you without undue delay if we learn of a breach affecting your data.</li>
-  <li>When you delete your data or the service ends, it is deleted, and gone from backups after 30 days.</li>
+  <li>When you delete your data or the service ends, it is deleted, and backups are kept for at most {{ limits.backup_days }} days [Owner: backup job to enforce].</li>
 </ul>
 <p>[Owner: parties, signature block and any country-specific clauses to be added after legal review.]</p>
 {% endblock %}
