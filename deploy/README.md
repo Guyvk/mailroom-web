@@ -3,7 +3,18 @@
 Two ways to run it; pick one. Both need: an EU server you rent, DNS for `app.mailroom.studio`
 pointing at it, and a transactional mail account (SMTP details for `MAIL_*`).
 
-## A. Docker Compose (simplest)
+## Easiest on a plain server: setup.sh and update.sh (no Docker)
+On a fresh Debian 12 or Ubuntu 24.04 server, as root:
+`DOMAIN=app.mailroom.studio deploy/setup.sh v2026.11.17` (the tag is optional). It makes the service user, installs
+Postgres, Caddy (certificate), firewall (SSH, 80, 443 only), automatic security updates, log limits, the systemd
+units and timers, creates `/etc/mailroom/env` once with fresh secrets, migrates and checks `/health`. Run it again
+any time: it only changes what is missing and never rewrites your settings file or touches your data.
+Update: `deploy/update.sh v2026.11.17`. It backs up, checks out the tag, installs, migrates, restarts and checks
+health. If anything fails it puts the old code and the backed-up database back by itself and says so (exit 1).
+Releases are git tags named `vYYYY.MM.DD` (`-2` for a second one that day). Tested with `tests/test_deploy_scripts.py`
+(real git, real backup and restore, stand-ins for apt, systemctl, Postgres, curl: no real server was touched).
+
+## A. Docker Compose
 1. `cp deploy/env.example deploy/.env` and fill it in (long random values, no "change-me" left; keep `BACKUP_PASSPHRASE` somewhere offline too).
 2. `docker compose -f deploy/docker-compose.yml up -d db`
 3. `docker compose -f deploy/docker-compose.yml run --rm web alembic upgrade head`
