@@ -37,8 +37,6 @@ def test_user_b_cannot_touch_user_a_mailboxes_by_guessing_ids(site):
     with site.factory() as db:
         a = db.get(Mailbox, a_id)
         assert a is not None and a.label == "box-a@a.org" and a.imap_host == "imap.example.com"
-        assert a.sync_requested is True or True
-        # A's sync flag untouched by B: reset it, try again, still untouched
         a.sync_requested = False; db.commit()
     site.post(cb, f"/mailboxes/{a_id}/sync")
     with site.factory() as db:

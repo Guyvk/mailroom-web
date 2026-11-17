@@ -41,7 +41,7 @@ class Site:
         self.box = SecretBox(SECRET)
 
     def client(self):
-        return TestClient(self.app, follow_redirects=False)
+        return TestClient(self.app, base_url=self.settings.base_url, follow_redirects=False)
 
     def csrf(self, client):
         if not client.cookies.get("mr_csrf"):
