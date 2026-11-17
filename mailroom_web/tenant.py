@@ -16,7 +16,7 @@ from sqlalchemy import delete, func, select, update
 from .config import Settings
 from . import sender
 from . import ai as ai_mod, classify, msauth
-from .models import (LoginToken, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (LoginToken, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -542,9 +542,28 @@ class TenantScope:
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
         self.db.execute(delete(User).where(User.id == uid))
         self.db.commit()
+
+    # --- measures (counted per user; no mail content) -------------------------------
+    def record_open(self, now, has_data: bool):
+        """Called when Today is shown: remember the day, and the first time it
+        showed real data (minutes from sign-up to that moment is a measure)."""
+        from sqlalchemy.exc import IntegrityError
+        day = now.strftime("%Y-%m-%d")
+        have = self.db.scalar(select(UserDay.id).where(UserDay.user_id == self.user.id,
+                                                       UserDay.day == day))
+        if have is None:
+            try:
+                self.db.add(UserDay(user_id=self.user.id, day=day))
+                self.db.commit()
+            except IntegrityError:
+                self.db.rollback()
+        if has_data and self.user.first_today_at is None:
+            self.user.first_today_at = now
+            self.db.merge(self.user)
+            self.db.commit()

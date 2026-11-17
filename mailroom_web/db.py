@@ -123,6 +123,7 @@ def _add_morning_columns(engine):
         "ai_count": "INTEGER DEFAULT 0",
         "export_monthly": "BOOLEAN DEFAULT FALSE",
         "export_last": "VARCHAR(7)",
+        "first_today_at": "TIMESTAMP WITH TIME ZONE",
     }
     have = {c["name"] for c in inspect(engine).get_columns("users")}
     for name, ddl in cols.items():

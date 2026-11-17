@@ -51,6 +51,7 @@ is ever issued.
 | `OPERATOR_EMAIL` | Optional: mail an alert when a mailbox has not synced for an hour (a log line is always written). |
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
+| `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
@@ -78,6 +79,7 @@ mailroom_web/
   redact.py     strips secrets from text before it goes to the AI
   export.py     Your data: the export zip and the 7-day download link token
   exports_mail.py  the monthly "your export is ready" mail (a link, never the data)
+  admin.py      the /admin page data: counts, error classes, the three measures (ids only)
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -208,6 +210,15 @@ after 30 days (`backup_days`).
 headed "Draft, not yet reviewed", linked from every page footer. Placeholders in
 square brackets ([Owner: ...]) mark what only the owner can fill in: contact address,
 company details, governing law, sub-processor names. Not legal advice; review before beta.
+
+## Admin and measures (slice 13)
+
+`/admin` (404 for anyone not in `ADMIN_EMAILS`) shows counts (users, mailboxes, synced in the
+last hour, failing), replies by state, error classes (sync and send, as fixed labels) and,
+per user id: days opened in the third week (days 14-20 after sign-up, from `user_days`),
+age in days of the oldest "waiting on you" item, and minutes from sign-up to the first Today
+screen with data (`users.first_today_at`). Only ids and numbers: a test fills the database
+with distinctive content and checks none of it can appear.
 
 ## Next slices (not built)
 
