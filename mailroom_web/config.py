@@ -61,6 +61,7 @@ class Settings:
     state_dir: str = ""                    # STATE_DIR: heartbeat, alert state (alerts off while empty)
     backup_dir: str = ""                   # BACKUP_DIR: where the backup status is read from
     health_url: str = ""                   # HEALTH_URL (default BASE_URL + /health)
+    offsite_on: bool = False               # all OFFSITE_* storage settings are present
     support_email: str = "hello@mailroom.studio"   # where the Help contact form goes (SUPPORT_EMAIL)
     admin_emails: tuple = ()               # who may open /admin (ADMIN_EMAILS, comma separated)               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
@@ -119,6 +120,8 @@ def load_settings(env=None) -> Settings:
         state_dir=env.get("STATE_DIR", "").strip(),
         backup_dir=env.get("BACKUP_DIR", "").strip(),
         health_url=env.get("HEALTH_URL", "").strip(),
+        offsite_on=all(env.get(k, "").strip() for k in (
+            "OFFSITE_ENDPOINT", "OFFSITE_BUCKET", "OFFSITE_ACCESS_KEY", "OFFSITE_SECRET_KEY")),
         support_email=env.get("SUPPORT_EMAIL", "").strip() or Settings.support_email,
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),

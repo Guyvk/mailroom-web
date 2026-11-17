@@ -89,6 +89,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     counts, percentages and dates only (never a subject, name, address or mailbox label); one mail
     when a problem opens, one when it clears. Test: `tests/test_alerts.py`
     (`test_weekly_mail_lists_open_problems_and_holds_no_content`).
+15. **Only encrypted backups leave the server.** The off-server copy (`offsite.py`, S3-compatible EU
+    storage, off until `OFFSITE_*` is set) uploads only files already encrypted by `backup.py`, rotated
+    at the same `backup_days` (30). Keys and backup content are never logged. Tests:
+    `tests/test_offsite.py` (`test_new_backups_are_uploaded_once_and_rotation_matches_the_local_30_days`,
+    `test_no_key_or_backup_content_in_the_logs`).
 
 ## Working notes
 

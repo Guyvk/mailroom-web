@@ -150,7 +150,7 @@ for f in "$APP_DIR"/deploy/systemd/*; do
 done
 [ "$changed" = 0 ] || systemctl daemon-reload
 systemctl enable --now mailroom-web.service mailroom-worker.service \
-  mailroom-backup.timer mailroom-watchdog.timer >/dev/null
+  mailroom-backup.timer mailroom-drill.timer mailroom-watchdog.timer >/dev/null
 
 # --- Caddy (TLS) --------------------------------------------------------------------------
 say "Web server and certificate"

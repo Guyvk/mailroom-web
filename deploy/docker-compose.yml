@@ -53,7 +53,7 @@ services:
     restart: unless-stopped
     # Nightly encrypted backup, 30-day rotation (see mailroom_web/backup.py).
     # A failed backup or restore test stops the container (and shows in `docker compose ps`); it is not swallowed.
-    command: ["sh", "-c", "while true; do python -m mailroom_web.backup backup && python -m mailroom_web.backup verify || exit 1; sleep 86400; done"]
+    command: ["sh", "-c", "while true; do python -m mailroom_web.backup backup && python -m mailroom_web.backup verify || exit 1; python -m mailroom_web.backup offsite; m=$$(date +%Y-%m); if [ \"$$(date +%d)\" -ge 02 ] && [ \"$$(cat /backups/.drill-month 2>/dev/null)\" != \"$$m\" ] && python -m mailroom_web.backup drill; then echo $$m > /backups/.drill-month; fi; sleep 86400; done"]
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://mailroom:${POSTGRES_PASSWORD}@db:5432/mailroom
