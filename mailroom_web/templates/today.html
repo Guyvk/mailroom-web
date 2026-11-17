@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_rows.html" import person_rows, undo_bar with context %}
 {% block title %}Today - Mailroom{% endblock %}
+{% block head %}{% if boxes and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
 {% if not boxes %}
 <div class="card narrow">
   <h1>Add your first mailbox</h1>
-  <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Connect one with its IMAP details and an app password. Mailroom reads your mail and changes nothing in it, except when you press Send on a reply you wrote: that goes out through your own mailbox and a copy is filed in its Sent folder.</p>
+  <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Pick your provider and we will walk you through it. Mailroom reads your mail and changes nothing in it, except when you press Send on a reply you wrote: that goes out through your own mailbox and a copy is filed in its Sent folder.</p>
   <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
 </div>
 {% else %}
@@ -15,7 +16,7 @@
 <div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
 {% endfor %}
 {% if not synced %}
-<div class="card"><p>Your first sync is waiting for the worker. This page fills in once it has run.</p></div>
+<div class="card" role="status"><p>Your first sync is waiting for the worker. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.</p></div>
 {% endif %}
 {% if back %}
 <section>

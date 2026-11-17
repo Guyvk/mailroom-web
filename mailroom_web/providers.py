@@ -1,0 +1,129 @@
+"""What Mailroom knows about the common mail providers, in plain words.
+
+Nothing here touches the network or a mailbox: it is text, host names and
+ports for the Connect screen, plus a translator from technical connection
+errors to sentences a person can act on.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Provider:
+    key: str
+    name: str
+    imap_host: str = ""
+    imap_port: int = 993
+    smtp_host: str = ""
+    smtp_port: int = 587
+    username_hint: str = "Your full email address"
+    steps: tuple = ()
+    uses_app_password: bool = True
+    microsoft: bool = False
+
+
+PROVIDERS = {p.key: p for p in [
+    Provider(
+        "gmail", "Gmail", "imap.gmail.com", 993, "smtp.gmail.com", 587,
+        "Your full Gmail address",
+        ("Turn on 2-Step Verification for your Google account (Google account, Security).",
+         "Open myaccount.google.com/apppasswords, type Mailroom as the name and press Create.",
+         "Google shows 16 letters. Copy them and paste them below as the password. "
+         "Spaces do not matter.")),
+    Provider(
+        "icloud", "iCloud Mail", "imap.mail.me.com", 993, "smtp.mail.me.com", 587,
+        "Your iCloud address, like name@icloud.com",
+        ("Go to appleid.apple.com and sign in.",
+         "Open Sign-In and Security, then App-Specific Passwords.",
+         "Press the plus button, type Mailroom as the name, and copy the password Apple "
+         "shows. Paste it below.")),
+    Provider(
+        "yahoo", "Yahoo Mail", "imap.mail.yahoo.com", 993, "smtp.mail.yahoo.com", 465,
+        "Your full Yahoo address",
+        ("Go to your Yahoo account, Security.",
+         "Choose Generate app password (or Manage app passwords), type Mailroom as the "
+         "name and press Generate.",
+         "Copy the password Yahoo shows and paste it below.")),
+    Provider(
+        "fastmail", "Fastmail", "imap.fastmail.com", 993, "smtp.fastmail.com", 465,
+        "Your full Fastmail address",
+        ("In Fastmail open Settings, then Privacy & Security, then Integrations.",
+         "Press New app password. Name it Mailroom and allow Mail (IMAP/POP/SMTP).",
+         "Copy the password Fastmail shows and paste it below.")),
+    Provider(
+        "other", "Your own domain or another provider", "", 993, "", 587,
+        "Usually your full email address",
+        ("Look in your provider's help pages for IMAP settings. They list the incoming "
+         "server name and port (the port is usually 993).",
+         "If your provider offers app passwords, make one called Mailroom and use it "
+         "below. Otherwise use your mailbox password.",
+         "The outgoing server is only needed to send replies from Mailroom. You can "
+         "leave it empty and add it later."),
+        uses_app_password=False),
+    Provider("microsoft", "Outlook, Hotmail or Microsoft 365", uses_app_password=False,
+             microsoft=True),
+]}
+
+_DOMAINS = {
+    "gmail": {"gmail.com", "googlemail.com"},
+    "icloud": {"icloud.com", "me.com", "mac.com"},
+    "fastmail": {"fastmail.com", "fastmail.fm"},
+}
+_MS_RE = re.compile(r"^(outlook|hotmail|live|msn)\.[a-z.]+$")
+_YAHOO_RE = re.compile(r"^(yahoo|ymail|rocketmail)\.[a-z.]+$")
+MICROSOFT_HOSTS = ("outlook.office365.com", "outlook.office.com", "office365.com",
+                   "outlook.com", "hotmail.com", "live.com")
+
+
+def detect(email: str) -> str:
+    """The provider key for an email address ("other" when unsure)."""
+    domain = (email or "").rsplit("@", 1)[-1].strip().lower()
+    for key, domains in _DOMAINS.items():
+        if domain in domains:
+            return key
+    if _YAHOO_RE.match(domain):
+        return "yahoo"
+    if _MS_RE.match(domain):
+        return "microsoft"
+    return "other"
+
+
+def is_microsoft_host(host: str) -> bool:
+    host = (host or "").strip().lower().rstrip(".")
+    return any(host == h or host.endswith("." + h) for h in MICROSOFT_HOSTS)
+
+
+APP_PASSWORD_NOTE = (
+    "An app password opens your whole mailbox, the same as your normal password "
+    "would. Mailroom uses it to read your mail and changes nothing in it. Only when "
+    "you write a reply and press Send does it send that one message and file a copy "
+    "in your Sent folder. The password is stored encrypted, and you can delete it "
+    "at your provider at any time to cut Mailroom off.")
+
+
+def plain_error(raw: str) -> str:
+    """Turn a technical test-connection message into a sentence to act on.
+    Never echoes server text (it can contain names or addresses)."""
+    text = (raw or "").strip()
+    outgoing = text.startswith("Incoming mail works, but")
+    if outgoing:
+        return ("Incoming mail works, but the outgoing (sending) server did not accept "
+                "the login or could not be reached. You can leave the outgoing server "
+                "empty and add it later. Without it you can read mail here but not send "
+                "replies.")
+    text = re.sub(r"^Incoming mail:\s*", "", text)
+    m = re.search(r"cannot find a server called (\S+)", text)
+    if m:
+        return f"We cannot find a server called {m.group(1)}. Check how it is spelled."
+    if "private network" in text:
+        return "That server address points inside a private network, which is not allowed."
+    if "rejected the login" in text:
+        return ("The server did not accept that username and password. Use your full "
+                "email address as the username. Gmail, iCloud, Yahoo and Fastmail need "
+                "an app password, not your everyday password.")
+    m = re.search(r"could not connect to (\S+?):(\d+)", text)
+    if m:
+        return (f"Mailroom could not reach {m.group(1)} on port {m.group(2)}. Check the "
+                "server name and the port (993 is usual for incoming mail).")
+    return "That did not work. Check the details and try again."
