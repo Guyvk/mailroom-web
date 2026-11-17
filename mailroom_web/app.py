@@ -28,7 +28,7 @@ class LoginRequired(Exception):
 
 
 def create_app(settings: Settings | None = None, *, mailer=None,
-               connection_tester=None) -> FastAPI:
+               connection_tester=None, imap_connect=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -38,6 +38,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     mailer = mailer or make_mailer(settings)
     connection_tester = connection_tester or (
         lambda params: imap_client.test_connection(params, settings.allow_private_hosts))
+    from . import sync
+    imap_connect = imap_connect or sync.real_connect(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
 
     # --- dependencies ------------------------------------------------------
@@ -272,6 +274,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # --- replies -----------------------------------------------------------
     # The recipient is never read from the request: To comes from the stored
     # original, Cc may only be unticked. Anything named `to` is ignored.
+    @app.get("/messages/{message_id}")
+    def message_page(request: Request, message_id: int, scope=Depends(scope_for)):
+        scope.message(message_id)           # 404 before any mail server is contacted
+        text, error = "", None
+        try:
+            full = scope.read_full_message(message_id, imap_connect)
+            text = full["text"]
+        except Exception as e:
+            if isinstance(e, HTTPException):
+                raise
+            # Class name only in the log; the shown text is already safe.
+            log.warning("message fetch failed error_type=%s", type(e).__name__)
+            error = (str(e) if isinstance(e, imap_client.ImapError)
+                     else "Could not read this message right now. Try again in a moment.")
+        return render(request, "message.html", user=scope.user,
+                      msg=scope.message(message_id), text=text, error=error)
+
     def reply_page(request, scope, message_id, body="", cc=None, errors=None,
                    status=200, review=False):
         ctx = scope.reply_context(message_id)

@@ -56,3 +56,22 @@ def make_session_factory(engine):
 def init_db(engine):
     from . import models  # noqa: F401  (register tables)
     Base.metadata.create_all(engine)
+    _store_less_cleanup(engine)
+
+
+def _store_less_cleanup(engine):
+    """Databases made before "store less": add the preview column, then wipe
+    stored full bodies. A no-op on a fresh or already-clean database."""
+    from sqlalchemy import inspect, text
+    from .models import Message
+    if "preview" not in {c["name"] for c in inspect(engine).get_columns("messages")}:
+        try:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE messages ADD COLUMN preview VARCHAR(200) DEFAULT ''"))
+        except Exception:
+            # Web and worker may start together; the other one added it first.
+            if "preview" not in {c["name"] for c in inspect(engine).get_columns("messages")}:
+                raise
+    from . import sync
+    with make_session_factory(engine)() as db:
+        sync.wipe_stored_bodies(db)

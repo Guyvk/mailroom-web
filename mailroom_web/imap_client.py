@@ -217,3 +217,15 @@ def fetch_peek(conn, uids):
         if m:
             out[int(m.group(1))] = item[1]
     return out
+
+
+def fetch_message(conn, folder, uid, expected_validity=None):
+    """Read one message live: EXAMINE + BODY.PEEK[]. Returns raw bytes.
+    Raises ImapError if the folder was renumbered or the message is gone."""
+    validity = examine(conn, folder)
+    if expected_validity and validity and validity != expected_validity:
+        raise ImapError("this mailbox was reorganised; wait for the next sync")
+    got = fetch_peek(conn, [uid])
+    if uid not in got:
+        raise ImapError("this message is no longer in the mailbox")
+    return got[uid]

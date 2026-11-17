@@ -65,7 +65,7 @@ def test_stores_headers_and_text_only_and_keeps_raw_message_id(site):
     first = next(m for m in msgs if m.direction == "inbox" and m.uid == 1)
     assert first.message_id_raw == "AbC.1@x.org"          # case kept
     assert first.from_addr == "pat@x.org" and first.from_name == "Pat"
-    assert first.subject == "Hello there" and first.body_text == "Body one"
+    assert first.subject == "Hello there" and first.preview == "Body one" and first.body_text == ""
     assert first.unread is True
     assert not hasattr(first, "body_html") and not hasattr(first, "raw")
     reply = next(m for m in msgs if m.direction == "sent")
@@ -79,7 +79,7 @@ def test_html_only_mail_is_stored_as_text(site):
            b"Content-Type: text/html\r\n\r\n<p>Hello <b>world</b></p><script>x()</script>")
     s.add("INBOX", 1, raw, d(1))
     run(site, mb, s)
-    assert stored(site)[0].body_text == "Hello world"
+    assert stored(site)[0].preview == "Hello world" and stored(site)[0].body_text == ""
 
 
 def test_first_sync_is_90_days_then_incremental_by_uid(site):
