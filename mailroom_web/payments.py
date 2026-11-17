@@ -40,6 +40,16 @@ def _int(value, default=0):
     return max(0, min(n, 10 ** 9))
 
 
+def _welcome_to(db, user_ref, email) -> str:
+    """Whom to send the welcome link: the account that started the checkout when the
+    order carries its id (the buyer may type another address at checkout), else the buyer."""
+    if user_ref is not None:
+        u = db.get(User, user_ref)
+        if u is not None:
+            return u.email
+    return email
+
+
 def apply_event(db, settings, payload) -> str:
     """Record one webhook. Returns "paid", "refunded", "test", "low" or "ignored"."""
     return apply_event_ex(db, settings, payload)[0]
@@ -91,12 +101,12 @@ def apply_event_ex(db, settings, payload):
             if row.status != "refunded":                      # a refund is final
                 row.status, row.updated_at = status, now
             db.commit()                                       # never writes the email back (it may have been deleted)
-            return (row.status if row.status == "refunded" else status), (email if became_paid else "")
+            return (row.status if row.status == "refunded" else status), (_welcome_to(db, user_ref, email) if became_paid else "")
         db.add(Payment(order_id=order_id, email=email, status=status, amount_cents=amount,
                        currency=currency, user_ref=user_ref, created_at=now, updated_at=now))
         try:
             db.commit()
-            return status, (email if status == "paid" else "")
+            return status, (_welcome_to(db, user_ref, email) if status == "paid" else "")
         except IntegrityError:                                # a simultaneous delivery of the same order
             db.rollback()
     return status, ""

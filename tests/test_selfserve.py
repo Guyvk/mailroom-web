@@ -144,3 +144,31 @@ def test_contact_page_is_csrf_protected():
     site = Site()
     c = site.login("a@example.com")
     assert c.post("/help/contact", data={"message": "hi"}).status_code == 403
+
+
+def test_welcome_goes_to_the_account_that_started_the_checkout():
+    import json
+    site = paywalled()
+    c = site.login("owner@example.com")
+    uid = c.get("/unlock").text and None
+    with site.factory() as db:
+        uid = db.scalar(select(User.id).where(User.email == "owner@example.com"))
+    raw = json.loads(payload("order_created_paid.json"))
+    raw["meta"]["custom_data"] = {"user_id": str(uid)}
+    post(site, json.dumps(raw).encode())
+    (mail,) = welcome_mails(site)
+    assert mail["to"] == "owner@example.com"
+
+
+def test_failed_support_mail_does_not_use_up_the_limit():
+    site = Site()
+    c = site.login("a@example.com")
+    ok = site.mailer.send
+
+    def boom(*a, **k):
+        raise OSError("down")
+    site.mailer.send = boom
+    for _ in range(6):
+        assert site.post(c, "/help/contact", {"message": "hi"}).status_code == 503
+    site.mailer.send = ok
+    assert site.post(c, "/help/contact", {"message": "hi"}).status_code == 200

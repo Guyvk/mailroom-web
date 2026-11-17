@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -417,11 +418,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if len(recent) >= 5:
             return render(request, "help/contact.html", user=user, message=text, status=429,
                           error="That is a lot of messages in an hour. Please try again later.")
-        contact_times[user.id] = recent + [now]
         # One mail to us, nothing back to the user (no auto-reply). Only ids in the log.
-        mailer.send(settings.support_email, "Mailroom help request",
-                    f"From account {user.id} ({user.email}). Reply to this address.\n\n{text}\n",
-                    headers={"Reply-To": user.email})
+        try:
+            mailer.send(settings.support_email, "Mailroom help request",
+                        f"From account {user.id} ({user.email}). Reply to this address.\n\n{text}\n",
+                        headers={"Reply-To": user.email})
+        except Exception as e:
+            log.warning("support message failed error_type=%s", type(e).__name__)
+            return render(request, "help/contact.html", user=user, message=text, status=503,
+                          error="Your message could not be sent right now. Please try again in a few minutes.")
+        contact_times[user.id] = recent + [now]
         log.info("support message sent user_id=%s", user.id)
         return render(request, "help/contact.html", user=user, sent=True)
 
@@ -463,11 +469,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except (ValueError, RecursionError):
             return JSONResponse({"detail": "invalid"}, status_code=400)
         outcome, buyer = payments.apply_event_ex(db, settings, payload)
-        if buyer and auth.clean_email(buyer):
+        buyer = auth.clean_email(buyer)
+        if buyer:
             # The buyer gets their sign-in link at once, so a stranger needs nobody's help.
             # Only the first delivery of a paid order gets here, so no second mail.
             try:
-                auth.request_link(db, settings, mailer, buyer, next_path="/mailboxes/new", welcome=True)
+                await run_in_threadpool(auth.request_link, db, settings, mailer, buyer,
+                                        next_path="/mailboxes/new", welcome=True)   # SMTP must not block the event loop
             except Exception as e:                            # the order is recorded either way
                 log.warning("welcome mail failed error_type=%s", type(e).__name__)
         log.info("payment webhook outcome=%s", outcome)
