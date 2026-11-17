@@ -40,21 +40,38 @@ def _int(value, default=0):
     return max(0, min(n, 10 ** 9))
 
 
+def _welcome_to(db, user_ref, email) -> str:
+    """Whom to send the welcome link: the account that started the checkout when the
+    order carries its id (the buyer may type another address at checkout), else the buyer."""
+    if user_ref is not None:
+        u = db.get(User, user_ref)
+        if u is not None:
+            return u.email
+    return email
+
+
 def apply_event(db, settings, payload) -> str:
     """Record one webhook. Returns "paid", "refunded", "test", "low" or "ignored"."""
+    return apply_event_ex(db, settings, payload)[0]
+
+
+def apply_event_ex(db, settings, payload):
+    """Like apply_event, but returns (outcome, email) where email is set only when
+    this delivery is the one that turned the order into "paid" (so a replayed
+    delivery never triggers a second welcome mail)."""
     from sqlalchemy.exc import IntegrityError
     if not isinstance(payload, dict):
-        return "ignored"
+        return "ignored", ""
     meta, data = payload.get("meta"), payload.get("data")
     if not isinstance(meta, dict) or not isinstance(data, dict):
-        return "ignored"
+        return "ignored", ""
     attrs = data.get("attributes")
     if not isinstance(attrs, dict):
-        return "ignored"
+        return "ignored", ""
     event = str(meta.get("event_name") or "")
     order_id = str(data.get("id") or "")[:64].replace("\x00", "")
     if event not in ("order_created", "order_refunded") or not order_id:
-        return "ignored"
+        return "ignored", ""
     email = str(attrs.get("user_email") or "").strip().lower()[:320].replace("\x00", "")
     # Price excluding tax (after discounts) when the provider gives it, else the total.
     amount = _int(attrs.get("subtotal") if attrs.get("subtotal") is not None else attrs.get("total"))
@@ -64,12 +81,12 @@ def apply_event(db, settings, payload) -> str:
     status_attr = attrs.get("status")
     if event == "order_refunded":
         if status_attr != "refunded":            # a partial refund (e.g. VAT back) does not lock anyone
-            return "ignored"
+            return "ignored", ""
         status = "refunded"
     elif status_attr == "refunded":
         status = "refunded"
     elif status_attr != "paid":
-        return "ignored"
+        return "ignored", ""
     elif attrs.get("test_mode") and not settings.payment_accept_test:
         status = "test"
     elif currency != settings.payment_currency or amount < settings.price_cents:
@@ -80,18 +97,19 @@ def apply_event(db, settings, payload) -> str:
     for _attempt in (1, 2):
         row = db.scalar(select(Payment).where(Payment.order_id == order_id))
         if row is not None:
+            became_paid = row.status != "refunded" and row.status != "paid" and status == "paid"
             if row.status != "refunded":                      # a refund is final
                 row.status, row.updated_at = status, now
             db.commit()                                       # never writes the email back (it may have been deleted)
-            return row.status if row.status == "refunded" else status
+            return (row.status if row.status == "refunded" else status), (_welcome_to(db, user_ref, email) if became_paid else "")
         db.add(Payment(order_id=order_id, email=email, status=status, amount_cents=amount,
                        currency=currency, user_ref=user_ref, created_at=now, updated_at=now))
         try:
             db.commit()
-            return status
+            return status, (_welcome_to(db, user_ref, email) if status == "paid" else "")
         except IntegrityError:                                # a simultaneous delivery of the same order
             db.rollback()
-    return status
+    return status, ""
 
 
 def is_unlocked(db, settings, user) -> bool:

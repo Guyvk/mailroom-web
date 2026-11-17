@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Connection problems - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <p class="label"><a href="/help">Help</a></p>
+  <h1>The connection did not work</h1>
+  <h2>"The server did not accept that username and password"</h2>
+  <p>Use your full email address as the username. Gmail, iCloud, Yahoo and Fastmail need an <em>app password</em>, not your everyday password: <a href="/help">pick your provider</a> for the steps. Paste the app password without spaces if it still fails.</p>
+  <h2>"We cannot find a server called ..."</h2>
+  <p>The server name has a typo. It looks like <em>imap.yourprovider.com</em>. Your provider's help pages list it.</p>
+  <h2>"Mailroom could not reach ... on port ..."</h2>
+  <p>Check the server name and the port. Incoming mail almost always uses port 993. Some company mail servers only accept connections from the office network; those cannot be connected.</p>
+  <h2>"Incoming mail works, but the outgoing server ..."</h2>
+  <p>You can read your mail in Mailroom, but replies cannot be sent yet. Leave the outgoing server empty, or fix its address and password later (Mailboxes, Edit).</p>
+  <h2>Outlook, Hotmail, Microsoft 365</h2>
+  <p>These use <em>Sign in with Microsoft</em> instead of a password.</p>
+  <h2>A mailbox says it has not been checked for a while</h2>
+  <p>Mailroom keeps trying by itself. If the password was changed at your provider, open Mailboxes, press Edit and enter the new one.</p>
+  <p><a href="/help/contact">Still stuck? Write to us.</a></p>
+</div>
+{% endblock %}

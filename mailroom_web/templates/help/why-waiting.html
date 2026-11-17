@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Why is this person waiting - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <p class="label"><a href="/help">Help</a></p>
+  <h1>Why is this person waiting on me?</h1>
+  <p>A conversation is listed under <strong>Waiting on you</strong> when:</p>
+  <ul>
+    <li>the last message in it is from someone else, and</li>
+    <li>it came from a person (not a newsletter, a no-reply address or an automatic message), and</li>
+    <li>you are one of the people it was sent to (To or Cc).</li>
+  </ul>
+  <p>It disappears by itself when you answer from any app and the answer shows up in your Sent folder.</p>
+  <h2>It is wrong, what now?</h2>
+  <ul>
+    <li><strong>Done</strong> removes it for now. If they write again, it comes back.</li>
+    <li><strong>Later</strong> hides it until the day you pick.</li>
+    <li>Under More: <em>Needs no reply</em> for this conversation, or <em>Never needs a reply</em> for this sender. Both can be undone right away.</li>
+    <li>Mail in the wrong pile? Move it; Mailroom remembers for that sender.</li>
+  </ul>
+  <p>Mailroom only reads your mail. It never marks anything as read and never changes your mailbox.</p>
+</div>
+{% endblock %}
