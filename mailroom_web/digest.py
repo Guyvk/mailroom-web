@@ -84,3 +84,18 @@ def build_digest(scope, now: datetime, keep_keys=frozenset()):
     for r in waiting_rows:
         r.bucket_label = "Waiting on you"
     return {"waiting": waiting_rows, "recent": recent_rows}
+
+
+def oldest_waiting_days(scope, now):
+    """Age in days of the oldest conversation waiting on the user, with no age
+    limit (the worst case is exactly what the admin measure is for). Cheaper than
+    build_digest: nothing is classified."""
+    mailboxes = scope.mailboxes()
+    sent = scope.messages("sent")
+    own = {mb.username.lower() for mb in mailboxes if "@" in mb.username}
+    own |= {m.from_addr.lower() for m in sent if m.from_addr}
+    waiting = conversations.waiting_on_you(
+        scope.messages("inbox") + sent, own, now,
+        rules_conv=scope.conversation_rule_keys(), rules_sender=scope.sender_rule_addresses(),
+        max_age_days=None)
+    return max((w.days for w in waiting), default=None)

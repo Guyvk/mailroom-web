@@ -30,6 +30,8 @@ class User(Base):
     # Monthly data export mail (slice 11): opt in; last month it was sent.
     export_monthly: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     export_last: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    # Measures (slice 13): when the user first saw a Today screen with data.
+    first_today_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class LoginToken(Base):
@@ -232,3 +234,14 @@ class OAuthState(Base):
     mailbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class UserDay(Base):
+    """One row per user per day on which they opened Today (for the "days
+    opened in the third week" measure). A date and an id, nothing else."""
+    __tablename__ = "user_days"
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[str] = mapped_column(String(10))

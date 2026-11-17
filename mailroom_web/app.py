@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, classify, export, morning, msauth, providers, imap_client, sender, timeago, today
+from . import admin, auth, classify, export, morning, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -122,7 +122,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, ai_available=ai is not None)
+            ms_enabled=ms is not None, ai_available=ai is not None,
+            is_admin=bool(user and user.email.lower() in settings.admin_emails))
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     @app.exception_handler(HTTPException)
@@ -213,6 +214,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return RedirectResponse("/login", status_code=303)
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
+        scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         data = (today.build_today(scope, utcnow()) if boxes else
                 {"waiting": [], "back": [], "later": 0, "pile_rows": {}, "counts": {},
                  "summary": ""})
@@ -355,6 +357,19 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         TenantScope(db, user, settings, secretbox).update_morning(
             False, user.morning_time, user.timezone)
         return render(request, "unsubscribe.html", ok=True, u="", t="", done=True)
+
+    # --- Admin: counts and measures, for ADMIN_EMAILS only ---------------------------
+    @app.get("/admin")
+    def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):
+        # Anyone who is not an admin (signed in or not) gets exactly what an unknown path gets.
+        if user is None or user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return render(request, "admin.html", user=user,
+                      data=admin.collect(db, settings, secretbox, utcnow()))
+
+    @app.get("/admin/")
+    def admin_slash():
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
 
     # --- Legal pages (drafts, public) --------------------------------------------
     def legal_page(name):

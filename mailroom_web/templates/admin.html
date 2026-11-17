@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Admin - Mailroom{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+<p class="hint">Counts and ids only. No mail, names, subjects or addresses are shown here.</p>
+<section>
+  <h2><span class="label">Counts</span></h2>
+  <ul class="rows">
+  {% for k, v in data.counts.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>{{ k|replace('_', ' ') }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  </ul>
+</section>
+<section>
+  <h2><span class="label">Replies by state</span></h2>
+  <ul class="rows">{% for k, v in data.outbox.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>{{ k }}</span><strong>{{ v }}</strong></li>{% else %}<li class="row">none yet</li>{% endfor %}</ul>
+</section>
+<section>
+  <h2><span class="label">Error classes</span></h2>
+  <ul class="rows">
+  {% for k, v in data.sync_error_classes.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>sync: {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  {% for k, v in data.outbox_error_classes.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>send: {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  {% if not data.sync_error_classes and not data.outbox_error_classes %}<li class="row">none</li>{% endif %}
+  </ul>
+</section>
+<section>
+  <h2><span class="label">The three measures, per user id</span> <span class="count">{{ data.shown }} of {{ data.total_users }}</span></h2>
+  <table class="plain">
+    <thead><tr><th>User</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Today</th></tr></thead>
+    <tbody>
+    {% for u in data.users %}<tr><td>#{{ u.id }}</td><td>{{ u.mailboxes }}</td><td>{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td>{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td>{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

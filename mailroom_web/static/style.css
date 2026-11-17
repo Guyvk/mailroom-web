@@ -113,3 +113,8 @@ details.more summary { cursor: pointer; color: var(--press); }
 .legal h2 { margin-top: 24px; }
 .foot { max-width: 1040px; margin: 0 auto; padding: 0 16px 32px; color: var(--ink-soft); font-size: 13px; }
 .card.draft { background: var(--waiting); border-color: transparent; }
+
+table.plain { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--outline); }
+table.plain th, table.plain td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--outline); }
+table.plain th { font: 500 11px/1.4 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-soft); }
+@media (max-width: 720px) { table.plain { display: block; overflow-x: auto; } }

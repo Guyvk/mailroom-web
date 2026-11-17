@@ -49,7 +49,8 @@ class Settings:
     ms_client_id: str = ""
     ms_client_secret: str = ""
     ms_tenant: str = "common"
-    operator_email: str = ""               # optional: alert mail when a mailbox is stale
+    operator_email: str = ""
+    admin_emails: tuple = ()               # who may open /admin (ADMIN_EMAILS, comma separated)               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
     # (dev and tests only): a hosted app that dials any host:port a customer
     # types is otherwise a way into the private network.
@@ -95,5 +96,6 @@ def load_settings(env=None) -> Settings:
         ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),
+        admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
     )
