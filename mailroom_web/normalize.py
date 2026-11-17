@@ -218,7 +218,8 @@ def parse_message(raw_bytes, uid):
     msg = email.message_from_bytes(raw_bytes)
     headers = {k.lower(): v for k, v in msg.items()}
     plain, html = extract_bodies(msg)
-    body = strip_quotes(plain or html_to_text(html))[:MAX_BODY_CHARS]
+    whole = plain or html_to_text(html)
+    body = strip_quotes(whole)[:MAX_BODY_CHARS]
     mid_clean = clean_message_id(headers.get("message-id"))
     own_id = mid_clean or f"uid:{uid}"
     from_list = addr_list(headers.get("from"))
@@ -238,6 +239,7 @@ def parse_message(raw_bytes, uid):
         "subject": decode_hdr(headers.get("subject")),
         "date": to_iso_utc(headers.get("date")),
         "body_text": body,          # in memory only: sync stores just the preview
+        "full_text": whole[:200000],  # for the live message page only
         "preview": make_preview(body),
         "bulk": is_bulk(headers),
     }

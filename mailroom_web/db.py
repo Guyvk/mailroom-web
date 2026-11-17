@@ -65,8 +65,13 @@ def _store_less_cleanup(engine):
     from sqlalchemy import inspect, text
     from .models import Message
     if "preview" not in {c["name"] for c in inspect(engine).get_columns("messages")}:
-        with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE messages ADD COLUMN preview VARCHAR(200) DEFAULT ''"))
+        try:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE messages ADD COLUMN preview VARCHAR(200) DEFAULT ''"))
+        except Exception:
+            # Web and worker may start together; the other one added it first.
+            if "preview" not in {c["name"] for c in inspect(engine).get_columns("messages")}:
+                raise
     from . import sync
     with make_session_factory(engine)() as db:
         sync.wipe_stored_bodies(db)

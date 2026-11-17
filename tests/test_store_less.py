@@ -20,7 +20,7 @@ ME = "me@example.com"
 
 def long_server():
     s = FakeServer()
-    s.add("INBOX", 1, make_raw("pat@x.org", ME, "Long one", "SECRETBODYSTART " + LONG + " TAILMARKER",
+    s.add("INBOX", 1, make_raw("pat@x.org", ME, "Long one", "SECRETBODYSTART " + LONG + " TAILMARKER\n\nOn Mon, X wrote:\n> quoted\n\nINLINE-ANSWER-AFTER-QUOTE",
                                d(1), "p1@x"), d(1))
     return s
 
@@ -71,6 +71,7 @@ def test_message_page_fetches_live_read_only_and_stores_nothing(site):
     r = c.get(f"/messages/{msg_id}")
     assert r.status_code == 200
     assert "TAILMARKER" in r.text and "SECRETBODYSTART" in r.text
+    assert "INLINE-ANSWER-AFTER-QUOTE" in r.text        # nothing cut from the live view
     cmds = [cmd[0] for cmd in s.commands]
     assert "EXAMINE" in cmds and "FETCH" in cmds
     assert not set(cmds) & FORBIDDEN

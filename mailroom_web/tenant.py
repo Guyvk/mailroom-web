@@ -140,7 +140,7 @@ class TenantScope:
             except Exception:
                 pass
         return {"message": msg, "mailbox": mb,
-                "text": normalize.parse_message(raw, msg.uid)["body_text"]}
+                "text": normalize.parse_message(raw, msg.uid)["full_text"]}
 
     # --- replies -----------------------------------------------------------
     def reply_context(self, message_id: int) -> dict:
