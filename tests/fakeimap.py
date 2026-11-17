@@ -34,6 +34,8 @@ class FakeServer:
         self.commands = []          # every command issued, in order
         self.fail_fetch = False
         self.fail_login = False
+        self.fail_append = False
+        self.appended = []
 
     def add(self, folder, uid, raw, date, seen=False):
         self.folders[folder]["msgs"][uid] = {"raw": raw, "date": date, "seen": seen}
@@ -125,7 +127,11 @@ class FakeConn:
         self._rec("STORE", *a); return "OK", [b""]
 
     def append(self, *a):
-        self._rec("APPEND", *a); return "OK", [b""]
+        self._rec("APPEND", *a)
+        if self.s.fail_append:
+            return "NO", [b"over quota"]
+        self.s.appended.append(a)
+        return "OK", [b""]
 
     def expunge(self):
         self._rec("EXPUNGE"); return "OK", [b""]
