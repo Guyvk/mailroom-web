@@ -32,7 +32,10 @@ def pg_cluster():
     if BIN is None or (os.geteuid() == 0 and not shutil.which("runuser")):
         pytest.skip("no local Postgres server binaries")
     root = tempfile.mkdtemp(prefix="mrpg")
-    os.chmod(root, 0o777)
+    if os.geteuid() == 0:
+        import pwd
+        os.chown(root, pwd.getpwnam("postgres").pw_uid, 0)
+    os.chmod(root, 0o700)
     data, port = os.path.join(root, "data"), _free_port()
     try:
         done = _as_postgres([BIN + "/initdb", "-D", data, "-A", "trust", "-U", "mailroom"],

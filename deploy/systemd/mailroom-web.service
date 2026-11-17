@@ -1,6 +1,7 @@
 [Unit]
 Description=Mailroom web
 After=network.target postgresql.service
+Wants=postgresql.service
 
 [Service]
 User=mailroom
@@ -9,6 +10,7 @@ EnvironmentFile=/etc/mailroom/env
 ExecStartPre=/opt/mailroom/venv/bin/alembic upgrade head
 ExecStart=/opt/mailroom/venv/bin/uvicorn mailroom_web.app:create_app --factory --host 127.0.0.1 --port 8000 --proxy-headers
 Restart=on-failure
+RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 PrivateTmp=true

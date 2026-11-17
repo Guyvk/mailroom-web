@@ -140,3 +140,54 @@ def test_backup_and_restore_test_on_postgres(pg_url, tmp_path):
         with admin.connect() as cn:
             cn.execute(text(f'DROP DATABASE IF EXISTS "{u.database}_r" WITH (FORCE)'))
         admin.dispose()
+
+
+def test_restore_never_merges_into_a_database_that_has_data_and_a_failed_restore_changes_nothing(pg_url, tmp_path):
+    command.upgrade(alembic_cfg(pg_url), "head")
+    eng = create_engine(pg_url)
+    with eng.begin() as c:
+        c.execute(text("insert into users (id,email,created_at) values (1,'old@example.com', now())"))
+    path = backup.make_backup(pg_url, tmp_path / "bk", PASS)
+    plain = backup.decrypt_bytes(path.read_bytes(), PASS)
+    with eng.begin() as c:
+        c.execute(text("delete from users"))
+        c.execute(text("insert into users (id,email,created_at) values (2,'new@example.com', now())"))
+    with pytest.raises(backup.BackupError):
+        backup.restore_database(plain, pg_url)                       # not empty: refused, no merge
+    with eng.connect() as c:
+        assert [r[0] for r in c.execute(text("select email from users order by id"))] == ["new@example.com"]
+    # forced restore replaces the contents, in one transaction
+    backup.restore_database(plain, pg_url, force=True)
+    with eng.connect() as c:
+        assert [r[0] for r in c.execute(text("select email from users order by id"))] == ["old@example.com"]
+    # a broken dump fails and leaves the live data as it was
+    with pytest.raises(backup.BackupError):
+        backup.restore_database(b"not a pg dump", pg_url, force=True)
+    with eng.connect() as c:
+        assert [r[0] for r in c.execute(text("select email from users order by id"))] == ["old@example.com"]
+    eng.dispose()
+
+
+def test_managed_startup_does_not_race_the_migration_on_postgres(pg_url):
+    eng = dbmod.make_engine(pg_url)
+    with pytest.raises(dbmod.SchemaNotReady):
+        dbmod.init_db(eng, managed=True)
+    command.upgrade(alembic_cfg(pg_url), "head")                    # still works: nothing was pre-created
+    dbmod.init_db(eng, managed=True)
+    eng.dispose()
+
+
+def test_verify_sweeps_a_scratch_database_left_by_a_crashed_run(pg_url, tmp_path):
+    from sqlalchemy.engine import make_url
+    site = pg_site(pg_url)
+    site.add_mailbox(site.login("owner@example.com"))
+    u = make_url(pg_url)
+    admin = create_engine(u.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        c.execute(text('CREATE DATABASE "mailroom_restore_test_deadbeef"'))
+    path = backup.make_backup(pg_url, tmp_path / "bk", PASS)
+    backup.verify_backup(path, PASS, pg_url)
+    with admin.connect() as c:
+        left = c.execute(text("select count(*) from pg_database where datname like 'mailroom\\_restore\\_test\\_%'")).scalar()
+    admin.dispose()
+    assert left == 0

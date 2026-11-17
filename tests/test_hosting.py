@@ -189,7 +189,7 @@ def test_deploy_files_exist_and_hold_no_real_secrets():
     for p in (ROOT / "deploy").rglob("*"):
         if p.is_file() and p.name != "env.example":
             body = p.read_text()
-            assert not re.search(r"(?i)(password|secret|passphrase)\s*[:=]\s*[A-Za-z0-9]{12,}", body), p
+            assert not re.search(r"(?i)(password|secret|passphrase)\s*[:=]\s*[A-Za-z0-9]{12,}", body) is not None, str(p)
 
 
 def test_env_example_lists_what_production_needs():
@@ -197,5 +197,72 @@ def test_env_example_lists_what_production_needs():
     for var in ("MAILROOM_SECRET_KEY", "BASE_URL", "MAIL_SMTP_HOST", "BACKUP_PASSPHRASE", "ADMIN_EMAILS",
                 "POSTGRES_PASSWORD"):
         assert var in text_
-    assert not (ROOT / "deploy/.env").exists() and "deploy/.env" in (ROOT / ".gitignore").read_text() \
-        or ".env" in (ROOT / ".gitignore").read_text()
+    assert ".env" in (ROOT / ".gitignore").read_text().split()
+    assert ".env" in (ROOT / ".dockerignore").read_text().split()           # secrets never enter an image
+
+
+# --- review findings ------------------------------------------------------------------
+
+def test_placeholder_secrets_are_refused():
+    from mailroom_web.config import ConfigError, load_settings
+    with pytest.raises(ConfigError):
+        load_settings({"MAILROOM_SECRET_KEY": "change-me-at-least-32-random-characters"})
+    with pytest.raises(backup.BackupError):
+        backup.encrypt_bytes(b"x", "change-me-a-long-passphrase-kept-offline-too")
+
+
+def test_managed_schema_mode_never_creates_tables_and_needs_a_migrated_database(tmp_path):
+    from mailroom_web import db as dbmod
+    url = f"sqlite:///{tmp_path}/m.db"
+    eng = dbmod.make_engine(url)
+    with pytest.raises(dbmod.SchemaNotReady):
+        dbmod.init_db(eng, managed=True)
+    assert inspect(eng).get_table_names() == []                 # nothing was created behind Alembic's back
+    command.upgrade(alembic_cfg(url), "head")
+    dbmod.init_db(eng, managed=True)                           # fine once migrated
+    eng.dispose()
+
+
+def test_managed_mode_comes_from_the_environment(tmp_path, monkeypatch):
+    from mailroom_web import db as dbmod
+    monkeypatch.setenv("SCHEMA_MANAGED", "alembic")
+    with pytest.raises(dbmod.SchemaNotReady):
+        dbmod.init_db(dbmod.make_engine(f"sqlite:///{tmp_path}/e.db"))
+    for name in ("docker-compose.yml", "env.example"):
+        assert "SCHEMA_MANAGED" in (ROOT / "deploy" / name).read_text()
+
+
+def test_sqlite_force_restore_is_atomic_and_drops_stale_journal_files(tmp_path):
+    url = make_db(tmp_path)
+    path = backup.make_backup(url, tmp_path / "bk", PASS)
+    plain = backup.decrypt_bytes(path.read_bytes(), PASS)
+    live = tmp_path / "live.db"
+    (tmp_path / "live.db-wal").write_bytes(b"stale")
+    backup.restore_database(plain, url, force=True)
+    assert not (tmp_path / "live.db-wal").exists() and not (tmp_path / "live.db.restoring").exists()
+    assert live.read_bytes() == plain
+
+
+def test_backup_files_are_private_from_the_first_byte_and_stale_parts_are_swept(tmp_path):
+    url = make_db(tmp_path)
+    d = tmp_path / "bk"
+    d.mkdir()
+    stale = d / "mailroom-20200101T000000Z.bak.part"
+    stale.write_bytes(b"junk")
+    os.utime(stale, (0, 0))
+    old_umask = os.umask(0o000)
+    try:
+        path = backup.make_backup(url, d, PASS)
+    finally:
+        os.umask(old_umask)
+    assert oct(path.stat().st_mode & 0o777) == "0o600" and not stale.exists()
+
+
+def test_docker_image_keeps_secrets_out_and_matches_the_server_version():
+    ignore = (ROOT / ".dockerignore").read_text().split()
+    for entry in (".git", "venv", ".env", "deploy/.env", "*.db"):
+        assert entry in ignore, entry
+    docker = (ROOT / "deploy/Dockerfile").read_text()
+    assert "postgresql-client-16" in docker and "chown mailroom /backups" in docker
+    compose = (ROOT / "deploy/docker-compose.yml").read_text()
+    assert "|| true" not in compose and "backup verify" in compose

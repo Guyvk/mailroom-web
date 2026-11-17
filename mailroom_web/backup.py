@@ -47,8 +47,8 @@ def _key(passphrase: str, salt: bytes) -> bytes:
 
 
 def encrypt_bytes(data: bytes, passphrase: str) -> bytes:
-    if len(passphrase) < 12:
-        raise BackupError("BACKUP_PASSPHRASE must be at least 12 characters.")
+    if len(passphrase) < 12 or "change-me" in passphrase.lower():
+        raise BackupError("BACKUP_PASSPHRASE must be a real passphrase of at least 12 characters.")
     salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
     return MAGIC + salt + nonce + AESGCM(_key(passphrase, salt)).encrypt(nonce, data, MAGIC)
 
@@ -106,27 +106,50 @@ def dump_database(database_url: str) -> bytes:
 
 
 def restore_database(plain: bytes, database_url: str, force: bool = False):
+    """Restore into an EMPTY database (or replace one with force=True). A restore
+    never merges into a database that has data, and a failed restore changes nothing
+    (one transaction)."""
     url = make_url(database_url)
     if url.get_backend_name() == "sqlite":
-        target = Path(url.database or "")
         if not url.database or url.database == ":memory:":
             raise BackupError("Cannot restore into an in-memory database.")
-        if target.exists() and not force:
+        target = Path(url.database)
+        if target.exists() and target.stat().st_size and not force:
             raise BackupError("The target database already exists. Use --force to replace it.")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(plain)
+        tmp = target.with_name(target.name + ".restoring")
+        tmp.write_bytes(plain)
+        for suffix in ("-wal", "-shm", "-journal"):          # stale files of the replaced database
+            target.with_name(target.name + suffix).unlink(missing_ok=True)
+        tmp.replace(target)                                   # atomic
         return
     if url.get_backend_name() == "postgresql":
-        with tempfile.NamedTemporaryFile(suffix=".dump") as f:
-            f.write(plain)
-            f.flush()
-            cmd = ["pg_restore", "--no-owner", "--no-privileges", *_pg_args(url), "--dbname", url.database]
+        if not force:
+            eng = create_engine(url)
+            try:
+                with eng.connect() as c:
+                    n = c.execute(text("select count(*) from information_schema.tables "
+                                       "where table_schema not in ('pg_catalog','information_schema')")).scalar()
+            finally:
+                eng.dispose()
+            if n:
+                raise BackupError("The target database is not empty. Restore into an empty database, "
+                                  "or use --force to replace its contents.")
+        fd, name = tempfile.mkstemp(suffix=".dump")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                os.fchmod(f.fileno(), 0o600)
+                f.write(plain)
+            cmd = ["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error",
+                   *_pg_args(url), "--dbname", url.database]
             if force:
                 cmd += ["--clean", "--if-exists"]
-            cmd.append(f.name)
+            cmd.append(name)
             done = subprocess.run(cmd, env=_pg_env(url), capture_output=True)
             if done.returncode != 0:
-                raise BackupError("pg_restore failed (exit code %d)." % done.returncode)
+                raise BackupError("pg_restore failed (exit code %d); nothing was changed." % done.returncode)
+        finally:
+            Path(name).unlink(missing_ok=True)
         return
     raise BackupError("Only SQLite and Postgres can be restored.")
 
@@ -146,6 +169,9 @@ def list_backups(directory):
 
 def prune(directory, now, keep_days=KEEP_DAYS) -> int:
     removed = 0
+    for stale in Path(directory).glob("mailroom-*.bak.part"):        # an interrupted earlier run
+        if now.timestamp() - stale.stat().st_mtime > 3600:
+            stale.unlink(missing_ok=True)
     for when, path in list_backups(directory):
         if now - when > timedelta(days=keep_days):
             path.unlink()
@@ -160,8 +186,11 @@ def make_backup(database_url, directory, passphrase, now=None, keep_days=KEEP_DA
     directory.mkdir(parents=True, exist_ok=True)
     final = directory / f"mailroom-{_stamp(now)}.bak"
     tmp = directory / (final.name + ".part")
-    tmp.write_bytes(blob)
-    os.chmod(tmp, 0o600)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)       # private from the first byte
+    with os.fdopen(fd, "wb") as f:
+        f.write(blob)
+        f.flush()
+        os.fsync(f.fileno())
     tmp.replace(final)                                  # never a half-written backup under the real name
     removed = prune(directory, now, keep_days)
     log.info("backup written bytes=%d pruned=%d", final.stat().st_size, removed)
@@ -187,6 +216,10 @@ def verify_backup(path, passphrase, database_url) -> dict:
     admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     try:
         with admin.connect() as c:
+            # A crashed earlier run would leave a full copy of customer data behind: sweep it.
+            for (old,) in c.execute(text("select datname from pg_database where datname like "
+                                         "'mailroom\\_restore\\_test\\_%'")).all():
+                c.execute(text(f'DROP DATABASE IF EXISTS "{old}" WITH (FORCE)'))
             c.execute(text(f'CREATE DATABASE "{name}"'))
         try:
             restore_database(plain, url.set(database=name).render_as_string(hide_password=False))
@@ -232,6 +265,9 @@ def main(argv=None):
             print("restored")
     except BackupError as e:
         print(str(e), file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"Backup failed: {type(e).__name__} (check the backup directory and its permissions).", file=sys.stderr)
         return 1
     return 0
 
