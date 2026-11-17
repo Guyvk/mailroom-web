@@ -564,6 +564,7 @@ class TenantScope:
             except IntegrityError:
                 self.db.rollback()
         if has_data and self.user.first_today_at is None:
-            self.user.first_today_at = now
-            self.db.merge(self.user)
+            self.db.execute(update(User).where(User.id == self.user.id, User.first_today_at.is_(None))
+                            .values(first_today_at=now))
             self.db.commit()
+            self.db.refresh(self.user)

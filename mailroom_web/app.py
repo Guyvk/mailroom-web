@@ -360,11 +360,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- Admin: counts and measures, for ADMIN_EMAILS only ---------------------------
     @app.get("/admin")
-    def admin_page(request: Request, user=Depends(require_user), db=Depends(get_db)):
-        if user.email.lower() not in settings.admin_emails:
-            raise HTTPException(404, "Not found")            # not a 403: do not reveal the page
+    def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):
+        # Anyone who is not an admin (signed in or not) gets exactly what an unknown path gets.
+        if user is None or user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
         return render(request, "admin.html", user=user,
                       data=admin.collect(db, settings, secretbox, utcnow()))
+
+    @app.get("/admin/")
+    def admin_slash():
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
 
     # --- Legal pages (drafts, public) --------------------------------------------
     def legal_page(name):

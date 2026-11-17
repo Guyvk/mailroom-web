@@ -22,11 +22,11 @@
   </ul>
 </section>
 <section>
-  <h2><span class="label">The three measures, per user id</span> <span class="count">{{ data.shown }}</span></h2>
+  <h2><span class="label">The three measures, per user id</span> <span class="count">{{ data.shown }} of {{ data.total_users }}</span></h2>
   <table class="plain">
     <thead><tr><th>User</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Today</th></tr></thead>
     <tbody>
-    {% for u in data.users %}<tr><td>#{{ u.id }}</td><td>{{ u.mailboxes }}</td><td>{{ u.third_week_days }}</td><td>{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td>{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
+    {% for u in data.users %}<tr><td>#{{ u.id }}</td><td>{{ u.mailboxes }}</td><td>{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td>{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td>{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>

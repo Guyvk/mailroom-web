@@ -217,7 +217,7 @@ company details, governing law, sub-processor names. Not legal advice; review be
 last hour, failing), replies by state, error classes (sync and send, as fixed labels) and,
 per user id: days opened in the third week (days 14-20 after sign-up, from `user_days`),
 age in days of the oldest "waiting on you" item, and minutes from sign-up to the first Today
-screen with data (`users.first_today_at`). Only ids and numbers: a test fills the database
+screen with data (`users.first_today_at`). Days are UTC dates. The measures only mean something for users created after this slice was deployed (nothing is back-filled), and the third-week figure shows "-" until that week has begun. Only ids and numbers: a test fills the database
 with distinctive content and checks none of it can appear.
 
 ## Next slices (not built)

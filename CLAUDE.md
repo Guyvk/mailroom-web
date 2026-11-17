@@ -27,8 +27,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 3. **Tenant isolation.** Every customer table has `user_id`. Routes reach
    customer data only through `TenantScope` (`tenant.py`), which needs a user and
    filters every query by it. Someone else's row is a 404, never a 403. The
-   worker is the one system-level reader and scopes each sync to the mailbox's
-   own `user_id`. `app.py` must not query models directly (a test checks).
+   worker and the admin page (`admin.py`: counts and three measures, ids only, no
+   content, no mailbox columns beyond sync state; `tests/test_admin.py`) are the
+   only system-level readers; the worker scopes each sync to the mailbox's own
+   `user_id`. `app.py` must not query models directly (a test checks).
 4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted
    (key derived from `MAILROOM_SECRET_KEY`, bound to the user id). Pages show
    only "set (N characters)"; an empty password box on edit means keep.

@@ -36,13 +36,64 @@ def fill(site, email="owner@example.com"):
 def test_only_listed_admins_can_open_it_and_others_get_a_404():
     site = admin_site()
     anon = site.client()
-    assert anon.get("/admin").status_code == 303
+    assert anon.get("/admin").status_code == 404
     user = site.login("owner@example.com")
     assert user.get("/admin").status_code == 404
     boss = site.login("boss@example.com")
     r = boss.get("/admin")
     assert r.status_code == 200 and "Admin" in r.text
     assert 'href="/admin"' in boss.get("/").text and 'href="/admin"' not in user.get("/").text
+
+
+def test_admin_is_indistinguishable_from_an_unknown_page_for_non_admins():
+    site = admin_site()
+    anon, user = site.client(), site.login("owner@example.com")
+    for c in (anon, user):
+        for path in ("/admin", "/admin/"):
+            r = c.get(path)
+            ref = c.get(path.replace("admin", "nonexistent"))
+            assert r.status_code == ref.status_code == 404 and r.content == ref.content, path
+
+
+def test_error_class_does_not_echo_text_that_only_looks_like_a_class():
+    assert admin.error_class("Unexpected problem while syncing (pat@x.org secret).") == "other"
+    assert admin.error_class("cannot open folder 'unexpected problem (Evil)'") == "other"
+    assert admin.error_class("could not tell which folder holds your sent mail") == "no sent folder"
+
+
+def test_admin_reads_no_mailbox_secrets_or_labels():
+    import inspect
+    src = inspect.getsource(admin)
+    for forbidden in ("password_enc", "Mailbox.label", "Mailbox.username", "Message.subject", "preview", "from_addr"):
+        assert forbidden not in src, forbidden
+
+
+def test_oldest_waiting_has_no_30_day_cap_and_third_week_is_none_before_it_starts():
+    site = admin_site()
+    u, mb = fill(site)
+    with site.factory() as db:
+        mbx = db.get(Mailbox, mb)
+        mbx.last_error = None
+        m = db.scalars(select(Message)).one()
+        m.date = utcnow() - timedelta(days=45)
+        db.commit()
+    with site.factory() as db:
+        row = admin.collect(db, site.settings, site.box, utcnow())["users"][0]
+    assert row["oldest_waiting_days"] == 45 and row["third_week_days"] is None
+
+
+def test_oldest_users_are_listed_first_and_the_total_is_shown():
+    site = admin_site()
+    for i in range(3):
+        make_mailbox(site, email=f"u{i}@example.com", username=f"u{i}@example.com")
+    with site.factory() as db:
+        old = admin.MAX_USERS
+        admin.MAX_USERS = 2
+        try:
+            data = admin.collect(db, site.settings, site.box, utcnow())
+        finally:
+            admin.MAX_USERS = old
+    assert [u["id"] for u in data["users"]] == [1, 2] and data["total_users"] == 3
 
 
 def test_nobody_is_admin_by_default(site):
@@ -74,7 +125,7 @@ def test_collect_output_holds_only_numbers_ids_and_fixed_labels():
 def test_error_class_never_returns_the_text():
     assert admin.error_class("the server rejected the login (me@x.org: nope)") == "login rejected"
     assert admin.error_class("could not connect to imap.x.org:993 (timed out)") == "cannot connect"
-    assert admin.error_class("Unexpected problem while syncing (ValueError).") == "unexpected: valueerror"
+    assert admin.error_class("Unexpected problem while syncing (ValueError).") == "unexpected: ValueError"
     assert admin.error_class("something with secret words") == "other"
 
 
