@@ -33,17 +33,42 @@ def real_connect(settings: Settings):
     return connect
 
 
-def _read_folder(conn, folder, validity_before, last_uid, since, direction):
-    """Read new messages from one folder. Returns a dict; writes nothing."""
+MONTH_DAYS = 30
+
+
+def _day(now, days_ago):
+    return (now - timedelta(days=days_ago)).strftime("%d-%b-%Y")
+
+
+def _read_folder(conn, folder, validity_before, last_uid, months_read, target, now,
+                 direction):
+    """Read new messages from one folder. Returns a dict; writes nothing.
+
+    A folder never read before gets its newest month first. Each later pass
+    adds one older 30-day month until `target` months are read, so the first
+    Today screen appears fast even for a huge mailbox."""
     validity = imap_client.examine(conn, folder)
     reset = bool(validity_before and validity and validity != validity_before)
-    if reset or last_uid == 0:
-        found = imap_client.uid_search(conn, "SINCE", since)
-        floor = 0
+    fresh = reset or (last_uid == 0 and months_read == 0)
+    if fresh:
+        months = max(months_read, 1) if reset else 1
+        found = imap_client.uid_search(conn, "SINCE", _day(now, MONTH_DAYS * months))
+        everything = imap_client.uid_search(conn, "ALL")
+        floor = max(everything) if everything else 0
+        done = months
     else:
         found = [u for u in imap_client.uid_search(conn, "UID", f"{last_uid + 1}:*")
                  if u > last_uid]
         floor = last_uid
+        done = months_read
+        if months_read < target:
+            older = imap_client.uid_search(
+                conn, "SINCE", _day(now, MONTH_DAYS * (months_read + 1)),
+                "BEFORE", _day(now, MONTH_DAYS * months_read))
+            known = set(found)
+            found = found + [u for u in older if u not in known]
+            done = months_read + 1
+    new_last = max([u for u in found if u > floor], default=floor) if not fresh else floor
     found = sorted(found)
     parsed, skipped = [], 0
     for i in range(0, len(found), CHUNK):
@@ -59,7 +84,7 @@ def _read_folder(conn, folder, validity_before, last_uid, since, direction):
     return {
         "validity": validity, "reset": reset, "records": parsed,
         "skipped": skipped, "unseen": unseen,
-        "last_uid": max(found) if found else floor,
+        "last_uid": new_last, "months": done,
     }
 
 
@@ -134,19 +159,20 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
         snap = dict(user_id=mb.user_id, host=mb.imap_host, port=mb.imap_port,
                     username=mb.username, sent_folder=mb.sent_folder,
                     in_val=mb.inbox_uidvalidity, in_uid=mb.inbox_last_uid,
-                    sent_val=mb.sent_uidvalidity, sent_uid=mb.sent_last_uid)
+                    sent_val=mb.sent_uidvalidity, sent_uid=mb.sent_last_uid,
+                    months=mb.months_read)
         enc = mb.password_enc
         db.commit()
     try:
         snap["password"] = secretbox.decrypt(enc, snap["user_id"])
-        since = (now - timedelta(days=settings.first_sync_days)).strftime("%d-%b-%Y")
+        target = settings.history_months
         conn = connect(snap)
         try:
             sent_folder = snap["sent_folder"] or imap_client.find_sent_folder(conn)
             inbox = _read_folder(conn, "INBOX", snap["in_val"], snap["in_uid"],
-                                 since, "inbox")
+                                 snap["months"], target, now, "inbox")
             sent = _read_folder(conn, sent_folder, snap["sent_val"],
-                                snap["sent_uid"], since, "sent")
+                                snap["sent_uid"], snap["months"], target, now, "sent")
         finally:
             try:
                 conn.logout()
@@ -161,8 +187,10 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
             mb.sent_folder = sent_folder
             mb.inbox_uidvalidity, mb.inbox_last_uid = inbox["validity"], inbox["last_uid"]
             mb.sent_uidvalidity, mb.sent_last_uid = sent["validity"], sent["last_uid"]
+            mb.months_read = min(inbox["months"], sent["months"])
             mb.last_sync_at = now
             mb.last_error = None
+            mb.fail_count, mb.failing_since = 0, None
             db.commit()
         log.info("sync ok mailbox=%s inbox_new=%d sent_new=%d skipped=%d",
                  mailbox_id, len(inbox["records"]), len(sent["records"]),
@@ -181,5 +209,8 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
             mb = db.get(Mailbox, mailbox_id)
             if mb is not None:
                 mb.last_error = message
+                mb.fail_count = (mb.fail_count or 0) + 1
+                if mb.failing_since is None:
+                    mb.failing_since = now
                 db.commit()
         return False

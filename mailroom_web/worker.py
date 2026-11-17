@@ -11,24 +11,38 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import sender, sync
+from . import notify, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
+from .mailer import make_mailer
 from .models import Mailbox, utcnow
 from .security import SecretBox
 
 log = logging.getLogger("mailroom_web.worker")
 
 
+def is_due(mb, settings, now) -> bool:
+    """Every few minutes; after failures wait twice as long each time (up to
+    max_backoff_seconds); while older months are still being read, go again at
+    once. "Sync now" always goes."""
+    if mb.sync_requested or mb.last_attempt_at is None:
+        return True
+    fails = mb.fail_count or 0
+    if fails == 0 and mb.last_sync_at is not None and mb.months_read < settings.history_months:
+        return True
+    wait = settings.sync_interval_seconds
+    if fails:
+        wait = min(wait * 2 ** (fails - 1), settings.max_backoff_seconds)
+    return mb.last_attempt_at + timedelta(seconds=wait) <= now
+
+
 def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
-          transport=None):
+          transport=None, mailer=None):
     """One pass. Returns (ok_count, failed_count)."""
     now = now or utcnow()
-    due_before = now - timedelta(seconds=settings.sync_interval_seconds)
     with session_factory() as db:
         ids = [mb.id for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
-               if force or mb.sync_requested or mb.last_attempt_at is None
-               or mb.last_attempt_at <= due_before]
+               if force or is_due(mb, settings, now)]
     if transport is not None:      # replies whose undo window has passed
         sender.process_due(session_factory, settings, secretbox, transport, now)
     ok = failed = 0
@@ -38,6 +52,8 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             ok += 1
         else:
             failed += 1
+    if mailer is not None:
+        notify.check_health(session_factory, settings, mailer, now)
     with session_factory() as db:
         removed = sync.purge_expired(db, settings, now)
         db.commit()
@@ -59,10 +75,11 @@ def main(argv=None):
     box = SecretBox(settings.secret_key)
     connect = sync.real_connect(settings)
     transport = sender.RealTransport(settings)
+    mailer = make_mailer(settings)
     log.info("worker started")
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
-                         transport=transport)
+                         transport=transport, mailer=mailer)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
         if args.once:

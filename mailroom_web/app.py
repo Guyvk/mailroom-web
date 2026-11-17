@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, classify, imap_client, sender, today
+from . import auth, classify, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     from . import sync
     imap_connect = imap_connect or sync.real_connect(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
+    templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
 
     # --- dependencies ------------------------------------------------------
     def get_db():
@@ -109,7 +110,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def render(request, name, user=None, status=200, **ctx):
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
-            limit=settings.mailbox_limit)
+            limit=settings.mailbox_limit, months_target=settings.history_months)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     @app.exception_handler(HTTPException)

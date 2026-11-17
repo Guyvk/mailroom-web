@@ -36,6 +36,7 @@
 <nav class="piles" aria-label="Piles">
   {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}">{{ name }} {{ counts.get(key, 0) }}</a>{% endfor %}
 </nav>
+<p class="hint freshness">{% for b in boxes %}{{ b.label }}: {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% else %}not checked yet{% endif %}{% if b.last_sync_at and b.months_read < months_target %}, {{ b.months_read }} of {{ months_target }} months read{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
 <p class="hint">Keys: j and k move, r replies, e is done, l is later, / opens the piles, ? shows help.</p>
 <div id="help" class="card help" hidden role="dialog" aria-label="Keyboard help">
   <strong>Keys</strong>

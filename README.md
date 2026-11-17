@@ -47,7 +47,8 @@ is ever issued.
 | `BASE_URL` | Public URL. `https://` turns on Secure cookies. Used in sign-in links. |
 | `MAIL_BACKEND` | `console` (log the link) or `smtp`. |
 | `MAIL_FROM`, `MAIL_SMTP_*` | Sender and server for the smtp backend. |
-| `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 300). |
+| `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 180). Failures back off (x2 each time, up to an hour). |
+| `OPERATOR_EMAIL` | Optional: mail an alert when a mailbox has not synced for an hour (a log line is always written). |
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
@@ -66,6 +67,8 @@ mailroom_web/
   worker.py     python -m mailroom_web.worker
   normalize.py  message parsing (adapted from single-user Mailroom)
   classify.py   generic bucket rules (adapted, owner-specific lists removed)
+  notify.py     mails to the user (failed an hour / works again) and the operator alert
+  timeago.py    "3 minutes ago"
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -84,7 +87,7 @@ scripts/dev.sh
   per thread.
 - **Everything else**: inbound mail from the last 14 days, newest first, in
   simple buckets (people, money, security, events, newsletters, automated).
-- **Sync**: first sync fetches 90 days of INBOX and Sent, then new UIDs only;
+- **Sync**: the first sync reads the newest 30 days of INBOX and Sent, each following pass adds one older month up to 12 ("3 of 12 months read"), then new UIDs only;
   the unread flag is re-read every sync; a changed UIDVALIDITY re-syncs that
   folder; stored mail older than 12 months is deleted each sweep.
 - **Errors**: each mailbox's last error is stored and shown. A failed sync
@@ -119,6 +122,16 @@ person brings it back at once; undoable). Six piles (People, Money, Security,
 Events, Newsletters, Other) at `/piles/<pile>`; "Wrong pile?" stores a per-user
 `pile_rules` correction for that sender, undoable. Keys: j k e r l / ?.
 New tables are created automatically.
+
+## Fresh mail (slice 6)
+
+The worker syncs each mailbox every few minutes. A failing mailbox is retried
+with backoff (interval x2 per failure, at most an hour); "Sync now" always goes.
+Pages say "checked 3 minutes ago" and "3 of 12 months read". After an hour of
+failure the user gets one plain mail, and one when it works again. When any
+mailbox has not synced for an hour the worker logs an operator alert (ids only)
+and mails `OPERATOR_EMAIL` if set. Old databases get the new mailbox columns
+automatically.
 
 ## Next slices (not built)
 
