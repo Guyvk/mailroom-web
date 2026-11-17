@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Limits - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <p class="label"><a href="/help">Help</a></p>
+  <h1>Limits that apply to everyone</h1>
+  <ul>
+    <li><strong>{{ limit }} mailboxes</strong> per account. Remove one to add another.</li>
+    <li><strong>{{ ai_limit }} AI drafts</strong> a month, only when you ask for one. The counter is shown next to the button.</li>
+    <li><strong>{{ months }} months</strong> of mail headers are kept; older ones are deleted by themselves.</li>
+  </ul>
+  <p>Details are in the <a href="/terms">terms</a>.</p>
+</div>
+{% endblock %}
