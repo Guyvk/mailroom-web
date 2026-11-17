@@ -36,7 +36,8 @@ def _csv(rows, header):
 
 
 def _vcard_escape(text):
-    return (text or "").replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\n", " ")
+    text = (text or "").replace("\r", " ").replace("\n", " ")
+    return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
 
 
 def make_zip(data) -> bytes:
@@ -79,7 +80,8 @@ def link_token(secret_key, user_id, expires) -> str:
 
 
 def link_ok(secret_key, user_id, expires, token, now) -> bool:
-    if not token or not token.isascii() or not str(expires).isdigit() or len(str(expires)) > 12:
+    expires = str(expires)
+    if not token or not token.isascii() or not (expires.isascii() and expires.isdecimal()) or len(expires) > 12:
         return False
     if int(expires) < int(now.timestamp()):
         return False

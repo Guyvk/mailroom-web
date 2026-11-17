@@ -187,3 +187,39 @@ def test_old_database_gets_the_export_columns(tmp_path):
     dbmod.init_db(dbmod.make_engine(url))
     with dbmod.make_engine(url).connect() as c:
         assert tuple(c.execute(text("select export_monthly from users")).one()) == (0,)
+
+
+def test_csv_cells_that_look_like_formulas_are_defused(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    add(site, u, mb, "inbox", "evil@x.org", name='=cmd|"/c calc"!A1', subject='=HYPERLINK("http://evil/","open")')
+    add(site, u, mb, "inbox", "e2@x.org", name="+1", subject="@SUM(A1)")
+    z = zip_of(c.get("/data/export.zip"))
+    import csv as _csv
+    for name in ("conversations.csv", "contacts.csv"):
+        rows = list(_csv.reader(io.StringIO(z.read(name).decode())))[1:]
+        for row in rows:
+            for cell in row:
+                assert cell[:1] not in ("=", "+", "-", "@"), (name, cell)
+    assert "'=HYPERLINK" in z.read("conversations.csv").decode()
+
+
+def test_vcard_cannot_be_injected_through_a_name():
+    out = export._vcard_escape("a\rEMAIL:x@y\nTEL:1")
+    assert "\r" not in out and "\n" not in out and "\\;" in export._vcard_escape("a;b")
+
+
+def test_odd_unicode_digits_in_the_link_are_a_404_not_a_500(site):
+    c = site.login("a@example.com")
+    assert c.get("/data/download?e=%C2%B2&t=a").status_code == 404
+    assert export.link_ok("k" * 20, 1, "\u00b2", "a", utcnow()) is False
+
+
+def test_delete_also_removes_the_sign_in_link_rows_of_the_address(site):
+    from mailroom_web.models import LoginToken
+    c = site.login("a@example.com")
+    with site.factory() as db:
+        assert db.scalars(select(LoginToken).where(LoginToken.email == "a@example.com")).all()
+    site.post(c, "/data/delete", {"confirm": "delete"})
+    with site.factory() as db:
+        assert db.scalars(select(LoginToken).where(LoginToken.email == "a@example.com")).all() == []
