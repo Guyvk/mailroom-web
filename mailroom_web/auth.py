@@ -26,7 +26,7 @@ _NEXT_RE = re.compile(r"^/[A-Za-z0-9/_\-.?=&%]*$")
 def safe_next(value):
     """A same-site path to return to after sign-in, or "" (no open redirects)."""
     value = value or ""
-    if len(value) > 300 or value.startswith("//") or not _NEXT_RE.match(value):
+    if len(value) > 300 or value.startswith("//") or not _NEXT_RE.fullmatch(value):
         return ""
     return value
 

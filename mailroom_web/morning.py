@@ -83,7 +83,9 @@ def unsubscribe_token(secret_key, user_id) -> str:
 
 
 def unsubscribe_ok(secret_key, user_id, token) -> bool:
-    return bool(token) and hmac.compare_digest(unsubscribe_token(secret_key, user_id), token)
+    if not token or not token.isascii():
+        return False
+    return hmac.compare_digest(unsubscribe_token(secret_key, user_id), token)
 
 
 def unsubscribe_url(settings, user_id) -> str:

@@ -257,3 +257,27 @@ def test_old_database_gets_the_settings_columns(tmp_path):
     with dbmod.make_engine(url).connect() as c:
         row = c.execute(text("select morning_enabled, morning_time, timezone from users")).one()
     assert tuple(row) == (1, "08:00", "UTC")
+
+
+def test_non_ascii_unsubscribe_token_is_a_400_not_a_500(site):
+    u, _ = make_mailbox(site)
+    c = site.client()
+    assert c.get(f"/unsubscribe?u={u}&t=%C3%A9").status_code == 400
+    assert site.post(c, "/unsubscribe", {"u": str(u), "t": "\u00e9"}).status_code == 400
+    assert c.get("/unsubscribe?u=999&t=%C3%A9").status_code == 400
+
+
+def test_switching_off_and_on_again_does_not_send_a_second_mail_that_day(site):
+    u, mb = make_mailbox(site)
+    c = site.login("owner@example.com")
+    set_user(site, timezone="Europe/Amsterdam")
+    add_waiting(site, u, mb, "a@x.org", 2, "S")
+    m = MemoryMailer()
+    assert run(site, m, TUE) == 1
+    site.post(c, "/settings", {"morning_enabled": "no", "morning_time": "08:00", "timezone": "Europe/Amsterdam"})
+    site.post(c, "/settings", {"morning_enabled": "yes", "morning_time": "08:00", "timezone": "Europe/Amsterdam"})
+    assert run(site, m, TUE + timedelta(hours=1)) == 0 and len(m.outbox) == 1
+
+
+def test_safe_next_rejects_a_trailing_newline():
+    assert auth.safe_next("/a\n") == "" and auth.safe_next("/a") == "/a"

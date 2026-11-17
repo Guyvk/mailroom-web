@@ -419,8 +419,8 @@ class TenantScope:
         if not morning.valid_time(time_text) or not morning.valid_zone(zone):
             raise ValueError("bad settings")
         u = self.user
-        if enabled and not u.morning_enabled:
-            u.morning_last_date = None          # switched back on: today's mail may go
+        # morning_last_date is never cleared: switching off and on again must not
+        # send a second mail on a day that already had one.
         u.morning_enabled, u.morning_time, u.timezone = enabled, time_text, zone
         self.db.merge(u)
         self.db.commit()
