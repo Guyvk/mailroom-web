@@ -21,5 +21,21 @@
     </select>
     <div class="actions"><button class="primary" type="submit">Save</button></div>
   </form>
+  <hr>
+  <h2>AI drafts</h2>
+  {% if not ai_available %}
+  <p>AI drafts are not available yet.</p>
+  {% else %}
+  <p>When you press a button on a reply, Mailroom can ask an AI (Anthropic) for a first draft. Only that one message is sent, with passwords, codes, card and bank numbers and private links taken out first. Anthropic does not train on it. Nothing is sent on its own and the draft is never sent as an email until you review it and press Send. You can use {{ ai_limit }} drafts a month ({{ ai_used }} used).</p>
+  <form method="post" action="/settings/ai">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="ai_enabled">AI drafts</label>
+    <select id="ai_enabled" name="ai_enabled">
+      <option value="no" {% if not user.ai_enabled %}selected{% endif %}>Off</option>
+      <option value="yes" {% if user.ai_enabled %}selected{% endif %}>On</option>
+    </select>
+    <div class="actions"><button class="primary" type="submit">Save</button></div>
+  </form>
+  {% endif %}
 </div>
 {% endblock %}

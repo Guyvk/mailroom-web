@@ -118,6 +118,9 @@ def _add_morning_columns(engine):
         "morning_time": "VARCHAR(5) DEFAULT '08:00'",
         "timezone": "VARCHAR(64) DEFAULT 'UTC'",
         "morning_last_date": "VARCHAR(10)",
+        "ai_enabled": "BOOLEAN DEFAULT FALSE",
+        "ai_month": "VARCHAR(7)",
+        "ai_count": "INTEGER DEFAULT 0",
     }
     have = {c["name"] for c in inspect(engine).get_columns("users")}
     for name, ddl in cols.items():

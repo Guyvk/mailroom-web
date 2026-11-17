@@ -15,10 +15,11 @@ from sqlalchemy import delete, func, select, update
 
 from .config import Settings
 from . import sender
-from . import classify, msauth
+from . import ai as ai_mod, classify, msauth
 from .models import (ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, User, utcnow)
+from .redact import describe
 from .security import SecretBox
 
 
@@ -424,3 +425,60 @@ class TenantScope:
         u.morning_enabled, u.morning_time, u.timezone = enabled, time_text, zone
         self.db.merge(u)
         self.db.commit()
+
+    # --- AI drafts (only on a press, counted, redacted) ---------------------------
+    def set_ai(self, enabled: bool):
+        self.user.ai_enabled = enabled
+        self.db.merge(self.user)
+        self.db.commit()
+
+    def ai_usage(self, now=None):
+        """(used this month, monthly limit)."""
+        now = now or utcnow()
+        used = self.user.ai_count if self.user.ai_month == now.strftime("%Y-%m") else 0
+        return used, self.settings.ai_monthly_limit
+
+    def _reserve_draft(self, now) -> bool:
+        """Count one draft, atomically; False when the month's limit is reached."""
+        month = now.strftime("%Y-%m")
+        uid = self.user.id
+        self.db.execute(update(User).where(
+            User.id == uid, (User.ai_month.is_(None)) | (User.ai_month != month))
+            .values(ai_month=month, ai_count=0))
+        res = self.db.execute(update(User).where(
+            User.id == uid, User.ai_enabled.is_(True),
+            User.ai_count < self.settings.ai_monthly_limit)
+            .values(ai_count=User.ai_count + 1))
+        self.db.commit()
+        self.db.refresh(self.user)
+        return res.rowcount == 1
+
+    def _refund_draft(self):
+        self.db.execute(update(User).where(User.id == self.user.id, User.ai_count > 0)
+                        .values(ai_count=User.ai_count - 1))
+        self.db.commit()
+        self.db.refresh(self.user)
+
+    def ai_draft(self, message_id: int, connect, ai, now=None) -> dict:
+        """A first draft for a reply, from the live message text. 404 for someone
+        else's message. Raises ai_mod.AiError (safe to show)."""
+        now = now or utcnow()
+        self.reply_context(message_id)                    # 404 unless an inbox message of ours
+        if ai is None:
+            raise ai_mod.AiError("AI drafts are not available yet.")
+        if not self.user.ai_enabled:
+            raise ai_mod.AiError("AI drafts are switched off. Turn them on under Settings.")
+        if not self._reserve_draft(now):
+            raise ai_mod.AiError(f"You have used all {self.settings.ai_monthly_limit} AI "
+                                 "drafts for this month.")
+        try:
+            full = self.read_full_message(message_id, connect)
+            subject, text, counts = ai_mod.build_request(full["message"].subject, full["text"])
+            body = ai.draft(subject, text)
+        except Exception as e:
+            self._refund_draft()
+            if isinstance(e, (ai_mod.AiError, HTTPException)):
+                raise
+            raise ai_mod.AiError("Could not read the message to draft a reply. Try again "
+                                 "in a moment.")
+        return {"body": body, "removed": describe(counts)}

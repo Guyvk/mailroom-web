@@ -13,6 +13,14 @@
     <p class="quote">{{ ctx.message.preview }}</p>
     <p><a href="/messages/{{ ctx.message.id }}">Read the whole message</a></p>
   </details>
+  {% if ai_available and user.ai_enabled %}
+  <form method="post" action="/messages/{{ ctx.message.id }}/reply/ai-draft" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Write a first draft with AI</button>
+    <span class="hint">{{ ai_used }} of {{ ai_limit }} drafts used this month. Only this one message is sent to the AI, with private details taken out.</span>
+  </form>
+  {% endif %}
+  {% if ai_note %}<p class="card" role="status">{{ ai_note }}</p>{% endif %}
   <form method="post" action="/messages/{{ ctx.message.id }}/reply/review">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if ctx.cc_options %}

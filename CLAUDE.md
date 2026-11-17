@@ -71,5 +71,4 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 - Design: "Kinetic Utility", tokens in `static/style.css`; blue only for things
   you can press; plain words in the UI; no inline scripts (CSP).
 - Adapted from the single-user Mailroom: normalize, classify (owner-specific
-  lists removed), imap_route (Sent detection). `redact.py` is NOT ported yet:
-  port it before any message text goes to an AI.
+  lists removed), imap_route (Sent detection). `redact.py` is written fresh here.
