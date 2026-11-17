@@ -252,6 +252,32 @@ def main(argv=None):
     if not (url and passphrase and (directory or args.cmd == "restore")):
         print("Set DATABASE_URL, BACKUP_DIR and BACKUP_PASSPHRASE.", file=sys.stderr)
         return 2
+    tracked = args.cmd in ("backup", "verify") and bool(directory)
+    try:
+        rc = _run(args, url, directory, passphrase)
+    except Exception as e:
+        if tracked:
+            write_status(directory, args.cmd, False, type(e).__name__)
+        raise
+    if tracked:
+        write_status(directory, args.cmd, rc == 0, "" if rc == 0 else "BackupFailed")
+    return rc
+
+
+def write_status(directory, kind, ok, error_class=""):
+    """status.json next to the backups: the alert check reads it (class names only)."""
+    import json
+    try:
+        p = Path(directory)
+        if not p.is_dir():
+            return                                  # never create the backup directory just to say it failed
+        (p / "status.json").write_text(json.dumps(
+            {"kind": kind, "ok": ok, "at": datetime.now(timezone.utc).isoformat(), "error_class": error_class}))
+    except OSError:
+        pass
+
+
+def _run(args, url, directory, passphrase):
     try:
         if args.cmd == "backup":
             print("wrote", make_backup(url, directory, passphrase).name)

@@ -12,6 +12,9 @@ Restart=always
 NoNewPrivileges=true
 ProtectSystem=strict
 PrivateTmp=true
+StateDirectory=mailroom
+Environment=STATE_DIR=/var/lib/mailroom
+Environment=BACKUP_DIR=/var/backups/mailroom
 
 [Install]
 WantedBy=multi-user.target

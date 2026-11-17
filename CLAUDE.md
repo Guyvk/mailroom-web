@@ -85,6 +85,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     mail goes to a locked account. The webhook logs outcome only, never an email.
     Deleting an account blanks the email on its orders (accounting keeps the
     order number, amount and status). Tests: `tests/test_payment.py`.
+14. **Operator alerts hold no content.** `alerts.py` mails `OPERATOR_EMAIL` fixed wording plus
+    counts, percentages and dates only (never a subject, name, address or mailbox label); one mail
+    when a problem opens, one when it clears. Test: `tests/test_alerts.py`
+    (`test_weekly_mail_lists_open_problems_and_holds_no_content`).
 
 ## Working notes
 

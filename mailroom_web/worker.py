@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import exports_mail, morning, msauth, notify, payments, sender, sync
+from . import alerts, exports_mail, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -40,6 +40,8 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
           transport=None, mailer=None, ms=None):
     """One pass. Returns (ok_count, failed_count)."""
     now = now or utcnow()
+    if settings.state_dir:
+        alerts.write_heartbeat(settings.state_dir, now)
     with session_factory() as db:
         # Accounts that are not unlocked (payment on): nothing is read, sent or mailed for them.
         locked = payments.locked_user_ids(db, settings)
@@ -50,6 +52,8 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
                            skip_users=locked)
     ok = failed = 0
     for mailbox_id in ids:
+        if settings.state_dir:
+            alerts.write_heartbeat(settings.state_dir)          # a long first sync is not a dead worker
         if sync.sync_mailbox(session_factory, mailbox_id, settings, secretbox,
                              connect, now=now, ms=ms):
             ok += 1
@@ -60,6 +64,11 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             notify.check_health(session_factory, settings, mailer, now)
         except Exception as e:
             log.warning("health check failed error_type=%s", type(e).__name__)
+        try:
+            alerts.run_checks(settings, mailer, now)
+            alerts.send_weekly(session_factory, settings, secretbox, mailer, now)
+        except Exception as e:
+            log.warning("alert pass failed error_type=%s", type(e).__name__)
         try:
             exports_mail.send_monthly(session_factory, settings, mailer, now)
         except Exception as e:

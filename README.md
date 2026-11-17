@@ -266,3 +266,16 @@ errors, why someone is waiting, export, delete and the limits; `/help/contact`
 (sign in needed, 5 per hour) sends one mail to `SUPPORT_EMAIL`. Limits (5 mailboxes,
 100 AI drafts, 12 months) were already enforced; messages at the limit are plain.
 Walk-through test: `tests/test_selfserve.py`.
+
+## Looks after itself: alerts (slice 17)
+
+`mailroom_web/alerts.py`. Set `OPERATOR_EMAIL` and `STATE_DIR` (and `BACKUP_DIR`, optional
+`HEALTH_URL`). Each problem (web not answering /health, worker heartbeat older than 10
+minutes, backup or restore test failed or newest backup older than 36 hours, disk over 80%,
+certificate expiring within 14 days, 5+ rejected payment webhook calls in an hour) sends one
+mail when it opens and one when it clears; state lives in `STATE_DIR/alerts.json`. The worker
+checks once a minute; the worker's own death is caught by `deploy/systemd/mailroom-watchdog.timer`
+(every 5 minutes, `python -m mailroom_web.alerts watchdog`; the compose file has a `watchdog` service for the same). Monday 08:00 Lisbon: a weekly
+mail, "all fine" or the open problems, plus the three measures as counts. Alerts never carry
+mail content, names or subjects. Tests: `tests/test_alerts.py`.
+
