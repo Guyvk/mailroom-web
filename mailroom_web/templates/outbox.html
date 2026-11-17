@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Reply status - Mailroom{% endblock %}
+{% block content %}
+{% if row.status in ('queued', 'sending') %}<meta http-equiv="refresh" content="2">{% endif %}
+<div class="card narrow">
+  <h1>Your reply</h1>
+  {% if row.status == 'queued' %}
+    <p>Sending in about {{ wait }} second{{ '' if wait == 1 else 's' }}. Changed your mind?</p>
+    <form method="post" action="/outbox/{{ row.id }}/undo">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="danger" type="submit">Undo</button>
+    </form>
+  {% elif row.status == 'sending' %}
+    <p>Sending now...</p>
+  {% elif row.status == 'sent' %}
+    <p>Sent.{% if row.filed is sameas false %} We could not file a copy in your Sent folder, but the reply was delivered; it will not be sent again.{% elif row.filed %} A copy is in your Sent folder.{% endif %}</p>
+  {% elif row.status == 'cancelled' %}
+    <p>Cancelled. Nothing was sent.</p>
+  {% elif row.status == 'uncertain' %}
+    <p class="error">The connection broke while sending, so we cannot tell whether it went. Check your Sent folder before trying again. We will not retry by ourselves.</p>
+  {% else %}
+    <p class="error">The reply was not sent ({{ row.error_class }}). Nothing went out.</p>
+  {% endif %}
+  <p><a href="/">Back to the digest</a></p>
+</div>
+{% endblock %}

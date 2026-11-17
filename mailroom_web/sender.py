@@ -1,0 +1,345 @@
+"""Replies. THE ONLY MODULE THAT WRITES TO A CUSTOMER'S MAILBOX OR SENDS MAIL
+ON THEIR BEHALF. (Sign-in links go out through mailer.py, from Mailroom's own
+address, never from a customer's mailbox.)
+
+Exactly two writes exist, and both live here:
+
+  1. SMTP submission of a reply the user wrote and pressed Send on, through
+     the mailbox's own outgoing server.
+  2. IMAP APPEND of that same message, flagged \\Seen, into the mailbox's Sent
+     folder, after the send succeeded. If it fails the send still counts as
+     done and nothing is ever resent.
+
+No mark-read, no drafts, no flags, no delete/move/archive. Sync stays
+read-only (imap_client.py).
+
+Rules, each tested (tests/test_replies.py):
+  * Recipients come only from the stored original (Reply-To, else From).
+    Nothing here accepts an address from a caller.
+  * Cc may only be a subset of the original's other To/Cc addresses.
+  * A reply is queued in the outbox and handed to SMTP only after the undo
+    window; the hand-off is a guarded state change (queued -> sending), so a
+    row goes out at most once, whatever crashes or retries.
+  * Logs carry ids, counts and exception class names only.
+"""
+
+import hashlib
+import imaplib
+import json
+import logging
+import re
+import smtplib
+import ssl
+import time
+from datetime import timedelta
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
+
+from sqlalchemy import select, update
+
+from . import imap_client
+from .imap_client import ImapError
+from .models import Mailbox, Outbox, utcnow
+from .security import DecryptError
+
+log = logging.getLogger("mailroom_web.sender")
+
+TIMEOUT = 30
+MAX_BODY_CHARS = 20000
+STUCK_AFTER = timedelta(minutes=15)       # a 'sending' row older than this is given up on
+BATCH = 20
+
+_ADDR_RE = re.compile(r"^[^@\s,;<>\"()\[\]\\]+@[^@\s,;<>\"()\[\]\\]+\.[^@\s,;<>\"()\[\]\\]+$")
+
+
+class ReplyError(Exception):
+    """A problem with the reply itself; the message is safe to show the user."""
+
+
+class SendRefused(Exception):
+    """The server definitely did not accept the message (nothing was sent)."""
+
+
+class SendUncertain(Exception):
+    """The connection broke after the message may have been handed over."""
+
+
+# --- the rules (pure functions) ---------------------------------------------
+
+def valid_address(address):
+    address = (address or "").strip()
+    return address if _ADDR_RE.match(address) else None
+
+
+def _people(raw_json):
+    try:
+        return [p for p in json.loads(raw_json or "[]") if isinstance(p, dict)]
+    except ValueError:
+        return []
+
+
+def reply_recipients(original):
+    """Reply-To if the original has one, else From. Only the stored headers."""
+    people = _people(original.reply_to_json)
+    to = []
+    for p in people:
+        addr = valid_address(p.get("email"))
+        if addr and addr.lower() not in {t.lower() for t in to}:
+            to.append(addr)
+    if not to:
+        addr = valid_address(original.from_addr)
+        if addr:
+            to.append(addr)
+    if not to:
+        raise ReplyError("The message has no address to reply to.")
+    return to
+
+
+def cc_options(original, own_addresses, to):
+    """The original's other To/Cc people, minus the user and the main recipient."""
+    skip = {a.lower() for a in own_addresses} | {t.lower() for t in to}
+    out, seen = [], set()
+    for p in _people(original.to_json) + _people(original.cc_json):
+        addr = valid_address(p.get("email"))
+        if addr and addr.lower() not in skip and addr.lower() not in seen:
+            seen.add(addr.lower())
+            out.append(addr)
+    return out
+
+
+def validate_cc(options, wanted):
+    """The user may only untick. Anything outside `options` is refused (not dropped)."""
+    allowed = {o.lower(): o for o in options}
+    keep = []
+    for address in wanted or []:
+        key = str(address).strip().lower()
+        if key not in allowed:
+            raise ReplyError("A Cc address was not on the original message.")
+        if allowed[key] not in keep:
+            keep.append(allowed[key])
+    return keep
+
+
+def reply_subject(subject):
+    subject = " ".join((subject or "").split())
+    if not subject:
+        return "Re:"
+    return subject if re.match(r"^re:", subject, re.I) else f"Re: {subject}"
+
+
+def clean_body(body):
+    body = (body or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not body:
+        raise ReplyError("Write something before you send.")
+    if len(body) > MAX_BODY_CHARS:
+        raise ReplyError(f"Replies can be up to {MAX_BODY_CHARS} characters.")
+    return body
+
+
+def threading_headers(original):
+    """(In-Reply-To, References) from the original; both empty if it has no id."""
+    mid = (original.message_id_raw or "").strip().strip("<>")
+    if not mid:
+        return "", ""
+    bare = f"<{mid}>"
+    refs = " ".join((original.references or "").split())
+    return bare, (f"{refs} {bare}".strip() if refs else bare)
+
+
+def body_hash(body):
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def build_message(*, from_address, to, cc, subject, body, in_reply_to="", references=""):
+    msg = EmailMessage()
+    msg["From"] = from_address
+    msg["To"] = ", ".join(to)
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=from_address.split("@")[-1])
+    if in_reply_to:
+        msg["In-Reply-To"] = in_reply_to
+        msg["References"] = references or in_reply_to
+    msg.set_content(body)
+    return msg
+
+
+# --- the two writes -----------------------------------------------------------
+
+class RealTransport:
+    """SMTP submission and the Sent-copy APPEND. Tests substitute a fake with the
+    same two methods; nothing else in the app talks SMTP to a customer's server."""
+
+    def __init__(self, settings):
+        self.allow_private = settings.allow_private_hosts
+
+    def send(self, params, message, recipients):
+        host, port = params["smtp_host"], params["smtp_port"]
+        try:
+            imap_client.check_host(host, self.allow_private)
+        except ImapError as e:
+            raise SendRefused(str(e))
+        ctx = ssl.create_default_context()
+        try:
+            if port == 465:
+                smtp = smtplib.SMTP_SSL(host, port, context=ctx, timeout=TIMEOUT)
+            else:
+                smtp = smtplib.SMTP(host, port, timeout=TIMEOUT)
+                smtp.starttls(context=ctx)
+            smtp.login(params["username"], params["password"])
+        except (OSError, ssl.SSLError, smtplib.SMTPException) as e:
+            raise SendRefused(type(e).__name__)
+        try:
+            smtp.send_message(message, from_addr=params["from_address"],
+                              to_addrs=recipients)
+        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused,
+                smtplib.SMTPDataError, smtplib.SMTPHeloError) as e:
+            raise SendRefused(type(e).__name__)
+        except (OSError, smtplib.SMTPException) as e:
+            raise SendUncertain(type(e).__name__)
+        finally:
+            try:
+                smtp.quit()
+            except Exception:
+                pass
+
+    def file_copy(self, params, raw):
+        """APPEND the bytes just sent into Sent, flagged \\Seen. Returns the folder."""
+        conn = imap_client.connect_imap(
+            params["imap_host"], params["imap_port"], params["username"],
+            params["password"], self.allow_private)
+        try:
+            folder = params.get("sent_folder") or imap_client.find_sent_folder(conn)
+            # The folder name must be quoted: imaplib does not, and "Sent Items"
+            # would otherwise be read as a name plus a flag list.
+            typ, _data = conn.append(f'"{folder}"', r"(\Seen)",
+                                     imaplib.Time2Internaldate(time.time()), raw)
+            if typ != "OK":
+                raise ImapError("the server refused the copy")
+            return folder
+        finally:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+
+
+# --- the outbox sender --------------------------------------------------------
+
+def _class_label(exc):
+    """Class name, plus the detail only if it is a bare identifier (an exception
+    class name or a fixed code), so no address or text can reach the journal."""
+    detail = str(exc)
+    ok = re.fullmatch(r"[A-Za-z]{1,40}", detail)
+    return type(exc).__name__ + (":" + detail if ok else "")
+
+
+def _wipe(values):
+    values.update(body_text="", to_json="[]", cc_json="[]", subject="",
+                  in_reply_to="", references="")
+    return values
+
+
+def _finish(session_factory, outbox_id, expect, **values):
+    """Guarded final transition; content is wiped in the same statement."""
+    with session_factory() as db:
+        res = db.execute(update(Outbox).where(
+            Outbox.id == outbox_id, Outbox.status == expect).values(**_wipe(values)))
+        db.commit()
+        return res.rowcount == 1
+
+
+def _send_one(session_factory, outbox_id, settings, secretbox, transport, now):
+    # 1. Claim. One conditional UPDATE: only a queued, due row can become
+    #    'sending', and only one caller can win it.
+    with session_factory() as db:
+        res = db.execute(update(Outbox).where(
+            Outbox.id == outbox_id, Outbox.status == "queued",
+            Outbox.send_after <= now).values(status="sending", started_at=now))
+        db.commit()
+        if res.rowcount != 1:
+            return False
+        row = db.get(Outbox, outbox_id)
+        mb = db.scalar(select(Mailbox).where(
+            Mailbox.id == row.mailbox_id, Mailbox.user_id == row.user_id))
+        snap = dict(user_id=row.user_id, body=row.body_text, subject=row.subject,
+                    to=json.loads(row.to_json), cc=json.loads(row.cc_json),
+                    irt=row.in_reply_to, refs=row.references)
+        mbs = None if mb is None else dict(
+            smtp_host=mb.smtp_host, smtp_port=mb.smtp_port, imap_host=mb.imap_host,
+            imap_port=mb.imap_port, username=mb.username, sent_folder=mb.sent_folder,
+            enc=mb.password_enc)
+    password = None
+    try:
+        if mbs is None:
+            raise SendRefused("MailboxGone")
+        if not mbs["smtp_host"]:
+            raise SendRefused("NoSmtpServer")
+        if not valid_address(mbs["username"]):
+            raise SendRefused("LoginNotAnAddress")
+        password = secretbox.decrypt(mbs["enc"], snap["user_id"])
+        params = dict(mbs, password=password, from_address=mbs["username"])
+        message = build_message(from_address=mbs["username"], to=snap["to"],
+                                cc=snap["cc"], subject=snap["subject"],
+                                body=snap["body"], in_reply_to=snap["irt"],
+                                references=snap["refs"])
+        transport.send(params, message, snap["to"] + snap["cc"])
+    except SendRefused as e:
+        _finish(session_factory, outbox_id, "sending", status="failed",
+                error_class=_class_label(e))
+        log.warning("send failed outbox=%s error_type=SendRefused", outbox_id)
+        return False
+    except SendUncertain as e:
+        _finish(session_factory, outbox_id, "sending", status="uncertain",
+                error_class=_class_label(e))
+        log.warning("send uncertain outbox=%s error_type=SendUncertain", outbox_id)
+        return False
+    except Exception as e:
+        cls = "Unreadable password" if isinstance(e, DecryptError) else type(e).__name__
+        _finish(session_factory, outbox_id, "sending", status="failed", error_class=cls[:64])
+        log.warning("send failed outbox=%s error_type=%s", outbox_id, type(e).__name__)
+        return False
+
+    # 2. The mail has gone. Mark it sent (and wipe the content) BEFORE filing the
+    #    copy, so nothing after this point can lead to a second send.
+    _finish(session_factory, outbox_id, "sending", status="sent", sent_at=now)
+    filed, file_err = True, None
+    try:
+        transport.file_copy(params, message.as_bytes())
+    except Exception as e:                     # the send still counts as done
+        filed, file_err = False, type(e).__name__[:64]
+    with session_factory() as db:
+        db.execute(update(Outbox).where(Outbox.id == outbox_id).values(
+            filed=filed, file_error_class=file_err))
+        db.commit()
+    log.info("send ok outbox=%s filed=%s", outbox_id, filed)
+    return True
+
+
+def process_due(session_factory, settings, secretbox, transport, now=None):
+    """Send every queued reply whose undo window has passed. Never raises.
+    Returns the number sent. Also gives up on rows stuck in 'sending' (a crash):
+    they are marked failed, never retried."""
+    now = now or utcnow()
+    sent = 0
+    try:
+        with session_factory() as db:
+            stuck = [r for r in db.scalars(select(Outbox.id).where(
+                Outbox.status == "sending", Outbox.started_at <= now - STUCK_AFTER))]
+            due = list(db.scalars(select(Outbox.id).where(
+                Outbox.status == "queued", Outbox.send_after <= now)
+                .order_by(Outbox.id).limit(BATCH)))
+        for oid in stuck:
+            _finish(session_factory, oid, "sending", status="uncertain",
+                    error_class="Interrupted")
+        for oid in due:
+            try:
+                if _send_one(session_factory, oid, settings, secretbox, transport, now):
+                    sent += 1
+            except Exception as e:
+                log.warning("send crashed outbox=%s error_type=%s", oid, type(e).__name__)
+    except Exception as e:
+        log.warning("outbox pass failed error_type=%s", type(e).__name__)
+    return sent

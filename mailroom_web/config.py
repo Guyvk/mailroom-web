@@ -34,6 +34,8 @@ class Settings:
     magic_link_minutes: int = 15
     magic_link_per_window: int = 5         # requests per email per window
     session_days: int = 30
+    # Replies: seconds between pressing Send and the hand-off to SMTP.
+    undo_seconds: int = 10
     # Worker.
     sync_interval_seconds: int = 300
     # Connecting to loopback/private addresses is refused unless this is on
@@ -66,5 +68,6 @@ def load_settings(env=None) -> Settings:
         mail_smtp_user=env.get("MAIL_SMTP_USER", ""),
         mail_smtp_password=env.get("MAIL_SMTP_PASSWORD", ""),
         sync_interval_seconds=int(env.get("SYNC_INTERVAL_SECONDS", "300")),
+        undo_seconds=max(0, int(env.get("UNDO_SECONDS", "10"))),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
     )

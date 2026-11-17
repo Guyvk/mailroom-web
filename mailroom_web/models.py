@@ -93,9 +93,52 @@ class Message(Base):
     from_name: Mapped[str] = mapped_column(String(320), default="")
     to_json: Mapped[str] = mapped_column(Text, default="[]")
     cc_json: Mapped[str] = mapped_column(Text, default="[]")
+    reply_to_json: Mapped[str] = mapped_column(Text, default="[]")
     subject: Mapped[str] = mapped_column(Text, default="")
     date: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
     body_text: Mapped[str] = mapped_column(Text, default="")
     unread: Mapped[bool] = mapped_column(Boolean, default=False)
     bulk: Mapped[bool] = mapped_column(Boolean, default=False)
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Outbox(Base):
+    """One reply the user pressed Send on, and the journal of what became of it.
+
+    Content (body, recipients, subject, threading headers) lives here only
+    until the row reaches a final state, then it is wiped; what stays is the
+    journal: status, timestamps, mailbox, message reference, counts, a hash
+    and length of the body, and error class names. Written by the tenant
+    scope (queue, undo) and by sender.py (claim, send, journal).
+
+    status: queued -> sending -> sent | failed | uncertain; queued -> cancelled.
+    Every transition is a guarded UPDATE (WHERE status = <expected>), so a
+    row is handed to SMTP at most once.
+    """
+    __tablename__ = "outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    mailbox_id: Mapped[int] = mapped_column(
+        ForeignKey("mailboxes.id", ondelete="CASCADE"), index=True)
+    message_ref: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="queued", index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    send_after: Mapped[datetime] = mapped_column(UTCDateTime)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    error_class: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    filed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    file_error_class: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    body_hash: Mapped[str] = mapped_column(String(64), default="")
+    body_len: Mapped[int] = mapped_column(Integer, default=0)
+    to_count: Mapped[int] = mapped_column(Integer, default=0)
+    cc_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Content: wiped when the row is final.
+    body_text: Mapped[str] = mapped_column(Text, default="")
+    to_json: Mapped[str] = mapped_column(Text, default="[]")
+    cc_json: Mapped[str] = mapped_column(Text, default="[]")
+    subject: Mapped[str] = mapped_column(Text, default="")
+    in_reply_to: Mapped[str] = mapped_column(Text, default="")
+    references: Mapped[str] = mapped_column(Text, default="")
