@@ -16,9 +16,9 @@ from sqlalchemy import delete, func, select, update
 from .config import Settings
 from . import sender
 from . import ai as ai_mod, classify, msauth
-from .models import (ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (LoginToken, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
-                     SenderRule, User, utcnow)
+                     SenderRule, Session, User, utcnow)
 from .redact import describe
 from .security import SecretBox
 
@@ -482,3 +482,69 @@ class TenantScope:
             raise ai_mod.AiError("Could not read the message to draft a reply. Try again "
                                  "in a moment.")
         return {"body": body, "removed": describe(counts)}
+
+    # --- your data ---------------------------------------------------------------
+    def export_data(self) -> dict:
+        """Everything kept about this user, as plain rows (headers only, no text)."""
+        from . import conversations
+        labels = {m.id: m.label for m in self.mailboxes()}
+        pool = self.messages("inbox") + self.messages("sent")
+        own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
+        own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
+        keys = conversations.thread_keys(pool, own)
+
+        def addrs(raw):
+            return [i for i in json.loads(raw or "[]") if i.get("email")]
+
+        people = {}
+        conv = []
+        for m in sorted(pool, key=lambda m: (m.date or m.fetched_at, m.id)):
+            when = (m.date or m.fetched_at).isoformat()
+            to, cc = addrs(m.to_json), addrs(m.cc_json)
+            conv.append({"date": when, "direction": m.direction, "mailbox": labels.get(m.mailbox_id, ""),
+                         "from": m.from_addr, "to": ", ".join(i["email"] for i in to),
+                         "cc": ", ".join(i["email"] for i in cc), "subject": m.subject or "",
+                         "conversation": keys.get(m.id, "")})
+            others = ([(m.from_name, m.from_addr)] if m.direction == "inbox"
+                      else [(i.get("name", ""), i["email"]) for i in to + cc])
+            for name, email in others:
+                email = (email or "").lower()
+                if not email or email in own:
+                    continue
+                p = people.setdefault(email, {"name": "", "email": email, "received": 0, "sent": 0, "last": ""})
+                p["name"] = p["name"] or name or ""
+                p["received" if m.direction == "inbox" else "sent"] += 1
+                p["last"] = max(p["last"], when)
+        reminders = [{"conversation": r.thread_key, "remind_on": r.remind_on.isoformat(),
+                      "created": r.created_at.isoformat()} for r in self.reminders().values()]
+        corrections = [{"address": a, "pile": p, "created": ""} for a, p in self.pile_rules().items()]
+        rules = [{"kind": "conversation", "what": k, "created": ""} for k in sorted(self.conversation_rule_keys())]
+        rules += [{"kind": "sender", "what": a, "created": ""} for a in sorted(self.sender_rule_addresses())]
+        return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
+                "corrections": corrections, "rules": rules, "conversations": conv}
+
+    def change_journal(self):
+        """Every change Mailroom made to this user's mailboxes: replies sent
+        and the copies filed in Sent. Journal fields only, never the text."""
+        labels = {m.id: m.label for m in self.mailboxes()}
+        rows = self.db.scalars(select(Outbox).where(Outbox.user_id == self.user.id)
+                               .order_by(Outbox.id.desc())).all()
+        return [{"id": r.id, "mailbox": labels.get(r.mailbox_id, ""), "status": r.status,
+                 "when": r.sent_at or r.cancelled_at or r.created_at, "to_count": r.to_count,
+                 "cc_count": r.cc_count, "body_len": r.body_len, "filed": r.filed,
+                 "error": r.error_class or r.file_error_class or ""} for r in rows]
+
+    def set_export_monthly(self, enabled: bool):
+        self.user.export_monthly = enabled
+        self.db.merge(self.user)
+        self.db.commit()
+
+    def delete_everything(self):
+        """Really delete every row of this user, then the user."""
+        uid = self.user.id
+        for model in (Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+                      Message, Mailbox, Session):
+            self.db.execute(delete(model).where(model.user_id == uid))
+        self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
+        self.db.execute(delete(User).where(User.id == uid))
+        self.db.commit()

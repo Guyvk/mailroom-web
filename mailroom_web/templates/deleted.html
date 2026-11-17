@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Deleted - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Everything is deleted</h1>
+  <p>Your account and everything Mailroom stored are gone. Your real mailboxes were not touched. Backups of the deleted data are gone by {{ gone_by }} ({{ backup_days }} days).</p>
+</div>
+{% endblock %}

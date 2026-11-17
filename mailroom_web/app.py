@@ -3,6 +3,7 @@
 import logging
 import secrets
 from datetime import timedelta
+from fastapi.responses import Response
 from urllib.parse import quote
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, classify, morning, msauth, providers, imap_client, sender, timeago, today
+from . import auth, classify, export, morning, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -354,6 +355,48 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         TenantScope(db, user, settings, secretbox).update_morning(
             False, user.morning_time, user.timezone)
         return render(request, "unsubscribe.html", ok=True, u="", t="", done=True)
+
+    # --- Your data ---------------------------------------------------------------
+    def zip_response(scope):
+        body = export.make_zip(scope.export_data())
+        return Response(body, media_type="application/zip", headers={
+            "Content-Disposition": 'attachment; filename="mailroom-data.zip"'})
+
+    @app.get("/data")
+    def data_page(request: Request, scope=Depends(scope_for)):
+        gone = utcnow() + timedelta(days=settings.backup_days)
+        return render(request, "data.html", user=scope.user, backup_days=settings.backup_days,
+                      gone_by=gone.strftime("%d %B %Y"))
+
+    @app.get("/data/export.zip")
+    def data_export(scope=Depends(scope_for)):
+        return zip_response(scope)
+
+    @app.get("/data/download")
+    def data_download(request: Request, e: str = "", t: str = "", scope=Depends(scope_for)):
+        # The link in the monthly mail: expires after 7 days, needs sign-in.
+        if not export.link_ok(settings.secret_key, scope.user.id, e, t, utcnow()):
+            raise HTTPException(404, "This download link has expired. Get a fresh one on Your data.")
+        return zip_response(scope)
+
+    @app.post("/data/monthly")
+    def data_monthly(monthly: str = Form(""), scope=Depends(scope_for)):
+        scope.set_export_monthly(monthly == "yes")
+        return RedirectResponse("/data", status_code=303)
+
+    @app.get("/data/changes")
+    def data_changes(request: Request, scope=Depends(scope_for)):
+        return render(request, "changes.html", user=scope.user, rows=scope.change_journal())
+
+    @app.post("/data/delete")
+    def data_delete(request: Request, confirm: str = Form(""), scope=Depends(scope_for)):
+        if confirm.strip().lower() != "delete":
+            raise HTTPException(400, "Type the word delete to confirm.")
+        scope.delete_everything()
+        resp = render(request, "deleted.html", user=None, backup_days=settings.backup_days,
+                      gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"))
+        resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+        return resp
 
     # --- Sign in with Microsoft ----------------------------------------------
     redirect_uri = settings.base_url + "/mailboxes/microsoft/callback"
