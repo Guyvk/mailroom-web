@@ -140,11 +140,11 @@ def restore_database(plain: bytes, database_url: str, force: bool = False):
             with os.fdopen(fd, "wb") as f:
                 os.fchmod(f.fileno(), 0o600)
                 f.write(plain)
-            cmd = ["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error",
-                   *_pg_args(url), "--dbname", url.database]
             if force:
-                cmd += ["--clean", "--if-exists"]
-            cmd.append(name)
+                _force_restore_pg(url, name)
+                return
+            cmd = ["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error",
+                   *_pg_args(url), "--dbname", url.database, name]
             done = subprocess.run(cmd, env=_pg_env(url), capture_output=True)
             if done.returncode != 0:
                 raise BackupError("pg_restore failed (exit code %d); nothing was changed." % done.returncode)
@@ -152,6 +152,23 @@ def restore_database(plain: bytes, database_url: str, force: bool = False):
             Path(name).unlink(missing_ok=True)
         return
     raise BackupError("Only SQLite and Postgres can be restored.")
+
+
+def _force_restore_pg(url, dump_path):
+    """Replace the whole database with the dump, in ONE transaction: the public schema is dropped
+    and the dump replayed, so tables a newer migration added (and anything else not in the dump)
+    are gone too, and a failed replay leaves the database exactly as it was."""
+    env = _pg_env(url)
+    script = subprocess.run(["pg_restore", "--no-owner", "--no-privileges", "--exit-on-error", "-f", "-", dump_path],
+                            env=env, capture_output=True)
+    if script.returncode != 0:
+        raise BackupError("pg_restore failed (exit code %d); nothing was changed." % script.returncode)
+    done = subprocess.run(["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", *_pg_args(url),
+                           "-d", url.database, "-c", "DROP SCHEMA IF EXISTS public CASCADE",
+                           "-c", "CREATE SCHEMA public", "-f", "-"],
+                          input=script.stdout, env=env, capture_output=True)
+    if done.returncode != 0:
+        raise BackupError("The restore failed (exit code %d); nothing was changed." % done.returncode)
 
 
 def _stamp(now):

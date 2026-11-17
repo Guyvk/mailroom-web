@@ -279,3 +279,10 @@ checks once a minute; the worker's own death is caught by `deploy/systemd/mailro
 mail, "all fine" or the open problems, plus the three measures as counts. Alerts never carry
 mail content, names or subjects. Tests: `tests/test_alerts.py`.
 
+## Safe setup and updates (slice 18)
+
+`deploy/setup.sh` (fresh Debian 12 / Ubuntu 24.04 to a running Mailroom, safe to re-run) and
+`deploy/update.sh <tag>` (backup, fetch tag, install, migrate, restart, health check, automatic
+rollback of code and database). Releases are tags `vYYYY.MM.DD`. See `deploy/README.md`.
+Tests: `tests/test_deploy_scripts.py` (no Docker here, so system commands are stand-ins).
+
