@@ -1,0 +1,87 @@
+import re
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from mailroom_web.app import create_app
+from mailroom_web.config import Settings
+from mailroom_web.mailer import MemoryMailer
+from mailroom_web.security import SecretBox, csrf_token_for
+from mailroom_web.worker import sweep  # noqa: F401
+
+from .fakeimap import FakeServer
+
+SECRET = "test-secret-key-0123456789abcdef"
+NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
+
+
+def make_settings(**kw):
+    base = dict(secret_key=SECRET, database_url="sqlite://",
+                base_url="http://testserver", allow_private_hosts=True)
+    base.update(kw)
+    return Settings(**base)
+
+
+class Site:
+    """An app plus helpers for acting as several users."""
+
+    def __init__(self, **settings_kw):
+        self.settings = make_settings(**settings_kw)
+        self.mailer = MemoryMailer()
+        self.tested = []
+        self.test_result = (True, "Incoming mail works.")
+
+        def tester(params):
+            self.tested.append(params)
+            return self.test_result
+
+        self.app = create_app(self.settings, mailer=self.mailer, connection_tester=tester)
+        self.factory = self.app.state.session_factory
+        self.box = SecretBox(SECRET)
+
+    def client(self):
+        return TestClient(self.app, follow_redirects=False)
+
+    def csrf(self, client):
+        if not client.cookies.get("mr_csrf"):
+            client.get("/login")
+        return csrf_token_for(SECRET, client.cookies.get("mr_csrf"))
+
+    def post(self, client, url, data=None, **kw):
+        data = dict(data or {})
+        data["csrf_token"] = self.csrf(client)
+        return client.post(url, data=data, **kw)
+
+    def login(self, email):
+        c = self.client()
+        r = self.post(c, "/login", {"email": email})
+        assert r.status_code == 200
+        body = self.mailer.outbox[-1]["body"]
+        token = re.search(r"token=([\w-]+)", body).group(1)
+        page = c.get(f"/auth/verify?token={token}")
+        assert page.status_code == 200
+        r = self.post(c, "/auth/verify", {"token": token})
+        assert r.status_code == 303, r.text
+        return c
+
+    def add_mailbox(self, client, **over):
+        data = dict(label="Work", imap_host="imap.example.com", imap_port="993",
+                    username="me@example.com", password="s3cret-pass",
+                    smtp_host="smtp.example.com", smtp_port="587")
+        data.update(over)
+        return self.post(client, "/mailboxes", data)
+
+
+@pytest.fixture
+def site():
+    return Site()
+
+
+@pytest.fixture
+def server():
+    return FakeServer()
+
+
+def d(days_ago, hour=9):
+    return (NOW - timedelta(days=days_ago)).replace(hour=hour)

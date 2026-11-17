@@ -1,0 +1,272 @@
+"""The web app: pages, forms, and the plumbing that protects them."""
+
+import logging
+import secrets
+from datetime import timedelta
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import auth, digest, imap_client
+from .config import Settings, load_settings
+from .db import init_db, make_engine, make_session_factory
+from .models import utcnow
+from .security import SecretBox, csrf_ok, csrf_token_for
+from .tenant import MailboxLimitReached, TenantScope
+
+log = logging.getLogger("mailroom_web.app")
+HERE = Path(__file__).parent
+CSRF_COOKIE = "mr_csrf"
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+class LoginRequired(Exception):
+    pass
+
+
+def create_app(settings: Settings | None = None, *, mailer=None,
+               connection_tester=None) -> FastAPI:
+    settings = settings or load_settings()
+    from .mailer import make_mailer
+    engine = make_engine(settings.database_url)
+    init_db(engine)
+    session_factory = make_session_factory(engine)
+    secretbox = SecretBox(settings.secret_key)
+    mailer = mailer or make_mailer(settings)
+    connection_tester = connection_tester or (
+        lambda params: imap_client.test_connection(params, settings.allow_private_hosts))
+    templates = Jinja2Templates(directory=str(HERE / "templates"))
+
+    # --- dependencies ------------------------------------------------------
+    def get_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    async def csrf_protect(request: Request):
+        """Runs on every route; every state-changing request must carry a
+        token that matches the visitor's csrf cookie."""
+        if request.method not in UNSAFE:
+            return
+        form = await request.form()
+        submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
+        if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
+            raise HTTPException(403, "Your form expired. Go back, reload the page and try again.")
+
+    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect)],
+                  docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+    app.state.session_factory = session_factory
+    app.state.mailer = mailer
+    app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
+
+    def current_user(request: Request, db=Depends(get_db)):
+        return auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+
+    def require_user(user=Depends(current_user)):
+        if user is None:
+            raise LoginRequired()
+        return user
+
+    def scope_for(user=Depends(require_user), db=Depends(get_db)) -> TenantScope:
+        return TenantScope(db, user, settings, secretbox)
+
+    # --- middleware / handlers ---------------------------------------------
+    @app.middleware("http")
+    async def basics(request: Request, call_next):
+        cookie = request.cookies.get(CSRF_COOKIE)
+        fresh = None
+        if not cookie:
+            fresh = cookie = secrets.token_urlsafe(24)
+        request.state.csrf_cookie = cookie
+        response = await call_next(request)
+        if fresh:
+            response.set_cookie(CSRF_COOKIE, fresh, httponly=True, samesite="lax",
+                                secure=settings.secure_cookies, path="/")
+        h = response.headers
+        h["X-Content-Type-Options"] = "nosniff"
+        h["X-Frame-Options"] = "DENY"
+        # Sign-in links carry a token in the URL: never leak it in a Referer.
+        h["Referrer-Policy"] = "no-referrer"
+        h["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
+            "form-action 'self'")
+        if not request.url.path.startswith("/static"):
+            h["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(LoginRequired)
+    async def _login_required(request, exc):
+        return RedirectResponse("/login", status_code=303)
+
+    def render(request, name, user=None, status=200, **ctx):
+        ctx.update(user=user, csrf_token=csrf_token_for(
+            settings.secret_key, request.state.csrf_cookie),
+            limit=settings.mailbox_limit)
+        return templates.TemplateResponse(request, name, ctx, status_code=status)
+
+    @app.exception_handler(HTTPException)
+    async def _http_error(request, exc):
+        if exc.status_code in (403, 404):
+            user = None
+            return render(request, "error.html", status=exc.status_code,
+                          user=user, title="Not found" if exc.status_code == 404 else "Not allowed",
+                          message=str(exc.detail))
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    # --- auth pages --------------------------------------------------------
+    @app.get("/login")
+    def login_page(request: Request, user=Depends(current_user)):
+        if user:
+            return RedirectResponse("/", status_code=303)
+        return render(request, "login.html")
+
+    @app.post("/login")
+    def login_submit(request: Request, email: str = Form(""), db=Depends(get_db)):
+        clean = auth.clean_email(email)
+        if clean is None:
+            return render(request, "login.html", status=400, error="That does not look like an email address.")
+        auth.request_link(db, settings, mailer, clean)
+        # Same answer whether or not the address is known, or rate limited.
+        return render(request, "link_sent.html", minutes=settings.magic_link_minutes)
+
+    @app.get("/auth/verify")
+    def verify_page(request: Request, token: str = ""):
+        # A GET never spends the link (mail scanners prefetch links); the
+        # button below is a POST.
+        return render(request, "verify.html", token=token)
+
+    @app.post("/auth/verify")
+    def verify_submit(request: Request, token: str = Form(""), db=Depends(get_db)):
+        user = auth.consume_link(db, token)
+        if user is None:
+            return render(request, "verify.html", status=400, token="",
+                          error="This link has expired or was already used. Ask for a new one.")
+        session_token = auth.start_session(db, settings, user)
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
+                        samesite="lax", secure=settings.secure_cookies, path="/",
+                        max_age=settings.session_days * 86400)
+        return resp
+
+    @app.post("/logout")
+    def logout(request: Request, db=Depends(get_db)):
+        auth.end_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        resp = RedirectResponse("/login", status_code=303)
+        resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+        return resp
+
+    # --- digest ------------------------------------------------------------
+    @app.get("/")
+    def home(request: Request, user=Depends(current_user), db=Depends(get_db)):
+        if user is None:
+            return RedirectResponse("/login", status_code=303)
+        scope = TenantScope(db, user, settings, secretbox)
+        boxes = scope.mailboxes()
+        data = digest.build_digest(scope, utcnow()) if boxes else {"waiting": [], "recent": []}
+        return render(request, "digest.html", user=user, boxes=boxes,
+                      waiting=data["waiting"], recent=data["recent"],
+                      synced=any(b.last_sync_at for b in boxes),
+                      problems=[b for b in boxes if b.last_error])
+
+    # --- mailboxes ---------------------------------------------------------
+    def read_form(label, imap_host, imap_port, username, smtp_host, smtp_port):
+        errors, port_i, smtp_i = [], 993, 587
+        try:
+            port_i = int(imap_port)
+            smtp_i = int(smtp_port) if str(smtp_port).strip() else 587
+            if not (1 <= port_i <= 65535 and 1 <= smtp_i <= 65535):
+                raise ValueError
+        except ValueError:
+            errors.append("Ports must be numbers between 1 and 65535.")
+        data = dict(label=label.strip()[:100], imap_host=imap_host.strip().lower(),
+                    imap_port=port_i, username=username.strip(),
+                    smtp_host=smtp_host.strip().lower(), smtp_port=smtp_i)
+        if not data["imap_host"] or not data["username"]:
+            errors.append("Incoming server and username are required.")
+        if not data["label"]:
+            data["label"] = data["username"]
+        return data, errors
+
+    @app.get("/mailboxes")
+    def mailboxes_page(request: Request, scope=Depends(scope_for)):
+        boxes = scope.mailboxes()
+        counts = {b.id: scope.message_count(b.id) for b in boxes}
+        return render(request, "mailboxes.html", user=scope.user, boxes=boxes, counts=counts)
+
+    @app.get("/mailboxes/new")
+    def mailbox_new(request: Request, scope=Depends(scope_for)):
+        return render(request, "mailbox_form.html", user=scope.user, box=None,
+                      form=dict(imap_port=993, smtp_port=587))
+
+    @app.post("/mailboxes/test")
+    def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
+                     imap_port: str = Form("993"), username: str = Form(""),
+                     password: str = Form(""), smtp_host: str = Form(""),
+                     smtp_port: str = Form("587"), mailbox_id: str = Form(""),
+                     scope=Depends(scope_for)):
+        data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        if errors:
+            return JSONResponse({"ok": False, "message": errors[0]})
+        if not password and mailbox_id.isdigit():
+            password = scope.saved_password(int(mailbox_id))   # 404 if not yours
+        if not password:
+            return JSONResponse({"ok": False, "message": "Enter the password to test."})
+        ok, message = connection_tester(dict(data, password=password))
+        return JSONResponse({"ok": ok, "message": message})
+
+    @app.post("/mailboxes")
+    def mailbox_create(request: Request, label: str = Form(""), imap_host: str = Form(""),
+                       imap_port: str = Form("993"), username: str = Form(""),
+                       password: str = Form(""), smtp_host: str = Form(""),
+                       smtp_port: str = Form("587"), scope=Depends(scope_for)):
+        data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        if not password:
+            errors.append("Enter the mailbox password (an app password works best).")
+        if not errors:
+            try:
+                scope.create_mailbox(password=password, **data)
+                return RedirectResponse("/mailboxes?added=1", status_code=303)
+            except MailboxLimitReached:
+                errors.append(f"You can connect up to {settings.mailbox_limit} mailboxes. "
+                              "Remove one to add another.")
+        return render(request, "mailbox_form.html", user=scope.user, box=None,
+                      form=data, errors=errors, status=400)
+
+    @app.get("/mailboxes/{mailbox_id}/edit")
+    def mailbox_edit(request: Request, mailbox_id: int, scope=Depends(scope_for)):
+        box = scope.mailbox(mailbox_id)
+        form = dict(label=box.label, imap_host=box.imap_host, imap_port=box.imap_port,
+                    username=box.username, smtp_host=box.smtp_host, smtp_port=box.smtp_port)
+        return render(request, "mailbox_form.html", user=scope.user, box=box, form=form)
+
+    @app.post("/mailboxes/{mailbox_id}")
+    def mailbox_update(request: Request, mailbox_id: int, label: str = Form(""),
+                       imap_host: str = Form(""), imap_port: str = Form("993"),
+                       username: str = Form(""), password: str = Form(""),
+                       smtp_host: str = Form(""), smtp_port: str = Form("587"),
+                       scope=Depends(scope_for)):
+        box = scope.mailbox(mailbox_id)
+        data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        if errors:
+            return render(request, "mailbox_form.html", user=scope.user, box=box,
+                          form=data, errors=errors, status=400)
+        scope.update_mailbox(mailbox_id, password=password, **data)
+        return RedirectResponse("/mailboxes?saved=1", status_code=303)
+
+    @app.post("/mailboxes/{mailbox_id}/delete")
+    def mailbox_delete(mailbox_id: int, scope=Depends(scope_for)):
+        scope.delete_mailbox(mailbox_id)
+        return RedirectResponse("/mailboxes?removed=1", status_code=303)
+
+    @app.post("/mailboxes/{mailbox_id}/sync")
+    def mailbox_sync(mailbox_id: int, scope=Depends(scope_for)):
+        scope.request_sync(mailbox_id)      # the worker picks this up
+        return RedirectResponse("/mailboxes?syncing=1", status_code=303)
+
+    return app

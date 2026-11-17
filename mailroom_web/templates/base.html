@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Mailroom{% endblock %}</title>
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Mailroom</a>
+  {% if user %}
+  <nav>
+    <a href="/">Digest</a>
+    <a href="/mailboxes">Mailboxes</a>
+  </nav>
+  <span class="grow"></span>
+  <span class="label">{{ user.email }}</span>
+  <button type="button" class="ghost" id="theme-toggle" aria-label="Switch light or dark">Theme</button>
+  <form method="post" action="/logout" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="ghost" type="submit">Log out</button>
+  </form>
+  {% else %}
+  <span class="grow"></span>
+  <button type="button" class="ghost" id="theme-toggle" aria-label="Switch light or dark">Theme</button>
+  {% endif %}
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

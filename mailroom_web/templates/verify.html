@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  {% if error %}
+  <h1>Link not valid</h1>
+  <p class="error">{{ error }}</p>
+  <p><a href="/login">Get a new link</a></p>
+  {% else %}
+  <h1>Ready to sign in</h1>
+  <form method="post" action="/auth/verify">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button class="primary" type="submit">Sign in to Mailroom</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

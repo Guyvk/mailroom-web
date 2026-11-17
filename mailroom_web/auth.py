@@ -1,0 +1,97 @@
+"""Magic-link sign-in and server-side sessions.
+
+Links are random, stored only as a hash, valid for 15 minutes and usable
+once. Sessions are rows too, so logging out really ends them.
+"""
+
+import re
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
+
+from .config import Settings
+from .mailer import Mailer
+from .models import LoginToken, Session, User, utcnow
+from .security import hash_token, new_token
+
+EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
+
+SESSION_COOKIE = "mr_session"
+
+
+def clean_email(value):
+    value = (value or "").strip().lower()
+    if len(value) > 254 or not EMAIL_RE.match(value):
+        return None
+    return value
+
+
+def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None) -> bool:
+    """Create and send a sign-in link. Returns False if rate limited.
+
+    The caller shows the same page either way, so the form cannot be used
+    to learn who has an account.
+    """
+    now = now or utcnow()
+    window_start = now - timedelta(minutes=settings.magic_link_minutes)
+    recent = db.scalar(select(func.count()).select_from(LoginToken).where(
+        LoginToken.email == email, LoginToken.created_at >= window_start)) or 0
+    if recent >= settings.magic_link_per_window:
+        return False
+    token = new_token()
+    db.add(LoginToken(email=email, token_hash=hash_token(token), created_at=now,
+                      expires_at=now + timedelta(minutes=settings.magic_link_minutes)))
+    db.commit()
+    link = f"{settings.base_url}/auth/verify?token={token}"
+    mailer.send(email, "Your Mailroom sign-in link",
+                f"Open this link to sign in to Mailroom:\n\n{link}\n\n"
+                f"It works once and expires in {settings.magic_link_minutes} minutes. "
+                "If you did not ask for it, ignore this message.\n")
+    return True
+
+
+def consume_link(db, token: str, now=None):
+    """Spend a link. Returns the User, or None if unknown, used or expired."""
+    now = now or utcnow()
+    if not token:
+        return None
+    h = hash_token(token)
+    # One atomic UPDATE decides who gets the token, so a double click or a
+    # race cannot spend it twice.
+    res = db.execute(update(LoginToken).where(
+        LoginToken.token_hash == h, LoginToken.used_at.is_(None),
+        LoginToken.expires_at > now).values(used_at=now))
+    if res.rowcount != 1:
+        db.rollback()
+        return None
+    email = db.scalar(select(LoginToken.email).where(LoginToken.token_hash == h))
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(email=email)
+        db.add(user)
+    db.commit()
+    return user
+
+
+def start_session(db, settings: Settings, user: User, now=None) -> str:
+    now = now or utcnow()
+    token = new_token()
+    db.add(Session(user_id=user.id, token_hash=hash_token(token), created_at=now,
+                   expires_at=now + timedelta(days=settings.session_days)))
+    db.commit()
+    return token
+
+
+def user_for_session(db, token, now=None):
+    if not token:
+        return None
+    now = now or utcnow()
+    return db.scalar(select(User).join(Session, Session.user_id == User.id).where(
+        Session.token_hash == hash_token(token), Session.expires_at > now))
+
+
+def end_session(db, token):
+    if token:
+        from sqlalchemy import delete
+        db.execute(delete(Session).where(Session.token_hash == hash_token(token)))
+        db.commit()

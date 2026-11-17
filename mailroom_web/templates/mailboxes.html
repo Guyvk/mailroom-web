@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Mailboxes - Mailroom{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>Mailboxes</h1>
+  <span class="label">{{ boxes|length }} of {{ limit }} used</span>
+  <span class="grow"></span>
+  {% if boxes|length < limit %}<a class="button primary" href="/mailboxes/new">Add a mailbox</a>{% endif %}
+</div>
+{% if not boxes %}
+<div class="card"><p>No mailboxes yet. Add one to start.</p></div>
+{% endif %}
+{% for b in boxes %}
+<div class="card">
+  <div class="head">
+    <h2>{{ b.label }}</h2><span class="label">{{ b.username }}</span>
+    <span class="grow"></span>
+    <a class="button" href="/mailboxes/{{ b.id }}/edit">Edit</a>
+    <form method="post" action="/mailboxes/{{ b.id }}/sync" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Sync now</button>
+    </form>
+  </div>
+  <p class="label">{{ b.imap_host }}:{{ b.imap_port }} &middot; {{ counts[b.id] }} messages stored
+    &middot; {% if b.last_sync_at %}last synced {{ b.last_sync_at.strftime('%d %b %H:%M') }} UTC{% elif b.sync_requested or not b.last_attempt_at %}waiting for first sync{% else %}not synced yet{% endif %}</p>
+  {% if b.last_error %}<p class="error">Last problem: {{ b.last_error }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

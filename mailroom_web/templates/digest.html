@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Digest - Mailroom{% endblock %}
+{% macro rows(items) %}
+<ul class="rows">
+{% for r in items %}
+  <li class="row{% if r.unread %} unread{% endif %}">
+    <span class="dot" title="{{ 'Unread' if r.unread else 'Read' }}"></span>
+    <div class="who">
+      <strong>{{ r.from_name or r.from_addr }}</strong>
+      {% if r.from_name %}<span class="label">{{ r.from_addr }}</span>{% endif %}
+    </div>
+    <div class="subj">{{ r.subject }}</div>
+    <div class="meta">
+      <span class="pill b-{{ r.bucket }}" title="{{ r.reason }}">{{ r.bucket_label }}</span>
+      <span class="label">{{ r.mailbox_label }}</span>
+      <time class="label" datetime="{{ r.date.isoformat() }}">{{ r.date.strftime('%d %b %H:%M') }}</time>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% block content %}
+{% if not boxes %}
+<div class="card narrow">
+  <h1>Add your first mailbox</h1>
+  <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Connect one with its IMAP details and an app password. We only read; nothing in your mailbox is ever changed.</p>
+  <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
+</div>
+{% else %}
+{% for b in problems %}
+<div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
+{% endfor %}
+{% if not synced %}
+<div class="card"><p>Your first sync is waiting for the worker. This page fills in once it has run.</p></div>
+{% endif %}
+<section>
+  <h2><span class="label">Waiting on you</span> <span class="count">{{ waiting|length }}</span></h2>
+  {% if waiting %}{{ rows(waiting) }}{% else %}<p class="empty">Nobody you have written to is waiting for a reply.</p>{% endif %}
+</section>
+<section>
+  <h2><span class="label">Everything else, last 14 days</span> <span class="count">{{ recent|length }}</span></h2>
+  {% if recent %}{{ rows(recent) }}{% else %}<p class="empty">Nothing else arrived in the last 14 days.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

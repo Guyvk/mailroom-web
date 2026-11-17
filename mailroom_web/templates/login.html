@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <p class="label">Follow-up desk</p>
+  <h1>Who do you owe a reply to?</h1>
+  <p>Mailroom reads your mailboxes (never changes them) and lists the people who wrote to you and are still waiting for an answer.</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <label for="email">Your email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" required autofocus>
+    <p class="hint">We email you a sign-in link. No password to remember. New here? The same link creates your account.</p>
+    <button class="primary" type="submit">Email me a link</button>
+  </form>
+</div>
+{% endblock %}

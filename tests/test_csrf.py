@@ -1,0 +1,52 @@
+from fastapi.routing import APIRoute
+
+
+def test_login_post_without_token_is_refused(site):
+    c = site.client()
+    assert c.post("/login", data={"email": "a@example.com"}).status_code == 403
+    assert site.mailer.outbox == []
+
+
+def test_wrong_token_refused(site):
+    c = site.client()
+    c.get("/login")
+    r = c.post("/login", data={"email": "a@example.com", "csrf_token": "nope"})
+    assert r.status_code == 403
+
+
+def test_token_from_another_visitor_refused(site):
+    a, b = site.client(), site.client()
+    tok_a = site.csrf(a)
+    site.csrf(b)
+    assert b.post("/login", data={"email": "x@example.com", "csrf_token": tok_a}).status_code == 403
+
+
+def test_every_post_route_requires_csrf(site):
+    c = site.login("a@example.com")
+    site.add_mailbox(c)
+    routes = [r for r in site.app.routes if isinstance(r, APIRoute) and "POST" in r.methods]
+    assert len(routes) >= 8
+    for r in routes:
+        path = r.path.replace("{mailbox_id}", "1")
+        resp = c.post(path, data={"email": "a@example.com"})   # no csrf_token
+        assert resp.status_code == 403, path
+    # and nothing changed
+    assert len(site.client().get("/").headers) > 0
+    with site.factory() as db:
+        from sqlalchemy import select
+        from mailroom_web.models import Mailbox
+        assert len(list(db.scalars(select(Mailbox)))) == 1
+
+
+def test_header_token_also_accepted(site):
+    c = site.login("a@example.com")
+    r = c.post("/mailboxes/test", data={"imap_host": "h", "username": "u", "password": "p"},
+               headers={"x-csrf-token": site.csrf(c)})
+    assert r.status_code == 200
+
+
+def test_security_headers(site):
+    r = site.client().get("/login")
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "no-store" in r.headers["cache-control"]

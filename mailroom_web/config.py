@@ -1,0 +1,70 @@
+"""Settings, read from the environment. Nothing here has a secret default."""
+
+import os
+from dataclasses import dataclass, field
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _bool(value, default=False):
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class Settings:
+    secret_key: str
+    database_url: str = "sqlite:///./mailroom_web.db"
+    base_url: str = "http://localhost:8000"
+    mail_backend: str = "console"          # console | smtp
+    mail_from: str = "Mailroom <no-reply@localhost>"
+    mail_smtp_host: str = ""
+    mail_smtp_port: int = 587
+    mail_smtp_user: str = ""
+    mail_smtp_password: str = ""
+    # Product limits and windows.
+    mailbox_limit: int = 5                 # fair use, per user
+    first_sync_days: int = 90
+    retention_days: int = 365              # "12 months"
+    digest_days: int = 14
+    waiting_days: int = 30
+    magic_link_minutes: int = 15
+    magic_link_per_window: int = 5         # requests per email per window
+    session_days: int = 30
+    # Worker.
+    sync_interval_seconds: int = 300
+    # Connecting to loopback/private addresses is refused unless this is on
+    # (dev and tests only): a hosted app that dials any host:port a customer
+    # types is otherwise a way into the private network.
+    allow_private_hosts: bool = False
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.base_url.lower().startswith("https://")
+
+
+def load_settings(env=None) -> Settings:
+    env = os.environ if env is None else env
+    secret = env.get("MAILROOM_SECRET_KEY", "")
+    if len(secret) < 16:
+        raise ConfigError(
+            "MAILROOM_SECRET_KEY must be set to a random string of at least "
+            "16 characters (try: python -c 'import secrets;"
+            "print(secrets.token_urlsafe(32))')")
+    return Settings(
+        secret_key=secret,
+        database_url=env.get("DATABASE_URL", Settings.database_url),
+        base_url=env.get("BASE_URL", Settings.base_url).rstrip("/"),
+        mail_backend=env.get("MAIL_BACKEND", "console").lower(),
+        mail_from=env.get("MAIL_FROM", Settings.mail_from),
+        mail_smtp_host=env.get("MAIL_SMTP_HOST", ""),
+        mail_smtp_port=int(env.get("MAIL_SMTP_PORT", "587")),
+        mail_smtp_user=env.get("MAIL_SMTP_USER", ""),
+        mail_smtp_password=env.get("MAIL_SMTP_PASSWORD", ""),
+        sync_interval_seconds=int(env.get("SYNC_INTERVAL_SECONDS", "300")),
+        allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
+    )
