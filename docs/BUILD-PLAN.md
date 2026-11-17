@@ -125,9 +125,14 @@ your own mails from Guy's.
   "ask me first", go back to merging only on his word.
 - "Stop" or "pause": reply once to confirm and do no build work until he says go.
 
-**At the end of every run: one update mail** (skip it only if nothing happened
-and nothing changed). Plain words, short, no code, no jargon:
-1. What is new (one or two lines per slice), with the PR link.
+**Update mail: about every 8 hours, not per run or per merge** (Guy, 17 Nov).
+Send it only on the runs that start between 08:00-08:59 and 16:00-16:59
+Lisbon time (`TZ=Europe/Lisbon date +%H` is 08 or 16). Other runs send no mail;
+keep their news and any questions in `docs/REPORT-NEXT.md` on main (commit it
+with your merge, or on a small `report-notes` PR you merge yourself) and empty
+it after the mail goes out. Skip the mail only if nothing happened since the
+last one. Plain words, short, no code, no jargon:
+1. What is new since the last mail (one or two lines per slice), merged or not.
 2. What you need from him, as numbered questions he can answer in one line
    each ("Reply 1: yes/no"), each with your default if he does not answer.
 3. What you build next.
