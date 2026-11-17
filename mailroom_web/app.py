@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, classify, providers, imap_client, sender, timeago, today
+from . import auth, classify, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -28,7 +28,7 @@ class LoginRequired(Exception):
 
 
 def create_app(settings: Settings | None = None, *, mailer=None,
-               connection_tester=None, imap_connect=None) -> FastAPI:
+               connection_tester=None, imap_connect=None, ms_client=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     connection_tester = connection_tester or (
         lambda params: imap_client.test_connection(params, settings.allow_private_hosts))
     from . import sync
+    ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
     imap_connect = imap_connect or sync.real_connect(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
@@ -77,7 +78,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return user
 
     def scope_for(user=Depends(require_user), db=Depends(get_db)) -> TenantScope:
-        return TenantScope(db, user, settings, secretbox)
+        scope = TenantScope(db, user, settings, secretbox)
+        scope.ms = ms
+        return scope
 
     # --- middleware / handlers ---------------------------------------------
     @app.middleware("http")
@@ -110,7 +113,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def render(request, name, user=None, status=200, **ctx):
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
-            limit=settings.mailbox_limit, months_target=settings.history_months)
+            limit=settings.mailbox_limit, months_target=settings.history_months,
+            ms_enabled=ms is not None)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     @app.exception_handler(HTTPException)
@@ -290,6 +294,52 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(404, "Not found")
         return provider_form(request, scope, p)
 
+    # --- Sign in with Microsoft ----------------------------------------------
+    redirect_uri = settings.base_url + "/mailboxes/microsoft/callback"
+
+    def ms_error(request, scope, message):
+        return render(request, "error.html", user=scope.user, status=400,
+                      title="Sign in with Microsoft", message=message)
+
+    @app.post("/mailboxes/microsoft/start")
+    def microsoft_start(request: Request, mailbox_id: str = Form(""),
+                        scope=Depends(scope_for)):
+        if ms is None:
+            return ms_error(request, scope, "Sign in with Microsoft is not set up yet.")
+        verifier, challenge = msauth.pkce_pair()
+        state = scope.start_oauth(verifier, int(mailbox_id) if mailbox_id.isdigit() else None)
+        return RedirectResponse(ms.authorize_url(state, challenge, redirect_uri),
+                                status_code=303)
+
+    @app.get("/mailboxes/microsoft/callback")
+    def microsoft_callback(request: Request, code: str = "", state: str = "",
+                           error: str = "", scope=Depends(scope_for)):
+        pending = scope.finish_oauth(state) if ms is not None else None
+        if pending is None:
+            return ms_error(request, scope, "This sign-in link has expired or was already "
+                            "used. Go to Add a mailbox and start again.")
+        verifier, mailbox_id = pending
+        if error or not code:
+            return ms_error(request, scope, "Microsoft sign-in was cancelled or refused. "
+                            "Nothing was connected.")
+        try:
+            tokens = ms.exchange_code(code, verifier, redirect_uri)
+            if not tokens.email or not tokens.refresh_token:
+                raise msauth.MsAuthError("Microsoft did not share the address or a lasting "
+                                         "sign-in. Try again.")
+            scope.save_microsoft_mailbox(tokens.email, tokens.refresh_token, mailbox_id)
+        except MailboxLimitReached:
+            return ms_error(request, scope, f"You can connect up to {settings.mailbox_limit} "
+                            "mailboxes. Remove one to add another.")
+        except ValueError:
+            return ms_error(request, scope, "That is a different Microsoft account than this "
+                            "mailbox. Sign in with the same account.")
+        except msauth.MsAuthError as e:
+            log.warning("microsoft sign-in failed error_type=MsAuthError")
+            return ms_error(request, scope, str(e))
+        return RedirectResponse("/mailboxes?saved=1" if mailbox_id else "/?connected=1",
+                                status_code=303)
+
     @app.post("/mailboxes/test")
     def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
                      imap_port: str = Form("993"), username: str = Form(""),
@@ -299,6 +349,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
         if errors:
             return JSONResponse({"ok": False, "message": errors[0]})
+        if mailbox_id.isdigit() and scope.mailbox(int(mailbox_id)).auth_type == "microsoft":
+            return JSONResponse({"ok": True, "message": "This mailbox signs in with "
+                                 "Microsoft. Nothing to test here."})
         if not password and mailbox_id.isdigit():
             password = scope.saved_password(int(mailbox_id))   # 404 if not yours
         if not password:

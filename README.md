@@ -50,6 +50,7 @@ is ever issued.
 | `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 180). Failures back off (x2 each time, up to an hour). |
 | `OPERATOR_EMAIL` | Optional: mail an alert when a mailbox has not synced for an hour (a log line is always written). |
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
+| `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
@@ -70,6 +71,7 @@ mailroom_web/
   notify.py     mails to the user (failed an hour / works again) and the operator alert
   timeago.py    "3 minutes ago"
   providers.py  Connect screen text per provider, host/port presets, plain error messages
+  msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -144,6 +146,19 @@ steps; Outlook, Hotmail and Microsoft 365 show a disabled "Sign in with Microsof
 words (`providers.plain_error`); the form says what an app password opens and what
 Mailroom does with it. After saving, Today refreshes by itself until the first sync
 (newest month first, so within about a minute).
+
+## Sign in with Microsoft (slice 8)
+
+OAuth2 authorization code + PKCE (`offline_access`, `IMAP.AccessAsUser.All`,
+`SMTP.Send`). The refresh token is stored encrypted in `password_enc` (like a
+password, bound to the user; `auth_type = "microsoft"`, `password_len = 0`) and is
+never shown or logged; each sync/open/send trades it for a short-lived access
+token (rotated refresh tokens are saved) and logs in with XOAUTH2 on IMAP and
+SMTP. A pending sign-in is a hashed single-use `state` row (10 minutes, bound to
+the user). Revoked sign-in gives a plain "Sign in with Microsoft again" message.
+The OAuth `code` appears once in the callback URL (single use, useless without
+the PKCE verifier). Built and tested against a fake client only; needs the Azure
+app registration to go live.
 
 ## Next slices (not built)
 

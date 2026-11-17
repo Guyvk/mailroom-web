@@ -40,12 +40,20 @@ class Settings:
     sync_interval_seconds: int = 180
     max_backoff_seconds: int = 3600        # a failing mailbox is retried at most this rarely
     stale_after_seconds: int = 3600        # failed / not synced for this long: tell people
+    # Sign in with Microsoft (OAuth2). Off until MS_CLIENT_ID is set.
+    ms_client_id: str = ""
+    ms_client_secret: str = ""
+    ms_tenant: str = "common"
     operator_email: str = ""               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
     # (dev and tests only): a hosted app that dials any host:port a customer
     # types is otherwise a way into the private network.
     allow_private_hosts: bool = False
     extra: dict = field(default_factory=dict)
+
+    @property
+    def ms_configured(self) -> bool:
+        return bool(self.ms_client_id)
 
     @property
     def secure_cookies(self) -> bool:
@@ -72,6 +80,9 @@ def load_settings(env=None) -> Settings:
         mail_smtp_password=env.get("MAIL_SMTP_PASSWORD", ""),
         sync_interval_seconds=int(env.get("SYNC_INTERVAL_SECONDS", "180")),
         undo_seconds=max(0, int(env.get("UNDO_SECONDS", "10"))),
+        ms_client_id=env.get("MS_CLIENT_ID", "").strip(),
+        ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
+        ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
     )

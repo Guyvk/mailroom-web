@@ -188,7 +188,13 @@ class RealTransport:
             else:
                 smtp = smtplib.SMTP(host, port, timeout=TIMEOUT)
                 smtp.starttls(context=ctx)
-            smtp.login(params["username"], params["password"])
+            if params.get("access_token"):         # Sign in with Microsoft (XOAUTH2)
+                from .msauth import xoauth2_string
+                smtp.ehlo()
+                smtp.auth("XOAUTH2", lambda challenge=None: xoauth2_string(
+                    params["username"], params["access_token"]), initial_response_ok=True)
+            else:
+                smtp.login(params["username"], params["password"])
         except (OSError, ssl.SSLError, smtplib.SMTPException) as e:
             raise SendRefused(type(e).__name__)
         try:
@@ -209,7 +215,8 @@ class RealTransport:
         """APPEND the bytes just sent into Sent, flagged \\Seen. Returns the folder."""
         conn = imap_client.connect_imap(
             params["imap_host"], params["imap_port"], params["username"],
-            params["password"], self.allow_private)
+            params.get("password"), self.allow_private,
+            access_token=params.get("access_token"))
         try:
             folder = params.get("sent_folder") or imap_client.find_sent_folder(conn)
             # The folder name must be quoted: imaplib does not, and "Sent Items"
@@ -251,7 +258,7 @@ def _finish(session_factory, outbox_id, expect, **values):
         return res.rowcount == 1
 
 
-def _send_one(session_factory, outbox_id, settings, secretbox, transport, now):
+def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, ms=None):
     # 1. Claim. One conditional UPDATE: only a queued, due row can become
     #    'sending', and only one caller can win it.
     with session_factory() as db:
@@ -270,7 +277,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now):
         mbs = None if mb is None else dict(
             smtp_host=mb.smtp_host, smtp_port=mb.smtp_port, imap_host=mb.imap_host,
             imap_port=mb.imap_port, username=mb.username, sent_folder=mb.sent_folder,
-            enc=mb.password_enc)
+            enc=mb.password_enc, auth_type=mb.auth_type, mailbox_id=mb.id)
     password = None
     try:
         if mbs is None:
@@ -279,8 +286,12 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now):
             raise SendRefused("NoSmtpServer")
         if not valid_address(mbs["username"]):
             raise SendRefused("LoginNotAnAddress")
-        password = secretbox.decrypt(mbs["enc"], snap["user_id"])
-        params = dict(mbs, password=password, from_address=mbs["username"])
+        from . import msauth
+        creds = msauth.mailbox_secret(
+            snap["user_id"], mbs["auth_type"], mbs["enc"], secretbox, ms,
+            msauth.saver(session_factory, mbs["mailbox_id"], snap["user_id"]))
+        password = creds.get("password")
+        params = dict(mbs, from_address=mbs["username"], **creds)
         message = build_message(from_address=mbs["username"], to=snap["to"],
                                 cc=snap["cc"], subject=snap["subject"],
                                 body=snap["body"], in_reply_to=snap["irt"],
@@ -318,7 +329,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now):
     return True
 
 
-def process_due(session_factory, settings, secretbox, transport, now=None):
+def process_due(session_factory, settings, secretbox, transport, now=None, ms=None):
     """Send every queued reply whose undo window has passed. Never raises.
     Returns the number sent. Also gives up on rows stuck in 'sending' (a crash):
     they are marked failed, never retried."""
@@ -336,7 +347,7 @@ def process_due(session_factory, settings, secretbox, transport, now=None):
                     error_class="Interrupted")
         for oid in due:
             try:
-                if _send_one(session_factory, oid, settings, secretbox, transport, now):
+                if _send_one(session_factory, oid, settings, secretbox, transport, now, ms=ms):
                     sent += 1
             except Exception as e:
                 log.warning("send crashed outbox=%s error_type=%s", oid, type(e).__name__)

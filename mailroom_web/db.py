@@ -87,6 +87,7 @@ def _add_freshness_columns(engine):
         "failing_since": "TIMESTAMP WITH TIME ZONE",
         "failure_mail_sent": "BOOLEAN DEFAULT FALSE",
         "operator_alerted": "BOOLEAN DEFAULT FALSE",
+        "auth_type": "VARCHAR(16) DEFAULT 'password'",
     }
     have = {c["name"] for c in inspect(engine).get_columns("mailboxes")}
     added_months = False

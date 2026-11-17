@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 
-from . import imap_client, normalize
+from . import imap_client, msauth, normalize
 from .config import Settings
 from .imap_client import ImapError
 from .models import Mailbox, Message, utcnow
@@ -29,7 +29,8 @@ def real_connect(settings: Settings):
     def connect(params):
         return imap_client.connect_imap(
             params["host"], params["port"], params["username"],
-            params["password"], settings.allow_private_hosts)
+            params.get("password"), settings.allow_private_hosts,
+            access_token=params.get("access_token"))
     return connect
 
 
@@ -155,7 +156,7 @@ def purge_expired(db, settings: Settings, now=None):
 
 
 def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: SecretBox,
-                 connect, now=None) -> bool:
+                 connect, now=None, ms=None) -> bool:
     """Sync one mailbox. Returns True on success. Never raises."""
     now = now or utcnow()
     with session_factory() as db:
@@ -168,11 +169,13 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
                     username=mb.username, sent_folder=mb.sent_folder,
                     in_val=mb.inbox_uidvalidity, in_uid=mb.inbox_last_uid,
                     sent_val=mb.sent_uidvalidity, sent_uid=mb.sent_last_uid,
-                    months=mb.months_read)
+                    months=mb.months_read, auth_type=mb.auth_type)
         enc = mb.password_enc
         db.commit()
     try:
-        snap["password"] = secretbox.decrypt(enc, snap["user_id"])
+        snap.update(msauth.mailbox_secret(
+            snap["user_id"], snap["auth_type"], enc, secretbox, ms,
+            msauth.saver(session_factory, mailbox_id, snap["user_id"])))
         target = settings.history_months
         conn = connect(snap)
         try:
@@ -211,7 +214,9 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
             message = "The saved password cannot be read. Please enter it again."
         else:
             message = f"Unexpected problem while syncing ({type(e).__name__})."
-        message = message.replace(snap.get("password") or "\0", "***")[:300]
+        for secret in (snap.get("password"), snap.get("access_token")):
+            message = message.replace(secret or "\0", "***")
+        message = message[:300]
         log.warning("sync failed mailbox=%s error_type=%s", mailbox_id, type(e).__name__)
         with session_factory() as db:
             mb = db.get(Mailbox, mailbox_id)
