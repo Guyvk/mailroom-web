@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Add a mailbox - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Add a mailbox</h1>
+  <form method="get" action="/mailboxes/new">
+    <label for="email">Your email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+    <div class="actions"><button class="primary" type="submit">Continue</button></div>
+  </form>
+  <hr>
+  <p class="label">Or pick your provider</p>
+  <ul class="providers">
+    {% for p in providers %}<li><a class="button" href="/mailboxes/new/{{ p.key }}">{{ p.name }}</a></li>{% endfor %}
+  </ul>
+  <p class="hint">{{ note }}</p>
+</div>
+{% endblock %}

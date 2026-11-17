@@ -3,6 +3,7 @@
 import logging
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
@@ -10,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, classify, imap_client, sender, timeago, today
+from . import auth, classify, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -255,6 +256,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     smtp_host=smtp_host.strip().lower(), smtp_port=smtp_i)
         if not data["imap_host"] or not data["username"]:
             errors.append("Incoming server and username are required.")
+        if providers.is_microsoft_host(data["imap_host"]):
+            errors.append("Outlook, Hotmail and Microsoft 365 mailboxes connect with "
+                          "Sign in with Microsoft, which is coming soon. A password "
+                          "box does not work for them.")
         if not data["label"]:
             data["label"] = data["username"]
         return data, errors
@@ -266,9 +271,27 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "mailboxes.html", user=scope.user, boxes=boxes, counts=counts)
 
     @app.get("/mailboxes/new")
-    def mailbox_new(request: Request, scope=Depends(scope_for)):
-        return render(request, "mailbox_form.html", user=scope.user, box=None,
-                      form=dict(imap_port=993, smtp_port=587))
+    def mailbox_new(request: Request, email: str = "", scope=Depends(scope_for)):
+        email = email.strip()[:320]
+        if "@" in email:
+            key = providers.detect(email)
+            return RedirectResponse(f"/mailboxes/new/{key}?" + urlencode({"email": email}),
+                                    status_code=303)
+        return render(request, "connect.html", user=scope.user,
+                      providers=providers.PROVIDERS.values(), note=providers.APP_PASSWORD_NOTE)
+
+    @app.get("/mailboxes/new/{provider}")
+    def mailbox_new_for(request: Request, provider: str, email: str = "",
+                        scope=Depends(scope_for)):
+        p = providers.PROVIDERS.get(provider)
+        if p is None:
+            raise HTTPException(404, "Not found")
+        email = email.strip()[:320]
+        form = dict(imap_host=p.imap_host, imap_port=p.imap_port, smtp_host=p.smtp_host,
+                    smtp_port=p.smtp_port, username=email if "@" in email else "",
+                    label="")
+        return render(request, "mailbox_form.html", user=scope.user, box=None, form=form,
+                      provider=p, note=providers.APP_PASSWORD_NOTE)
 
     @app.post("/mailboxes/test")
     def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
@@ -284,32 +307,35 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not password:
             return JSONResponse({"ok": False, "message": "Enter the password to test."})
         ok, message = connection_tester(dict(data, password=password))
-        return JSONResponse({"ok": ok, "message": message})
+        return JSONResponse({"ok": ok, "message": message if ok else providers.plain_error(message)})
 
     @app.post("/mailboxes")
     def mailbox_create(request: Request, label: str = Form(""), imap_host: str = Form(""),
                        imap_port: str = Form("993"), username: str = Form(""),
                        password: str = Form(""), smtp_host: str = Form(""),
-                       smtp_port: str = Form("587"), scope=Depends(scope_for)):
+                       smtp_port: str = Form("587"), provider: str = Form(""),
+                       scope=Depends(scope_for)):
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
         if not password:
             errors.append("Enter the mailbox password (an app password works best).")
         if not errors:
             try:
                 scope.create_mailbox(password=password, **data)
-                return RedirectResponse("/mailboxes?added=1", status_code=303)
+                return RedirectResponse("/?connected=1", status_code=303)
             except MailboxLimitReached:
                 errors.append(f"You can connect up to {settings.mailbox_limit} mailboxes. "
                               "Remove one to add another.")
         return render(request, "mailbox_form.html", user=scope.user, box=None,
-                      form=data, errors=errors, status=400)
+                      form=data, errors=errors, status=400,
+                      provider=providers.PROVIDERS.get(provider), note=providers.APP_PASSWORD_NOTE)
 
     @app.get("/mailboxes/{mailbox_id}/edit")
     def mailbox_edit(request: Request, mailbox_id: int, scope=Depends(scope_for)):
         box = scope.mailbox(mailbox_id)
         form = dict(label=box.label, imap_host=box.imap_host, imap_port=box.imap_port,
                     username=box.username, smtp_host=box.smtp_host, smtp_port=box.smtp_port)
-        return render(request, "mailbox_form.html", user=scope.user, box=box, form=form)
+        return render(request, "mailbox_form.html", user=scope.user, box=box, form=form,
+                      note=providers.APP_PASSWORD_NOTE)
 
     @app.post("/mailboxes/{mailbox_id}")
     def mailbox_update(request: Request, mailbox_id: int, label: str = Form(""),

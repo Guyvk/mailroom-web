@@ -101,3 +101,9 @@ fieldset label { display: block; }
 kbd { font: 500 12px var(--mono); border: 1px solid var(--outline); border-radius: 4px; padding: 1px 5px; }
 details.more summary { cursor: pointer; color: var(--press); }
 @media (max-width: 720px) { .row .meta { flex-wrap: wrap; } }
+
+/* connect */
+.steps { padding-left: 20px; }
+.steps li { margin-bottom: 6px; }
+.providers { list-style: none; padding: 0; display: grid; gap: 8px; }
+.providers .button { display: block; text-align: left; }

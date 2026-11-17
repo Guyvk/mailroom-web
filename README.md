@@ -69,6 +69,7 @@ mailroom_web/
   classify.py   generic bucket rules (adapted, owner-specific lists removed)
   notify.py     mails to the user (failed an hour / works again) and the operator alert
   timeago.py    "3 minutes ago"
+  providers.py  Connect screen text per provider, host/port presets, plain error messages
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -132,6 +133,17 @@ failure the user gets one plain mail, and one when it works again. When any
 mailbox has not synced for an hour the worker logs an operator alert (ids only)
 and mails `OPERATOR_EMAIL` if set. Old databases get the new mailbox columns
 automatically.
+
+## Connect flow (slice 7)
+
+Add a mailbox starts with a provider choice (or an email address, which picks the
+provider). Gmail, iCloud, Yahoo and Fastmail show step-by-step app-password
+instructions with hosts and ports filled in; "own domain / other" shows generic
+steps; Outlook, Hotmail and Microsoft 365 show a disabled "Sign in with Microsoft"
+(slice 8) and are refused if typed in by hand. Test connection answers in plain
+words (`providers.plain_error`); the form says what an app password opens and what
+Mailroom does with it. After saving, Today refreshes by itself until the first sync
+(newest month first, so within about a minute).
 
 ## Next slices (not built)
 
