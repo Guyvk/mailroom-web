@@ -106,10 +106,33 @@ _ENTITIES = {
 }
 
 
+_BQ_SPLIT = re.compile(r"(?i)(<blockquote[^>]*>|</blockquote\s*>)")
+
+
+def _mark_blockquotes(html):
+    """Prefix every line inside <blockquote> with "> ", as plain-text mail does,
+    so quoted history can be told from the new message."""
+    out, depth = [], 0
+    for piece in _BQ_SPLIT.split(html):
+        low = piece[:12].lower()
+        if low.startswith("<blockquote"):
+            depth += 1
+            out.append("\n")
+        elif low.startswith("</blockquote"):
+            depth = max(0, depth - 1)
+            out.append("\n")
+        elif depth:
+            text = _BR_RE.sub("\n", _TAG_RE.sub("\n", piece))
+            out.append("\n".join("> " + ln for ln in text.split("\n") if ln.strip()))
+        else:
+            out.append(piece)
+    return "".join(out)
+
+
 def html_to_text(html):
     if not html:
         return ""
-    text = _TAG_RE.sub(" ", html)
+    text = _TAG_RE.sub(" ", _mark_blockquotes(html))
     text = _BR_RE.sub("\n", text)
     text = _ANY_TAG_RE.sub(" ", text)
     for entity, char in _ENTITIES.items():

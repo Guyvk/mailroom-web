@@ -39,9 +39,9 @@ _IS = (r"(?:is|are|was|will\s+be|ist|lautet|est|es|set\s+to|changed\s+to|reset\s
 # The value after "password:": up to the end of the line, or to where a new
 # sentence or a plain connecting word starts, so the rest of the mail survives.
 _REST = (r"([^\n]{1,100}?[.!?]*)(?=[ \t]+(?i:and|en|und|et|but|please|thanks|thank|can|could|graag|bedankt)\b"
-         r"|[ \t]+(?-i:[A-Z][a-z]+)[ \t]|[ \t]*$)")
+         r"|[ \t]+(?-i:[A-Z][a-z]+)[ \t]|[ \t]{0,5}$)")
 
-_PW_LABEL = re.compile(r"(?im)\b(?:" + _PW_WORDS + r")\b(?:[ \t]+[^\s:=\n]{1,20}){0,3}?[ \t]*[:=\-–—][ \t]*(?=\S)(?!\[removed:)" + _REST)
+_PW_LABEL = re.compile(r"(?im)\b(?:" + _PW_WORDS + r")\b(?:[ \t]+[^\s:=\n]{1,20}){0,3}?[ \t]{0,5}[:=\-–—][ \t]{0,10}(?=\S)(?!\[removed:)" + _REST)
 _PW_NEXTLINE = re.compile(
     r"(?im)\b(?:" + _PW_WORDS + r"|" + _CODE_WORDS + r")\b[ \t]{0,3}:?[ \t]{0,3}\n\s{0,10}(?=\S)(?!\[removed:)" + _REST)
 _PW_IS = re.compile(
@@ -80,7 +80,7 @@ _ID = re.compile(
     r"driver'?s?\s+licen[cs]e|rijbewijs\w*|my\s+social|reisepass|pasaporte|codice\s+fiscale|ni\s+number|nhs\s+number|personnummer|pesel|cpr(?:-nr\.?)?|"
     r"id\s+card(?:\s+no\.?)?|identiteitskaart)\b[^\n\d]{0,60}?([A-Za-z]?\d[\dA-Za-z\-. ]{5,22})")
 
-_PEM = re.compile(r"-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE)[A-Z ]*-----.*?(?:-----END [A-Z ]*-----|\Z)", re.S)
+_PEM = re.compile(r"-----BEGIN [A-Z ]{0,40}?(?:PRIVATE KEY|CERTIFICATE)[A-Z ]{0,40}-----.*?(?:-----END [A-Z ]{0,60}-----|\Z)", re.S)
 _KEY_PREFIX = re.compile(
     r"\b(?:sk|pk|rk)[-_][A-Za-z0-9_\-]{10,}|\b(?:xox[abp]|ghp|gho|ghs|github_pat|AKIA|ASIA|AIza)[A-Za-z0-9_\-]{12,}|\b(?:glpat|dop_v1|npm|shpat|sq0csp|rk_live|sk_live)[-_][A-Za-z0-9_\-]{10,}|\bSG\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}|\beyJ[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]+)*")
 _BEARER = re.compile(r"\b(?:Bearer|bearer|BEARER|Basic|BASIC)\s+[A-Za-z0-9._\-+/=]{6,}")
@@ -135,10 +135,11 @@ def _iban_ok(raw: str) -> bool:
 
 
 def _mixed(s: str) -> bool:
-    return bool(re.search(r"\d", s)) and bool(re.search(r"[A-Za-z]", s))
+    return bool(re.search(r"\d", s)) and bool(re.search(r"[^\W\d_]", s))
 
 
 _SPACES = re.compile("[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
+_DASHES = re.compile("[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad\u202a-\u202e]")
 
 
@@ -148,7 +149,7 @@ def _normalize(text: str) -> str:
     text = (text or "")[:MAX_INPUT]
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = _INVISIBLE.sub("", text)
-    return _SPACES.sub(" ", text)
+    return _DASHES.sub("-", _SPACES.sub(" ", text))
 
 
 def redact(text: str):
@@ -177,11 +178,10 @@ def redact(text: str):
 
     # Links first: a secret inside a URL must go whole.
     def link_ok(url):
-        u = url.rstrip(".,;:!?")
-        return bool(_QUERY_SECRET.search(u) or _USERINFO.search(u)
-                    or _PATH_SHARE.search(u) or _random_segment(u)
-                    or any(_mixed(p.group(0)) or len(p.group(0)) > 20
-                           for p in _PATH_TOKEN.finditer(u)))
+        """A link survives only as a bare web address (no path, query or login)."""
+        u = url.rstrip(".,;:!?)>\"'*")
+        bare = re.fullmatch(r"(?i)(?:[a-z][a-z0-9+.\-]*://)?(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}/?", u)
+        return bare is None
     apply("link", _URL, check=link_ok)
 
     apply("key", _PEM)
@@ -211,9 +211,12 @@ def redact(text: str):
     return text, counts
 
 
-_TAG_RE = re.compile(r"\[removed: [^\]]+\]")
-_NUMBER_RUN = re.compile(r"(?<![\w])\d(?:[\d ./,\-]{2,}\d)(?![\w])|(?<![\w])\d{4,}(?![\w])")
-_MIXED_RUN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z0-9]{6,}(?![A-Za-z0-9])")
+_TAG_RE = re.compile(r"\[removed: [a-zA-Z ]{1,30}\]")
+_NUMBER_RUN = re.compile(r"(?<![^\W_])\d(?:[\d ./,\-]{2,}\d)(?![^\W_])|(?<![^\W_])\d{4,}(?![^\W_])")
+_MIXED_RUN = re.compile(r"(?<![^\W_])[^\W_]{5,40}(?![^\W_])")
+_GROUPS = re.compile(r"(?<![^\W_])(?:[^\W_]{3,5}[ -]){2,5}[^\W_]{3,5}(?![^\W_])")
+_LABEL_VALUE = re.compile(r"(?m)[:=][ \t]{0,3}([^\W_]{3,12})(?=[ \t]{0,3}(?:[.,;]|$))")
+_CAMEL_NOISE = re.compile(r"(?<![^\W_])(?=[A-Za-z]*[a-z])(?=[A-Za-z]*[A-Z])[A-Za-z0-9]{24,200}(?![^\W_])")
 _SYMBOL_TOKEN = re.compile(r"(?<!\S)[^\s@]{6,60}(?!\S)")
 
 
@@ -248,11 +251,38 @@ def _general_scrub(text, counts):
             return f"[removed: {KINDS['code'][0]}]"
         return t
 
+    def groups(m):
+        return mixed_whole(m.group(0))
+
+    def mixed_whole(t):
+        if _mixed(re.sub(r"[ -]", "", t)):
+            bump("code")
+            return f"[removed: {KINDS['code'][0]}]"
+        return t
+
+    def label_value(m):
+        v = m.group(1)
+        if not _mixed(v):
+            return m.group(0)
+        bump("code")
+        return m.group(0).replace(v, f"[removed: {KINDS['code'][0]}]")
+
+    def camel(m):
+        t = m.group(0)
+        transitions = sum(1 for a, b in zip(t, t[1:]) if a.islower() and b.isupper())
+        if transitions < 5:
+            return t
+        bump("key")
+        return f"[removed: {KINDS['key'][0]}]"
+
     parts = _TAG_RE.split(text)
     tags = _TAG_RE.findall(text)
     out = []
     for i, part in enumerate(parts):
         part = _NUMBER_RUN.sub(number, part)
+        part = _GROUPS.sub(groups, part)
+        part = _LABEL_VALUE.sub(label_value, part)
+        part = _CAMEL_NOISE.sub(camel, part)
         part = _MIXED_RUN.sub(mixed, part)
         part = _SYMBOL_TOKEN.sub(symbols, part)
         out.append(part)
@@ -277,7 +307,7 @@ def describe(counts) -> str:
 # Patterns cannot know every way a secret is written. A message that talks about
 # passwords, codes, PINs, tokens or keys is not sent to an AI at all.
 _GATE = re.compile(r"""(?ix)
-  (?<![\w])(?:
+  (?<![^\W_])(?:
     pass(?:words?|wd|code|codes|phrases?|wort|wörter|woord)
     | pwd | pw | ww | p/w | paswoord | passord | lösenord | hasło | haslo | geheimzahl
     | wachtwoord(?:en)? | kennwort | zugangsdaten | inloggegevens | identifiants | login\s+details
@@ -301,8 +331,17 @@ _GATE = re.compile(r"""(?ix)
     | (?:license|licence|product|activation|licentie)[\s-]?(?:key|code)
     | pass(?=[ \t]*[:=]) | key(?=[ \t]*[:=]) | key\s+is\s+\S*\d
     | wi-?fi(?=\s*[:=]) | wpa2?(?=\s*[:=]) | log\s?in\s+with | kod(?=\s*[:=]) | codice(?=\s+(?:è|e)\b)
-    | (?:code|pin|pass)\b[^.!?\n]{0,40}?(?:\bis\b|lautet|\best\b|\bes\b|\bé\b|\bär\b|:|=)\s*\W{0,2}[A-Za-z]{0,3}[- ]?\d
-  )(?![\w])""")
+  )(?![^\W_])""")
+
+_GATE_MORE = re.compile(r"""(?ix)
+    (?<![^\W_])(?:cv[vc]2?|cvn|kartenpr\wfnummer|cryptogramme|codice\s+di\s+sicurezza|sec(?:urity)?\s*(?:code|no\.?)|sec\s+\d{3}\b|
+      (?:three|3)\s+digits?\s+(?:on|at)|mnemonic|wallet\s+(?:backup|recovery|seed)|backup\s+phrase|keyphrase|
+      recovery\s+words|seed\s+words|\d{1,2}\s+words\s*(?:are|is|:)|
+      пароль|парол\w*|salasana|şifre|sifre|jelszó|jelszo|heslo|密码|密碼|パスワード|비밀번호|كلمة\s+(?:السر|المرور)|κωδικ\w+|
+      clave\s+\w+\s*[:=])
+    | [a-z](?-i:Password|Passwd|Pwd|Secret|Token|ApiKey|Key)\s*[:=]
+    | (?:code|pin|pass)\b[^.!?\n]{0,40}?(?:\bis\b|lautet|\best\b|\bes\b|\bé\b|\bär\b|:|=)\s*\W{0,2}(?-i:[A-Z0-9][A-Z0-9-]{2,}|\d)
+  """)
 
 
 _CODE_CONTEXT = re.compile(
@@ -314,4 +353,5 @@ _CODE_CONTEXT = re.compile(
 def looks_private(text: str) -> bool:
     """True when the text mentions passwords, codes, PINs, tokens, keys or the like."""
     t = _normalize(text)
-    return _GATE.search(t) is not None or _CODE_CONTEXT.search(t) is not None
+    return (_GATE.search(t) is not None or _GATE_MORE.search(t) is not None
+            or _CODE_CONTEXT.search(t) is not None)

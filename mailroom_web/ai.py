@@ -31,9 +31,15 @@ class AiError(Exception):
     """The message is safe to show the user."""
 
 
-_HEADER_WORDS = ("from", "van", "von", "de", "da", "från", "fra")
+_HEADER_WORDS = ("from", "van", "von", "de", "da", "från", "fra", "od", "lähettäjä", "от", "kimden")
 _FOLLOW_KEYS = ("subject", "sent", "onderwerp", "verzonden", "betreff", "gesendet", "objet", "envoy\u00e9",
-                "asunto", "enviado", "enviada", "assunto", "oggetto", "inviato", "\u00e4mne", "skickat")
+                "asunto", "enviado", "enviada", "assunto", "oggetto", "inviato", "\u00e4mne", "skickat", "sendt",
+                "emne", "wys\u0142ano", "temat", "odesl\u00e1no", "p\u0159edm\u011bt", "l\u00e4hetetty", "aihe",
+                "\u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e", "\u0442\u0435\u043c\u0430", "g\u00f6nderilen", "konu")
+_MARKERS = ("original message", "forwarded message", "urspr", "mensaje original", "message d'origine",
+            "oorspronkelijk bericht", "messaggio originale", "mensagem original", "doorgestuurd bericht",
+            "weitergeleitete nachricht", "mensaje reenviado", "message transf", "begin forwarded message",
+            "mensagem encaminhada", "messaggio inoltrato", "videresendt", "vidarebefordrat")
 _WROTE = ("wrote", "schreef", "schrieb", "a \u00e9crit", "escribi\u00f3", "escreveu", "ha scritto",
           "geschreven", "skrev", "kirjoitti", "napsal", "scrisse", "pisze")
 _WRAP_START = ("on ", "op ", "am ", "le ", "el ", "em ", "il ", "den ", "pa ", "p\u00e5 ")
@@ -54,9 +60,11 @@ def _is_quote_start(lines, i):
     if not raw:
         return False
     line = _head(raw)
-    if line.startswith(("-----original message", "-----forwarded message", "---------- forwarded",
-                        "begin forwarded message", "-----urspr", "-----mensaje original",
-                        "-----message d'origine", "-----oorspronkelijk bericht")):
+    bare = raw.strip("-_=* \t").lower()
+    if len(raw) < 80 and bare.startswith(_MARKERS):
+        return True
+    low = raw.lower()
+    if "[mailto:" in low or ("from:" in low and "sent:" in low and "subject:" in low):
         return True
     # "On Mon, 3 Nov 2026 at 10:00, Jan <j@x.org> wrote:" (possibly wrapped, any language)
     if line.startswith(_WRAP_START) and len(line) < 300:

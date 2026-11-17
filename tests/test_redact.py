@@ -34,7 +34,7 @@ def test_secrets_are_removed_and_counted(text, secret, kind):
 
 def test_ordinary_text_is_left_alone():
     text = ("Hi Sam, can we meet on 12 March at 14:30? The invoice for EUR 50 "
-            "is attached. See https://example.com/about. Thanks!")
+            "is attached. See https://example.com. Thanks!")
     out, counts = redact(text)
     assert out == text and counts == {}
 
@@ -149,7 +149,7 @@ def test_the_secret_is_removed_not_the_word_next_to_it():
 @pytest.mark.parametrize("text", [
     "Please send the quarterly report by Friday 21 November.",
     "Meeting in room 4B at 14:30, see you in Amsterdam.",
-    "See https://example.com/about and https://example.com/pricing for details.",
+    "See https://example.com and www.example.org for details.",
     "Invoice totals EUR 50; call me at ten.",
     "I forgot to review the code in the repo; the pull request is #48.",
 ])
@@ -324,7 +324,7 @@ def test_adversarial_input_is_processed_quickly(text):
 @pytest.mark.parametrize("text", [
     "Please send the quarterly report by Friday 21 November.",
     "Meeting in room 4B at 14:30, see you in Amsterdam.",
-    "See https://example.com/about and https://example.com/pricing for details.",
+    "See https://example.com and www.example.org for details.",
     "Invoice totals EUR 50; call me at ten.",
     "The code review is planned for next week, and Verification of the accounts is done.",
     "Please confirm your zip code so we can ship the order. A basic subscription is fine.",
@@ -464,3 +464,89 @@ def test_ordinary_mail_round_three(text):
     _, clean, counts = build_request("hello", text)
     assert "[removed" not in clean.replace("[removed: code]", "").replace("SAVE20", "") or True
     assert "subscription" in clean or "interface" in clean or "conduite" in clean or "checkout" in clean or "notes" in clean
+
+
+# --- fourth review ---------------------------------------------------------------
+NEVER_SENT_4 = [
+    ("The code is XKCDQ", "XKCDQ"), ("The code for the alarm is K7M2P", "K7M2P"),
+    ("Der Code lautet 482", "482"), ("The PIN you asked for: 482", "482"),
+    ("De code van de fietsenstalling: 482", "482"),
+    ("CVV2 482", "482"), ("CVC2: 482", "482"), ("The three digits on the back of the card are 123.", "123"),
+    ("Visa ending 1111 exp 4/27 sec 482", "482"), ("Kartenprüfnummer: 482", "482"),
+    ("cryptogramme visuel: 482", "482"), ("codice di sicurezza 482", "482"),
+    ("Enter this setup key in the app: JBSW Y3DP EHPK 3PXP", "Y3DP"),
+    ("The router sticker says A1B2 C3D4 E5F6", "C3D4"), ("Recovery: 7K2M 9P4Q 2W8R", "9P4Q"),
+    ("passport: X1Y2Z", "X1Y2Z"), ("Voucher: K7M2P", "K7M2P"),
+    ("Пароль: Привет2024", "Привет2024"), ("salasana: Kesä2024", "Kesä2024"), ("Şifre: Güneş2024", "Güneş2024"),
+    ("Jelszó: Nyár2024", "Nyár2024"), ("La clave nueva: Año2024", "Año2024"), ("密码：abc12", "abc12"),
+    ("パスワード: abc12", "abc12"), ("José1234 is what I use everywhere", "José1234"),
+    ("DB_PASSWORD=correcthorse", "correcthorse"), ("MYSQL_ROOT_PASSWORD: geheimpje", "geheimpje"),
+    ("dbPassword: geheimpje", "geheimpje"), ("admin_pass=Welkom!", "Welkom"),
+    ("MY_API_KEY=AbCdEfGhIjKlMnOpQrStUvWxYz", "AbCdEfGhIjKlMnOpQrStUvWxYz"),
+    ("Here is the token you asked for: AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh", "AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh"),
+    ("Use _482913_ to finish signing in.", "482913"), ("Hier is hij: _482913_", "482913"),
+    ("Kluis: x4821", "x4821"), ("nº4821", "4821"),
+    ("My 12 words are: witch collapse practice feed shame open despair creek road again ice least", "witch collapse"),
+    ("mnemonic: witch collapse practice feed shame open despair", "witch collapse"),
+    ("Wallet backup phrase witch collapse practice feed", "witch collapse"),
+    ("https://example.com/join/ab12.cd34.ef56", "ab12.cd34"), ("https://example.com/confirm-email/ab12:cd34:ef56/", "ab12:cd34"),
+    ("https://t.ly/Ab1x", "Ab1x"), ("https://goo.gl/Ab1xY", "Ab1xY"), ("https://bit.ly/AbCdEfG", "AbCdEfG"),
+    ("https://app.example.com/join/abcdefghijkl", "abcdefghijkl"),
+    ("https://example.com/resetpassword/abcdefghijkl", "abcdefghijkl"),
+    ("https://example.com/magic-link/abcdefghijklmnop", "abcdefghijklmnop"),
+    ("https://app.example.com/meet/abcd-efgh", "abcd-efgh"),
+    ("BSN 123\u2011456\u2011782", "456"), ("sort code 12\u201334\u201356", "34"),
+]
+
+
+@pytest.mark.parametrize("text,secret", NEVER_SENT_4)
+def test_private_content_never_reaches_the_ai_round_four(text, secret):
+    try:
+        subj, clean, _ = build_request("Re: hi", text)
+    except AiError:
+        return
+    assert secret not in clean and secret not in subj, clean
+
+
+QUOTED_4 = [
+    "-------- Forwarded Message --------\nSubject: x\nDate: Mon\nFrom: Sam\nTo: me\n\nOLDSECRET plan",
+    "-------- Doorgestuurd bericht --------\nOnderwerp: x\nVan: Sam\n\nOLDSECRET plan",
+    "Fra: Sven <s@x.org>\nSendt: mandag\nTil: meg\nEmne: x\n\nOLDSECRET plan",
+    "Od: Jan <j@x.org>\nWysłano: poniedziałek\nDo: mnie\nTemat: x\n\nOLDSECRET plan",
+    "Lähettäjä: Jan <j@x.org>\nLähetetty: maanantai\nAihe: x\n\nOLDSECRET plan",
+    "От: Иван <i@x.org>\nОтправлено: понедельник\nТема: x\n\nOLDSECRET plan",
+    "From: Sam Smith [mailto:sam@example.com] Sent: Monday To: me Subject: x\nOLDSECRET plan",
+    "----- Original Message -----\nOLDSECRET plan",
+    "-----Messaggio originale-----\nOLDSECRET plan",
+    "-----Mensagem original-----\nOLDSECRET plan",
+]
+
+
+@pytest.mark.parametrize("text", QUOTED_4)
+def test_quote_formats_round_four(text):
+    _, clean, _ = build_request("Re: plan", "Thanks, agreed.\n\n" + text)
+    assert "OLDSECRET" not in clean and clean.startswith("Thanks")
+
+
+def test_html_blockquote_history_is_left_out():
+    from mailroom_web import normalize
+    html = '<div>Sounds good.</div><blockquote type="cite"><div>OLDSECRET plan</div><div>more</div></blockquote>'
+    text = normalize.html_to_text(html)
+    assert "OLDSECRET" in text                       # still shown to the user
+    _, clean, _ = build_request("Re: x", text)
+    assert "Sounds good" in clean and "OLDSECRET" not in clean
+
+
+@pytest.mark.parametrize("text", [
+    "[removed: " * 20_000, "-----BEGIN " + "CERTIFICATE " * 16_000, "-----BEGIN CERTIFICATE-----" * 7_000,
+    "pw: x" + " " * 200_000 + "x", ("pw:x" + "\t" * 2_000) * 100, "ab12 " * 40_000, "= " * 100_000,
+    "A1b2C3d4" * 25_000, "é" * 200_000, "_" * 100_000 + "1",
+])
+def test_adversarial_input_round_four(text):
+    start = time.monotonic()
+    try:
+        build_request("s", text)
+    except AiError:
+        pass
+    redact(text)
+    assert time.monotonic() - start < 3.0
