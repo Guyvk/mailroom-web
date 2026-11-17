@@ -18,12 +18,20 @@ from .security import derive_key
 LINK_DAYS = 7
 
 
+def _safe_cell(value):
+    """A cell that starts like a formula would run in Excel: defuse it with a quote."""
+    text = "" if value is None else str(value) if not isinstance(value, str) else value
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r", "\n"):
+        return "'" + text
+    return text
+
+
 def _csv(rows, header):
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(header)
     for r in rows:
-        w.writerow([("" if v is None else v) for v in r])
+        w.writerow([_safe_cell(v) for v in r])
     return out.getvalue()
 
 
