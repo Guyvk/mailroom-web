@@ -39,7 +39,9 @@ class FakeServer:
         self.folders[folder]["msgs"][uid] = {"raw": raw, "date": date, "seen": seen}
 
     def connect(self, params=None):
-        return FakeConn(self)
+        conn = FakeConn(self)
+        conn.login("user", "pw")          # raises when fail_login, like the real connect
+        return conn
 
 
 class FakeConn:

@@ -1,3 +1,101 @@
 # Mailroom (web)
 
 Multi-user web version of Mailroom, sold at mailroom.studio. Plan: https://claude.ai/artifact/7m4bVKkTgvZqZ6RmPEaSqp
+
+A follow-up desk that tells you who you owe a reply to, across every mailbox.
+Customers connect mailboxes over IMAP with app passwords; Mailroom only reads.
+
+## Run it (development)
+
+```sh
+/Users/guyvk/.local/bin/python3.11 -m venv venv
+venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env        # optional; dev.sh has throwaway defaults
+scripts/dev.sh              # web on :8000 plus the sync worker
+```
+
+Open http://localhost:8000, enter an email address, and copy the sign-in link
+from the server log (the console mailer prints it instead of sending it).
+Add a mailbox, press **Test connection**, save. The worker syncs it within about
+15 seconds (**Sync now** on the Mailboxes page asks for an immediate pass).
+For a server on localhost or a private network set `ALLOW_PRIVATE_HOSTS=1`;
+otherwise such hosts are refused on purpose.
+
+Run the pieces separately:
+
+```sh
+venv/bin/uvicorn mailroom_web.app:create_app --factory --reload
+venv/bin/python -m mailroom_web.worker          # loop; --once for one pass
+```
+
+## Tests
+
+```sh
+venv/bin/python -m pytest -q
+```
+
+No network: IMAP is a fake server (`tests/fakeimap.py`) that records every
+command, so tests assert that nothing but EXAMINE / SEARCH / FETCH BODY.PEEK[]
+is ever issued.
+
+## Configuration (environment)
+
+| Variable | Meaning |
+|---|---|
+| `MAILROOM_SECRET_KEY` | Required, 16+ chars. Encrypts mailbox passwords, signs CSRF. Changing it makes saved passwords unreadable. |
+| `DATABASE_URL` | SQLAlchemy URL. SQLite for dev; Postgres (`postgresql+psycopg://...`, install the driver) in production. |
+| `BASE_URL` | Public URL. `https://` turns on Secure cookies. Used in sign-in links. |
+| `MAIL_BACKEND` | `console` (log the link) or `smtp`. |
+| `MAIL_FROM`, `MAIL_SMTP_*` | Sender and server for the smtp backend. |
+| `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 300). |
+| `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
+
+## Layout
+
+```
+mailroom_web/
+  app.py        FastAPI app factory, routes, CSRF, security headers
+  auth.py       magic links (hashed, single use, 15 min) and sessions
+  tenant.py     TenantScope: the only door to customer data (user_id on every query)
+  models.py     users, login_tokens, sessions, mailboxes, messages
+  security.py   AES-GCM password encryption, token hashing, CSRF tokens
+  imap_client.py  read-only IMAP (EXAMINE, BODY.PEEK[]), Sent-folder detection, test connection
+  sync.py       per-mailbox, atomic sync; retention
+  worker.py     python -m mailroom_web.worker
+  normalize.py  message parsing (adapted from single-user Mailroom)
+  classify.py   generic bucket rules (adapted, owner-specific lists removed)
+  digest.py     "Waiting on you" + recent mail
+  mailer.py     console / memory / smtp mailers
+  templates/, static/   Kinetic Utility look, light + dark
+tests/
+scripts/dev.sh
+```
+
+## Behaviour notes
+
+- **Waiting on you**: an inbound message (last 30 days) from an address you
+  have sent mail to before, not list mail, not a no-reply address, not you, with
+  no later mail from you to that address and none in that thread, in any of
+  your mailboxes. Role addresses (support@, info@...) need two sends. One row
+  per thread.
+- **Everything else**: inbound mail from the last 14 days, newest first, in
+  simple buckets (people, money, security, events, newsletters, automated).
+- **Sync**: first sync fetches 90 days of INBOX and Sent, then new UIDs only;
+  the unread flag is re-read every sync; a changed UIDVALIDITY re-syncs that
+  folder; stored mail older than 12 months is deleted each sweep.
+- **Errors**: each mailbox's last error is stored and shown. A failed sync
+  writes nothing else.
+
+## Next slices (not built)
+
+- Sending replies (and the rules around it: one recipient, explicit press, no bulk send ever).
+- AI draft replies (redact first: adapt `mailroom/redact.py` from the single-user app).
+- Reminders / snooze / "handled" marking inside Mailroom (never in the mailbox).
+- Contacts / CRM, corrections UI for buckets.
+- Billing (EUR 50 one-off), admin, deploy config (Postgres, process supervision, TLS, backups).
+- Alembic migrations (tables are created with `create_all` for now).
+- Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).
+- Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
+- Drop stored messages that were deleted on the server; skip very large messages; a message detail view.
+- Real SMTP mailer is written but untested against a live server.
+- Postgres run-through: schema is portable but only SQLite has been exercised.
