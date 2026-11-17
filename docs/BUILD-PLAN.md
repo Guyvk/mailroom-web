@@ -86,10 +86,16 @@ contact list and card, pipeline are after the beta, not for the builder.
    Commit messages end with `Co-Authored-By: Claude <noreply@anthropic.com>`.
    Then merge it as "Talking to Guy" allows. Never force-push, never push to
    `main` directly.
-8. One slice per run. If the slice is too big for one run, push what is green as
-   a draft PR named for the slice and continue it next run (the branch exists,
-   so step 2 must treat a draft PR whose body says "UNFINISHED" as the current
-   slice).
+8. **As fast as possible (Guy, 17 Nov):** after a slice is merged, go straight
+   on to the next one in the same run, and keep going until all slices are
+   built or the run must end. If a slice is too big, push what is green as a
+   draft PR whose body starts with "UNFINISHED"; the next run continues it.
+9. **One builder at a time.** The routine starts every hour. Claim a slice by
+   pushing its branch (`slice-<n>-<name>`) with one commit BEFORE building it.
+   At the start of a run, if any unmerged `slice-*` branch has a commit newer
+   than 75 minutes, another run is busy: stop at once, no mail, spend nothing.
+   An unmerged slice branch older than that is abandoned or UNFINISHED:
+   continue it.
 
 ## Talking to Guy (by email only)
 
@@ -125,13 +131,13 @@ your own mails from Guy's.
   "ask me first", go back to merging only on his word.
 - "Stop" or "pause": reply once to confirm and do no build work until he says go.
 
-**Update mail: about every 8 hours, not per run or per merge** (Guy, 17 Nov).
-Send it only on the runs that start between 08:00-08:59 and 16:00-16:59
-Lisbon time (`TZ=Europe/Lisbon date +%H` is 08 or 16). Other runs send no mail;
-keep their news and any questions in `docs/REPORT-NEXT.md` on main (commit it
-with your merge, or on a small `report-notes` PR you merge yourself) and empty
-it after the mail goes out. Skip the mail only if nothing happened since the
-last one. Plain words, short, no code, no jargon:
+**Update mail: about every 8 hours, not per slice or per merge** (Guy, 17 Nov).
+Before ending a run (and between slices), look up when your last
+`[Mailroom build]` mail was sent (Sent folder of develop@, else Gmail). If it
+was 8 hours ago or more, send one mail now. Otherwise send nothing and keep
+news and questions in `docs/REPORT-NEXT.md` on main (commit it with a merge, or
+on a small `report-notes` PR you merge yourself); empty it after a mail goes
+out. No mail when nothing happened. Plain words, short, no code, no jargon:
 1. What is new since the last mail (one or two lines per slice), merged or not.
 2. What you need from him, as numbered questions he can answer in one line
    each ("Reply 1: yes/no"), each with your default if he does not answer.
