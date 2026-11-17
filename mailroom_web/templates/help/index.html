@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Help - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Help</h1>
+  <p>Everything you need to use Mailroom on your own.</p>
+  <h2>Connect a mailbox</h2>
+  <ul class="providers">
+    {% for p in providers %}<li><a class="button" href="/help/connect/{{ p.key }}">{{ p.name }}</a></li>{% endfor %}
+  </ul>
+  <h2>Understand Mailroom</h2>
+  <ul>
+    <li><a href="/help/connect-errors">The connection did not work: what the messages mean</a></li>
+    <li><a href="/help/why-waiting">Why is this person waiting on me?</a></li>
+    <li><a href="/help/export">Download your data</a></li>
+    <li><a href="/help/delete">Delete your account and everything in it</a></li>
+    <li><a href="/help/limits">Limits that apply to everyone</a></li>
+  </ul>
+  <h2>Still stuck?</h2>
+  <p><a class="button" href="/help/contact">Write to us</a></p>
+</div>
+{% endblock %}

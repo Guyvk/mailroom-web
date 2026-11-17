@@ -58,6 +58,7 @@ class Settings:
     price_cents: int = 5000                # EUR 50 excluding VAT; a paid order must be at least this
     payment_accept_test: bool = False      # test-mode orders never unlock a real account
     operator_email: str = ""
+    support_email: str = "hello@mailroom.studio"   # where the Help contact form goes (SUPPORT_EMAIL)
     admin_emails: tuple = ()               # who may open /admin (ADMIN_EMAILS, comma separated)               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
     # (dev and tests only): a hosted app that dials any host:port a customer
@@ -112,6 +113,7 @@ def load_settings(env=None) -> Settings:
         payment_accept_test=_bool(env.get("PAYMENT_ACCEPT_TEST")),
         checkout_url=env.get("CHECKOUT_URL", "").strip(),
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),
+        support_email=env.get("SUPPORT_EMAIL", "").strip() or Settings.support_email,
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
     )

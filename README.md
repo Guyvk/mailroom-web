@@ -52,6 +52,7 @@ is ever issued.
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
 | `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |
+| `SUPPORT_EMAIL` | Where the Help contact form goes (default hello@mailroom.studio). One mail to this address, no auto-reply. |
 | `PAYMENT_REQUIRED`, `LS_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Lemon Squeezy style webhook). Off unless `PAYMENT_REQUIRED=1`. Webhook URL to register: `BASE_URL` + `/webhooks/lemonsqueezy`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
@@ -255,3 +256,13 @@ or Paddle; another provider needs its own signature check), sets the webhook URL
 - Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
 - Drop stored messages that were deleted on the server; skip very large messages; a message detail view.
 - Real SMTP mailer is written but untested against a live server.
+
+## Self-serve from sale to use (slice 16)
+
+A paid webhook (first delivery only) mails the buyer a sign-in link; the first
+sign-in of an account with no mailbox lands on Add a mailbox, then Today. `/help`
+(public, also readable while locked) has per-provider app password steps, connect
+errors, why someone is waiting, export, delete and the limits; `/help/contact`
+(sign in needed, 5 per hour) sends one mail to `SUPPORT_EMAIL`. Limits (5 mailboxes,
+100 AI drafts, 12 months) were already enforced; messages at the limit are plain.
+Walk-through test: `tests/test_selfserve.py`.

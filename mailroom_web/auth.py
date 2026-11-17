@@ -43,7 +43,7 @@ def clean_email(value):
 
 
 def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
-                 next_path: str = "") -> bool:
+                 next_path: str = "", welcome: bool = False) -> bool:
     """Create and send a sign-in link. Returns False if rate limited.
 
     The caller shows the same page either way, so the form cannot be used
@@ -62,8 +62,14 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     link = f"{settings.base_url}/auth/verify?token={token}"
     if safe_next(next_path):
         link += "&next=" + quote(safe_next(next_path), safe="")
-    mailer.send(email, "Your Mailroom sign-in link",
-                f"Open this link to sign in to Mailroom:\n\n{link}\n\n"
+    subject, lead = "Your Mailroom sign-in link", "Open this link to sign in to Mailroom:"
+    if welcome:
+        subject = "Welcome to Mailroom: your sign-in link"
+        lead = ("Thank you for buying Mailroom. Your account is unlocked. Open this link to "
+                "sign in and connect your first mailbox; your first Today screen is ready "
+                "a minute later:")
+    mailer.send(email, subject,
+                f"{lead}\n\n{link}\n\n"
                 f"It works once and expires in {settings.magic_link_minutes} minutes. "
                 "If you did not ask for it, ignore this message.\n")
     return True

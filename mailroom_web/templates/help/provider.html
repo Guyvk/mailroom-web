@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Connect {{ provider.name }} - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <p class="label"><a href="/help">Help</a></p>
+  <h1>Connect {{ provider.name }}</h1>
+  {% if provider.microsoft %}
+  <p>Outlook, Hotmail and Microsoft 365 connect with <strong>Sign in with Microsoft</strong>. You do not make a password: press that button on the Add a mailbox page, sign in at Microsoft and allow Mailroom.</p>
+  {% else %}
+  <ol>{% for step in provider.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  {% if provider.imap_host %}<p>Mailroom fills in the server settings for you: incoming {{ provider.imap_host }}, port {{ provider.imap_port }}.</p>{% endif %}
+  {% endif %}
+  <p class="hint">{{ note }}</p>
+  <p><a class="button primary" href="{{ '/mailboxes/new' if provider.microsoft else '/mailboxes/new/' ~ provider.key }}">Add this mailbox</a></p>
+  <p class="hint">Not working? See <a href="/help/connect-errors">what the messages mean</a>.</p>
+</div>
+{% endblock %}

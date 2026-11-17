@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/auth/", "/privacy", "/terms",
-                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/unsubscribe", "/admin")
+                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin")
 
     def paywall(request: Request, db=Depends(get_db)):
         if not settings.payment_required:
@@ -192,7 +192,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, "verify.html", status=400, token="",
                           error="This link has expired or was already used. Ask for a new one.")
         session_token = auth.start_session(db, settings, user)
-        resp = RedirectResponse(auth.safe_next(next) or "/", status_code=303)
+        target = auth.safe_next(next)
+        if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
+            target = "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
+        resp = RedirectResponse(target or "/", status_code=303)
         resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
                         samesite="lax", secure=settings.secure_cookies, path="/",
                         max_age=settings.session_days * 86400)
@@ -383,6 +386,52 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             False, user.morning_time, user.timezone)
         return render(request, "unsubscribe.html", ok=True, u="", t="", done=True)
 
+    # --- Help (public, so a locked or signed-out visitor can read it) -----------------
+    HELP_PAGES = {"connect-errors", "why-waiting", "export", "delete", "limits"}
+    contact_times = {}
+
+    @app.get("/help")
+    def help_index(request: Request, user=Depends(current_user)):
+        return render(request, "help/index.html", user=user, providers=providers.PROVIDERS.values())
+
+    @app.get("/help/connect/{provider}")
+    def help_provider(request: Request, provider: str, user=Depends(current_user)):
+        p = providers.PROVIDERS.get(provider)
+        if p is None:
+            raise HTTPException(404, "Not found")
+        return render(request, "help/provider.html", user=user, provider=p,
+                      note=providers.APP_PASSWORD_NOTE)
+
+    @app.get("/help/contact")
+    def help_contact(request: Request, user=Depends(require_user)):
+        return render(request, "help/contact.html", user=user, message="")
+
+    @app.post("/help/contact")
+    def help_contact_send(request: Request, message: str = Form(""), user=Depends(require_user)):
+        text = message.strip()
+        now = utcnow()
+        recent = [t for t in contact_times.get(user.id, []) if now - t < timedelta(hours=1)]
+        if not text or len(text) > 5000:
+            return render(request, "help/contact.html", user=user, message=text[:5000], status=400,
+                          error="Write a message of up to 5000 characters.")
+        if len(recent) >= 5:
+            return render(request, "help/contact.html", user=user, message=text, status=429,
+                          error="That is a lot of messages in an hour. Please try again later.")
+        contact_times[user.id] = recent + [now]
+        # One mail to us, nothing back to the user (no auto-reply). Only ids in the log.
+        mailer.send(settings.support_email, "Mailroom help request",
+                    f"From account {user.id} ({user.email}). Reply to this address.\n\n{text}\n",
+                    headers={"Reply-To": user.email})
+        log.info("support message sent user_id=%s", user.id)
+        return render(request, "help/contact.html", user=user, sent=True)
+
+    @app.get("/help/{topic}")
+    def help_topic(request: Request, topic: str, user=Depends(current_user)):
+        if topic not in HELP_PAGES:
+            raise HTTPException(404, "Not found")
+        return render(request, f"help/{topic}.html", user=user, limit=settings.mailbox_limit,
+                      ai_limit=settings.ai_monthly_limit, months=settings.retention_days // 30)
+
     # --- Health (public, for the load balancer / uptime check; no data) -------------
     @app.get("/health")
     def health(db=Depends(get_db)):
@@ -413,7 +462,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             payload = json.loads(raw)
         except (ValueError, RecursionError):
             return JSONResponse({"detail": "invalid"}, status_code=400)
-        outcome = payments.apply_event(db, settings, payload)
+        outcome, buyer = payments.apply_event_ex(db, settings, payload)
+        if buyer and auth.clean_email(buyer):
+            # The buyer gets their sign-in link at once, so a stranger needs nobody's help.
+            # Only the first delivery of a paid order gets here, so no second mail.
+            try:
+                auth.request_link(db, settings, mailer, buyer, next_path="/mailboxes/new", welcome=True)
+            except Exception as e:                            # the order is recorded either way
+                log.warning("welcome mail failed error_type=%s", type(e).__name__)
         log.info("payment webhook outcome=%s", outcome)
         return {"status": outcome}
 
