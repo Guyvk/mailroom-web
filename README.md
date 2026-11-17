@@ -52,6 +52,7 @@ is ever issued.
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
 | `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |
+| `PAYMENT_REQUIRED`, `LS_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Lemon Squeezy style webhook). Off unless `PAYMENT_REQUIRED=1`. Webhook URL to register: `BASE_URL` + `/webhooks/lemonsqueezy`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
@@ -81,6 +82,7 @@ mailroom_web/
   exports_mail.py  the monthly "your export is ready" mail (a link, never the data)
   admin.py      the /admin page data: counts, error classes, the three measures (ids only)
   backup.py     encrypted backups, 30-day rotation, restore, restore test (python -m mailroom_web.backup)
+  payments.py   the payment webhook (HMAC), paid orders, invite codes, who is unlocked
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -235,12 +237,20 @@ with distinctive content and checks none of it can appear.
   are missing) and runs migrations, the whole user flow, isolation and backup/restore on it. `MAILROOM_TEST_PG=1 pytest`
   runs every test that uses the `site` fixture on Postgres.
 
+## Payment (slice 15)
+
+With `PAYMENT_REQUIRED=1` an account is locked until it has a paid order (EUR 50 excluding VAT, from a signed
+Lemon Squeezy `order_created` webhook, matched by the signed-in email address) or an invite code (the admin makes
+single-use codes on `/admin`; only hashes are stored). Locked accounts can reach only `/unlock`, Your data, the legal
+pages and sign-out. Refunds lock again and are final. Test-mode and under-priced orders never unlock. Built and tested
+against recorded fake payloads (`tests/payloads/`); to go live the owner chooses the merchant of record (Lemon Squeezy
+or Paddle; another provider needs its own signature check), sets the webhook URL and secret.
+
 ## Next slices (not built)
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
 - Contacts / CRM.
-- Billing (EUR 50 one-off) (slice 15).
 - Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).
 - Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
 - Drop stored messages that were deleted on the server; skip very large messages; a message detail view.

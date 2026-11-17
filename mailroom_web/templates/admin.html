@@ -10,6 +10,19 @@
   </ul>
 </section>
 <section>
+  <h2><span class="label">Payment and invites</span></h2>
+  <ul class="rows">
+  {% for k, v in pay.orders.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>orders {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  <li class="row" style="grid-template-columns: 2fr 1fr"><span>invite codes used / made</span><strong>{{ pay.invites_used }} / {{ pay.invites_total }}</strong></li>
+  </ul>
+  <form method="post" action="/admin/invites" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="count">New invite codes</label>
+    <input id="count" name="count" value="1" inputmode="numeric" style="width:80px">
+    <button type="submit">Make codes</button>
+  </form>
+</section>
+<section>
   <h2><span class="label">Replies by state</span></h2>
   <ul class="rows">{% for k, v in data.outbox.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>{{ k }}</span><strong>{{ v }}</strong></li>{% else %}<li class="row">none yet</li>{% endfor %}</ul>
 </section>

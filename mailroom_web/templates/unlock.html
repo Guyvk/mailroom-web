@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Unlock - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Unlock Mailroom</h1>
+  <p>Mailroom is a one-time purchase: EUR {{ price }} excluding VAT, lifetime, with fair-use limits (see the <a href="/terms">terms</a>).</p>
+  {% if checkout_url %}
+  <p><a class="button primary" href="{{ checkout_url }}">Buy Mailroom</a></p>
+  <p class="hint">Buy with the same email address you signed in with ({{ user.email }}). Your account unlocks by itself a moment after the payment arrives; reload this page.</p>
+  {% else %}
+  <p class="hint">Buying is not open yet.</p>
+  {% endif %}
+  <hr>
+  <h2>Have an invite code?</h2>
+  {% if bad %}<p class="error" role="alert">That code is not valid or was already used.</p>{% endif %}
+  <form method="post" action="/unlock">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="code">Invite code</label>
+    <input id="code" name="code" autocomplete="off" required>
+    <div class="actions"><button type="submit">Unlock with code</button></div>
+  </form>
+  <hr>
+  <p class="hint">You can always <a href="/data">download or delete your data</a>.</p>
+</div>
+{% endblock %}
