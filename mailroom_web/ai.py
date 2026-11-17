@@ -12,7 +12,7 @@ import re
 import urllib.error
 import urllib.request
 
-from .redact import redact
+from .redact import looks_private, redact
 
 MAX_CHARS = 6000
 
@@ -31,26 +31,66 @@ class AiError(Exception):
     """The message is safe to show the user."""
 
 
-_QUOTE_START = re.compile(
-    r"(?im)^\s*(?:on .{5,200} wrote:|op .{5,200} schreef.{0,100}:|am .{5,200} schrieb.{0,100}:|"
-    r"-{3,}\s*original message\s*-{3,}|-{3,}\s*forwarded message\s*-{3,}|from: .{3,200})\s*$")
+_HEADER_WORDS = ("from:", "van:", "von:", "de:", "da:", "från:", "fra:")
+_FOLLOW_WORDS = ("sent:", "date:", "to:", "subject:", "cc:", "verzonden:", "aan:", "onderwerp:",
+                 "datum:", "gesendet:", "an:", "betreff:", "enviado:", "para:", "asunto:",
+                 "envoy\u00e9:", "objet:", "\u00e0:", "enviada:", "assunto:", "data:")
+_WROTE_END = ("wrote:", "schreef:", "schrieb:", "a \u00e9crit :", "a \u00e9crit:", "escribi\u00f3:",
+              "escreveu:", "ha scritto:", "skrev:", "kirjoitti:", "napsal:")
+_WRAP_START = ("on ", "op ", "am ", "le ", "el ", "em ", "il ", "den ", "pa ")
+
+
+def _is_quote_start(lines, i):
+    """Linear, no regex: is lines[i] where earlier mail begins?"""
+    line = lines[i].strip().lower()
+    if not line:
+        return False
+    if line.startswith(("-----original message", "-----forwarded message", "---------- forwarded",
+                        "begin forwarded message", "-----urspr", "-----mensaje original",
+                        "-----message d'origine", "-----oorspronkelijk bericht")):
+        return True
+    if line.endswith(_WROTE_END):
+        return True
+    if line.startswith(_WRAP_START) and i + 1 < len(lines):
+        joined = (line + " " + lines[i + 1].strip().lower()).strip()
+        if joined.endswith(_WROTE_END) and len(joined) < 400:
+            return True
+    if line.startswith(_HEADER_WORDS):       # a header block: From: then Sent:/To:/Subject: nearby
+        for k in range(i + 1, min(i + 5, len(lines))):
+            if lines[k].strip().lower().startswith(_FOLLOW_WORDS):
+                return True
+    if len(line) >= 8 and set(line) <= set("_-=") and i + 1 < len(lines):
+        return lines[i + 1].strip().lower().startswith(_HEADER_WORDS)
+    return False
 
 
 def strip_quotes(text):
-    """Only the newest message: drop quoted lines and everything after a
-    "On ... wrote:" style header, so earlier mails in the thread stay home."""
-    m = _QUOTE_START.search(text or "")
-    if m:
-        text = text[:m.start()]
-    return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(">"))
+    """Only the newest message: drop quoted lines and everything after the first
+    sign of earlier mail (any common language), so the thread stays home."""
+    lines = (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    kept = []
+    for i, line in enumerate(lines):
+        if _is_quote_start(lines, i):
+            break
+        if line.lstrip().startswith(">"):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
+PRIVATE_MESSAGE = ("This message mentions passwords, codes or other private details, so "
+                   "Mailroom will not send it to an AI. Please write this reply yourself.")
 
 
 def build_request(subject, text):
     """(clean_subject, clean_text, counts): everything that will be sent."""
+    text = strip_quotes(text or "")
+    if looks_private(subject or "") or looks_private(text):
+        raise AiError(PRIVATE_MESSAGE)
     subj, c1 = redact(subject or "")
     # Redact everything first, cut afterwards: a secret straddling the limit
     # must not be cut into a piece no pattern recognises.
-    body, c2 = redact(strip_quotes(text or ""))
+    body, c2 = redact(text)
     body = body[:MAX_CHARS]
     counts = dict(c1)
     for k, v in c2.items():

@@ -13,8 +13,8 @@ from .fakeimap import FORBIDDEN, FakeServer, make_raw
 from .test_store_less import run
 
 ME = "me@example.com"
-BODY = ("Hi, my password: Hunter2!x and card 4111 1111 1111 1111. IBAN NL91 ABNA 0417 1643 00. "
-        "Can you send the offer by Friday? Reset https://x.example/r?token=abc123xyz")
+BODY = ("Hi, my card 4111 1111 1111 1111 and IBAN NL91 ABNA 0417 1643 00 are on file. "
+        "Can you send the offer by Friday? Details https://x.example/r?ref=abc123xyz")
 
 
 class FakeAi:
@@ -34,7 +34,7 @@ def setup(limit=100, ai=None, email="a@example.com", turn_on=True):
     c = site.login(email)
     site.add_mailbox(c)
     srv = FakeServer()
-    srv.add("INBOX", 1, make_raw("pat@x.org", ME, "Offer please, code 482913", BODY, d(1), "p1@x"), d(1))
+    srv.add("INBOX", 1, make_raw("pat@x.org", ME, "Offer please", BODY, d(1), "p1@x"), d(1))
     site.imap = srv
     with site.factory() as db:
         mb = db.scalars(select(Mailbox)).first().id
@@ -75,11 +75,11 @@ def test_draft_fills_the_box_is_redacted_and_never_sent():
     assert r.status_code == 200
     assert "Thanks, I will send it Friday." in r.text and "written by an AI" in r.text
     (subject, text), = ai.calls
-    for secret in ("Hunter2!x", "4111 1111 1111 1111", "ABNA 0417", "abc123xyz", "482913"):
+    for secret in ("4111 1111 1111 1111", "ABNA 0417", "abc123xyz"):
         assert secret not in subject + text
     assert "Friday" in text and "offer" in text.lower()
     assert "Removed before it was sent to the AI:" in r.text
-    assert "password" in r.text and "card number" in r.text and "bank account number" in r.text
+    assert "card number" in r.text and "bank account number" in r.text and "private link" in r.text
     assert "REDACTED" not in r.text and "[removed" not in r.text.split("Your reply")[0]
     with site.factory() as db:
         assert db.scalars(select(Outbox)).all() == []            # nothing queued, nothing sent
@@ -157,7 +157,7 @@ def test_logs_never_hold_the_message_or_the_draft(caplog):
     ai.error = RuntimeError("boom")
     draft(site, c, mid)
     text = "\n".join(r.getMessage() for r in caplog.records)
-    for s in ("Hunter2", "4111", "Friday", "Thanks, I will", "offer", "pat@x.org"):
+    for s in ("4111", "Friday", "Thanks, I will", "offer", "pat@x.org"):
         assert s not in text
 
 
@@ -225,3 +225,19 @@ def test_claude_md_states_the_ai_invariant():
     import pathlib
     text = (pathlib.Path(__file__).resolve().parent.parent / "CLAUDE.md").read_text()
     assert "AI drafts are narrow" in text
+
+
+def test_a_message_about_passwords_or_codes_is_never_sent_to_the_ai():
+    site, c, mid, ai = setup()
+    srv = FakeServer()
+    srv.add("INBOX", 2, make_raw("bank@x.org", ME, "Your code", "Your verification code is 483920",
+                                 d(1), "b2@x"), d(1))
+    site.imap = srv
+    with site.factory() as db:
+        mb = db.scalars(select(Mailbox)).first().id
+    run(site, mb, srv)
+    with site.factory() as db:
+        mid2 = db.scalars(select(Message).where(Message.uid == 2)).one().id
+    r = draft(site, c, mid2)
+    assert "will not send it to an AI" in r.text and ai.calls == []
+    assert user_row(site).ai_count == 0                    # a refusal costs no draft

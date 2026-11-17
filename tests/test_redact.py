@@ -167,11 +167,169 @@ def test_secret_straddling_the_length_limit_is_still_removed():
 
 
 def test_secrets_in_the_subject_are_removed_too():
-    from mailroom_web.ai import build_request
-    subj, _, counts = build_request("Your code 482913 and password: Hunter2", "hi")
-    assert "482913" not in subj and "Hunter2" not in subj and counts
+    from mailroom_web.ai import AiError, build_request
+    subj, _, counts = build_request("Invoice for card 4111 1111 1111 1111", "hi")
+    assert "4111" not in subj and counts
+    with pytest.raises(AiError):                    # mentions a password: refused outright
+        build_request("Your code 482913 and password: Hunter2", "hi")
 
 
 def test_very_long_input_is_bounded():
     out, _ = redact("x " * 500_000)
     assert len(out) <= 200_000
+
+
+# --- second review: nothing private may reach the AI, whatever the wording ---------
+import time
+
+from mailroom_web.ai import AiError, build_request
+
+# (text, secret that must never appear in what is sent)
+NEVER_SENT = [
+    ("Hello,\r\n\r\nYour temporary password:\r\nXk9#mP2$vL\r\n\r\nYour verification code\r\n483920\r\n\r\nBye\r\n", "Xk9#mP2$vL"),
+    ("Password:\r\nXk9#mP2$vL\r\n", "Xk9#mP2$vL"),
+    ("Code\r\n483920", "483920"),
+    ("Enter this code to sign in:\n\n483920\n\nIt expires in 10 minutes", "483920"),
+    ("Your verification code is\n483920", "483920"),
+    ("Use the code below to sign in.\n\n483920", "483920"),
+    ("<p>Your verification code is</p><h1>483920</h1>", "483920"),
+    ("483920 is je verificatiecode", "483920"),
+    ("483920 ist Ihr Bestätigungscode", "483920"),
+    ("483920 es tu código de verificación", "483920"),
+    ("483920 é o seu código de verificação", "483920"),
+    ("483920 est votre code de vérification", "483920"),
+    ("Your OTP for transaction of INR 5,000 is 483920. Do not share.", "483920"),
+    ("Tu código: 483920", "483920"),
+    ("Código: 483920", "483920"),
+    ("Su código es 483920", "483920"),
+    ("Seu código é 483920", "483920"),
+    ("Your code is ABCD-EFGH", "ABCD-EFGH"),
+    ("Confirmation code: XKCDQ", "XKCDQ"),
+    ("Your login code for Slack is JQK-R7M", "JQK-R7M"),
+    ("License key: ABCDE-FGHIJ-KLMNO-PQRST", "ABCDE-FGHIJ-KLMNO-PQRST"),
+    ("wachtwoord Welkom123", "Welkom123"),
+    ("password Welkom123", "Welkom123"),
+    ("Passwort Welkom123", "Welkom123"),
+    ("contraseña Verano2024", "Verano2024"),
+    ("senha Verao2024", "Verao2024"),
+    ("mot de passe Ete2024x", "Ete2024x"),
+    ("You can log in with username jan and password Zomer2024!", "Zomer2024!"),
+    ("Inloggen kan met gebruikersnaam jan en wachtwoord Zomer2024!", "Zomer2024!"),
+    ("Zugangsdaten: Benutzername max, Passwort Sommer2024!", "Sommer2024!"),
+    ("I changed the password to Xk9#mP2$vL yesterday", "Xk9#mP2$vL"),
+    ("password \"Xk9#mP2$vL\"", "Xk9#mP2$vL"),
+    ("pass: hunter2", "hunter2"),
+    ("PW hunter2", "hunter2"),
+    ("p/w: hunter2", "hunter2"),
+    ("Credentials are jan / hunter2", "hunter2"),
+    ("Pass\u200bword: Xk9#mP2$vL", "Xk9#mP2$vL"),
+    ("Het wachtwoord is nu Welkom123", "Welkom123"),
+    ("The password is now Welkom123", "Welkom123"),
+    ("Das Passwort ist jetzt Welkom123", "Welkom123"),
+    ("Le mot de passe est maintenant Ete2024x", "Ete2024x"),
+    ("The password you chose (Xk9#mP2$vL) is weak", "Xk9#mP2$vL"),
+    ("Password: red and blue 99", "blue 99"),
+    ("Password: Mijn Hond Rex 12", "Rex 12"),
+    ("Su clave es Verano2024!", "Verano2024!"),
+    ("Sua palavra-passe: Verao2024!", "Verao2024!"),
+    ("A sua senha é Verao2024!", "Verao2024!"),
+    ("Das Passwort für das WLAN heißt Sommer2024!", "Sommer2024!"),
+    ("Recovery codes:\n1234-5678\n8765-4321\nabcd-efgh", "8765-4321"),
+    ("Your backup codes are below.\n\n1. 1234 5678\n2. 8765 4321", "8765 4321"),
+    ("Seed phrase: witch collapse practice feed shame open despair creek road again ice least", "witch collapse"),
+    ("My recovery phrase is witch collapse practice feed shame open despair", "witch collapse"),
+    ("Kontonummer 1234567890, BLZ 37040044", "1234567890"),
+    ("Konto: 1234567890 BLZ: 37040044", "37040044"),
+    ("Acct # 000123456789", "000123456789"),
+    ("numéro de compte 12345678901", "12345678901"),
+    ("cuenta 12345678901", "12345678901"),
+    ("Número de cuenta: 2100 0418 45 0200051332", "0200051332"),
+    ("NIB 000201231234567890154", "000201231234567890154"),
+    ("Personalausweisnummer L01X00T47", "L01X00T47"),
+    ("Sozialversicherungsnummer 12 345678 A 123", "345678"),
+    ("numéro de sécurité sociale 1 85 05 78 006 084 36", "006 084"),
+    ("número de pasaporte XDA123456", "XDA123456"),
+    ("numéro de passeport 12AB34567", "12AB34567"),
+    ("driver's license D1234567", "D1234567"),
+    ("My social is 078-05-1120", "078-05-1120"),
+    ("aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
+    ("here it is wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
+    ("glpat-AbCdEfGhIjKlMnOpQrSt", "AbCdEfGhIjKlMnOpQrSt"),
+    ("SG.abcdEFGHijklMNOP.qrstUVWXyz0123456789abcd", "abcdEFGHijklMNOP"),
+    ("the token is abc123def456", "abc123def456"),
+    ("api key abc123def456", "abc123def456"),
+    ("postgres://app:s3cretpw@db.example.com:5432/prod", "s3cretpw"),
+    ("mongodb+srv://app:s3cretpw@cluster0.example.net/db", "s3cretpw"),
+    ("ftp://user:hunter2@files.example.com/x", "hunter2"),
+    ("https://example.com/reset?t=abc12", "abc12"),
+    ("https://example.com/reset/ab12cd34", "ab12cd34"),
+    ("https://example.com/invite/abcdefghijkl", "abcdefghijkl"),
+    ("https://example.com/s/abcdefghijklmnop", "abcdefghijklmnop"),
+    ("https://www.dropbox.com/s/abcdefghijklmno/file.pdf?dl=0", "abcdefghijklmno"),
+    ("https://1drv.ms/u/s!AbCdEfGh", "AbCdEfGh"),
+    ("Unsubscribe <https://list.example.com/u/abcdefghijkl>", "abcdefghijkl"),
+    ("https://zoom.us/j/1234567890?pwd=abc", "1234567890"),
+    ("cvv: 123, exp 04/27", "123"),
+]
+
+
+@pytest.mark.parametrize("text,secret", NEVER_SENT)
+def test_private_content_never_reaches_the_ai(text, secret):
+    try:
+        subj, clean, _ = build_request("Re: hello", text)
+    except AiError:
+        return                              # refused outright: also fine, nothing is sent
+    assert secret not in clean and secret not in subj, clean
+
+
+QUOTED_THREADS = [
+    "Thanks, will do.\n\nLe lun. 3 nov. 2026 à 10:00, Jean <jean@example.com> a écrit :\n\nTHE-OLD-SECRET plan",
+    "Thanks.\n\nEl lun, 3 nov 2026 a las 10:00, Juan (<j@example.com>) escribió:\nTHE-OLD-SECRET plan",
+    "Thanks.\n\nEm seg., 3 de nov. de 2026 às 10:00, João <j@example.com> escreveu:\nTHE-OLD-SECRET plan",
+    "Thanks.\n\nVan: Jan <jan@example.com>\nVerzonden: maandag\nAan: mij\nOnderwerp: x\n\nTHE-OLD-SECRET plan",
+    "Thanks.\n\n________________________________\nVon: Max <max@example.com>\nGesendet: Montag\n\nTHE-OLD-SECRET plan",
+    "Thanks.\n\nOn Mon, 3 Nov 2026 at 10:00, Jan Jansen <jan@example.com>\nwrote:\n\nTHE-OLD-SECRET plan",
+    "Thanks.\r\n\r\nOn Mon, 3 Nov 2026, Sam wrote:\r\n> THE-OLD-SECRET plan\r\n",
+    "Thanks.\n\n-----Original Message-----\nFrom: A\nTHE-OLD-SECRET plan",
+]
+
+
+@pytest.mark.parametrize("text", QUOTED_THREADS)
+def test_earlier_messages_in_the_thread_are_left_out_in_any_language(text):
+    _, clean, _ = build_request("Re: plan", text)
+    assert "THE-OLD-SECRET" not in clean and clean.startswith("Thanks")
+
+
+def test_a_line_starting_with_from_in_ordinary_prose_is_not_a_quote_marker():
+    _, clean, _ = build_request("quotes", "Hi,\nI got two quotes.\nFrom: 1 December we can start\nPrice is 500.\n")
+    assert "Price is 500" in clean
+
+
+@pytest.mark.parametrize("text", [
+    "a." * 100_000, "a.b" * 66_666, "1-" * 100_000, "1." * 100_000, "\n" * 200_000,
+    "password " * 22_000, "code " * 40_000, "-----BEGIN PRIVATE KEY-----" * 7_000,
+    "http://" * 28_000, "a@" * 100_000, " " * 200_000, "x" * 200_000, "9" * 200_000, "9 " * 100_000,
+    "On " * 60_000, "From: " * 30_000, "> " * 100_000, "_" * 200_000, "pin " * 50_000,
+])
+def test_adversarial_input_is_processed_quickly(text):
+    start = time.monotonic()
+    try:
+        build_request("s", text)
+    except AiError:
+        pass
+    redact(text)
+    assert time.monotonic() - start < 3.0
+
+
+@pytest.mark.parametrize("text", [
+    "Please send the quarterly report by Friday 21 November.",
+    "Meeting in room 4B at 14:30, postcode 1234 AB Amsterdam.",
+    "See https://example.com/about and https://example.com/pricing for details.",
+    "Invoice 2026-0417 totals EUR 1,250.00; call me on 06 1234 5678.",
+    "The code review is planned for 2026, and Verification of the 2025 accounts is done.",
+    "The discount code is SAVE20 until 30 November. Zip code 90210, the area code is 020.",
+    "The pin on the map is wrong.",
+])
+def test_ordinary_mail_still_gets_through_unchanged(text):
+    _, clean, counts = build_request("hello", text)
+    assert clean == text.strip() and counts == {}, (clean, counts)

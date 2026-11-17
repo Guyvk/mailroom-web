@@ -182,7 +182,10 @@ mailer never prints these mails (they hold names and subjects); it logs a count.
 Settings has an AI switch (off by default; hidden until `ANTHROPIC_API_KEY` is set). On the reply page a
 button asks for a first draft: the message is fetched live (read-only), cleaned by
 `redact.py`, and sent with a fixed system prompt (the email is treated as untrusted
-data). The draft only fills the reply box with a note saying it is AI-written and what
+data). A message that mentions passwords, codes, PINs, tokens or keys is never sent to the
+AI (the user is told to write it themselves); everything else is cleaned of account and
+card numbers, ID numbers, keys and private links, with earlier quoted mail left out.
+The draft only fills the reply box with a note saying it is AI-written and what
 was removed; sending still needs Review and Send. The counter (100 a month) is
 reserved atomically before the call and refunded if the call fails.
 
