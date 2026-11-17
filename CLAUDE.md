@@ -61,6 +61,14 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     always empty, wiped at startup). Full text is fetched live over IMAP
     (EXAMINE + BODY.PEEK) when the user opens a message and is not stored.
     Tests: `tests/test_store_less.py`.
+12. **AI drafts are narrow.** Off until the user switches it on in Settings;
+    only on a press; only the newest message goes (quoted history left out), through
+    `redact.py` first (passwords, codes, IBANs and account numbers, card numbers, ID
+    numbers, keys, private links), redacting the whole text before cutting it to
+    length; a draft only fills the reply box and is never sent on its own (it still
+    needs Review and `confirm=yes`); 100 per user per month, counted atomically
+    before the call; nothing from the message or the draft is logged or stored.
+    Tests: `tests/test_ai.py`, `tests/test_redact.py`.
 
 ## Working notes
 

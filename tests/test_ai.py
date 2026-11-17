@@ -202,3 +202,26 @@ def test_old_database_gets_the_ai_columns(tmp_path):
     with dbmod.make_engine(url).connect() as c:
         row = c.execute(text("select ai_enabled, ai_count from users")).one()
     assert tuple(row) == (0, 0)
+
+
+def test_only_the_newest_message_is_sent_not_the_quoted_thread():
+    from mailroom_web.ai import build_request, strip_quotes
+    text = ("Sounds good, Friday works.\n\nOn Mon, 3 Nov 2026 at 10:00, Sam <s@x.org> wrote:\n"
+            "> earlier private thing\n> more\n")
+    _, clean, _ = build_request("Re: plan", text)
+    assert "Friday works" in clean and "earlier private" not in clean and "wrote" not in clean
+    assert strip_quotes("a\n> quoted\nb") == "a\nb"
+
+
+def test_pressing_the_ai_button_keeps_typed_text_and_cc_ticks():
+    site, c, mid, ai = setup()
+    r = site.post(c, f"/messages/{mid}/reply/ai-draft", {"body": "My own opening line.", "cc": []})
+    assert "My own opening line." in r.text and "Thanks, I will send it Friday." in r.text
+    assert r.text.index("My own opening line.") < r.text.index("Thanks, I will send")
+    assert 'formaction="/messages/%d/reply/ai-draft"' % mid in r.text
+
+
+def test_claude_md_states_the_ai_invariant():
+    import pathlib
+    text = (pathlib.Path(__file__).resolve().parent.parent / "CLAUDE.md").read_text()
+    assert "AI drafts are narrow" in text

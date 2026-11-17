@@ -8,6 +8,7 @@ with the Anthropic Messages API; tests use a fake client with the same
 """
 
 import json
+import re
 import urllib.error
 import urllib.request
 
@@ -30,10 +31,27 @@ class AiError(Exception):
     """The message is safe to show the user."""
 
 
+_QUOTE_START = re.compile(
+    r"(?im)^\s*(?:on .{5,200} wrote:|op .{5,200} schreef.{0,100}:|am .{5,200} schrieb.{0,100}:|"
+    r"-{3,}\s*original message\s*-{3,}|-{3,}\s*forwarded message\s*-{3,}|from: .{3,200})\s*$")
+
+
+def strip_quotes(text):
+    """Only the newest message: drop quoted lines and everything after a
+    "On ... wrote:" style header, so earlier mails in the thread stay home."""
+    m = _QUOTE_START.search(text or "")
+    if m:
+        text = text[:m.start()]
+    return "\n".join(line for line in text.split("\n") if not line.lstrip().startswith(">"))
+
+
 def build_request(subject, text):
     """(clean_subject, clean_text, counts): everything that will be sent."""
     subj, c1 = redact(subject or "")
-    body, c2 = redact((text or "")[:MAX_CHARS])
+    # Redact everything first, cut afterwards: a secret straddling the limit
+    # must not be cut into a piece no pattern recognises.
+    body, c2 = redact(strip_quotes(text or ""))
+    body = body[:MAX_CHARS]
     counts = dict(c1)
     for k, v in c2.items():
         counts[k] = counts.get(k, 0) + v

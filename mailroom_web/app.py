@@ -527,21 +527,25 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # An AI draft only fills the reply box. It is never sent on its own: the
     # usual Review and Send (with confirmation and undo) still follow.
     @app.post("/messages/{message_id}/reply/ai-draft")
-    def reply_ai_draft(request: Request, message_id: int, scope=Depends(scope_for)):
+    def reply_ai_draft(request: Request, message_id: int, body: str = Form(""),
+                       cc: list[str] = Form([]), scope=Depends(scope_for)):
         try:
             out = scope.ai_draft(message_id, imap_connect, ai, utcnow())
         except ai_mod.AiError as e:
-            return reply_page(request, scope, message_id, errors=[str(e)], status=200)
+            return reply_page(request, scope, message_id, body=body, cc=cc,
+                              errors=[str(e)], status=200)
         except HTTPException:
             raise
         except Exception as e:
             log.warning("ai draft failed error_type=%s", type(e).__name__)
-            return reply_page(request, scope, message_id,
+            return reply_page(request, scope, message_id, body=body, cc=cc,
                               errors=["Could not write a draft right now."])
         note = ("This first draft was written by an AI. Read it and change it before you "
                 "send. " + (f"Removed before it was sent to the AI: {out['removed']}."
                             if out["removed"] else "Nothing private had to be removed."))
-        return reply_page(request, scope, message_id, body=out["body"], ai_note=note)
+        typed = body.strip()
+        return reply_page(request, scope, message_id, cc=cc, ai_note=note,
+                          body=(typed + "\n\n" + out["body"]) if typed else out["body"])
 
     @app.get("/messages/{message_id}/reply")
     def reply_compose(request: Request, message_id: int, scope=Depends(scope_for)):
