@@ -15,7 +15,8 @@ from sqlalchemy import delete, func, select, update
 
 from .config import Settings
 from . import sender
-from .models import Mailbox, Message, Outbox, User, utcnow
+from .models import (ConversationRule, Mailbox, Message, Outbox, SenderRule, User,
+                     utcnow)
 from .security import SecretBox
 
 
@@ -213,3 +214,63 @@ class TenantScope:
                 to_json="[]", cc_json="[]", subject="", in_reply_to="", references=""))
         self.db.commit()
         return res.rowcount == 1
+
+    # --- "needs no reply" rules (remembered, undoable) ----------------------
+    def conversation_rule_keys(self) -> set:
+        return set(self.db.scalars(select(ConversationRule.thread_key).where(
+            ConversationRule.user_id == self.user.id)))
+
+    def sender_rule_addresses(self) -> set:
+        return set(self.db.scalars(select(SenderRule.address).where(
+            SenderRule.user_id == self.user.id)))
+
+    def _thread_key_of(self, msg):
+        from . import conversations
+        pool = self.messages("inbox") + self.messages("sent")
+        return conversations.thread_keys(pool).get(msg.id, msg.thread_id or f"msg{msg.id}")
+
+    def no_reply_conversation(self, message_id: int) -> ConversationRule:
+        """Mark the conversation of this message as needing no reply."""
+        msg = self.message(message_id)
+        key = self._thread_key_of(msg)
+        rule = self.db.scalar(select(ConversationRule).where(
+            ConversationRule.user_id == self.user.id, ConversationRule.thread_key == key))
+        if rule is None:
+            rule = ConversationRule(user_id=self.user.id, thread_key=key)
+            self.db.add(rule)
+            self.db.commit()
+        return rule
+
+    def never_reply_sender(self, message_id: int) -> SenderRule:
+        """Mail from this message's sender never needs a reply."""
+        msg = self.message(message_id)
+        addr = (msg.from_addr or "").lower()
+        if not addr:
+            raise HTTPException(404, "Not found")
+        rule = self.db.scalar(select(SenderRule).where(
+            SenderRule.user_id == self.user.id, SenderRule.address == addr))
+        if rule is None:
+            rule = SenderRule(user_id=self.user.id, address=addr)
+            self.db.add(rule)
+            self.db.commit()
+        return rule
+
+    def undo_rule(self, kind: str, rule_id: int):
+        model = {"conversation": ConversationRule, "sender": SenderRule}.get(kind)
+        row = self.db.scalar(select(model).where(
+            model.id == rule_id, model.user_id == self.user.id)) if model else None
+        if row is None:
+            raise HTTPException(404, "Not found")
+        self.db.delete(row)
+        self.db.commit()
+
+    def rule_note(self, kind: str, rule_id: int):
+        """Text for the undo bar, or 404 if the rule is not this user's."""
+        model = {"conversation": ConversationRule, "sender": SenderRule}.get(kind)
+        row = self.db.scalar(select(model).where(
+            model.id == rule_id, model.user_id == self.user.id)) if model else None
+        if row is None:
+            raise HTTPException(404, "Not found")
+        if kind == "sender":
+            return f"Mail from {row.address} will never show as waiting on you."
+        return "That conversation is marked as needing no reply."

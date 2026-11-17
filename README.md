@@ -57,6 +57,7 @@ is ever issued.
 mailroom_web/
   app.py        FastAPI app factory, routes, CSRF, security headers
   auth.py       magic links (hashed, single use, 15 min) and sessions
+  conversations.py  threading + the "waiting on you" rule (per conversation)
   tenant.py     TenantScope: the only door to customer data (user_id on every query)
   models.py     users, login_tokens, sessions, mailboxes, messages
   security.py   AES-GCM password encryption, token hashing, CSRF tokens
@@ -94,6 +95,17 @@ Sync stores headers plus a 200-character preview. Opening a message
 (`/messages/<id>`) reads the full text live from the mailbox, read-only, and
 shows it without saving it. On startup, `init_db` adds the `preview` column to
 an older database and wipes any full bodies stored before this slice.
+
+## Waiting on you (slice 4)
+
+A conversation (threaded by Message-ID / In-Reply-To / References, falling back
+to the same subject plus a shared person) is "waiting on you" when its last
+message is from a person (not no-reply, bulk, list or automated), you are in To
+or Cc, and nothing of yours in Sent came later, from any app or mailbox. Rows
+show "waiting 4 days", longest first. Under More: "Needs no reply" (one
+conversation) and "Never needs a reply from this sender", each remembered in
+`conversation_rules` / `sender_rules` (new tables, created automatically) and
+undoable from the bar shown right after. Sync re-reads read/unread flags on every run.
 
 ## Next slices (not built)
 

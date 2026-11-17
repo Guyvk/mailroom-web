@@ -171,7 +171,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         data = digest.build_digest(scope, utcnow()) if boxes else {"waiting": [], "recent": []}
-        return render(request, "digest.html", user=user, boxes=boxes,
+        note = None
+        kind, rid = request.query_params.get("rule"), request.query_params.get("id", "")
+        if kind and rid.isdigit():
+            note = {"text": scope.rule_note(kind, int(rid)), "kind": kind, "id": int(rid)}
+        return render(request, "digest.html", user=user, boxes=boxes, note=note,
                       waiting=data["waiting"], recent=data["recent"],
                       synced=any(b.last_sync_at for b in boxes),
                       problems=[b for b in boxes if b.last_error])
@@ -290,6 +294,21 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      else "Could not read this message right now. Try again in a moment.")
         return render(request, "message.html", user=scope.user,
                       msg=scope.message(message_id), text=text, error=error)
+
+    @app.post("/messages/{message_id}/no-reply")
+    def message_no_reply(message_id: int, scope=Depends(scope_for)):
+        rule = scope.no_reply_conversation(message_id)
+        return RedirectResponse(f"/?rule=conversation&id={rule.id}", status_code=303)
+
+    @app.post("/messages/{message_id}/never-reply")
+    def message_never_reply(message_id: int, scope=Depends(scope_for)):
+        rule = scope.never_reply_sender(message_id)
+        return RedirectResponse(f"/?rule=sender&id={rule.id}", status_code=303)
+
+    @app.post("/rules/{kind}/{rule_id}/undo")
+    def rule_undo(kind: str, rule_id: int, scope=Depends(scope_for)):
+        scope.undo_rule(kind, rule_id)
+        return RedirectResponse("/", status_code=303)
 
     def reply_page(request, scope, message_id, body="", cc=None, errors=None,
                    status=200, review=False):

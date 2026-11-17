@@ -1,16 +1,14 @@
 """The digest: who you owe a reply to, then everything else recent.
 
-"Waiting on you" = an inbound message from a person you have sent mail to
-before, with no later mail from you to that address or in that thread.
-Everything is computed from stored messages across all of the user's
-mailboxes.
+"Waiting on you" is decided in conversations.py, per conversation, from
+stored messages across all of the user's mailboxes.
 """
 
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import classify
+from . import classify, conversations
 
 
 @dataclass
@@ -25,6 +23,8 @@ class Row:
     bucket: str
     bucket_label: str
     reason: str
+    days: int = 0
+    waiting: str = ""
 
 
 def _when(m):
@@ -58,36 +58,17 @@ def build_digest(scope, now: datetime):
     own = {mb.username.lower() for mb in mailboxes if "@" in mb.username}
     own |= {m.from_addr.lower() for m in sent if m.from_addr}
 
-    sends_by_addr, sends_by_thread = {}, {}
-    for m in sent:
-        when = _when(m)
-        for addr in _addrs(m.to_json, m.cc_json):
-            sends_by_addr.setdefault(addr, []).append(when)
-        if m.thread_id:
-            sends_by_thread.setdefault(m.thread_id, []).append(when)
-
-    waiting, waiting_ids = {}, set()
-    for m in inbound:
-        addr = (m.from_addr or "").lower()
-        when = _when(m)
-        if (not addr or addr in own or m.bulk or classify.is_noreply(addr)
-                or when < now - timedelta(days=s.waiting_days)):
-            continue
-        sends = sends_by_addr.get(addr, [])
-        if not classify.is_correspondent(addr, len([t for t in sends if t <= when])):
-            continue
-        if any(t > when for t in sends):
-            continue                                   # you wrote to them since
-        if m.thread_id and any(t > when for t in sends_by_thread.get(m.thread_id, [])):
-            continue                                   # you replied in the thread
-        key = m.thread_id or f"msg{m.id}"
-        if key not in waiting or _when(waiting[key]) < when:
-            waiting[key] = m
-    waiting_rows = []
-    for m in sorted(waiting.values(), key=_when, reverse=True):
-        waiting_ids.add(m.id)
-        waiting_rows.append(_row(m, labels, "waiting",
-                                 "you have written to this address and have not replied"))
+    waiting_rows, waiting_ids = [], set()
+    for w in conversations.waiting_on_you(
+            scope.messages("inbox") + sent, own, now,
+            rules_conv=scope.conversation_rule_keys(),
+            rules_sender=scope.sender_rule_addresses(),
+            max_age_days=s.waiting_days):
+        waiting_ids.add(w.message.id)
+        row = _row(w.message, labels, "waiting",
+                   "last message is from a person and you have not answered")
+        row.days, row.waiting = w.days, conversations.waiting_text(w.days)
+        waiting_rows.append(row)
 
     cutoff = now - timedelta(days=s.digest_days)
     recent_rows = []
