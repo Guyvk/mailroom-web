@@ -249,6 +249,23 @@ def _wipe(values):
     return values
 
 
+def settle_restored(database_url) -> int:
+    """After a restore from backup: any reply that was queued or sending when the backup was
+    taken may already have gone out from the old server. Never send it again (at most once):
+    it becomes `uncertain` and its content is wiped, like a crash mid-send."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    engine = create_engine(database_url)
+    try:
+        with Session(engine) as db:
+            res = db.execute(update(Outbox).where(Outbox.status.in_(("queued", "sending"))).values(
+                **_wipe({"status": "uncertain", "error_class": "RestoredFromBackup"})))
+            db.commit()
+            return res.rowcount or 0
+    finally:
+        engine.dispose()
+
+
 def _finish(session_factory, outbox_id, expect, **values):
     """Guarded final transition; content is wiped in the same statement."""
     with session_factory() as db:

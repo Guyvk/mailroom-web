@@ -157,7 +157,7 @@ class S3:
             if (root.findtext(f"{ns}IsTruncated") or "").lower() == "true":
                 token = root.findtext(f"{ns}NextContinuationToken")
                 if not token:
-                    break
+                    raise OffsiteError("The storage gave an incomplete list of backups.")
             else:
                 return out
         return out
@@ -199,10 +199,19 @@ def sync(directory, cfg, now=None, keep_days=KEEP_DAYS, client=None) -> dict:
     return {"uploaded": uploaded, "deleted": deleted}
 
 
-def fetch_latest(cfg, dest_dir, client=None) -> Path:
-    """Download the newest off-server backup into dest_dir (for the drill and for a rebuild)."""
+def list_names(cfg, client=None):
+    """File names of the off-server backups, oldest first."""
+    return [name for _, name, _ in _backups(client or S3(cfg), cfg)]
+
+
+def fetch_latest(cfg, dest_dir, client=None, name=None) -> Path:
+    """Download the newest off-server backup (or the one called `name`) into dest_dir."""
     client = client or S3(cfg)
     found = _backups(client, cfg)
+    if name:
+        found = [f for f in found if f[1] == name]
+        if not found:
+            raise OffsiteError("That backup is not on the off-server storage (see: backup fetch --list).")
     if not found:
         raise OffsiteError("There is no backup on the off-server storage.")
     when, name, size = found[-1]
@@ -224,5 +233,5 @@ def drill(cfg, passphrase, database_url, client=None) -> dict:
     from .backup import verify_backup
     with tempfile.TemporaryDirectory() as tmp:
         path = fetch_latest(cfg, tmp, client)
-        counts = verify_backup(path, passphrase, database_url)
+        counts = verify_backup(path, passphrase, database_url, prefix="mailroom_drill_test_")
     return {"backup": path.name, **counts}

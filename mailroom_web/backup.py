@@ -214,7 +214,7 @@ def make_backup(database_url, directory, passphrase, now=None, keep_days=KEEP_DA
     return final
 
 
-def verify_backup(path, passphrase, database_url) -> dict:
+def verify_backup(path, passphrase, database_url, prefix="mailroom_restore_test_") -> dict:
     """The restore test: restore into a scratch database and read it back.
     Returns counts of users and mailboxes. Never touches the live database."""
     plain = decrypt_bytes(Path(path).read_bytes(), passphrase)
@@ -229,13 +229,13 @@ def verify_backup(path, passphrase, database_url) -> dict:
                         "mailboxes": con.execute("select count(*) from mailboxes").fetchone()[0]}
             finally:
                 con.close()
-    name = "mailroom_restore_test_" + secrets.token_hex(4)
+    name = prefix + secrets.token_hex(4)
     admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     try:
         with admin.connect() as c:
             # A crashed earlier run would leave a full copy of customer data behind: sweep it.
-            for (old,) in c.execute(text("select datname from pg_database where datname like "
-                                         "'mailroom\\_restore\\_test\\_%'")).all():
+            for (old,) in c.execute(text("select datname from pg_database where datname like :p"),
+                                    {"p": prefix.replace("_", "\\_") + "%"}).all():
                 c.execute(text(f'DROP DATABASE IF EXISTS "{old}" WITH (FORCE)'))
             c.execute(text(f'CREATE DATABASE "{name}"'))
         try:
@@ -255,18 +255,23 @@ def verify_backup(path, passphrase, database_url) -> dict:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="mailroom_web.backup")
+    parser.add_argument("--env-file", help="read settings from this file (KEY=VALUE lines, as systemd does)")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("backup")
     sub.add_parser("verify")
     sub.add_parser("offsite")          # copy new backups to the off-server storage, rotate it
     sub.add_parser("drill")            # restore the newest off-server copy into a scratch database
-    f = sub.add_parser("fetch")        # download the newest off-server copy (rebuilding a server)
-    f.add_argument("dest")
+    f = sub.add_parser("fetch")        # download an off-server copy (rebuilding a server)
+    f.add_argument("dest", nargs="?")
+    f.add_argument("--name", help="a specific backup file name (default: the newest)")
+    f.add_argument("--list", action="store_true", help="only list the backups on the storage")
     r = sub.add_parser("restore")
     r.add_argument("file")
     r.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.env_file:
+        _load_env_file(args.env_file)
     url = os.environ.get("DATABASE_URL", "")
     directory = os.environ.get("BACKUP_DIR", "")
     passphrase = os.environ.get("BACKUP_PASSPHRASE", "")
@@ -288,6 +293,20 @@ def main(argv=None):
     return rc
 
 
+def _load_env_file(path):
+    """KEY=VALUE lines the way systemd reads them (a value may hold spaces, <> or $); never run as shell."""
+    try:
+        lines = Path(path).read_text().splitlines()
+    except OSError as e:
+        raise SystemExit(f"Cannot read {path} ({type(e).__name__}).")
+    for line in lines:
+        key, sep, value = line.partition("=")
+        if sep and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            if len(value) >= 2 and value[0] == value[-1] == '"':
+                value = value[1:-1]
+            os.environ[key] = value
+
+
 def _offsite_wanted() -> bool:
     return all(os.environ.get(k, "").strip() for k in (
         "OFFSITE_ENDPOINT", "OFFSITE_BUCKET", "OFFSITE_ACCESS_KEY", "OFFSITE_SECRET_KEY"))
@@ -301,8 +320,10 @@ def write_status(directory, kind, ok, error_class=""):
         if not p.is_dir():
             return                                  # never create the backup directory just to say it failed
         name = "status.json" if kind in ("backup", "verify") else f"{kind}-status.json"
-        (p / name).write_text(json.dumps(
+        tmp = p / (name + ".tmp")
+        tmp.write_text(json.dumps(
             {"kind": kind, "ok": ok, "at": datetime.now(timezone.utc).isoformat(), "error_class": error_class}))
+        tmp.replace(p / name)                       # readers never see a half-written file
     except OSError:
         pass
 
@@ -321,8 +342,12 @@ def _run(args, url, directory, passphrase):
                     print("offsite ok:", offsite.sync(directory, cfg))
                 elif args.cmd == "drill":
                     print("restore drill ok:", offsite.drill(cfg, passphrase, url))
+                elif args.list:
+                    print("\n".join(offsite.list_names(cfg)) or "(no backups)")
+                elif not args.dest:
+                    raise offsite.OffsiteError("Say where to put it: backup fetch DIR [--name FILE].")
                 else:
-                    print("fetched", offsite.fetch_latest(cfg, args.dest))
+                    print("fetched", offsite.fetch_latest(cfg, args.dest, name=args.name))
             except offsite.OffsiteError as e:
                 raise BackupError(str(e))
         elif args.cmd == "verify":
@@ -333,6 +358,14 @@ def _run(args, url, directory, passphrase):
         else:
             restore_database(decrypt_bytes(Path(args.file).read_bytes(), passphrase), url, args.force)
             print("restored")
+            try:
+                from .sender import settle_restored
+                n = settle_restored(url)
+                if n:
+                    print(f"{n} reply(ies) that were waiting to be sent when the backup was made were set aside "
+                          "(not sent again; the person can write them again).")
+            except Exception as e:                    # an older schema without the table, say
+                log.warning("restored replies not settled error_type=%s", type(e).__name__)
     except BackupError as e:
         print(str(e), file=sys.stderr)
         return 1

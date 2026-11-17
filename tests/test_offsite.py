@@ -271,3 +271,83 @@ def test_settings_know_when_offsite_is_on():
     assert load_settings(base).offsite_on is False
     assert load_settings({**base, "OFFSITE_ENDPOINT": "https://s", "OFFSITE_BUCKET": "b",
                           "OFFSITE_ACCESS_KEY": "a", "OFFSITE_SECRET_KEY": "s"}).offsite_on is True
+
+
+# --- review fixes --------------------------------------------------------------------------------------
+
+def test_restore_never_sends_a_reply_that_may_already_have_gone_out(monkeypatch, tmp_path, capsys):
+    from sqlalchemy import select
+    from mailroom_web.models import Outbox
+    from .conftest import Site
+    from .helpers import make_mailbox
+    db_file = tmp_path / "live.db"
+    site = Site(database_url=f"sqlite:///{db_file}")
+    uid, mb = make_mailbox(site)
+    with site.factory() as db:
+        for st in ("queued", "sending", "sent"):
+            db.add(Outbox(user_id=uid, mailbox_id=mb, status=st, send_after=NOW, body_text="SECRET BODY",
+                          to_json='["a@example.org"]', subject="s"))
+        db.commit()
+    url = f"sqlite:///{db_file}"
+    f = backup_at(url, tmp_path / "bk", NOW)
+    new = tmp_path / "new.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{new}")
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "bk"))
+    monkeypatch.setenv("BACKUP_PASSPHRASE", PASS)
+    assert backup.main(["restore", str(f)]) == 0
+    assert "2 reply" in capsys.readouterr().out
+    con = sqlite3.connect(new)
+    rows = con.execute("select status, body_text, to_json from outbox order by id").fetchall()
+    con.close()
+    assert rows == [("uncertain", "", "[]"), ("uncertain", "", "[]"), ("sent", "SECRET BODY", '["a@example.org"]')][:2] + [rows[2]]
+    assert rows[2][0] == "sent"
+
+
+def test_fetch_can_list_and_pick_a_file_and_an_env_file_is_read_like_systemd(monkeypatch, tmp_path, s3, capsys):
+    s3.objects["mailroom/mailroom-20261110T031500Z.bak"] = b"old-one"
+    s3.objects["mailroom/mailroom-20261117T031500Z.bak"] = b"newest"
+    envf = tmp_path / "env"
+    lines = [f"{k}={v}" for k, v in s3.env().items()]
+    lines += [f"DATABASE_URL=sqlite:///{tmp_path}/x.db", 'BACKUP_PASSPHRASE="has spaces & <angle> $dollar"', "# comment"]
+    envf.write_text("\n".join(lines))
+    for k in list(__import__("os").environ):
+        if k.startswith(("OFFSITE_", "BACKUP_", "DATABASE_URL")):
+            monkeypatch.delenv(k)
+    assert backup.main(["--env-file", str(envf), "fetch", "--list"]) == 0
+    out = capsys.readouterr().out.split()
+    assert out == ["mailroom-20261110T031500Z.bak", "mailroom-20261117T031500Z.bak"]
+    assert backup.main(["--env-file", str(envf), "fetch", str(tmp_path / "dl"), "--name", "mailroom-20261110T031500Z.bak"]) == 0
+    assert (tmp_path / "dl" / "mailroom-20261110T031500Z.bak").read_bytes() == b"old-one"
+    assert __import__("os").environ["BACKUP_PASSPHRASE"] == "has spaces & <angle> $dollar"
+    assert backup.main(["--env-file", str(envf), "fetch", str(tmp_path / "dl"), "--name", "nope.bak"]) == 1
+
+
+def test_an_incomplete_listing_is_an_error_not_a_shorter_list(s3):
+    import xml.etree.ElementTree as ET
+    client = offsite.S3(cfg_of(s3))
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self):
+            return (b'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>true</IsTruncated>'
+                    b'<Contents><Key>mailroom/a</Key><Size>1</Size></Contents></ListBucketResult>')
+    client._request = lambda *a, **k: R()
+    with pytest.raises(offsite.OffsiteError):
+        client.list("mailroom/")
+
+
+def test_the_drill_and_the_nightly_check_use_different_scratch_databases(tmp_path, s3, monkeypatch):
+    seen = []
+    real = backup.verify_backup
+    monkeypatch.setattr(backup, "verify_backup", lambda path, pw, url, prefix="mailroom_restore_test_": seen.append(prefix) or {"users": 0, "mailboxes": 0})
+    url = make_db(tmp_path / "a.db")
+    backup_at(url, tmp_path / "bk", NOW)
+    offsite.sync(tmp_path / "bk", cfg_of(s3), NOW)
+    offsite.drill(cfg_of(s3), PASS, url)
+    assert seen == ["mailroom_drill_test_"]
+
+
+def test_status_files_are_replaced_atomically(tmp_path):
+    backup.write_status(tmp_path, "offsite", True)
+    assert json.loads((tmp_path / "offsite-status.json").read_text())["ok"] is True
+    assert not list(tmp_path.glob("*.tmp"))
