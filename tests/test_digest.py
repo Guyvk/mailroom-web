@@ -202,7 +202,8 @@ def test_rules_are_private_to_their_owner(site):
     rule = site.post(ca, f"/messages/{mid}/never-reply").headers["location"]
     rid = re.search(r"id=(\d+)", rule).group(1)
     assert site.post(cb, f"/rules/sender/{rid}/undo").status_code == 404
-    assert cb.get(f"/?rule=sender&id={rid}").status_code == 404
+    page = cb.get(f"/?rule=sender&id={rid}")
+    assert page.status_code == 200 and "pat@x.org will never" not in page.text
     assert waiting_addrs(run(site, "owner@example.com")) == []
 
 
@@ -225,3 +226,18 @@ def test_digest_page_shows_waiting_with_days(site):
     page = c.get("/").text
     assert "waiting 4 days" in page
     assert page.index("Waiting on you") < page.index("WAITING-ONE") < page.index("Everything else") < page.index("OTHER-ONE")
+
+
+def test_two_senders_with_headerless_replies_stay_separate(site):
+    u, mb = make_mailbox(site)                    # no Sent mail at all
+    add(site, u, mb, "inbox", "ann@a.org", d(3), subject="Re: invoice")
+    add(site, u, mb, "inbox", "bob@b.org", d(2), subject="Re: invoice")
+    assert sorted(waiting_addrs(run(site))) == ["ann@a.org", "bob@b.org"]
+
+
+def test_stale_or_odd_rule_links_do_not_break_the_page(site):
+    c = site.login("owner@example.com")
+    site.add_mailbox(c)
+    for q in ("?rule=conversation&id=99", "?rule=zzz&id=1", "?rule=sender&id=%C2%B2",
+              "?rule=sender&id=99999999999999999999"):
+        assert c.get("/" + q).status_code == 200

@@ -37,16 +37,17 @@ def _when(m):
     return m.date or m.fetched_at
 
 
-def thread_keys(messages):
+def thread_keys(messages, own=frozenset()):
     """{message.id: conversation key}. Header threading first; a message that
     is a reply by subject ("Re: x") but carries no threading headers joins the
     conversation of the same subject that shares a person with it."""
     key = {m.id: (m.thread_id or f"msg{m.id}") for m in messages}
     mine = {(m.from_addr or "").lower() for m in messages if m.direction == "sent"}
+    mine |= set(own)
     by_subject = {}
     for m in messages:
         by_subject.setdefault(norm_subject(m.subject), []).append(m)
-    for m in messages:
+    for m in sorted(messages, key=lambda m: (_when(m), m.id)):
         headerless = not m.in_reply_to and not m.references
         if not (headerless and _PREFIX_RE.match(m.subject or "")):
             continue
@@ -73,7 +74,7 @@ class Waiting:
 def waiting_on_you(messages, own, now, rules_conv=frozenset(), rules_sender=frozenset(),
                    max_age_days=None):
     """messages: inbox + sent rows of one user. own: lowercase own addresses."""
-    keys = thread_keys(messages)
+    keys = thread_keys(messages, own)
     groups = {}
     for m in messages:
         groups.setdefault(keys[m.id], []).append(m)

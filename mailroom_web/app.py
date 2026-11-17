@@ -173,8 +173,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         data = digest.build_digest(scope, utcnow()) if boxes else {"waiting": [], "recent": []}
         note = None
         kind, rid = request.query_params.get("rule"), request.query_params.get("id", "")
-        if kind and rid.isdigit():
-            note = {"text": scope.rule_note(kind, int(rid)), "kind": kind, "id": int(rid)}
+        if kind and rid.isascii() and rid.isdecimal() and len(rid) <= 9:
+            text = scope.rule_note(kind, int(rid))
+            if text:
+                note = {"text": text, "kind": kind, "id": int(rid)}
         return render(request, "digest.html", user=user, boxes=boxes, note=note,
                       waiting=data["waiting"], recent=data["recent"],
                       synced=any(b.last_sync_at for b in boxes),

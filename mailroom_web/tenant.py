@@ -227,7 +227,10 @@ class TenantScope:
     def _thread_key_of(self, msg):
         from . import conversations
         pool = self.messages("inbox") + self.messages("sent")
-        return conversations.thread_keys(pool).get(msg.id, msg.thread_id or f"msg{msg.id}")
+        own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
+        own |= {m.from_addr.lower() for m in pool
+                if m.direction == "sent" and m.from_addr}
+        return conversations.thread_keys(pool, own).get(msg.id, msg.thread_id or f"msg{msg.id}")
 
     def no_reply_conversation(self, message_id: int) -> ConversationRule:
         """Mark the conversation of this message as needing no reply."""
@@ -265,12 +268,12 @@ class TenantScope:
         self.db.commit()
 
     def rule_note(self, kind: str, rule_id: int):
-        """Text for the undo bar, or 404 if the rule is not this user's."""
+        """Text for the undo bar, or None if there is no such rule of this user's."""
         model = {"conversation": ConversationRule, "sender": SenderRule}.get(kind)
         row = self.db.scalar(select(model).where(
             model.id == rule_id, model.user_id == self.user.id)) if model else None
         if row is None:
-            raise HTTPException(404, "Not found")
+            return None
         if kind == "sender":
             return f"Mail from {row.address} will never show as waiting on you."
         return "That conversation is marked as needing no reply."
