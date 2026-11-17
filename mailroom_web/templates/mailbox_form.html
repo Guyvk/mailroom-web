@@ -3,7 +3,7 @@
 {% block content %}
 <div class="card narrow wide">
   <h1>{{ 'Edit mailbox' if box else 'Add a mailbox' }}</h1>
-  <p>Use an app password if your provider offers them (Gmail, iCloud, Fastmail and others do). Mailroom only reads: it never marks, moves, deletes or sends.</p>
+  <p>Use an app password if your provider offers them (Gmail, iCloud, Fastmail and others do). Mailroom reads your mail. It never marks, moves or deletes anything. It only sends when you write a reply and press Send, and then files a copy in your Sent folder.</p>
   {% for e in errors or [] %}<p class="error">{{ e }}</p>{% endfor %}
   <form method="post" id="mailbox-form" action="{{ '/mailboxes/' ~ box.id if box else '/mailboxes' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -27,7 +27,7 @@
       <div><label for="smtp_port">Port</label>
         <input id="smtp_port" name="smtp_port" inputmode="numeric" value="{{ form.smtp_port }}"></div>
     </div>
-    <p class="hint">Mailroom does not send anything yet. The outgoing server is kept for later.</p>
+    <p class="hint">The outgoing server is used only to send replies you write and confirm. Uses the same username and password.</p>
     <div class="actions">
       <button type="button" id="test-btn" data-url="/mailboxes/test">Test connection</button>
       <button class="primary" type="submit">{{ 'Save changes' if box else 'Save mailbox' }}</button>

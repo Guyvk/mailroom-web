@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Review reply - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Check before sending</h1>
+  <p>This is exactly what will be sent. Nothing leaves until you confirm, and then you get {{ undo_seconds }} seconds to undo.</p>
+  {% for e in errors %}<p class="error">{{ e }}</p>{% endfor %}
+  <p><strong>From:</strong> {{ ctx.mailbox.username }} ({{ ctx.mailbox.label }})</p>
+  <p><strong>To:</strong> {{ ctx.to|join(', ') }}</p>
+  {% if chosen %}<p><strong>Cc:</strong> {{ chosen|join(', ') }}</p>{% endif %}
+  <p><strong>Subject:</strong> {{ ctx.subject }}</p>
+  <pre class="quote">{{ body }}</pre>
+  <form method="post" action="/messages/{{ ctx.message.id }}/reply/send">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="body" value="{{ body }}">
+    {% for a in chosen %}<input type="hidden" name="cc" value="{{ a }}">{% endfor %}
+    <label><input type="checkbox" name="confirm" value="yes" required> Yes, send this reply</label>
+    <div class="actions">
+      <button class="primary" type="submit">Send</button>
+    </div>
+  </form>
+  <form method="post" action="/messages/{{ ctx.message.id }}/reply/edit">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="body" value="{{ body }}">
+    {% for a in chosen %}<input type="hidden" name="cc" value="{{ a }}">{% endfor %}
+    <button type="submit">Back to edit</button>
+  </form>
+</div>
+{% endblock %}

@@ -13,6 +13,7 @@
     <div class="meta">
       <span class="pill b-{{ r.bucket }}" title="{{ r.reason }}">{{ r.bucket_label }}</span>
       <span class="label">{{ r.mailbox_label }}</span>
+      <a class="button" href="/messages/{{ r.message_id }}/reply">Reply</a>
       <time class="label" datetime="{{ r.date.isoformat() }}">{{ r.date.strftime('%d %b %H:%M') }}</time>
     </div>
   </li>
@@ -23,7 +24,7 @@
 {% if not boxes %}
 <div class="card narrow">
   <h1>Add your first mailbox</h1>
-  <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Connect one with its IMAP details and an app password. We only read; nothing in your mailbox is ever changed.</p>
+  <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Connect one with its IMAP details and an app password. Mailroom reads your mail and changes nothing in it, except when you press Send on a reply you wrote: that goes out through your own mailbox and a copy is filed in its Sent folder.</p>
   <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
 </div>
 {% else %}
