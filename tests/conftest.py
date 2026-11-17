@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -80,7 +81,10 @@ class Site:
 
 
 @pytest.fixture
-def site():
+def site(request):
+    # MAILROOM_TEST_PG=1 runs every test that uses this fixture on a real (throwaway) Postgres.
+    if os.environ.get("MAILROOM_TEST_PG"):
+        return Site(database_url=request.getfixturevalue("pg_url"))
     return Site()
 
 
@@ -91,3 +95,5 @@ def server():
 
 def d(days_ago, hour=9):
     return (NOW - timedelta(days=days_ago)).replace(hour=hour)
+
+from .pgfixture import pg_cluster, pg_url  # noqa: E402,F401  (fixtures, used when MAILROOM_TEST_PG=1)

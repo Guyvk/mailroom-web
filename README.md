@@ -80,6 +80,7 @@ mailroom_web/
   export.py     Your data: the export zip and the 7-day download link token
   exports_mail.py  the monthly "your export is ready" mail (a link, never the data)
   admin.py      the /admin page data: counts, error classes, the three measures (ids only)
+  backup.py     encrypted backups, 30-day rotation, restore, restore test (python -m mailroom_web.backup)
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -220,15 +221,27 @@ age in days of the oldest "waiting on you" item, and minutes from sign-up to the
 screen with data (`users.first_today_at`). Days are UTC dates. The measures only mean something for users created after this slice was deployed (nothing is back-filled), and the third-week figure shows "-" until that week has begun. Only ids and numbers: a test fills the database
 with distinctive content and checks none of it can appear.
 
+## Ready to host (slice 14)
+
+- `GET /health` (public, no data): `{"status":"ok"}` or 503.
+- Alembic: `migrations/`, baseline `0001`; run `alembic upgrade head` on every deploy (`alembic stamp head` for a database
+  made by `create_all`). A test fails if `models.py` and the migrations disagree: add a revision with every schema change.
+- `deploy/`: `Dockerfile`, `docker-compose.yml` (web, worker, Postgres 16, backup loop, Caddy), `Caddyfile` for
+  `app.mailroom.studio`, systemd units and a backup timer, `env.example`, and `deploy/README.md` (the steps). Nothing
+  creates a server or an account.
+- Backups: nightly, encrypted (AES-GCM, scrypt key from `BACKUP_PASSPHRASE`), 30-day rotation, followed by a restore test
+  into a scratch database. That rotation is the promise on /privacy and /data.
+- Postgres is tested for real: `tests/test_postgres.py` starts a throwaway local cluster (skipped if the server binaries
+  are missing) and runs migrations, the whole user flow, isolation and backup/restore on it. `MAILROOM_TEST_PG=1 pytest`
+  runs every test that uses the `site` fixture on Postgres.
+
 ## Next slices (not built)
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
 - Contacts / CRM.
-- Billing (EUR 50 one-off), admin, deploy config (Postgres, process supervision, TLS, backups).
-- Alembic migrations (tables are created with `create_all` for now).
+- Billing (EUR 50 one-off) (slice 15).
 - Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).
 - Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
 - Drop stored messages that were deleted on the server; skip very large messages; a message detail view.
 - Real SMTP mailer is written but untested against a live server.
-- Postgres run-through: schema is portable but only SQLite has been exercised.

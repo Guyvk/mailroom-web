@@ -73,7 +73,7 @@ class Settings:
 def load_settings(env=None) -> Settings:
     env = os.environ if env is None else env
     secret = env.get("MAILROOM_SECRET_KEY", "")
-    if len(secret) < 16:
+    if len(secret) < 16 or "change-me" in secret.lower():
         raise ConfigError(
             "MAILROOM_SECRET_KEY must be set to a random string of at least "
             "16 characters (try: python -c 'import secrets;"

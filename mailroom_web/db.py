@@ -53,8 +53,24 @@ def make_session_factory(engine):
     return sessionmaker(bind=engine, expire_on_commit=False)
 
 
-def init_db(engine):
+class SchemaNotReady(RuntimeError):
+    pass
+
+
+def init_db(engine, managed=None):
+    """Development: create tables and apply the small in-place upgrades.
+    Production (SCHEMA_MANAGED=alembic): Alembic owns the schema, so nothing is
+    created or altered here (that would race the migration); the app only
+    refuses to start when the database has not been migrated yet."""
+    import os
     from . import models  # noqa: F401  (register tables)
+    if managed is None:
+        managed = os.environ.get("SCHEMA_MANAGED", "").lower() == "alembic"
+    if managed:
+        from sqlalchemy import inspect
+        if "alembic_version" not in inspect(engine).get_table_names():
+            raise SchemaNotReady("The database has not been migrated. Run: alembic upgrade head")
+        return
     Base.metadata.create_all(engine)
     _store_less_cleanup(engine)
     _add_freshness_columns(engine)

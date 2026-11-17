@@ -1,0 +1,17 @@
+[Unit]
+Description=Mailroom sync worker
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=mailroom
+WorkingDirectory=/opt/mailroom
+EnvironmentFile=/etc/mailroom/env
+ExecStart=/opt/mailroom/venv/bin/python -m mailroom_web.worker
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

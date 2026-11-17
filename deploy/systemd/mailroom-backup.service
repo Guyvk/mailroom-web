@@ -1,0 +1,17 @@
+[Unit]
+Description=Mailroom encrypted backup (30-day rotation)
+
+[Service]
+Type=oneshot
+User=mailroom
+WorkingDirectory=/opt/mailroom
+EnvironmentFile=/etc/mailroom/env
+Environment=BACKUP_DIR=/var/backups/mailroom
+# Needs a Postgres role with CREATEDB (the restore test restores into a scratch database).
+ExecStartPre=+/usr/bin/install -d -o mailroom -m 700 /var/backups/mailroom
+ExecStart=/opt/mailroom/venv/bin/python -m mailroom_web.backup backup
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/mailroom
+PrivateTmp=true
+ExecStartPost=/opt/mailroom/venv/bin/python -m mailroom_web.backup verify
