@@ -94,6 +94,12 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     at the same `backup_days` (30). Keys and backup content are never logged. Tests:
     `tests/test_offsite.py` (`test_new_backups_are_uploaded_once_and_rotation_matches_the_local_30_days`,
     `test_no_key_or_backup_content_in_the_logs`).
+16. **Ending the service is slow, announced and reversible until the date.** Only an admin, typing the phrase,
+    starts it (`ending.py`, `/admin/end`); the end date is always exactly 90 days after the announcement (a state
+    file that says less deletes nothing); notices and the final export link go to unlocked accounts only and
+    are never repeated; the worker deletes every account on the date with the normal per-user deletion;
+    cancelling before then tells everyone. Key rotation (`rotate.py`) is all-or-nothing and takes keys from the
+    environment, never arguments. Tests: `tests/test_runnable.py`.
 
 ## Working notes
 

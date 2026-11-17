@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, alerts, auth, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import admin, alerts, auth, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -519,7 +519,36 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         return render(request, "admin.html", user=user,
                       data=admin.collect(db, settings, secretbox, utcnow()),
-                      pay=payments.counts(db))
+                      pay=payments.counts(db), ending=ending.load(settings),
+                      ending_ok=bool(settings.state_dir), end_phrase=ending.PHRASE,
+                      end_error="",
+                      end_days=ending.NOTICE_DAYS)
+
+    @app.post("/admin/end")
+    def admin_end(request: Request, phrase: str = Form(""), user=Depends(require_user), db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        try:
+            ending.announce(settings, phrase, utcnow())
+        except ending.EndingError as e:
+            return render(request, "admin.html", user=user, status=400,
+                          data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
+                          ending=ending.load(settings), ending_ok=bool(settings.state_dir),
+                          end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
+        return RedirectResponse("/admin", status_code=303)
+
+    @app.post("/admin/end/cancel")
+    def admin_end_cancel(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        try:
+            ending.cancel(session_factory, settings, mailer, utcnow())
+        except ending.EndingError as e:
+            return render(request, "admin.html", user=user, status=400,
+                          data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
+                          ending=ending.load(settings), ending_ok=bool(settings.state_dir),
+                          end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
+        return RedirectResponse("/admin", status_code=303)
 
     @app.get("/admin/")
     def admin_slash():

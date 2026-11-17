@@ -1,7 +1,102 @@
 # Running Mailroom (operations)
 
-This file is for the person who runs the server. Slice 20 completes it (daily and weekly routine,
-what each alert means, rotating secrets, ending the service). This part covers data safety.
+This file is for the person who runs the server. It assumes no programming. Commands are typed as
+`root` on the server (log in with SSH). Nothing here needs Claude, the builder, or any other project.
+
+## Your routine
+
+- **Every day: nothing.** Mailroom syncs, sends, backs up and watches itself.
+- **Every Monday, about 08:00 Lisbon time: read one mail** from Mailroom to `OPERATOR_EMAIL`. The subject says
+  "all fine" (nothing to do) or "N open" (read the list below it and follow the matching step in "What each alert
+  means"). It also counts the three numbers that matter: people who opened Mailroom on 3+ days in their third week,
+  people whose oldest waiting reply is over 7 days old, and people who saw their first Today screen within 10 minutes.
+- **When an alert mail arrives** (subject "Mailroom problem: ..."): do the steps for it below. You get one mail when
+  a problem starts and one when it is fixed ("Mailroom cleared: ..."), never a stream.
+- **Every few months:** run `deploy/check.sh` (see "Check the settings"), and do the update below when a new release exists.
+- **Once, soon:** practise the rebuild on a cheap throw-away server (see "Rebuild on a new server").
+
+If you get no Monday mail at all, that itself is the alarm: the worker or the mail settings are down. Run
+`systemctl status mailroom-worker mailroom-web` and `journalctl -u mailroom-worker -n 50`.
+
+## What each alert means and what to do
+
+Alert mails carry only fixed words and numbers, never anyone's mail. Look at the logs with
+`journalctl -u <unit> -n 100 --no-pager` (units: `mailroom-web`, `mailroom-worker`, `caddy`, `postgresql`).
+
+| Subject says | It means | Do this |
+|---|---|---|
+| the web app is not answering | `/health` failed 3 times in a row | `systemctl restart mailroom-web`; then `curl http://127.0.0.1:8000/health`. If it does not say `{"status":"ok"}`: `journalctl -u mailroom-web -n 50` (a database that is down: `systemctl restart postgresql`). Still stuck: update to the last good release (`deploy/update.sh <tag>`), or rebuild. |
+| the sync worker has stopped | no heartbeat for 10 minutes (the watchdog timer noticed) | `systemctl restart mailroom-worker`; check `systemctl status mailroom-worker`. People's mail stops refreshing and replies are not sent until it runs. |
+| the nightly backup or restore test is failing | last backup/restore test failed, or the newest backup is older than 36 hours | `systemctl start mailroom-backup.service`; read `journalctl -u mailroom-backup -n 50`. Usual causes: full disk, wrong `BACKUP_PASSPHRASE`, Postgres role missing `CREATEDB`. A server with no good backup is the most urgent thing to fix. |
+| the off-server backup copy is failing or old | the copy to the object storage failed, or nothing arrived in 36 hours | Check the four `OFFSITE_*` settings and that the storage account is active and has room; then `systemctl start mailroom-backup.service`. |
+| the monthly restore drill ... failing or overdue | restoring the off-server copy into a scratch database failed or has not succeeded in 40 days | `systemctl start mailroom-drill.service`; read `journalctl -u mailroom-drill -n 50`. "Wrong passphrase" means `BACKUP_PASSPHRASE` was changed: see "Rotate the backup passphrase". |
+| the disk is almost full | a disk is over 80% | `df -h` to see which; `journalctl --vacuum-size=200M`; remove old files in `/root`; if `/var/backups/mailroom` is the big one, keep fewer days only with a developer's help. Then rent a bigger disk. |
+| the web certificate is about to expire | under 14 days left | Caddy renews by itself; this means it cannot. Check DNS still points here and ports 80 and 443 are open (`ufw status`), then `systemctl restart caddy` and `journalctl -u caddy -n 50`. |
+| payment webhook calls are being rejected | 5+ calls with a wrong signature in an hour | `LS_WEBHOOK_SECRET` here differs from the one in the payment provider's webhook settings. Copy the provider's signing secret into `/etc/mailroom/env`, then `systemctl restart mailroom-web`. People who paid during this time unlock when the provider re-sends the event (use "resend" in the provider's dashboard). |
+| a mailbox is stale (separate mail) | one customer mailbox has not synced for an hour | Usually the customer changed their password; they get their own mail about it. Only if many mailboxes fail at once look at the worker (`journalctl -u mailroom-worker`). |
+
+## Check the settings
+
+`deploy/check.sh` lists anything still unset or unsafe (for example: a placeholder key, SQLite instead of Postgres,
+http instead of https, test orders accepted, a settings file other users can read). It changes nothing and never
+prints a secret. Run it after setup and after every settings change. "OK" means nothing to fix; NOTE lines are
+optional features that are off.
+
+## Update Mailroom
+
+`deploy/update.sh v2026.11.17` (the release tag). It fetches and checks the release, stops Mailroom for about a minute,
+backs up, installs, migrates, starts and checks `/health`. If anything fails it puts the old version and the old data
+back by itself and tells you ("did NOT happen"). Then run `deploy/check.sh`. Releases are git tags `vYYYY.MM.DD`.
+By default the code comes from `https://github.com/Guyvk/mailroom-web.git`; to depend on nobody, mirror that repo
+somewhere you control and set `REPO_URL` (and `git remote set-url origin ...` in `/opt/mailroom`).
+
+## Rotate secrets
+
+Do these in a quiet hour, one at a time. Keep the old value until the new one works.
+
+**1. The app key (`MAILROOM_SECRET_KEY`), which also protects the saved mailbox passwords.**
+Rotate if it may have leaked. Everyone's saved passwords are re-encrypted, nobody has to reconnect.
+1. `systemctl stop mailroom-web mailroom-worker mailroom-backup.timer`
+2. Back up: `cd /opt/mailroom && runuser -u mailroom -- venv/bin/python -m mailroom_web.backup --env-file /etc/mailroom/env backup`
+3. Make a new key: `openssl rand -hex 32` and write it down (password manager and printed copy).
+4. Give the three values to the shell without leaving them in its history (nothing shows while you paste; press Enter after each):
+   `read -rs OLD_SECRET_KEY; read -rs NEW_SECRET_KEY; read -rs DATABASE_URL; export OLD_SECRET_KEY NEW_SECRET_KEY DATABASE_URL`
+   (old key, new key, then the `DATABASE_URL` value from `/etc/mailroom/env`). Test first (changes nothing):
+   `runuser -m -u mailroom -- venv/bin/python -m mailroom_web.rotate --check`
+   It must say `checked N mailbox passwords`. "STOP ... cannot be read" means the old key is wrong: nothing was changed, do not go on.
+5. Run the same command without `--check`. It re-encrypts everything in one go (all or nothing). Then `unset OLD_SECRET_KEY NEW_SECRET_KEY DATABASE_URL`.
+6. Put the new key in `/etc/mailroom/env` as `MAILROOM_SECRET_KEY=`, then `systemctl start mailroom-web mailroom-worker mailroom-backup.timer`.
+7. Sign in and open a message (it reads the mailbox live). If something is wrong: stop, put the OLD key back in the file and restore the
+   backup from step 2 (see the rebuild steps 5-6, using the local file).
+Side effects, by design: unsubscribe links in already-sent morning mails stop working, and unused export links; people
+see "form expired" once and reload.
+
+**2. The backup passphrase (`BACKUP_PASSPHRASE`).** Old backups stay encrypted with the old passphrase, so keep
+the old one for 30 days (until they have all rotated out). Put the new passphrase in `/etc/mailroom/env`, then immediately
+`systemctl start mailroom-backup.service` so the newest backup and the off-server copy use it. The next drill checks it
+end to end. Store the new passphrase offline too, and record the date you may discard the old one (30 days later).
+
+**3. Off-server storage keys (`OFFSITE_*`).** Make a new key pair at the storage provider, put it in `/etc/mailroom/env`,
+`systemctl restart mailroom-worker`, run `systemctl start mailroom-backup.service` and check it prints no error, then revoke the old pair.
+
+**4. Mail, payment and database passwords.** `MAIL_SMTP_PASSWORD`: change it at the mail provider, then in the file, then
+`systemctl restart mailroom-web mailroom-worker`. `LS_WEBHOOK_SECRET`: change it at the payment provider and in the file together.
+Database password: `runuser -u postgres -- psql -c "ALTER ROLE mailroom PASSWORD '<new>'"`, put the same in the `DATABASE_URL` line, restart both services.
+
+After any change run `deploy/check.sh`.
+
+## End the service (kindly, and on a date)
+
+Use this only if Mailroom will stop for good. Sign in as an admin, open `/admin`, find **End the service**, type
+`END MAILROOM` and press the button. From that moment:
+1. Every paying (unlocked) account is mailed the end date, exactly 90 days away, and where to download their data (`/data`).
+2. Seven days before the date each of them gets a final export link (valid 7 days).
+3. On the date every account and everything in it is deleted (the same as each person's "Disconnect and delete everything"),
+   including accounts that never paid (they get no mail, because unpaid accounts get no product mail). Backups follow within 30 days.
+Until the date you can press **Cancel the ending** on the same page: everyone is told Mailroom carries on, nothing is deleted.
+Also do by hand: stop charging (payment provider), cancel the server, the domain and the object storage after the 30-day backup window,
+and keep the accounting records the law asks for. Tell your accountant and lawyer before you start.
+It needs `STATE_DIR` set (setup does it). The deletion is real and cannot be undone.
 
 ## What protects your data
 
