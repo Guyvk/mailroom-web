@@ -36,8 +36,10 @@
     rows[cur].classList.add("current");
     rows[cur].focus();
   }
+  if (!document.querySelector("[data-keys], #help")) return;
   document.addEventListener("keydown", function (e) {
     var t = e.target, tag = t && t.tagName;
+    if (tag === "BUTTON" || tag === "SUMMARY" || tag === "A") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     var row = cur >= 0 ? rows[cur] : null;

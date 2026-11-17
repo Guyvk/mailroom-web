@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_rows.html" import pile_rows, undo_bar %}
+{% from "_rows.html" import pile_rows, undo_bar with context %}
 {% block title %}{{ title }} - Mailroom{% endblock %}
 {% block content %}
 <p><a href="/">Back to Today</a></p>

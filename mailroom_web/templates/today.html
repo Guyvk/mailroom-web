@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_rows.html" import person_rows, undo_bar %}
+{% from "_rows.html" import person_rows, undo_bar with context %}
 {% block title %}Today - Mailroom{% endblock %}
 {% block content %}
 {% if not boxes %}

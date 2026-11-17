@@ -137,3 +137,28 @@ def test_today_page_has_row_actions_and_key_help(site):
     assert "Reply" in page and "Done" in page and "Later" in page
     assert "Tomorrow" in page and "Next week" in page and 'id="help"' in page
     assert "<script>" not in page          # no inline scripts (CSP)
+
+
+def test_rendered_forms_carry_a_csrf_token(site):
+    import re
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    m = add(site, u, mb, "a@x.org", 3, "ALPHA")
+    add(site, u, mb, "n@l.org", 1, "News", bulk=True)
+    for url in ("/", "/piles/newsletters"):
+        page = c.get(url).text
+        tokens = re.findall(r'name="csrf_token" value="([^"]*)"', page)
+        assert len(tokens) >= 2 and all(tokens), url
+    site.post(c, f"/messages/{m}/later", {"choice": "tomorrow"})
+    page = c.get(f"/?later=1").text
+    assert all(re.findall(r'name="csrf_token" value="([^"]*)"', page))
+
+
+def test_postponed_conversation_does_not_age_out(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    a = add(site, u, mb, "a@x.org", 26, "OLDIE")
+    site.post(c, f"/messages/{a}/later", {"choice": "nextweek"})
+    assert build(site)["later"] == 1
+    t = build(site, now=utcnow() + timedelta(days=9))
+    assert [x.subject for x in t["back"]] == ["OLDIE"]

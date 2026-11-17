@@ -53,8 +53,9 @@ def summary_text(counts):
 
 
 def build_today(scope, now: datetime):
-    data = digest.build_digest(scope, now)
     reminders = scope.reminders()
+    # A conversation set to Later must not age out of view while it sleeps.
+    data = digest.build_digest(scope, now, keep_keys=frozenset(reminders))
     rules = scope.pile_rules()
     waiting, back, later = [], [], 0
     for r in data["waiting"]:
@@ -66,6 +67,8 @@ def build_today(scope, now: datetime):
             r.reminder_id = rem.id
             back.append(r)
             continue
+        if r.days > scope.settings.waiting_days:
+            continue                    # too old, and not a postponed one
         waiting.append(r)
     piles = {}
     for r in data["recent"]:

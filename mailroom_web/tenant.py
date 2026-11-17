@@ -320,7 +320,7 @@ class TenantScope:
     def set_pile(self, message_id: int, pile: str) -> PileRule:
         msg = self.message(message_id)
         addr = (msg.from_addr or "").lower()
-        if not addr or pile not in classify.PILES:
+        if msg.direction != "inbox" or not addr or pile not in classify.PILES:
             raise HTTPException(404, "Not found")
         row = self.db.scalar(select(PileRule).where(
             PileRule.user_id == self.user.id, PileRule.address == addr))
