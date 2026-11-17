@@ -250,3 +250,16 @@ def test_real_connect_refuses_private_hosts():
     with pytest.raises(ImapError):
         imap_client.check_host("localhost", allow_private=False)
     imap_client.check_host("localhost", allow_private=True)
+
+
+def test_synced_mail_gives_waiting_list_and_sent_reply_clears_it(site):
+    from mailroom_web import digest
+    from mailroom_web.models import User
+    from mailroom_web.tenant import TenantScope
+    _, mb = make_mailbox(site)
+    assert run(site, mb, basic_server())
+    with site.factory() as db:
+        user = db.scalar(select(User))
+        r = digest.build_digest(TenantScope(db, user, site.settings, site.box), NOW)
+    # Pat was answered from Sent (threaded by In-Reply-To); Lee was not.
+    assert [x.from_addr for x in r["waiting"]] == ["lee@y.org"]

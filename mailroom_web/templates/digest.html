@@ -14,7 +14,13 @@
       <span class="pill b-{{ r.bucket }}" title="{{ r.reason }}">{{ r.bucket_label }}</span>
       <span class="label">{{ r.mailbox_label }}</span>
       <a class="button" href="/messages/{{ r.message_id }}/reply">Reply</a>
-      <time class="label" datetime="{{ r.date.isoformat() }}">{{ r.date.strftime('%d %b %H:%M') }}</time>
+      {% if r.waiting %}<span class="label">{{ r.waiting }}</span>{% else %}<time class="label" datetime="{{ r.date.isoformat() }}">{{ r.date.strftime('%d %b %H:%M') }}</time>{% endif %}
+      {% if r.bucket == "waiting" %}
+      <details class="more"><summary>More</summary>
+        <form method="post" action="/messages/{{ r.message_id }}/no-reply" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="ghost" type="submit">Needs no reply</button></form>
+        <form method="post" action="/messages/{{ r.message_id }}/never-reply" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="ghost" type="submit">Never needs a reply from this sender</button></form>
+      </details>
+      {% endif %}
     </div>
   </li>
 {% endfor %}
@@ -28,6 +34,11 @@
   <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
 </div>
 {% else %}
+{% if note %}
+<div class="card" role="status">{{ note.text }}
+  <form method="post" action="/rules/{{ note.kind }}/{{ note.id }}/undo" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Undo</button></form>
+</div>
+{% endif %}
 {% for b in problems %}
 <div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
 {% endfor %}
@@ -36,7 +47,7 @@
 {% endif %}
 <section>
   <h2><span class="label">Waiting on you</span> <span class="count">{{ waiting|length }}</span></h2>
-  {% if waiting %}{{ rows(waiting) }}{% else %}<p class="empty">Nobody you have written to is waiting for a reply.</p>{% endif %}
+  {% if waiting %}{{ rows(waiting) }}{% else %}<p class="empty">Nobody is waiting on you.</p>{% endif %}
 </section>
 <section>
   <h2><span class="label">Everything else, last 14 days</span> <span class="count">{{ recent|length }}</span></h2>

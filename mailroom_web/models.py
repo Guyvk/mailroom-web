@@ -146,3 +146,25 @@ class Outbox(Base):
     subject: Mapped[str] = mapped_column(Text, default="")
     in_reply_to: Mapped[str] = mapped_column(Text, default="")
     references: Mapped[str] = mapped_column(Text, default="")
+
+
+class ConversationRule(Base):
+    """"This conversation needs no reply": remembered per user until undone."""
+    __tablename__ = "conversation_rules"
+    __table_args__ = (UniqueConstraint("user_id", "thread_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    thread_key: Mapped[str] = mapped_column(String(998))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class SenderRule(Base):
+    """"Mail from this sender never needs a reply": remembered per user until undone."""
+    __tablename__ = "sender_rules"
+    __table_args__ = (UniqueConstraint("user_id", "address"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    address: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
