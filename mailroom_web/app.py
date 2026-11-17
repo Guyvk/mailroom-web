@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, digest, imap_client, sender
+from . import auth, classify, imap_client, sender, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -163,24 +163,81 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         resp.delete_cookie(auth.SESSION_COOKIE, path="/")
         return resp
 
-    # --- digest ------------------------------------------------------------
+    # --- Today -------------------------------------------------------------
+    def _id_param(request, name):
+        v = request.query_params.get(name, "")
+        return int(v) if v.isascii() and v.isdecimal() and len(v) <= 9 else None
+
+    def _note(request, scope):
+        """The undo bar shown right after a change, from ?rule= / ?later= / ?pile=."""
+        kind, rid = request.query_params.get("rule"), _id_param(request, "id")
+        if kind and rid is not None:
+            text = scope.rule_note(kind, rid)
+            if text:
+                return {"text": text, "action": f"/rules/{kind}/{rid}/undo"}
+        rid = _id_param(request, "later")
+        if rid is not None:
+            rem = scope.reminder(rid)
+            if rem:
+                return {"text": "Later: it comes back on "
+                        f"{rem.remind_on.strftime('%d %b')}.",
+                        "action": f"/reminders/{rid}/undo"}
+        rid = _id_param(request, "pile")
+        if rid is not None:
+            rule = scope.pile_rule(rid)
+            if rule and rule.pile in classify.PILES:
+                return {"text": f"Mail from {rule.address} now goes in "
+                        f"{classify.PILES[rule.pile]}.",
+                        "action": f"/pile-rules/{rid}/undo"}
+        return None
+
     @app.get("/")
     def home(request: Request, user=Depends(current_user), db=Depends(get_db)):
         if user is None:
             return RedirectResponse("/login", status_code=303)
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
-        data = digest.build_digest(scope, utcnow()) if boxes else {"waiting": [], "recent": []}
-        note = None
-        kind, rid = request.query_params.get("rule"), request.query_params.get("id", "")
-        if kind and rid.isascii() and rid.isdecimal() and len(rid) <= 9:
-            text = scope.rule_note(kind, int(rid))
-            if text:
-                note = {"text": text, "kind": kind, "id": int(rid)}
-        return render(request, "digest.html", user=user, boxes=boxes, note=note,
-                      waiting=data["waiting"], recent=data["recent"],
+        data = (today.build_today(scope, utcnow()) if boxes else
+                {"waiting": [], "back": [], "later": 0, "pile_rows": {}, "counts": {},
+                 "summary": ""})
+        return render(request, "today.html", user=user, boxes=boxes,
+                      note=_note(request, scope), piles=classify.PILES, **data,
                       synced=any(b.last_sync_at for b in boxes),
                       problems=[b for b in boxes if b.last_error])
+
+    @app.get("/piles/{pile}")
+    def pile_page(request: Request, pile: str, scope=Depends(scope_for)):
+        if pile not in classify.PILES:
+            raise HTTPException(404, "Not found")
+        data = today.build_today(scope, utcnow())
+        return render(request, "pile.html", user=scope.user, pile=pile,
+                      title=classify.PILES[pile], rows=data["pile_rows"].get(pile, []),
+                      piles=classify.PILES, note=_note(request, scope))
+
+    @app.post("/messages/{message_id}/later")
+    def message_later(message_id: int, choice: str = Form(""), date: str = Form(""),
+                      scope=Depends(scope_for)):
+        scope.message(message_id)                      # 404 for anyone else's
+        when = today.parse_later(choice, date, utcnow())
+        if when is None:
+            raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
+        rem = scope.set_reminder(message_id, when)
+        return RedirectResponse(f"/?later={rem.id}", status_code=303)
+
+    @app.post("/reminders/{reminder_id}/undo")
+    def reminder_undo(reminder_id: int, scope=Depends(scope_for)):
+        scope.undo_reminder(reminder_id)
+        return RedirectResponse("/", status_code=303)
+
+    @app.post("/messages/{message_id}/pile")
+    def message_pile(message_id: int, pile: str = Form(""), scope=Depends(scope_for)):
+        rule = scope.set_pile(message_id, pile)
+        return RedirectResponse(f"/piles/{rule.pile}?pile={rule.id}", status_code=303)
+
+    @app.post("/pile-rules/{rule_id}/undo")
+    def pile_rule_undo(rule_id: int, scope=Depends(scope_for)):
+        scope.undo_pile_rule(rule_id)
+        return RedirectResponse("/", status_code=303)
 
     # --- mailboxes ---------------------------------------------------------
     def read_form(label, imap_host, imap_port, username, smtp_host, smtp_port):

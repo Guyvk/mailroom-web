@@ -17,6 +17,22 @@ BUCKETS = {
     "automated": "Automated",
 }
 
+# The six general piles shown on Today. "automated" mail goes in Other.
+PILES = {
+    "people": "People",
+    "money": "Money",
+    "security": "Security",
+    "events": "Events",
+    "newsletters": "Newsletters",
+    "other": "Other",
+}
+_PILE_OF_BUCKET = {"automated": "other"}
+
+
+def pile_for(bucket):
+    return _PILE_OF_BUCKET.get(bucket, bucket if bucket in PILES else "other")
+
+
 # Addresses that send but never receive.
 NOREPLY_RE = re.compile(
     r"^(no-?reply|do-?not-?reply|noreply|donotreply|bounce|mailer-daemon|"

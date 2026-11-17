@@ -66,7 +66,8 @@ mailroom_web/
   worker.py     python -m mailroom_web.worker
   normalize.py  message parsing (adapted from single-user Mailroom)
   classify.py   generic bucket rules (adapted, owner-specific lists removed)
-  digest.py     "Waiting on you" + recent mail
+  digest.py     "Waiting on you" + recent mail (feeds today.py)
+  today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
   mailer.py     console / memory / smtp mailers (sign-in links)
   templates/, static/   Kinetic Utility look, light + dark
@@ -107,13 +108,24 @@ conversation) and "Never needs a reply from this sender", each remembered in
 `conversation_rules` / `sender_rules` (new tables, created automatically) and
 undoable from the bar shown right after. Sync re-reads read/unread flags on every run.
 
+## Today (slice 5)
+
+`/` is Today: Back today (reminders that came due), Waiting on you (longest
+wait first), one quiet line for everything else ("46 newsletters, 9 about
+money"), and an "You are done" empty state. Row actions: Reply, Done (= the
+"needs no reply" rule, undoable), Later (tomorrow, next week, or a day; a
+`reminders` row tied to the last message, so a newer message from the other
+person brings it back at once; undoable). Six piles (People, Money, Security,
+Events, Newsletters, Other) at `/piles/<pile>`; "Wrong pile?" stores a per-user
+`pile_rules` correction for that sender, undoable. Keys: j k e r l / ?.
+New tables are created automatically.
+
 ## Next slices (not built)
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
 - AI draft replies (redact first: adapt `mailroom/redact.py` from the single-user app).
-- Reminders / snooze / "handled" marking inside Mailroom (never in the mailbox).
-- Contacts / CRM, corrections UI for buckets.
+- Contacts / CRM.
 - Billing (EUR 50 one-off), admin, deploy config (Postgres, process supervision, TLS, backups).
 - Alembic migrations (tables are created with `create_all` for now).
 - Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).

@@ -25,6 +25,9 @@ class Row:
     reason: str
     days: int = 0
     waiting: str = ""
+    key: str = ""          # conversation key (waiting rows)
+    pile: str = ""         # one of classify.PILES (filled in by today.py)
+    reminder_id: int = 0
 
 
 def _when(m):
@@ -68,6 +71,7 @@ def build_digest(scope, now: datetime):
         row = _row(w.message, labels, "waiting",
                    "last message is from a person and you have not answered")
         row.days, row.waiting = w.days, conversations.waiting_text(w.days)
+        row.key = w.key
         waiting_rows.append(row)
 
     cutoff = now - timedelta(days=s.digest_days)

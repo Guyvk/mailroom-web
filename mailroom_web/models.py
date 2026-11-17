@@ -168,3 +168,30 @@ class SenderRule(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     address: Mapped[str] = mapped_column(String(320))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Reminder(Base):
+    """"Later": a waiting conversation is hidden until `remind_on`, then shows
+    under "Back today". Tied to the last message at the time, so a newer
+    message from the other person brings the conversation back at once."""
+    __tablename__ = "reminders"
+    __table_args__ = (UniqueConstraint("user_id", "thread_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    thread_key: Mapped[str] = mapped_column(String(998))
+    message_id: Mapped[int] = mapped_column(Integer)
+    remind_on: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PileRule(Base):
+    """A correction: "mail from this sender goes in Money". Per user, undoable."""
+    __tablename__ = "pile_rules"
+    __table_args__ = (UniqueConstraint("user_id", "address"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    address: Mapped[str] = mapped_column(String(320))
+    pile: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

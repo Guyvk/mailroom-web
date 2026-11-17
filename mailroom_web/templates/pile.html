@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_rows.html" import pile_rows, undo_bar %}
+{% block title %}{{ title }} - Mailroom{% endblock %}
+{% block content %}
+<p><a href="/">Back to Today</a></p>
+<h1>{{ title }}</h1>
+{{ undo_bar(note) }}
+{% if rows %}{{ pile_rows(rows, piles) }}{% else %}<p class="empty">Nothing in {{ title }} from the last 14 days.</p>{% endif %}
+{% endblock %}
