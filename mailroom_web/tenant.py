@@ -116,6 +116,32 @@ class TenantScope:
             raise HTTPException(404, "Not found")
         return msg
 
+    def read_full_message(self, message_id: int, connect) -> dict:
+        """Fetch one message's full text live (read-only) and return it for
+        display. Nothing fetched here is stored. 404 for anyone else's."""
+        from . import imap_client, normalize
+        msg = self.message(message_id)
+        mb = self.mailbox(msg.mailbox_id)
+        if msg.direction == "inbox":
+            folder, validity = "INBOX", mb.inbox_uidvalidity
+        else:
+            folder, validity = mb.sent_folder, mb.sent_uidvalidity
+        if not folder:
+            raise imap_client.ImapError("this mailbox has not been read yet")
+        password = self.box.decrypt(mb.password_enc, self.user.id)
+        params = dict(user_id=self.user.id, host=mb.imap_host, port=mb.imap_port,
+                      username=mb.username, password=password)
+        conn = connect(params)
+        try:
+            raw = imap_client.fetch_message(conn, folder, msg.uid, validity)
+        finally:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+        return {"message": msg, "mailbox": mb,
+                "text": normalize.parse_message(raw, msg.uid)["body_text"]}
+
     # --- replies -----------------------------------------------------------
     def reply_context(self, message_id: int) -> dict:
         """What the compose/review pages show. Recipients are derived here from

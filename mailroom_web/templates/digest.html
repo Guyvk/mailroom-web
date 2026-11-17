@@ -9,7 +9,7 @@
       <strong>{{ r.from_name or r.from_addr }}</strong>
       {% if r.from_name %}<span class="label">{{ r.from_addr }}</span>{% endif %}
     </div>
-    <div class="subj">{{ r.subject }}</div>
+    <div class="subj"><a href="/messages/{{ r.message_id }}">{{ r.subject }}</a></div>
     <div class="meta">
       <span class="pill b-{{ r.bucket }}" title="{{ r.reason }}">{{ r.bucket_label }}</span>
       <span class="label">{{ r.mailbox_label }}</span>

@@ -83,7 +83,7 @@ def _store(db, mailbox, direction, result, now):
             reply_to_json=json.dumps(rec.get("reply_to") or []),
             subject=rec["subject"],
             date=datetime.fromisoformat(rec["date"]) if rec["date"] else None,
-            body_text=rec["body_text"], bulk=rec["bulk"],
+            preview=normalize.make_preview(rec["preview"]), body_text="", bulk=rec["bulk"],
             unread=(rec["uid"] in result["unseen"]) if result["unseen"] is not None else False,
             fetched_at=now))
     db.flush()
@@ -94,6 +94,22 @@ def _store(db, mailbox, direction, result, now):
             now_unread = msg.uid in result["unseen"]
             if msg.unread != now_unread:
                 msg.unread = now_unread
+
+
+def wipe_stored_bodies(db, batch=200) -> int:
+    """One-off cleanup for rows saved before "store less": keep a preview,
+    erase the full text. Idempotent; returns how many rows were wiped."""
+    total = 0
+    while True:
+        rows = list(db.scalars(select(Message).where(Message.body_text != "").limit(batch)))
+        if not rows:
+            return total
+        for m in rows:
+            if not m.preview:
+                m.preview = normalize.make_preview(m.body_text)
+            m.body_text = ""
+        db.commit()
+        total += len(rows)
 
 
 def purge_expired(db, settings: Settings, now=None):

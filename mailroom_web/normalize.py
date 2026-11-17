@@ -203,6 +203,13 @@ def strip_quotes(text):
 
 
 MAX_BODY_CHARS = 20000
+PREVIEW_CHARS = 200
+
+
+def make_preview(text):
+    """One short line of the start of a message: all that is ever stored."""
+    flat = re.sub(r"\s+", " ", text or "").strip()
+    return flat[:PREVIEW_CHARS]
 
 
 def parse_message(raw_bytes, uid):
@@ -211,6 +218,7 @@ def parse_message(raw_bytes, uid):
     msg = email.message_from_bytes(raw_bytes)
     headers = {k.lower(): v for k, v in msg.items()}
     plain, html = extract_bodies(msg)
+    body = strip_quotes(plain or html_to_text(html))[:MAX_BODY_CHARS]
     mid_clean = clean_message_id(headers.get("message-id"))
     own_id = mid_clean or f"uid:{uid}"
     from_list = addr_list(headers.get("from"))
@@ -229,7 +237,8 @@ def parse_message(raw_bytes, uid):
         "reply_to": addr_list(headers.get("reply-to")),
         "subject": decode_hdr(headers.get("subject")),
         "date": to_iso_utc(headers.get("date")),
-        "body_text": strip_quotes(plain or html_to_text(html))[:MAX_BODY_CHARS],
+        "body_text": body,          # in memory only: sync stores just the preview
+        "preview": make_preview(body),
         "bulk": is_bulk(headers),
     }
 

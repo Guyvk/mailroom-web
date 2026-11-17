@@ -56,6 +56,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 9. **Limits:** max 5 mailboxes per user (server-side); stored mail deleted after 12 months.
 10. **Outbound connections to private/loopback addresses are refused** unless
     `ALLOW_PRIVATE_HOSTS=1` (dev/tests): customers type the host.
+11. **Store less.** Mail rows hold headers and a preview of at most 200
+    characters, never the full text (`Message.body_text` is a legacy column,
+    always empty, wiped at startup). Full text is fetched live over IMAP
+    (EXAMINE + BODY.PEEK) when the user opens a message and is not stored.
+    Tests: `tests/test_store_less.py`.
 
 ## Working notes
 

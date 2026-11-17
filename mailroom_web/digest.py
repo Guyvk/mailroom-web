@@ -94,7 +94,7 @@ def build_digest(scope, now: datetime):
     for m in sorted(inbound, key=_when, reverse=True):
         if m.id in waiting_ids or _when(m) < cutoff:
             continue
-        bucket, reason = classify.classify(m.from_addr, m.subject, m.body_text, m.bulk)
+        bucket, reason = classify.classify(m.from_addr, m.subject, m.preview, m.bulk)
         recent_rows.append(_row(m, labels, bucket, reason))
     for r in waiting_rows:
         r.bucket_label = "Waiting on you"

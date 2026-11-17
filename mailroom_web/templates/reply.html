@@ -10,7 +10,8 @@
   <p class="label">Subject: {{ ctx.subject }}</p>
   <details><summary>The message you are answering</summary>
     <p><strong>{{ ctx.message.from_name or ctx.message.from_addr }}</strong>: {{ ctx.message.subject }}</p>
-    <pre class="quote">{{ ctx.message.body_text }}</pre>
+    <p class="quote">{{ ctx.message.preview }}</p>
+    <p><a href="/messages/{{ ctx.message.id }}">Read the whole message</a></p>
   </details>
   <form method="post" action="/messages/{{ ctx.message.id }}/reply/review">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
