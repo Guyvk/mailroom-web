@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (Boolean, ForeignKey, Index, Integer, String, Text,
-                        UniqueConstraint, false)
+                        UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, UTCDateTime
@@ -18,6 +18,11 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Morning mail (slice 9): weekdays at this local time, in this timezone.
+    morning_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    morning_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
+    morning_last_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
 
 class LoginToken(Base):

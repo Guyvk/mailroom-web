@@ -9,14 +9,14 @@ log = logging.getLogger("mailroom_web.mail")
 
 
 class Mailer:
-    def send(self, to: str, subject: str, body: str) -> None:
+    def send(self, to: str, subject: str, body: str, headers: dict | None = None) -> None:
         raise NotImplementedError
 
 
 class ConsoleMailer(Mailer):
     """Dev: print the message to the server log instead of sending it."""
 
-    def send(self, to, subject, body):
+    def send(self, to, subject, body, headers=None):
         log.warning("DEV MAIL (not sent) to=%s subject=%s\n%s", to, subject, body)
 
 
@@ -26,8 +26,9 @@ class MemoryMailer(Mailer):
     def __init__(self):
         self.outbox = []
 
-    def send(self, to, subject, body):
-        self.outbox.append({"to": to, "subject": subject, "body": body})
+    def send(self, to, subject, body, headers=None):
+        self.outbox.append({"to": to, "subject": subject, "body": body,
+                            "headers": dict(headers or {})})
 
 
 class SmtpMailer(Mailer):
@@ -36,9 +37,11 @@ class SmtpMailer(Mailer):
     def __init__(self, settings):
         self.s = settings
 
-    def send(self, to, subject, body):
+    def send(self, to, subject, body, headers=None):
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = self.s.mail_from, to, subject
+        for k, v in (headers or {}).items():
+            msg[k] = v
         msg.set_content(body)
         ctx = ssl.create_default_context()
         if self.s.mail_smtp_port == 465:

@@ -51,4 +51,13 @@
     else if (e.key === "/") { e.preventDefault(); window.location.href = "/piles/newsletters"; }
     else if (e.key === "?") { var h = document.getElementById("help"); if (h) h.hidden = !h.hidden; }
   });
+
+  // Settings: preselect the browser's timezone the first time (still UTC).
+  var zone = document.getElementById("timezone");
+  if (zone && zone.dataset.detectZone === "UTC") {
+    try {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      Array.prototype.forEach.call(zone.options, function (o) { if (o.value === tz) zone.value = tz; });
+    } catch (e) {}
+  }
 })();

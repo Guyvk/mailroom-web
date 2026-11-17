@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import msauth, notify, sender, sync
+from . import morning, msauth, notify, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -57,6 +57,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             notify.check_health(session_factory, settings, mailer, now)
         except Exception as e:
             log.warning("health check failed error_type=%s", type(e).__name__)
+        try:
+            morning.send_due(session_factory, settings, secretbox, mailer, now)
+        except Exception as e:
+            log.warning("morning mail pass failed error_type=%s", type(e).__name__)
     with session_factory() as db:
         removed = sync.purge_expired(db, settings, now)
         db.commit()

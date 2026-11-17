@@ -6,6 +6,7 @@ once. Sessions are rows too, so logging out really ends them.
 
 import re
 from datetime import timedelta
+from urllib.parse import quote
 
 from sqlalchemy import func, select, update
 
@@ -19,6 +20,21 @@ EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
 SESSION_COOKIE = "mr_session"
 
 
+_NEXT_RE = re.compile(r"^/[A-Za-z0-9/_\-.?=&%]*$")
+
+
+def safe_next(value):
+    """A same-site path to return to after sign-in, or "" (no open redirects)."""
+    value = value or ""
+    if len(value) > 300 or value.startswith("//") or not _NEXT_RE.match(value):
+        return ""
+    return value
+
+
+def get_user(db, user_id):
+    return db.get(User, user_id)
+
+
 def clean_email(value):
     value = (value or "").strip().lower()
     if len(value) > 254 or not EMAIL_RE.match(value):
@@ -26,7 +42,8 @@ def clean_email(value):
     return value
 
 
-def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None) -> bool:
+def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
+                 next_path: str = "") -> bool:
     """Create and send a sign-in link. Returns False if rate limited.
 
     The caller shows the same page either way, so the form cannot be used
@@ -43,6 +60,8 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None) -
                       expires_at=now + timedelta(minutes=settings.magic_link_minutes)))
     db.commit()
     link = f"{settings.base_url}/auth/verify?token={token}"
+    if safe_next(next_path):
+        link += "&next=" + quote(safe_next(next_path), safe="")
     mailer.send(email, "Your Mailroom sign-in link",
                 f"Open this link to sign in to Mailroom:\n\n{link}\n\n"
                 f"It works once and expires in {settings.magic_link_minutes} minutes. "

@@ -7,6 +7,7 @@
   <p>Mailroom reads your mailboxes (never changes them) and lists the people who wrote to you and are still waiting for an answer.</p>
   <form method="post" action="/login">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     <label for="email">Your email address</label>
     <input id="email" name="email" type="email" autocomplete="email" required autofocus>

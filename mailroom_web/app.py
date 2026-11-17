@@ -3,6 +3,7 @@
 import logging
 import secrets
 from datetime import timedelta
+from urllib.parse import quote
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
@@ -10,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, classify, msauth, providers, imap_client, sender, timeago, today
+from . import auth, classify, morning, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -108,7 +109,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.exception_handler(LoginRequired)
     async def _login_required(request, exc):
-        return RedirectResponse("/login", status_code=303)
+        # A deep link (a GET) comes back to itself after sign-in.
+        target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        nxt = auth.safe_next(target) if request.method == "GET" and target != "/" else ""
+        return RedirectResponse("/login" + (f"?next={quote(nxt, safe='')}" if nxt else ""),
+                                status_code=303)
 
     def render(request, name, user=None, status=200, **ctx):
         ctx.update(user=user, csrf_token=csrf_token_for(
@@ -128,34 +133,37 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- auth pages --------------------------------------------------------
     @app.get("/login")
-    def login_page(request: Request, user=Depends(current_user)):
+    def login_page(request: Request, next: str = "", user=Depends(current_user)):
         if user:
-            return RedirectResponse("/", status_code=303)
-        return render(request, "login.html")
+            return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
+        return render(request, "login.html", next=auth.safe_next(next))
 
     @app.post("/login")
-    def login_submit(request: Request, email: str = Form(""), db=Depends(get_db)):
+    def login_submit(request: Request, email: str = Form(""), next: str = Form(""),
+                     db=Depends(get_db)):
         clean = auth.clean_email(email)
         if clean is None:
-            return render(request, "login.html", status=400, error="That does not look like an email address.")
-        auth.request_link(db, settings, mailer, clean)
+            return render(request, "login.html", status=400, next=auth.safe_next(next),
+                          error="That does not look like an email address.")
+        auth.request_link(db, settings, mailer, clean, next_path=next)
         # Same answer whether or not the address is known, or rate limited.
         return render(request, "link_sent.html", minutes=settings.magic_link_minutes)
 
     @app.get("/auth/verify")
-    def verify_page(request: Request, token: str = ""):
+    def verify_page(request: Request, token: str = "", next: str = ""):
         # A GET never spends the link (mail scanners prefetch links); the
         # button below is a POST.
-        return render(request, "verify.html", token=token)
+        return render(request, "verify.html", token=token, next=auth.safe_next(next))
 
     @app.post("/auth/verify")
-    def verify_submit(request: Request, token: str = Form(""), db=Depends(get_db)):
+    def verify_submit(request: Request, token: str = Form(""), next: str = Form(""),
+                      db=Depends(get_db)):
         user = auth.consume_link(db, token)
         if user is None:
             return render(request, "verify.html", status=400, token="",
                           error="This link has expired or was already used. Ask for a new one.")
         session_token = auth.start_session(db, settings, user)
-        resp = RedirectResponse("/", status_code=303)
+        resp = RedirectResponse(auth.safe_next(next) or "/", status_code=303)
         resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
                         samesite="lax", secure=settings.secure_cookies, path="/",
                         max_age=settings.session_days * 86400)
@@ -293,6 +301,50 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if p is None:
             raise HTTPException(404, "Not found")
         return provider_form(request, scope, p)
+
+    # --- Settings and morning mail ---------------------------------------------
+    @app.get("/settings")
+    def settings_page(request: Request, scope=Depends(scope_for)):
+        zones = list(morning.COMMON_ZONES)
+        if scope.user.timezone not in zones:
+            zones.insert(0, scope.user.timezone)
+        return render(request, "settings.html", user=scope.user, zones=zones,
+                      saved=request.query_params.get("saved") == "1")
+
+    @app.post("/settings")
+    def settings_save(request: Request, morning_enabled: str = Form(""),
+                      morning_time: str = Form("08:00"), timezone: str = Form("UTC"),
+                      scope=Depends(scope_for)):
+        try:
+            scope.update_morning(morning_enabled == "yes", morning_time.strip(), timezone.strip())
+        except ValueError:
+            raise HTTPException(400, "Pick a time like 08:00 and a timezone from the list.")
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
+    # The unsubscribe link in each morning mail: opening it changes nothing,
+    # the button on the page does (a POST, so mail scanners cannot trigger it).
+    def _unsub_user(db, u, t):
+        user = auth.get_user(db, int(u)) if u.isascii() and u.isdecimal() and len(u) <= 9 else None
+        if user is None or not morning.unsubscribe_ok(settings.secret_key, user.id, t):
+            return None
+        return user
+
+    @app.get("/unsubscribe")
+    def unsubscribe_page(request: Request, u: str = "", t: str = "", db=Depends(get_db)):
+        ok = _unsub_user(db, u, t) is not None
+        return render(request, "unsubscribe.html", ok=ok, u=u if ok else "", t=t if ok else "",
+                      done=False, status=200 if ok else 400)
+
+    @app.post("/unsubscribe")
+    def unsubscribe_do(request: Request, u: str = Form(""), t: str = Form(""),
+                       db=Depends(get_db)):
+        user = _unsub_user(db, u, t)
+        if user is None:
+            return render(request, "unsubscribe.html", ok=False, u="", t="", done=False,
+                          status=400)
+        TenantScope(db, user, settings, secretbox).update_morning(
+            False, user.morning_time, user.timezone)
+        return render(request, "unsubscribe.html", ok=True, u="", t="", done=True)
 
     # --- Sign in with Microsoft ----------------------------------------------
     redirect_uri = settings.base_url + "/mailboxes/microsoft/callback"

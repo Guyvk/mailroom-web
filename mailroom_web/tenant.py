@@ -412,3 +412,15 @@ class TenantScope:
         self.db.add(mb)
         self.db.commit()
         return mb
+
+    # --- settings (morning mail) ----------------------------------------------
+    def update_morning(self, enabled: bool, time_text: str, zone: str):
+        from . import morning
+        if not morning.valid_time(time_text) or not morning.valid_zone(zone):
+            raise ValueError("bad settings")
+        u = self.user
+        if enabled and not u.morning_enabled:
+            u.morning_last_date = None          # switched back on: today's mail may go
+        u.morning_enabled, u.morning_time, u.timezone = enabled, time_text, zone
+        self.db.merge(u)
+        self.db.commit()

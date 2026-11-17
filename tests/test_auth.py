@@ -117,4 +117,5 @@ def test_login_required_everywhere(site):
     c = site.client()
     for url in ["/", "/mailboxes", "/mailboxes/new", "/mailboxes/1/edit"]:
         r = c.get(url)
-        assert r.status_code == 303 and r.headers["location"] == "/login", url
+        want = "/login" if url == "/" else "/login?next=" + url.replace("/", "%2F")
+        assert r.status_code == 303 and r.headers["location"] == want, url
