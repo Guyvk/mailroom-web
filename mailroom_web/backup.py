@@ -269,7 +269,8 @@ def write_status(directory, kind, ok, error_class=""):
     import json
     try:
         p = Path(directory)
-        p.mkdir(parents=True, exist_ok=True)
+        if not p.is_dir():
+            return                                  # never create the backup directory just to say it failed
         (p / "status.json").write_text(json.dumps(
             {"kind": kind, "ok": ok, "at": datetime.now(timezone.utc).isoformat(), "error_class": error_class}))
     except OSError:

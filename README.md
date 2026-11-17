@@ -275,7 +275,7 @@ minutes, backup or restore test failed or newest backup older than 36 hours, dis
 certificate expiring within 14 days, 5+ rejected payment webhook calls in an hour) sends one
 mail when it opens and one when it clears; state lives in `STATE_DIR/alerts.json`. The worker
 checks once a minute; the worker's own death is caught by `deploy/systemd/mailroom-watchdog.timer`
-(every 5 minutes, `python -m mailroom_web.alerts watchdog`). Monday 08:00 Lisbon: a weekly
+(every 5 minutes, `python -m mailroom_web.alerts watchdog`; the compose file has a `watchdog` service for the same). Monday 08:00 Lisbon: a weekly
 mail, "all fine" or the open problems, plus the three measures as counts. Alerts never carry
 mail content, names or subjects. Tests: `tests/test_alerts.py`.
 

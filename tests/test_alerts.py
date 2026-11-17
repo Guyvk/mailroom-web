@@ -283,3 +283,35 @@ def test_the_weekly_mail_rides_on_the_sweep(env):
 def test_alert_titles_are_fixed_plain_text():
     for title in alerts.TITLES.values():
         assert "@" not in title and title.islower() or title[0].islower()
+
+
+def test_unsavable_state_means_no_mail_instead_of_a_mail_every_minute(env, monkeypatch):
+    s, m, st, bk = env
+    def full(*a, **k):
+        raise OSError(28, "No space left")
+    monkeypatch.setattr(alerts, "save_state", full)
+    for _ in range(4):
+        run(s, m, only={"disk"}, usage=lambda p: 99)
+    assert m.outbox == []
+
+
+def test_a_failing_weekly_mail_is_tried_every_15_minutes_not_every_pass(env):
+    s, m, st, bk = env
+    site = Site(state_dir=str(st), operator_email="ops@example.test")
+    alerts._weekly_try.clear()
+    tries = []
+    class Down(MemoryMailer):
+        def send(self, *a, **k):
+            tries.append(1)
+            raise OSError("down")
+    d = Down()
+    for i in range(5):
+        alerts.send_weekly(site.factory, site.settings, site.box, d, MONDAY_0800_LISBON + timedelta(seconds=3 * i))
+    assert len(tries) == 1
+    alerts.send_weekly(site.factory, site.settings, site.box, d, MONDAY_0800_LISBON + timedelta(minutes=16))
+    assert len(tries) == 2
+
+
+def test_backup_status_never_creates_the_backup_directory(tmp_path):
+    backup.write_status(tmp_path / "missing", "backup", False, "X")
+    assert not (tmp_path / "missing").exists()

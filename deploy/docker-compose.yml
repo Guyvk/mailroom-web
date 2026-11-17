@@ -39,6 +39,15 @@ services:
       HEALTH_URL: http://web:8000/health
     volumes: ["state:/state", "backups:/backups:ro"]
     depends_on: {db: {condition: service_healthy}}
+  watchdog:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    restart: unless-stopped
+    # Is the sync worker still alive? Checked from outside the worker, every 5 minutes.
+    command: ["sh", "-c", "while true; do python -m mailroom_web.alerts watchdog; sleep 300; done"]
+    env_file: .env
+    environment:
+      STATE_DIR: /state
+    volumes: ["state:/state"]
   backup:
     build: {context: .., dockerfile: deploy/Dockerfile}
     restart: unless-stopped

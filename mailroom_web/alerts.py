@@ -24,6 +24,8 @@ Content rule: alerts hold problem names, counts, percentages and dates. Never a
 subject, a name, an address or a message. Logs the same.
 """
 
+import contextlib
+import fcntl
 import json
 import logging
 import os
@@ -129,6 +131,22 @@ def _recent_times(path, now):
 
 # --- the alerter: open / cleared, one mail each --------------------------------------------
 
+@contextlib.contextmanager
+def locked(state_dir):
+    """One alert pass at a time across processes (the worker and the watchdog timer)."""
+    try:
+        Path(state_dir).mkdir(parents=True, exist_ok=True)
+        f = open(_path(state_dir, "alerts.lock"), "a")
+    except OSError:
+        yield
+        return
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+    finally:
+        f.close()
+
+
 class Alerter:
     def __init__(self, state_dir, mailer, operator_email=""):
         self.state_dir, self.mailer, self.to = state_dir, mailer, operator_email
@@ -150,6 +168,12 @@ class Alerter:
     def set(self, name, problem, now):
         """problem: a short plain sentence (counts only) or None when all is well."""
         opened = self.state["open"]
+        if (problem and name not in opened) or (not problem and name in opened):
+            try:
+                save_state(self.state_dir, self.state)       # if the state cannot be kept, a mail would repeat every minute
+            except OSError as e:
+                log.warning("alert state not writable, not mailing error_type=%s", type(e).__name__)
+                return
         if problem and name not in opened:
             if self._send(f"Mailroom problem: {TITLES[name]}", f"{problem}\nSince {now:%d %b %Y %H:%M} UTC."):
                 opened[name] = {"since": now.isoformat(), "text": problem}
@@ -280,6 +304,11 @@ def run_checks(settings, mailer, now, *, fetch=fetch_health, expiry=cert_expiry,
     if not force and _last.get("t") and now - _last["t"] < RUN_EVERY:
         return None
     _last["t"] = now
+    with locked(settings.state_dir):
+        return _run_locked(settings, mailer, now, fetch, expiry, usage, only)
+
+
+def _run_locked(settings, mailer, now, fetch, expiry, usage, only):
     al = Alerter(settings.state_dir, mailer, settings.operator_email)
     steps = {
         "heartbeat": lambda: check_heartbeat(al, settings, now),
@@ -324,13 +353,23 @@ def weekly_due(state, now) -> bool:
             and state.get("weekly") != today)
 
 
+_weekly_try = {}
+
+
 def send_weekly(session_factory, settings, secretbox, mailer, now, al=None) -> bool:
     """Monday 08:00 Lisbon (and up to six hours late). Returns True when it was sent."""
     if not settings.state_dir:
         return False
-    al = al or Alerter(settings.state_dir, mailer, settings.operator_email)
+    if al is None:
+        last = _weekly_try.get(settings.state_dir)
+        if last is not None and now - last < timedelta(minutes=15):
+            return False                                  # a failing send is retried every 15 minutes, not every pass
+        with locked(settings.state_dir):
+            return send_weekly(session_factory, settings, secretbox, mailer, now,
+                               al=Alerter(settings.state_dir, mailer, settings.operator_email))
     if not weekly_due(al.state, now):
         return False
+    _weekly_try[settings.state_dir] = now
     from . import admin
     with session_factory() as db:
         counts = measure_counts(admin.collect(db, settings, secretbox, now))
