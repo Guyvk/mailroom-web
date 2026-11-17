@@ -286,3 +286,12 @@ mail content, names or subjects. Tests: `tests/test_alerts.py`.
 rollback of code and database). Releases are tags `vYYYY.MM.DD`. See `deploy/README.md`.
 Tests: `tests/test_deploy_scripts.py` (no Docker here, so system commands are stand-ins).
 
+## Data survives a dead server (slice 19)
+
+`mailroom_web/offsite.py`: after each nightly backup the encrypted file is copied to S3-compatible EU
+object storage (`OFFSITE_ENDPOINT`, `OFFSITE_BUCKET`, `OFFSITE_ACCESS_KEY`, `OFFSITE_SECRET_KEY`, optional
+`OFFSITE_REGION`, `OFFSITE_PREFIX`; off until set), same 30-day rotation. `python -m mailroom_web.backup offsite | drill | fetch DIR`.
+Monthly restore drill (`mailroom-drill.timer`) with alerts when it or the copy fails or is overdue.
+`docs/OPERATIONS.md` has "Rebuild on a new server". Tests: `tests/test_offsite.py` (a fake S3 that checks the
+AWS signature). Needs from Guy only to go live: an EU object storage account.
+

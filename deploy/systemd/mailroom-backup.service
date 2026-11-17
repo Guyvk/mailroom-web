@@ -15,3 +15,5 @@ ProtectSystem=strict
 ReadWritePaths=/var/backups/mailroom
 PrivateTmp=true
 ExecStartPost=/opt/mailroom/venv/bin/python -m mailroom_web.backup verify
+# Off-server copy (does nothing until OFFSITE_* is set). A failure is recorded and alerted, not fatal here.
+ExecStartPost=-/opt/mailroom/venv/bin/python -m mailroom_web.backup offsite

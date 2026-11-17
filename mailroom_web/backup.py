@@ -258,6 +258,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("backup")
     sub.add_parser("verify")
+    sub.add_parser("offsite")          # copy new backups to the off-server storage, rotate it
+    sub.add_parser("drill")            # restore the newest off-server copy into a scratch database
+    f = sub.add_parser("fetch")        # download the newest off-server copy (rebuilding a server)
+    f.add_argument("dest")
     r = sub.add_parser("restore")
     r.add_argument("file")
     r.add_argument("--force", action="store_true")
@@ -266,10 +270,13 @@ def main(argv=None):
     url = os.environ.get("DATABASE_URL", "")
     directory = os.environ.get("BACKUP_DIR", "")
     passphrase = os.environ.get("BACKUP_PASSPHRASE", "")
-    if not (url and passphrase and (directory or args.cmd == "restore")):
+    if not (url and passphrase and (directory or args.cmd in ("restore", "drill", "fetch"))):
         print("Set DATABASE_URL, BACKUP_DIR and BACKUP_PASSPHRASE.", file=sys.stderr)
         return 2
-    tracked = args.cmd in ("backup", "verify") and bool(directory)
+    if args.cmd in ("offsite", "drill") and not _offsite_wanted():
+        print("The off-server copy is off (OFFSITE_* not set). Nothing to do.")
+        return 0
+    tracked = args.cmd in ("backup", "verify", "offsite", "drill") and bool(directory)
     try:
         rc = _run(args, url, directory, passphrase)
     except Exception as e:
@@ -281,6 +288,11 @@ def main(argv=None):
     return rc
 
 
+def _offsite_wanted() -> bool:
+    return all(os.environ.get(k, "").strip() for k in (
+        "OFFSITE_ENDPOINT", "OFFSITE_BUCKET", "OFFSITE_ACCESS_KEY", "OFFSITE_SECRET_KEY"))
+
+
 def write_status(directory, kind, ok, error_class=""):
     """status.json next to the backups: the alert check reads it (class names only)."""
     import json
@@ -288,7 +300,8 @@ def write_status(directory, kind, ok, error_class=""):
         p = Path(directory)
         if not p.is_dir():
             return                                  # never create the backup directory just to say it failed
-        (p / "status.json").write_text(json.dumps(
+        name = "status.json" if kind in ("backup", "verify") else f"{kind}-status.json"
+        (p / name).write_text(json.dumps(
             {"kind": kind, "ok": ok, "at": datetime.now(timezone.utc).isoformat(), "error_class": error_class}))
     except OSError:
         pass
@@ -298,6 +311,20 @@ def _run(args, url, directory, passphrase):
     try:
         if args.cmd == "backup":
             print("wrote", make_backup(url, directory, passphrase).name)
+        elif args.cmd in ("offsite", "drill", "fetch"):
+            from . import offsite
+            try:
+                cfg = offsite.from_env()
+                if cfg is None:
+                    raise offsite.OffsiteError("Off-server storage is not set up (OFFSITE_* settings).")
+                if args.cmd == "offsite":
+                    print("offsite ok:", offsite.sync(directory, cfg))
+                elif args.cmd == "drill":
+                    print("restore drill ok:", offsite.drill(cfg, passphrase, url))
+                else:
+                    print("fetched", offsite.fetch_latest(cfg, args.dest))
+            except offsite.OffsiteError as e:
+                raise BackupError(str(e))
         elif args.cmd == "verify":
             found = list_backups(directory)
             if not found:

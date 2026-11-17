@@ -54,6 +54,8 @@ TITLES = {
     "web": "the web app is not answering",
     "heartbeat": "the sync worker has stopped",
     "backup": "the nightly backup or restore test is failing",
+    "offsite": "the off-server backup copy is failing or old",
+    "drill": "the monthly restore drill from the off-server copy is failing or overdue",
     "disk": "the disk is almost full",
     "tls": "the web certificate is about to expire",
     "webhook": "payment webhook calls are being rejected",
@@ -267,6 +269,52 @@ def check_backup(al, settings, now):
     al.set("backup", problem, now)
 
 
+DRILL_MAX_AGE = timedelta(days=40)           # monthly drill, plus slack
+
+
+def _read_status(directory, name):
+    try:
+        return json.loads((Path(directory) / name).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _age(status, now):
+    try:
+        return now - datetime.fromisoformat(status["at"])
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def check_offsite(al, settings, now):
+    """Only when off-server storage is set up: the nightly copy and the monthly drill."""
+    if not (settings.offsite_on and settings.backup_dir):
+        al.set("offsite", None, now)
+        al.set("drill", None, now)
+        return
+    if "offsite_since" not in al.state:
+        al.state["offsite_since"] = now.isoformat()
+        al.dirty = True
+    since = al.state["offsite_since"]
+    started = datetime.fromisoformat(since)
+    up = _read_status(settings.backup_dir, "offsite-status.json")
+    age = _age(up, now)
+    problem = None
+    if up.get("ok") is False:
+        problem = f"The last copy to the off-server storage failed ({str(up.get('error_class', 'error'))[:40]})."
+    elif (age is None and now - started > BACKUP_MAX_AGE) or (age is not None and age > BACKUP_MAX_AGE):
+        problem = "No successful copy to the off-server storage in the last 36 hours."
+    al.set("offsite", problem, now)
+    dr = _read_status(settings.backup_dir, "drill-status.json")
+    dage = _age(dr, now)
+    problem = None
+    if dr.get("ok") is False:
+        problem = f"The last restore drill failed ({str(dr.get('error_class', 'error'))[:40]})."
+    elif (dage is None and now - started > DRILL_MAX_AGE) or (dage is not None and dage > DRILL_MAX_AGE):
+        problem = "No successful restore drill in the last 40 days."
+    al.set("drill", problem, now)
+
+
 def check_disk(al, settings, now, usage=disk_percent):
     worst = 0
     for p in {"/", settings.state_dir or "/", settings.backup_dir or "/"}:
@@ -314,6 +362,7 @@ def _run_locked(settings, mailer, now, fetch, expiry, usage, only):
         "heartbeat": lambda: check_heartbeat(al, settings, now),
         "web": lambda: check_web(al, settings, now, fetch),
         "backup": lambda: check_backup(al, settings, now),
+        "offsite": lambda: check_offsite(al, settings, now),
         "disk": lambda: check_disk(al, settings, now, usage),
         "tls": lambda: check_tls(al, settings, now, expiry),
         "webhook": lambda: check_webhook(al, settings, now),
