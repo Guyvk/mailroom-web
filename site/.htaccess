@@ -18,10 +18,8 @@ RewriteRule ^ https://mailroom.studio%{REQUEST_URI} [R=301,L]
 # one host name
 RewriteCond %{HTTP_HOST} ^www\.mailroom\.studio$ [NC]
 RewriteRule ^ https://mailroom.studio%{REQUEST_URI} [R=301,L]
-# old and duplicate URLs
-RewriteRule ^privacy\.html$ /privacy/ [R=301,L]
-RewriteRule ^(.*)/index\.html$ /$1/ [R=301,L]
-RewriteRule ^index\.html$ / [R=301,L]
+# old URL (duplicate index.html URLs are covered by canonical tags)
+RewriteRule ^privacy\.html$ https://mailroom.studio/privacy/ [R=301,L]
 </IfModule>
 
 # Never serve dotfiles or server-side leftovers

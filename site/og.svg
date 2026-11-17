@@ -5,6 +5,6 @@
 <text x="80" y="300" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">Who do you owe</text>
 <text x="80" y="385" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">a reply to?</text>
 <text x="80" y="470" font-family="Helvetica,Arial,sans-serif" font-size="34" fill="#334155">One list across all your mailboxes.</text>
-<rect x="80" y="520" width="360" height="56" rx="6" fill="#2563eb"/>
+<rect x="80" y="520" width="500" height="56" rx="6" fill="#2563eb"/>
 <text x="110" y="558" font-family="Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">EUR 50 once · mailroom.studio</text>
 </svg>

@@ -25,7 +25,7 @@ FAQ = [
  ("What does Mailroom store, and where?",
   "Headers (who, when, subject) and a short preview of at most 200 characters per message. The full text of a message is fetched from your mailbox when you open it and is not stored. Mailroom is planned to run on servers in the EU. The full privacy policy is still a draft and will be published before anyone connects a mailbox."),
  ("What about the AI drafts?",
-  "They are off until you switch them on in Settings, and they run only when you press the button. Only the newest message is used, and numbers, codes and similar private details are removed first. A message that looks private is not sent at all. The draft only fills the reply box: you edit it and you press send. Fair use is 100 drafts a month."),
+  "They are off until you switch them on in Settings, and they run only when you press the button. Only the newest message is used, and numbers, codes and similar private details are removed first. A message that looks private is not sent at all. When you press the button, the redacted text is sent to Anthropic's API to write the draft; Mailroom does not store it. The draft only fills the reply box: you edit it and you press send. Fair use is 100 drafts a month."),
  ("What does it cost, and what is fair use?",
   "EUR 50 once, excluding VAT. Fair use means up to 5 mailboxes, mail kept for 12 months, and 100 AI drafts a month. There is no monthly fee."),
  ("Can I take my data out, or delete it?",
@@ -97,7 +97,7 @@ ORG = {"@context": "https://schema.org", "@type": "Organization", "name": "Mailr
 APPLD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mailroom",
          "url": BASE + "/", "applicationCategory": "BusinessApplication", "operatingSystem": "Web browser",
          "description": "A follow-up desk for email. One screen each morning shows who you owe a reply to across all your mailboxes.",
-         "offers": {"@type": "Offer", "price": "50", "priceCurrency": "EUR", "availability": "https://schema.org/PreOrder",
+         "offers": {"@type": "Offer", "price": "50", "priceCurrency": "EUR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": "50", "priceCurrency": "EUR", "valueAddedTaxIncluded": False},
                     "url": BASE + "/#join", "description": "One payment, excluding VAT. Fair use: 5 mailboxes, 12 months of mail kept, 100 AI drafts a month."}}
 def faqld(items):
     return {"@context": "https://schema.org", "@type": "FAQPage",
@@ -115,12 +115,12 @@ MOCK = '''<div class="app" role="img" aria-label="Illustration of the Today scre
 <div class="row"><span class="who">Studio Noord</span><span class="when">4 days</span><span class="what">Quote for the album artwork</span><span class="tags"><span class="pill warn">longest</span></span></div>
 <div class="row"><span class="who">Tom de Wit</span><span class="when">yesterday</span><span class="what">Good to meet you at the conference</span><span class="tags"><span class="pill">personal</span></span></div>
 <div class="sec-h">Back today</div>
-<div class="row"><span class="who">Lena Hoffmann</span><span class="when">set 3 weeks ago</span><span class="what">Write to Lena after the launch</span><span class="tags"><span class="pill good">later</span></span></div>
+<div class="row"><span class="who">Lena Hoffmann</span><span class="when">back today</span><span class="what">Re: invoice for September</span><span class="tags"><span class="pill good">later</span></span></div>
 </div>
 <p class="example">Illustration, not a screenshot. Made-up people. Real screenshots come with the demo.</p>'''
 
 def waitlist_form():
-    return '''<form class="join" id="joinForm" action="/join.php" method="post" novalidate>
+    return '''<form class="join" id="joinForm" action="/join.php" method="post">
 <div class="field"><label for="email">Email address</label>
 <input id="email" name="email" type="email" autocomplete="email" required maxlength="200" placeholder="you@example.com"></div>
 <div class="field"><label for="name">Name <span class="opt">(optional)</span></label>
@@ -132,31 +132,32 @@ def waitlist_form():
 <div class="hp" aria-hidden="true"><label for="website">Leave empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
 <label class="check"><input type="checkbox" name="consent" value="yes" required><span>Email me about Mailroom's launch. I can ask to be removed at any time. <a href="/privacy/">Privacy note</a></span></label>
 <div><button class="btn" type="submit" id="joinBtn">Join the waitlist</button></div>
+<noscript><p class="note">After you press Join you return to this page. If the address was valid and the box ticked, you are on the list.</p></noscript>
 <p id="msg" role="status" aria-live="polite"></p>
 </form>'''
 
 # ---------------- home ----------------
 def home():
-    title = "Mailroom: see who you owe a reply to, across all your mailboxes"
-    desc = "An email follow-up tracker for people with several inboxes. One list each morning of who is waiting on you. EUR 50 once, no subscription. Waitlist open."
+    title = "Mailroom: who do you owe a reply to?"
+    desc = "An email follow-up tracker for people with several inboxes. One list each morning of who is waiting on you. EUR 50 once, excl. VAT, no subscription. Waitlist open."
     faq_html = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
     body = head(title, desc, "/", jsonld=[ORG, APPLD, faqld(FAQ)]) + f'''<div class="hero"><div class="wrap">
 <div>
 <span class="label">Email follow-up for people with several inboxes</span>
 <h1>Who do you owe a reply to? One list, across all your mailboxes.</h1>
-<p class="lead">Mailroom is a follow-up desk for your email. Each morning it shows who is waiting on you in every mailbox you connect, longest wait first, so nobody slips through. You keep your mail app. Mailroom never acts on its own.</p>
+<p class="lead">Mailroom is a follow-up desk for your email. Each morning it shows who is waiting on you in every mailbox you connect, longest wait first, so fewer replies slip through. You keep your mail app. Mailroom never acts on its own.</p>
 <div class="cta-row">
 <a class="btn" href="#join">Join the waitlist</a>
 <a class="btn ghost" href="{APP}/demo">Try the demo</a>
 </div>
-<p class="note">Demo opens at launch. EUR 50 once, no subscription.</p>
+<p class="note">Demo opens at launch. EUR 50 once, excl. VAT, no subscription.</p>
 </div>
 <div>{MOCK}</div>
 </div></div>
 
 <section id="how"><div class="wrap">
 <span class="label">How it works</span>
-<h2>Three steps, ten minutes a morning</h2>
+<h2>Three steps, a few minutes a morning</h2>
 <p class="sub">Mailroom is a web app. Nothing to install, and it works on your phone.</p>
 <div class="grid3">
 <div class="card"><span class="k">01 · Connect</span><h3>Add your mailboxes</h3><p>Up to five: Gmail, iCloud, Yahoo, Fastmail or your own domain. Mailroom reads them. It does not mark anything as read.</p></div>
@@ -185,7 +186,7 @@ def home():
 <section id="price"><div class="wrap two">
 <div>
 <span class="label">Price</span>
-<h2>EUR 50, once</h2>
+<h2>EUR 50 once, excluding VAT</h2>
 <div class="price-box">
 <div class="amount">€50<small>one payment, excluding VAT</small></div>
 <ul class="ticks">
@@ -217,7 +218,7 @@ def home():
 # ---------------- supporting pages ----------------
 PAGES = [
  dict(path="/who-have-i-not-replied-to/",
-  title="Who haven't I replied to? See every email waiting on you | Mailroom",
+  title="Who haven't I replied to? Emails waiting on you",
   desc="How to find the emails you have not answered yet, across Gmail, iCloud and other mailboxes, and keep the list short each morning.",
   h1="Who haven't I replied to?",
   lead="The honest answer is usually hiding in several inboxes. Here is how to see it in one list, and how Mailroom does it.",
@@ -238,7 +239,7 @@ PAGES = [
 <h2>What it does not do yet</h2>
 <p>It lists the replies you owe. It does not yet chase people who owe <em>you</em> an answer. That is not part of the first version.</p>'''),
  dict(path="/email-follow-up-reminders/",
-  title="Email follow-up reminders: bring a message back on the right day | Mailroom",
+  title="Email follow-up reminders: Later, on the right day",
   desc="What email follow-up reminders are, the two kinds (replies you owe and answers you wait for), and how Mailroom's Later button works.",
   h1="Email follow-up reminders",
   lead="A reminder is only useful if it comes back when you can act on it. Two different needs share the name.",
@@ -246,7 +247,7 @@ PAGES = [
        ("Does Mailroom send follow-ups for me?", "No. It never sends anything on its own. A reply goes out only when you write it and confirm it.")],
   body='''<h2>Two kinds of follow-up</h2>
 <ol>
-<li><b>Chasing.</b> You sent a message and want a nudge if there is no answer in a few days. Tools such as Mailsuite and FollowUp.cc are built for this.</li>
+<li><b>Chasing.</b> You sent a message and want a nudge if there is no answer in a few days. Several mail add-ons are built for this.</li>
 <li><b>Owing.</b> Someone wrote to you, you could not answer right away, and now you need it to come back before you forget. This is the follow-up most freelancers lose.</li>
 </ol>
 <h2>How Mailroom handles it</h2>
@@ -254,7 +255,7 @@ PAGES = [
 <h3>What it will not do</h3>
 <p>It does not send follow-ups to other people, schedule messages or send in bulk. Reminders for people who have not answered you are not part of the first version.</p>'''),
  dict(path="/multiple-inboxes-one-view/",
-  title="Several email accounts in one view: inbox or follow-up list? | Mailroom",
+  title="Several email accounts in one view | Mailroom",
   desc="Unified inbox or follow-up list? How to keep an eye on two to five mailboxes at once, and where Mailroom fits next to your mail app.",
   h1="Several email accounts, one view",
   lead="If you run more than one mailbox, there are two ways to look at them together. They solve different problems.",
@@ -273,8 +274,8 @@ PAGES = [
 <h2>Connecting</h2>
 <p>At launch Mailroom connects to Gmail, iCloud, Yahoo, Fastmail and mail on your own domain with an app password, which you can revoke at any time. It reads your mail without marking it as read. Sign-in for Outlook and Microsoft 365 is being set up.</p>'''),
  dict(path="/email-for-freelancers/",
-  title="Email follow-up for freelancers with several mailboxes | Mailroom",
-  desc="Freelancers and independents with 2 to 5 mailboxes: keep track of who is waiting on you without a heavy CRM. EUR 50 once, no subscription.",
+  title="Email follow-up for freelancers | Mailroom",
+  desc="Freelancers and independents with 2 to 5 mailboxes: keep track of who is waiting on you without a heavy CRM. EUR 50 once, excl. VAT.",
   h1="Email follow-up for freelancers",
   lead="Clients write to your business address, your personal address and the one you set up for that side project. A late reply costs work.",
   faq=[("Is Mailroom a CRM?", "No. It does not track deals or contacts. It is a follow-up desk that shows who is waiting on you."),
@@ -322,11 +323,11 @@ def privacy():
 <h1>What happens to the address you leave</h1>
 <p>This note covers the waitlist only. The full privacy policy for the Mailroom app will be published before anyone connects a mailbox.</p>
 <h2>What is kept</h2>
-<p>Your email address, and if you filled them in: your name, how many mailboxes you use and what you use today. Also the time you signed up. Your IP address is not stored; a one-way hash of it is kept for an hour to stop abuse.</p>
+<p>Your email address, and if you filled them in: your name, how many mailboxes you use and what you use today. Also the time you signed up. Your IP address is not stored; a one-way hash of it is kept to stop abuse and removed at the first signup after an hour.</p>
 <h2>Why</h2>
 <p>To email you about Mailroom's launch and an early place, which you agreed to by ticking the box. The answers help decide what to build first. Nothing else.</p>
 <h2>Where, and who sees it</h2>
-<p>In a file on the web server that hosts mailroom.studio, outside the public web folder. Only Guy van Koolwijk reads it. It is not sold, shared or used for advertising, and this site sets no cookies and has no trackers.</p>
+<p>In a file on the web server that hosts mailroom.studio, outside the public web folder. A copy of each signup is also emailed to the hello@mailroom.studio mailbox. Only Guy van Koolwijk reads it. It is not sold, shared or used for advertising, and this site sets no cookies and has no trackers.</p>
 <h2>How long</h2>
 <p>Until launch plus six months, or until you ask for it to be removed, whichever comes first.</p>
 <h2>Your rights</h2>
@@ -361,7 +362,7 @@ OG = '''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBo
 <text x="80" y="300" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">Who do you owe</text>
 <text x="80" y="385" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">a reply to?</text>
 <text x="80" y="470" font-family="Helvetica,Arial,sans-serif" font-size="34" fill="#334155">One list across all your mailboxes.</text>
-<rect x="80" y="520" width="360" height="56" rx="6" fill="#2563eb"/>
+<rect x="80" y="520" width="500" height="56" rx="6" fill="#2563eb"/>
 <text x="110" y="558" font-family="Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">EUR 50 once · mailroom.studio</text>
 </svg>
 '''

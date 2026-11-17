@@ -1,6 +1,7 @@
 (function(){
   var f=document.getElementById('joinForm'),m=document.getElementById('msg'),b=document.getElementById('joinBtn');
   if(!f||!m)return;
+  f.noValidate=true;
   var q=/[?&]joined=([01])/.exec(location.search);
   if(q){m.className=q[1]==='1'?'ok':'bad';m.textContent=q[1]==='1'?'You are on the list. I will write when your place is ready.':'That did not work. Check the address and the box, and try again.'}
   if(!window.fetch||!window.FormData)return;
