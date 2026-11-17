@@ -226,6 +226,7 @@ def parse_message(raw_bytes, uid):
         "from_name": sender["name"],
         "to": addr_list(headers.get("to")),
         "cc": addr_list(headers.get("cc")),
+        "reply_to": addr_list(headers.get("reply-to")),
         "subject": decode_hdr(headers.get("subject")),
         "date": to_iso_utc(headers.get("date")),
         "body_text": strip_quotes(plain or html_to_text(html))[:MAX_BODY_CHARS],
