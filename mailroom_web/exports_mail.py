@@ -5,7 +5,7 @@ import logging
 
 from sqlalchemy import select
 
-from . import export
+from . import export, payments
 from .mailer import ConsoleMailer
 from .models import Mailbox, User
 
@@ -23,6 +23,8 @@ def send_monthly(session_factory, settings, mailer, now) -> int:
             with session_factory() as db:
                 user = db.get(User, uid)
                 if user is None or not db.scalar(select(Mailbox.id).where(Mailbox.user_id == uid)):
+                    continue
+                if not payments.is_unlocked(db, settings, user):
                     continue
                 if isinstance(mailer, ConsoleMailer):
                     log.info("monthly export not mailed (console mail backend) user=%s", uid)

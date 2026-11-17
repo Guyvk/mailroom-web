@@ -1,5 +1,6 @@
 """The web app: pages, forms, and the plumbing that protects them."""
 
+import json
 import logging
 import secrets
 from datetime import timedelta
@@ -12,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, auth, classify, export, morning, msauth, providers, imap_client, sender, timeago, today
+from . import admin, auth, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -26,6 +27,10 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 class LoginRequired(Exception):
+    pass
+
+
+class Locked(Exception):
     pass
 
 
@@ -61,12 +66,28 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         token that matches the visitor's csrf cookie."""
         if request.method not in UNSAFE:
             return
+        if request.url.path == payments.WEBHOOK_PATH:
+            return          # the one exception: a server calls it; the HMAC signature is its authentication
         form = await request.form()
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
             raise HTTPException(403, "Your form expired. Go back, reload the page and try again.")
 
-    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect)],
+    # Until the account is paid (or has an invite code) only these pages work.
+    FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/auth/", "/privacy", "/terms",
+                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/unsubscribe", "/admin")
+
+    def paywall(request: Request, db=Depends(get_db)):
+        if not settings.payment_required:
+            return
+        path = request.url.path
+        if any(path == f or path.startswith(f.rstrip("/") + "/") for f in FREE_PREFIXES):
+            return
+        user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if user is not None and not payments.is_unlocked(db, settings, user):
+            raise Locked()
+
+    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect), Depends(paywall)],
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.session_factory = session_factory
@@ -109,6 +130,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not request.url.path.startswith("/static"):
             h["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(Locked)
+    async def _locked(request, exc):
+        return RedirectResponse("/unlock", status_code=303)
 
     @app.exception_handler(LoginRequired)
     async def _login_required(request, exc):
@@ -368,6 +393,57 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return JSONResponse({"status": "down"}, status_code=503)
         return {"status": "ok"}
 
+    # --- Payment ---------------------------------------------------------------------
+    @app.post(payments.WEBHOOK_PATH)
+    async def payment_webhook(request: Request, db=Depends(get_db)):
+        # No cookie, no CSRF token: the provider's HMAC signature over the raw body is the only way in.
+        declared = request.headers.get("content-length", "")
+        if declared.isascii() and declared.isdecimal() and int(declared) > payments.MAX_BODY:
+            return JSONResponse({"detail": "too large"}, status_code=413)
+        chunks, size = [], 0
+        async for chunk in request.stream():                  # never buffer more than the cap
+            size += len(chunk)
+            if size > payments.MAX_BODY:
+                return JSONResponse({"detail": "too large"}, status_code=413)
+            chunks.append(chunk)
+        raw = b"".join(chunks)
+        if not payments.verify_signature(settings.ls_webhook_secret, raw, request.headers.get("x-signature")):
+            return JSONResponse({"detail": "invalid"}, status_code=401)
+        try:
+            payload = json.loads(raw)
+        except (ValueError, RecursionError):
+            return JSONResponse({"detail": "invalid"}, status_code=400)
+        outcome = payments.apply_event(db, settings, payload)
+        log.info("payment webhook outcome=%s", outcome)
+        return {"status": outcome}
+
+    @app.get("/unlock")
+    def unlock_page(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        if payments.is_unlocked(db, settings, user):
+            return RedirectResponse("/", status_code=303)
+        buy = settings.checkout_url
+        if buy:                                   # prefill the buyer's email and carry the account id
+            from urllib.parse import urlencode
+            buy += ("&" if "?" in buy else "?") + urlencode({"checkout[email]": user.email,
+                                                              "checkout[custom][user_id]": user.id})
+        return render(request, "unlock.html", user=user, checkout_url=buy,
+                      price=f"{settings.price_cents / 100:.0f}", bad=request.query_params.get("bad") == "1")
+
+    @app.post("/unlock")
+    def unlock_redeem(code: str = Form(""), user=Depends(require_user), db=Depends(get_db)):
+        if payments.is_unlocked(db, settings, user) or payments.redeem(db, user, code):
+            return RedirectResponse("/", status_code=303)
+        return RedirectResponse("/unlock?bad=1", status_code=303)
+
+    @app.post("/admin/invites")
+    def admin_invites(request: Request, count: str = Form("1"), user=Depends(require_user),
+                      db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        n = int(count) if count.isascii() and count.isdecimal() and len(count) <= 3 else 1
+        codes = payments.new_invite_codes(db, n)
+        return render(request, "invites.html", user=user, codes=codes)
+
     # --- Admin: counts and measures, for ADMIN_EMAILS only ---------------------------
     @app.get("/admin")
     def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):
@@ -375,7 +451,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is None or user.email.lower() not in settings.admin_emails:
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         return render(request, "admin.html", user=user,
-                      data=admin.collect(db, settings, secretbox, utcnow()))
+                      data=admin.collect(db, settings, secretbox, utcnow()),
+                      pay=payments.counts(db))
 
     @app.get("/admin/")
     def admin_slash():
@@ -401,6 +478,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def data_page(request: Request, scope=Depends(scope_for)):
         gone = utcnow() + timedelta(days=settings.backup_days)
         return render(request, "data.html", user=scope.user, backup_days=settings.backup_days,
+                      payment_on=settings.payment_required,
                       gone_by=gone.strftime("%d %B %Y"))
 
     @app.get("/data/export.zip")

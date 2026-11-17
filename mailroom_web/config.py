@@ -49,6 +49,14 @@ class Settings:
     ms_client_id: str = ""
     ms_client_secret: str = ""
     ms_tenant: str = "common"
+    # Payment (slice 15). Off until PAYMENT_REQUIRED=1; then an account needs a paid
+    # order (Lemon Squeezy webhook) or an invite code before anything but Your data works.
+    payment_required: bool = False
+    ls_webhook_secret: str = ""
+    checkout_url: str = ""
+    payment_currency: str = "EUR"
+    price_cents: int = 5000                # EUR 50 excluding VAT; a paid order must be at least this
+    payment_accept_test: bool = False      # test-mode orders never unlock a real account
     operator_email: str = ""
     admin_emails: tuple = ()               # who may open /admin (ADMIN_EMAILS, comma separated)               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
@@ -78,6 +86,8 @@ def load_settings(env=None) -> Settings:
             "MAILROOM_SECRET_KEY must be set to a random string of at least "
             "16 characters (try: python -c 'import secrets;"
             "print(secrets.token_urlsafe(32))')")
+    if _bool(env.get("PAYMENT_REQUIRED")) and not env.get("LS_WEBHOOK_SECRET", "").strip():
+        raise ConfigError("PAYMENT_REQUIRED=1 needs LS_WEBHOOK_SECRET (otherwise nobody could ever pay).")
     return Settings(
         secret_key=secret,
         database_url=env.get("DATABASE_URL", Settings.database_url),
@@ -95,6 +105,12 @@ def load_settings(env=None) -> Settings:
         ms_client_id=env.get("MS_CLIENT_ID", "").strip(),
         ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
+        payment_required=_bool(env.get("PAYMENT_REQUIRED")),
+        ls_webhook_secret=env.get("LS_WEBHOOK_SECRET", "").strip(),
+        payment_currency=(env.get("PAYMENT_CURRENCY", "EUR").strip().upper() or "EUR"),
+        price_cents=int(env.get("PRICE_CENTS", "5000")),
+        payment_accept_test=_bool(env.get("PAYMENT_ACCEPT_TEST")),
+        checkout_url=env.get("CHECKOUT_URL", "").strip(),
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),

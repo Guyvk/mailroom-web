@@ -16,7 +16,7 @@ from sqlalchemy import delete, func, select, update
 from .config import Settings
 from . import sender
 from . import ai as ai_mod, classify, msauth
-from .models import (LoginToken, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -546,6 +546,9 @@ class TenantScope:
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
+        # Accounting: the order number, amount and status stay; the email address goes.
+        self.db.execute(update(Payment).where(Payment.email == self.user.email.lower()).values(email=""))
+        self.db.execute(update(InviteCode).where(InviteCode.used_by_user_id == uid).values(used_by_user_id=None))
         self.db.execute(delete(User).where(User.id == uid))
         self.db.commit()
 

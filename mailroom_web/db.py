@@ -34,7 +34,7 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url):
-    kwargs = {}
+    kwargs = {"hide_parameters": True}        # errors must never carry bound values (emails, ids)
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
         if url in ("sqlite://", "sqlite:///:memory:"):
@@ -70,6 +70,7 @@ def init_db(engine, managed=None):
         from sqlalchemy import inspect
         if "alembic_version" not in inspect(engine).get_table_names():
             raise SchemaNotReady("The database has not been migrated. Run: alembic upgrade head")
+        _check_at_head(engine)
         return
     Base.metadata.create_all(engine)
     _store_less_cleanup(engine)
@@ -151,3 +152,22 @@ def _add_morning_columns(engine):
         except Exception:
             if name not in {c["name"] for c in inspect(engine).get_columns("users")}:
                 raise
+
+
+def _check_at_head(engine):
+    """Managed mode: the database must be at the newest migration, or the new code
+    would fail on a missing column or table at request time."""
+    from pathlib import Path
+    from sqlalchemy import text
+    ini = Path(__file__).resolve().parent.parent / "alembic.ini"
+    if not ini.exists():
+        return                                  # installed without the migrations: nothing to compare
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    cfg = Config(str(ini))
+    cfg.set_main_option("script_location", str(ini.parent / "migrations"))
+    heads = set(ScriptDirectory.from_config(cfg).get_heads())
+    with engine.connect() as conn:
+        current = {r[0] for r in conn.execute(text("select version_num from alembic_version"))}
+    if current != heads:
+        raise SchemaNotReady("The database is not at the newest migration. Run: alembic upgrade head")

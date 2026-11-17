@@ -245,3 +245,32 @@ class UserDay(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     day: Mapped[str] = mapped_column(String(10))
+
+
+class Payment(Base):
+    """A paid (or refunded) order, from the payment provider's webhook. Keyed by the
+    provider's order id, so a repeated delivery changes nothing. Not tied to a user
+    id: the buyer may pay before the account exists; the order unlocks whoever signs
+    in with that (verified) email address. When the account is deleted the email is
+    blanked and the order number, amount and status stay (accounting)."""
+    __tablename__ = "payments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    email: Mapped[str] = mapped_column(String(320), index=True, default="")
+    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low
+    amount_cents: Mapped[int] = mapped_column(Integer, default=0)
+    currency: Mapped[str] = mapped_column(String(8), default="")
+    user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from checkout custom data
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class InviteCode(Base):
+    """A single-use code that unlocks a beta account. Only the hash is stored."""
+    __tablename__ = "invite_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    used_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

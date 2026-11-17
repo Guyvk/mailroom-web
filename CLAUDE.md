@@ -49,7 +49,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    the journal keeps status, times, ids, counts, a body hash and length, and
    error class names. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
-   against the visitor's cookie (`test_every_post_route_requires_csrf`). New
+   against the visitor's cookie (`test_every_post_route_requires_csrf`). The one
+   exception is the payment provider's webhook (`/webhooks/lemonsqueezy`): a server
+   calls it, it has no cookie, and its HMAC signature over the raw body is its
+   authentication (that test asserts it answers 401 without a valid signature). New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
 7. **Sign-in links:** random, stored hashed, single use, 15 minutes. Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https.
@@ -74,6 +77,14 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     needs Review and `confirm=yes`); 100 per user per month, counted atomically
     before the call; nothing from the message or the draft is logged or stored.
     Tests: `tests/test_ai.py`, `tests/test_redact.py`.
+13. **Payment.** Off unless `PAYMENT_REQUIRED=1`; then an account needs a verified
+    paid order (HMAC-checked webhook, idempotent by order id, a refund is final,
+    test-mode and under-priced orders never unlock) or a single-use invite code
+    (stored hashed) before anything except Unlock, Your data (export/delete), the
+    legal pages, sign-out and health works; admins are never locked; no product
+    mail goes to a locked account. The webhook logs outcome only, never an email.
+    Deleting an account blanks the email on its orders (accounting keeps the
+    order number, amount and status). Tests: `tests/test_payment.py`.
 
 ## Working notes
 

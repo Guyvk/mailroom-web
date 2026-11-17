@@ -138,6 +138,9 @@ def _one(session_factory, settings, secretbox, mailer, now, uid) -> int:
         user = db.get(User, uid)
         if user is None:
             return 0
+        from . import payments
+        if not payments.is_unlocked(db, settings, user):
+            return 0                              # no product mail for an account that is not unlocked
         st = state(user, now)
         if st == "wait":
             return 0

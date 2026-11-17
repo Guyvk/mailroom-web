@@ -67,6 +67,9 @@ def _check_one(session_factory, settings, mailer, now, mailbox_id, sent):
         user = db.get(User, mb.user_id) if mb else None
         if mb is None or user is None:
             return
+        from . import payments
+        if not payments.is_unlocked(db, settings, user):
+            return                                    # no product mail for an account that is not unlocked
         if (mb.fail_count or 0) == 0 and mb.failure_mail_sent:
             if _due_try(session_factory, mb.id, "recovered", now) and _send(
                     mailer, user.email, "Mailroom can read your mailbox again",
