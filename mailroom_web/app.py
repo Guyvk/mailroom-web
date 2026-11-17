@@ -101,7 +101,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         h["Referrer-Policy"] = "no-referrer"
         h["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
-            "form-action 'self'")
+            "form-action 'self' https://login.microsoftonline.com")
         if not request.url.path.startswith("/static"):
             h["Cache-Control"] = "no-store"
         return response
@@ -371,8 +371,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if (providers.is_microsoft_host(data["imap_host"])
                 or providers.is_microsoft_host(data["smtp_host"])):
             errors.append("Outlook, Hotmail and Microsoft 365 mailboxes connect with "
-                          "Sign in with Microsoft, which is coming soon. A password "
-                          "box does not work for them.")
+                          "Sign in with Microsoft"
+                          + (": pick it on the Add a mailbox page." if ms is not None
+                             else ", which is not set up yet.")
+                          + " A password box does not work for them.")
         if not errors:
             try:
                 scope.create_mailbox(password=password, **data)

@@ -318,3 +318,27 @@ def test_old_database_gets_the_auth_type_column(tmp_path):
     dbmod.init_db(dbmod.make_engine(url))
     with dbmod.make_engine(url).connect() as c:
         assert "auth_type" in [r[1] for r in c.execute(text("PRAGMA table_info(mailboxes)"))]
+
+
+def test_csp_allows_the_redirect_to_microsoft_and_nothing_else():
+    site, ms = with_ms()
+    c = site.login("a@example.com")
+    csp = c.get("/mailboxes").headers["content-security-policy"]
+    assert "form-action 'self' https://login.microsoftonline.com" in csp
+    assert "script-src" not in csp and "unsafe-inline" not in csp
+
+
+def test_password_form_refusal_text_matches_whether_microsoft_is_set_up():
+    site, ms = with_ms()
+    c = site.login("a@example.com")
+    r = site.add_mailbox(c, imap_host="outlook.office365.com")
+    assert r.status_code == 400 and "pick it on the Add a mailbox page" in r.text
+    plain = Site()
+    c2 = plain.login("a@example.com")
+    assert "not set up yet" in plain.add_mailbox(c2, imap_host="outlook.office365.com").text
+
+
+def test_upn_is_preferred_over_the_email_claim():
+    body = base64.urlsafe_b64encode(json.dumps(
+        {"email": "alias@corp.example", "preferred_username": "upn@corp.example"}).encode()).decode()
+    assert msauth._email_from_id_token(f"h.{body.rstrip('=')}.s") == "upn@corp.example"

@@ -70,7 +70,7 @@ def _email_from_id_token(id_token: str) -> str:
         claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
     except (IndexError, ValueError):
         return ""
-    for key in ("email", "preferred_username"):
+    for key in ("preferred_username", "email"):   # the UPN is the mailbox login
         value = str(claims.get(key) or "").strip().lower()
         if _EMAIL_RE.match(value):
             return value
