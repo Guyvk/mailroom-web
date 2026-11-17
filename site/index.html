@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mailroom · who you owe a reply to</title>
+<meta name="description" content="Mailroom reads every mailbox you have and tells you who is waiting on you. Contacts that build themselves, reminders that come back, replies drafted but never sent on their own. €50, once.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f8f9ff;--card:#ffffff;--soft:#eff4ff;--ink:#0f172a;--ink-2:#334155;--muted:#5b6475;
+  --line:#e2e8f0;--line-2:#c6c6cd;--accent:#2563eb;--accent-ink:#1d4ed8;--on-accent:#ffffff;
+  --good:#15803d;--good-bg:#e7f6ec;--warn:#9a5b00;--warn-bg:#fff4dd;--bad:#ba1a1a;--bad-bg:#ffe9e6;
+  --sans:'Geist','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1420;--card:#131c2b;--soft:#16202f;--ink:#eaf1ff;--ink-2:#c3d2e6;--muted:#93a3ba;
+  --line:#243247;--line-2:#33455f;--accent:#5b8dff;--accent-ink:#8ab0ff;--on-accent:#0b1220;
+  --good:#5ee08d;--good-bg:#11291c;--warn:#ffcf70;--warn-bg:#2b2310;--bad:#ffb4ab;--bad-bg:#2e1614;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1420;--card:#131c2b;--soft:#16202f;--ink:#eaf1ff;--ink-2:#c3d2e6;--muted:#93a3ba;
+  --line:#243247;--line-2:#33455f;--accent:#5b8dff;--accent-ink:#8ab0ff;--on-accent:#0b1220;
+  --good:#5ee08d;--good-bg:#11291c;--warn:#ffcf70;--warn-bg:#2b2310;--bad:#ffb4ab;--bad-bg:#2e1614;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent-ink)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+.label{font:500 11.5px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+header.top{border-bottom:1px solid var(--line);background:var(--card)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.brand svg{flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font:600 15px var(--sans);text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line-2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hero{padding:72px 0 56px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:48px;align-items:center}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.08;letter-spacing:-.03em;margin:14px 0 18px;font-weight:600;text-wrap:balance}
+.lead{font-size:18.5px;color:var(--ink-2);max-width:34em;margin:0 0 28px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.price-note{font:500 13px var(--mono);color:var(--muted)}
+/* product illustration */
+.app{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:14px;box-shadow:0 1px 0 var(--line)}
+.app-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.app-bar b{font-weight:600}
+.pill{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:3px;border:1px solid var(--line-2);color:var(--muted);white-space:nowrap}
+.pill.blue{color:var(--accent-ink);border-color:var(--accent);background:var(--soft)}
+.pill.warn{color:var(--warn);border-color:transparent;background:var(--warn-bg)}
+.pill.good{color:var(--good);border-color:transparent;background:var(--good-bg)}
+.sec-h{padding:10px 16px 6px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--soft);border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 16px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .what{grid-column:1;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .when{font:500 12.5px var(--mono);color:var(--muted);text-align:right}
+.row .tags{grid-column:2;grid-row:2;display:flex;gap:6px;justify-content:flex-end}
+.example{margin:8px 2px 0;font:500 11px var(--mono);color:var(--muted)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(26px,3.4vw,34px);line-height:1.15;letter-spacing:-.025em;margin:10px 0 14px;font-weight:600;text-wrap:balance}
+.sub{color:var(--ink-2);max-width:40em;margin:0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:22px}
+.card h3{margin:0 0 8px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.card p{margin:0;color:var(--ink-2);font-size:15px}
+.card .k{font:500 12px var(--mono);color:var(--accent-ink);margin-bottom:12px;display:block}
+.rules{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.rules li{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;color:var(--ink-2)}
+.rules li b{color:var(--ink);font-weight:600}
+.rules svg{margin-top:4px}
+.price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+.price-box{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:28px}
+.amount{font-size:56px;font-weight:600;letter-spacing:-.04em;line-height:1}
+.amount small{font-size:17px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:6px}
+.ticks{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-direction:column;gap:8px;color:var(--ink-2);font-size:15px}
+.ticks li::before{content:"✓";color:var(--good);font-weight:700;margin-right:10px}
+form.join{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600;font-size:14.5px}
+.field .opt{font-weight:400;color:var(--muted)}
+input[type=email],input[type=text],select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);color:var(--ink);font:16px var(--sans)}
+.check{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;font-size:14px;color:var(--ink-2);align-items:start}
+.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#msg{font-size:14.5px;min-height:1.4em;margin:0}
+#msg.ok{color:var(--good)}#msg.bad{color:var(--bad)}
+.faq{margin-top:24px;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line);padding:16px 0}
+.faq summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-family:var(--mono);color:var(--muted)}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:10px 0 0;color:var(--ink-2);max-width:44em}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
+@media (max-width:860px){
+  .hero{padding:44px 0 40px}
+  .hero .wrap,.price{grid-template-columns:minmax(0,1fr);gap:32px}
+  .grid3{grid-template-columns:minmax(0,1fr)}
+  .rules{grid-template-columns:minmax(0,1fr)}
+  section{padding:48px 0}
+  header.top .btn{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 9l8 5.5L21 9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Mailroom
+    </a>
+    <a class="btn" href="#join">Join the waitlist</a>
+  </div>
+</header>
+
+<main>
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="label">For people with more than one inbox</span>
+      <h1>Know who you owe a reply to.</h1>
+      <p class="lead">Mailroom reads every mailbox you have and puts the people waiting on you at the top. Your contacts build themselves from your mail, reminders come back on the right morning, and replies are drafted for you but only sent when you press Send.</p>
+      <div class="cta-row">
+        <a class="btn" href="#join">Join the waitlist</a>
+        <span class="price-note">€50, once. No subscription.</span>
+      </div>
+    </div>
+    <div>
+      <div class="app" role="img" aria-label="Example of the Mailroom digest: people waiting on a reply are listed first, then reminders that came back today.">
+        <div class="app-bar"><b>Today</b><span class="pill blue">3 waiting on you</span></div>
+        <div class="sec-h">Waiting on you</div>
+        <div class="row"><span class="who">Ana Ribeiro</span><span class="when">2 days</span><span class="what">Re: dates for the March workshop</span><span class="tags"><span class="pill">work</span></span></div>
+        <div class="row"><span class="who">Studio Noord</span><span class="when">4 days</span><span class="what">Quote for the album artwork</span><span class="tags"><span class="pill warn">overdue</span></span></div>
+        <div class="row"><span class="who">Tom de Wit</span><span class="when">yesterday</span><span class="what">Good to meet you at the conference</span><span class="tags"><span class="pill">personal</span></span></div>
+        <div class="sec-h">Back today</div>
+        <div class="row"><span class="who">Lena Hoffmann</span><span class="when">you set 3 weeks</span><span class="what">"Write to Lena after the launch"</span><span class="tags"><span class="pill good">reminder</span></span></div>
+      </div>
+      <p class="example">Example screen, made-up people.</p>
+    </div>
+  </div>
+</div>
+
+<section id="what">
+  <div class="wrap">
+    <span class="label">What it does</span>
+    <h2>A follow-up desk on top of the mail you already have.</h2>
+    <p class="sub">Keep your mail app. Mailroom sits beside it and answers one question every morning: who is waiting on me, and who did I promise to get back to?</p>
+    <div class="grid3">
+      <div class="card"><span class="k">01 · One digest</span><h3>Every mailbox in one list</h3><p>Personal, business and side projects together, sorted into piles that learn from your corrections. What needs you comes first.</p></div>
+      <div class="card"><span class="k">02 · Contacts</span><h3>A contact list nobody typed</h3><p>Built from the mail you have already sent. Each person's card shows your history with them and the last thing you wrote.</p></div>
+      <div class="card"><span class="k">03 · Reminders</span><h3>Reminders that come back</h3><p>"Write to Ana in three weeks" puts her back at the top on that morning, with the conversation one click away.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap">
+    <span class="label">House rules</span>
+    <h2>It helps with your mail. It never acts on its own.</h2>
+    <p class="sub">These rules come from the version I have used on my own mailboxes every day since August 2026.</p>
+    <ul class="rules">
+      <li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="var(--good)" stroke-width="2"/></svg><span><b>Nothing is sent until you press Send.</b> You see the whole message and every recipient first, and you get a few seconds to undo.</span></li>
+      <li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="var(--good)" stroke-width="2"/></svg><span><b>Drafts, never auto-replies.</b> AI writes a first version when you ask. You edit it, or throw it away.</span></li>
+      <li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="var(--good)" stroke-width="2"/></svg><span><b>It never deletes, moves or labels your mail.</b> It can mark a message read when you say you have handled it, and that is all.</span></li>
+      <li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="var(--good)" stroke-width="2"/></svg><span><b>No bulk mail, no scheduled sends.</b> One reply, to one conversation, that you wrote.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="join">
+  <div class="wrap price">
+    <div>
+      <span class="label">Price</span>
+      <h2>Pay once. Use it.</h2>
+      <div class="price-box">
+        <div class="amount">€50<small>one payment, VAT included</small></div>
+        <ul class="ticks">
+          <li>Connect the mailboxes you use: Gmail, iCloud, Fastmail, your own domain</li>
+          <li>Digest, contacts, reminders and replies</li>
+          <li>AI-drafted replies included</li>
+          <li>Runs in your browser, nothing to install</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <span class="label">Waitlist</span>
+      <h2>Be among the first in.</h2>
+      <p class="sub">The first users get in free for a few weeks before sales open, in return for honest feedback. Leave your address and I will write when your place is ready.</p>
+      <form class="join" id="joinForm" action="join.php" method="post" novalidate>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" required maxlength="200" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="name">Name <span class="opt">(optional)</span></label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="100">
+        </div>
+        <div class="field">
+          <label for="boxes">How many mailboxes do you juggle? <span class="opt">(optional)</span></label>
+          <select id="boxes" name="boxes">
+            <option value="">Choose</option>
+            <option>1</option><option>2</option><option>3–4</option><option>5 or more</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="now">What do you use to keep track today? <span class="opt">(optional)</span></label>
+          <input id="now" name="now" type="text" maxlength="200" placeholder="A spreadsheet, a CRM, my memory…">
+        </div>
+        <div class="hp" aria-hidden="true"><label for="website">Leave empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <label class="check"><input type="checkbox" name="consent" value="yes" required><span>Email me about Mailroom's launch. I can ask to be removed at any time. <a href="privacy.html">Privacy note</a></span></label>
+        <div><button class="btn" type="submit" id="joinBtn">Join the waitlist</button></div>
+        <p id="msg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <span class="label">Questions</span>
+    <h2>Before you ask</h2>
+    <div class="faq">
+      <details><summary>Does it replace my mail app?</summary><p>No. Keep reading and writing mail where you do now. Mailroom is the place you check every morning to see who is waiting on you and what you promised to come back to.</p></details>
+      <details><summary>How does it connect to Gmail?</summary><p>At launch, through an app password: a separate password Google gives you for one app, which you can revoke at any time. It works for iCloud and most other mail providers the same way.</p></details>
+      <details><summary>Where does my mail go?</summary><p>Mailroom keeps a copy of your recent mail so it can sort it and build your contacts. It will run on servers in the EU, and the full privacy policy will be published before anyone connects a mailbox. Text is sent to the AI only when you ask for a draft.</p></details>
+      <details><summary>Why one payment and not a subscription?</summary><p>Because most tools you need every day have turned into monthly bills. €50 once, and it is yours.</p></details>
+      <details><summary>When does it open?</summary><p>The waitlist gets in first, starting with a small free group. Sales open after that, early in 2027.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Mailroom · made by Guy van Koolwijk</span>
+    <span><a href="privacy.html">Privacy</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var f=document.getElementById('joinForm'),m=document.getElementById('msg'),b=document.getElementById('joinBtn');
+  var q=/[?&]joined=([01])/.exec(location.search);
+  if(q&&m){m.className=q[1]==='1'?'ok':'bad';m.textContent=q[1]==='1'?'You are on the list. I will write when your place is ready.':'That did not work. Check the address and the box, and try again.'}
+  if(!f||!window.fetch||!window.FormData)return;
+  f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var email=f.email.value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.className='bad';m.textContent='That email address does not look right.';f.email.focus();return}
+    if(!f.consent.checked){m.className='bad';m.textContent='Tick the box so I may email you about the launch.';return}
+    b.disabled=true;m.className='';m.textContent='Sending…';
+    fetch(f.action,{method:'POST',body:new FormData(f),headers:{'Accept':'application/json'}})
+      .then(function(r){return r.json().catch(function(){return{ok:false}})})
+      .then(function(d){
+        if(d&&d.ok){m.className='ok';m.textContent=d.already?'You were already on the list. See you soon.':'You are on the list. I will write when your place is ready.';f.reset()}
+        else{m.className='bad';m.textContent=(d&&d.error)||'That did not work. Try again in a minute.'}
+      })
+      .catch(function(){m.className='bad';m.textContent='No connection. Try again in a minute.'})
+      .then(function(){b.disabled=false});
+  });
+})();
+</script>
+</body>
+</html>
