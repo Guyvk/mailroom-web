@@ -1,0 +1,14 @@
+[Unit]
+Description=Mailroom watchdog (is the sync worker still alive?)
+
+[Service]
+Type=oneshot
+User=mailroom
+WorkingDirectory=/opt/mailroom
+EnvironmentFile=/etc/mailroom/env
+ExecStart=/opt/mailroom/venv/bin/python -m mailroom_web.alerts watchdog
+NoNewPrivileges=true
+ProtectSystem=strict
+StateDirectory=mailroom
+Environment=STATE_DIR=/var/lib/mailroom
+PrivateTmp=true

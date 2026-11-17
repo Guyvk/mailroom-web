@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, auth, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import admin, alerts, auth, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -463,10 +463,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             chunks.append(chunk)
         raw = b"".join(chunks)
         if not payments.verify_signature(settings.ls_webhook_secret, raw, request.headers.get("x-signature")):
+            if request.headers.get("x-signature"):       # a provider call with a wrong signature: the operator hears about repeats
+                alerts.record_webhook_failure(settings.state_dir)
             return JSONResponse({"detail": "invalid"}, status_code=401)
         try:
             payload = json.loads(raw)
         except (ValueError, RecursionError):
+            alerts.record_webhook_failure(settings.state_dir)
             return JSONResponse({"detail": "invalid"}, status_code=400)
         outcome, buyer = payments.apply_event_ex(db, settings, payload)
         buyer = auth.clean_email(buyer)

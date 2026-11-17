@@ -20,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://mailroom:${POSTGRES_PASSWORD}@db:5432/mailroom
       SCHEMA_MANAGED: alembic
+      STATE_DIR: /state
+    volumes: ["state:/state"]
     depends_on: {db: {condition: service_healthy}}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
@@ -32,6 +34,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://mailroom:${POSTGRES_PASSWORD}@db:5432/mailroom
       SCHEMA_MANAGED: alembic
+      STATE_DIR: /state
+      BACKUP_DIR: /backups
+      HEALTH_URL: http://web:8000/health
+    volumes: ["state:/state", "backups:/backups:ro"]
     depends_on: {db: {condition: service_healthy}}
   backup:
     build: {context: .., dockerfile: deploy/Dockerfile}
@@ -55,6 +61,7 @@ services:
       - caddydata:/data
     depends_on: {web: {condition: service_healthy}}
 volumes:
+  state:
   dbdata:
   backups:
   caddydata:
