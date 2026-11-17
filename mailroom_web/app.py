@@ -29,7 +29,8 @@ class LoginRequired(Exception):
 
 
 def create_app(settings: Settings | None = None, *, mailer=None,
-               connection_tester=None, imap_connect=None, ms_client=None) -> FastAPI:
+               connection_tester=None, imap_connect=None, ms_client=None,
+               ai_client=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -39,7 +40,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     mailer = mailer or make_mailer(settings)
     connection_tester = connection_tester or (
         lambda params: imap_client.test_connection(params, settings.allow_private_hosts))
-    from . import sync
+    from . import ai as ai_mod, sync
+    ai = ai_client or (ai_mod.AnthropicClient(settings) if settings.ai_configured else None)
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
     imap_connect = imap_connect or sync.real_connect(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
@@ -119,7 +121,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None)
+            ms_enabled=ms is not None, ai_available=ai is not None)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     @app.exception_handler(HTTPException)
@@ -308,7 +310,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         zones = list(morning.COMMON_ZONES)
         if scope.user.timezone not in zones:
             zones.insert(0, scope.user.timezone)
+        used, limit = scope.ai_usage(utcnow())
         return render(request, "settings.html", user=scope.user, zones=zones,
+                      ai_used=used, ai_limit=limit,
                       saved=request.query_params.get("saved") == "1")
 
     @app.post("/settings")
@@ -319,6 +323,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             scope.update_morning(morning_enabled == "yes", morning_time.strip(), timezone.strip())
         except ValueError:
             raise HTTPException(400, "Pick a time like 08:00 and a timezone from the list.")
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
+    @app.post("/settings/ai")
+    def settings_ai(ai_enabled: str = Form(""), scope=Depends(scope_for)):
+        scope.set_ai(ai_enabled == "yes")
         return RedirectResponse("/settings?saved=1", status_code=303)
 
     # The unsubscribe link in each morning mail: opening it changes nothing,
@@ -506,12 +515,37 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/", status_code=303)
 
     def reply_page(request, scope, message_id, body="", cc=None, errors=None,
-                   status=200, review=False):
+                   status=200, review=False, ai_note=None):
         ctx = scope.reply_context(message_id)
         chosen = ctx["cc_options"] if cc is None else cc
+        used, limit = scope.ai_usage(utcnow())
         return render(request, "reply_review.html" if review else "reply.html",
                       user=scope.user, ctx=ctx, undo_seconds=settings.undo_seconds, body=body, chosen=chosen,
-                      errors=errors or [], status=status)
+                      errors=errors or [], status=status, ai_note=ai_note,
+                      ai_used=used, ai_limit=limit)
+
+    # An AI draft only fills the reply box. It is never sent on its own: the
+    # usual Review and Send (with confirmation and undo) still follow.
+    @app.post("/messages/{message_id}/reply/ai-draft")
+    def reply_ai_draft(request: Request, message_id: int, body: str = Form(""),
+                       cc: list[str] = Form([]), scope=Depends(scope_for)):
+        try:
+            out = scope.ai_draft(message_id, imap_connect, ai, utcnow())
+        except ai_mod.AiError as e:
+            return reply_page(request, scope, message_id, body=body, cc=cc,
+                              errors=[str(e)], status=200)
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("ai draft failed error_type=%s", type(e).__name__)
+            return reply_page(request, scope, message_id, body=body, cc=cc,
+                              errors=["Could not write a draft right now."])
+        note = ("This first draft was written by an AI. Read it and change it before you "
+                "send. " + (f"Removed before it was sent to the AI: {out['removed']}."
+                            if out["removed"] else "Nothing private had to be removed."))
+        typed = body.strip()
+        return reply_page(request, scope, message_id, cc=cc, ai_note=note,
+                          body=(typed + "\n\n" + out["body"]) if typed else out["body"])
 
     @app.get("/messages/{message_id}/reply")
     def reply_compose(request: Request, message_id: int, scope=Depends(scope_for)):

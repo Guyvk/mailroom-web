@@ -50,6 +50,7 @@ is ever issued.
 | `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 180). Failures back off (x2 each time, up to an hour). |
 | `OPERATOR_EMAIL` | Optional: mail an alert when a mailbox has not synced for an hour (a log line is always written). |
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
+| `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
@@ -73,6 +74,8 @@ mailroom_web/
   providers.py  Connect screen text per provider, host/port presets, plain error messages
   msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
+  ai.py         AI reply drafts (Anthropic Messages API, fake in tests)
+  redact.py     strips secrets from text before it goes to the AI
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -174,11 +177,23 @@ only). Each mail has an unsubscribe link (`List-Unsubscribe` header too) that op
 page with one button (a POST, so mail scanners cannot trigger it). The dev console
 mailer never prints these mails (they hold names and subjects); it logs a count.
 
+## AI draft on a press (slice 10)
+
+Settings has an AI switch (off by default; hidden until `ANTHROPIC_API_KEY` is set). On the reply page a
+button asks for a first draft: the message is fetched live (read-only), cleaned by
+`redact.py`, and sent with a fixed system prompt (the email is treated as untrusted
+data). A message that mentions passwords, codes, PINs, tokens or keys is never sent to the
+AI (the user is told to write it themselves); everything else is cleaned of account and
+card numbers, ID numbers, keys and private links, with earlier quoted mail left out.
+Known limit: earlier quoted mail is recognised by common markers (`>` lines, "On ... wrote:", Outlook header blocks, forward lines in many languages); an HTML-only mail whose history has no marker at all may send that history. Pattern-based cleaning cannot be perfect, which is why the feature is off until the owner sets `ANTHROPIC_API_KEY` and each user switches it on.
+The draft only fills the reply box with a note saying it is AI-written and what
+was removed; sending still needs Review and Send. The counter (100 a month) is
+reserved atomically before the call and refunded if the call fails.
+
 ## Next slices (not built)
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
-- AI draft replies (redact first: adapt `mailroom/redact.py` from the single-user app).
 - Contacts / CRM.
 - Billing (EUR 50 one-off), admin, deploy config (Postgres, process supervision, TLS, backups).
 - Alembic migrations (tables are created with `create_all` for now).

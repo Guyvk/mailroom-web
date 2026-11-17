@@ -23,6 +23,10 @@ class User(Base):
     morning_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")
     timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
     morning_last_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # AI drafts (slice 10): off until the user switches it on; counted per month.
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    ai_month: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    ai_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class LoginToken(Base):

@@ -61,6 +61,17 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     always empty, wiped at startup). Full text is fetched live over IMAP
     (EXAMINE + BODY.PEEK) when the user opens a message and is not stored.
     Tests: `tests/test_store_less.py`.
+12. **AI drafts are narrow.** Off until the user switches it on in Settings;
+    only on a press; only the newest message goes (quoted history left out in any
+    common language), through `redact.py` first (account and card numbers, ID numbers,
+    keys, private links; any number of 4+ digits and any letter+digit token also goes, whatever
+    the wording), redacting the whole text before cutting it to length. It
+    fails closed: a message that mentions passwords, codes, PINs, tokens or keys, or
+    holds a card number, is not sent at all (`redact.looks_private`), and neither is
+    one whose newest part cannot be told from the quoted history; a draft only fills the reply box and is never sent on its own (it still
+    needs Review and `confirm=yes`); 100 per user per month, counted atomically
+    before the call; nothing from the message or the draft is logged or stored.
+    Tests: `tests/test_ai.py`, `tests/test_redact.py`.
 
 ## Working notes
 
@@ -71,5 +82,4 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 - Design: "Kinetic Utility", tokens in `static/style.css`; blue only for things
   you can press; plain words in the UI; no inline scripts (CSP).
 - Adapted from the single-user Mailroom: normalize, classify (owner-specific
-  lists removed), imap_route (Sent detection). `redact.py` is NOT ported yet:
-  port it before any message text goes to an AI.
+  lists removed), imap_route (Sent detection). `redact.py` is written fresh here.
