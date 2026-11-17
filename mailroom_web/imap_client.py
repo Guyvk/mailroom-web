@@ -51,7 +51,7 @@ def _scrub(text, secret):
     return text[:300]
 
 
-def connect_imap(host, port, username, password, allow_private=False):
+def connect_imap(host, port, username, password, allow_private=False, access_token=None):
     """Connect and log in. SSL on 993, otherwise STARTTLS (never plaintext)."""
     check_host(host, allow_private)
     ctx = ssl.create_default_context()
@@ -64,13 +64,18 @@ def connect_imap(host, port, username, password, allow_private=False):
     except (OSError, ssl.SSLError, imaplib.IMAP4.error) as e:
         raise ImapError(f"could not connect to {host}:{port} ({_scrub(e, password)})")
     try:
-        conn.login(username, password)
+        if access_token:                 # Sign in with Microsoft (XOAUTH2)
+            from .msauth import xoauth2_string
+            auth = xoauth2_string(username, access_token)
+            conn.authenticate("XOAUTH2", lambda _challenge: auth.encode())
+        else:
+            conn.login(username, password)
     except imaplib.IMAP4.error as e:
         try:
             conn.logout()
         except Exception:
             pass
-        raise ImapError(f"the server rejected the login ({_scrub(e, password)})")
+        raise ImapError(f"the server rejected the login ({_scrub(e, password or access_token)})")
     return conn
 
 

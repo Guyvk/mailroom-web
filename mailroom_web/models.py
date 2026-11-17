@@ -68,6 +68,10 @@ class Mailbox(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Freshness (slice 6): history read so far (in 30-day months), failure
     # streak, and which one-off notices were already sent for this episode.
+    # "password" or "microsoft". For microsoft, password_enc holds the
+    # encrypted OAuth refresh token (never shown, never logged).
+    auth_type: Mapped[str] = mapped_column(String(16), default="password",
+                                           server_default="password")
     months_read: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     fail_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     failing_since: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -202,3 +206,17 @@ class PileRule(Base):
     address: Mapped[str] = mapped_column(String(320))
     pile: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class OAuthState(Base):
+    """One pending "Sign in with Microsoft": the state (hashed) and the PKCE
+    verifier (encrypted), single use, 10 minutes, bound to the user."""
+    __tablename__ = "oauth_states"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    verifier_enc: Mapped[str] = mapped_column(Text)
+    mailbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)

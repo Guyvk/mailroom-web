@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import notify, sender, sync
+from . import msauth, notify, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -37,18 +37,18 @@ def is_due(mb, settings, now) -> bool:
 
 
 def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
-          transport=None, mailer=None):
+          transport=None, mailer=None, ms=None):
     """One pass. Returns (ok_count, failed_count)."""
     now = now or utcnow()
     with session_factory() as db:
         ids = [mb.id for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
                if force or is_due(mb, settings, now)]
     if transport is not None:      # replies whose undo window has passed
-        sender.process_due(session_factory, settings, secretbox, transport, now)
+        sender.process_due(session_factory, settings, secretbox, transport, now, ms=ms)
     ok = failed = 0
     for mailbox_id in ids:
         if sync.sync_mailbox(session_factory, mailbox_id, settings, secretbox,
-                             connect, now=now):
+                             connect, now=now, ms=ms):
             ok += 1
         else:
             failed += 1
@@ -79,10 +79,11 @@ def main(argv=None):
     connect = sync.real_connect(settings)
     transport = sender.RealTransport(settings)
     mailer = make_mailer(settings)
+    ms = msauth.MsClient(settings) if settings.ms_configured else None
     log.info("worker started")
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
-                         transport=transport, mailer=mailer)
+                         transport=transport, mailer=mailer, ms=ms)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
         if args.once:

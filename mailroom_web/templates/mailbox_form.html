@@ -9,8 +9,33 @@
   {% endif %}
   {% if provider and provider.microsoft %}
   <p>Outlook, Hotmail and Microsoft 365 use a Microsoft sign-in instead of a password.</p>
-  <p><button type="button" class="primary" disabled>Sign in with Microsoft</button> <span class="hint">Coming soon.</span></p>
+  {% if ms_enabled %}
+  <form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p class="hint">You sign in on Microsoft's own page. Mailroom never sees your Microsoft password. It gets permission to read your mail and to send replies you press Send on, and you can take that permission away in your Microsoft account at any time.</p>
+    <button type="submit" class="primary">Sign in with Microsoft</button></form>
+  {% else %}
+  <p><button type="button" class="primary" disabled>Sign in with Microsoft</button> <span class="hint">Not set up yet.</span></p>
+  {% endif %}
   <p><a href="/mailboxes/new">Back to providers</a></p>
+  {% elif box and box.auth_type == 'microsoft' %}
+  <p>This mailbox is signed in with Microsoft ({{ box.username }}). Mailroom holds no password for it.</p>
+  <form method="post" action="/mailboxes/{{ box.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="imap_host" value="{{ box.imap_host }}"><input type="hidden" name="imap_port" value="{{ box.imap_port }}">
+    <input type="hidden" name="username" value="{{ box.username }}">
+    <input type="hidden" name="smtp_host" value="{{ box.smtp_host }}"><input type="hidden" name="smtp_port" value="{{ box.smtp_port }}">
+    <label for="label">Name</label>
+    <input id="label" name="label" value="{{ form.label or '' }}" maxlength="100">
+    <div class="actions"><button class="primary" type="submit">Save name</button> <a href="/mailboxes">Cancel</a></div>
+  </form>
+  {% if ms_enabled %}
+  <form method="post" action="/mailboxes/microsoft/start" class="actions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ box.id }}"><button type="submit">Sign in with Microsoft again</button></form>
+  {% endif %}
+  <hr>
+  <form method="post" action="/mailboxes/{{ box.id }}/delete" data-confirm="Remove this mailbox and the mail Mailroom stored from it? Your real mailbox is not touched.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="danger" type="submit">Remove this mailbox</button>
+  </form>
   {% else %}
   <p class="hint">{{ note }}</p>
   {% for e in errors or [] %}<p class="error">{{ e }}</p>{% endfor %}
