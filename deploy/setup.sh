@@ -68,40 +68,35 @@ chmod 750 "$(dirname "$ENV_FILE")"; chown "root:$APP_USER" "$(dirname "$ENV_FILE
 
 # --- the code ---------------------------------------------------------------------
 say "Code"
+# The folder belongs to the service user while we run as root: tell git that is fine.
+agit() { git -c "safe.directory=$APP_DIR" -C "$APP_DIR" "$@"; }
+if [ -n "$TAG" ] && [ -d "$APP_DIR/.git" ] && [ "$(agit describe --tags --exact-match HEAD 2>/dev/null)" != "$TAG" ]; then
+  die "Mailroom is already installed here. Change versions with: deploy/update.sh $TAG (it backs up and can undo itself)."
+fi
 if [ ! -d "$APP_DIR/.git" ]; then
   git clone -q "$SRC_REPO" "$APP_DIR/.src.$$"
   # The checkout lives in APP_DIR itself (update.sh fetches release tags into it).
   mv "$APP_DIR/.src.$$/.git" "$APP_DIR/.git"
   rm -rf "$APP_DIR/.src.$$"
-  git -C "$APP_DIR" remote set-url origin "$REPO_URL"
-  git -C "$APP_DIR" checkout -q -f
+  agit remote set-url origin "$REPO_URL"
+  agit checkout -q -f
 fi
 if [ -n "$TAG" ]; then
-  git -C "$APP_DIR" fetch -q --tags origin 2>/dev/null || true
-  git -C "$APP_DIR" -c advice.detachedHead=false checkout -q -f "$TAG"
+  agit fetch -q --tags origin 2>/dev/null || true
+  agit -c advice.detachedHead=false checkout -q -f "$TAG"
 fi
 chown -R "$APP_USER": "$APP_DIR"
 [ -x "$APP_DIR/venv/bin/pip" ] || "$PYTHON" -m venv "$APP_DIR/venv"
 "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements.txt"
 chown -R "$APP_USER": "$APP_DIR/venv"
 
-# --- Postgres ---------------------------------------------------------------------
-say "Database"
-pg() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tA "$@"; }
-DB_PASSWORD=""
-if [ "$(pg -c "SELECT 1 FROM pg_roles WHERE rolname='$APP_USER'")" != "1" ]; then
-  DB_PASSWORD="$(openssl rand -hex 24)"
-  # CREATEDB: the nightly restore test restores into a scratch database.
-  pg -c "CREATE ROLE $APP_USER LOGIN CREATEDB PASSWORD '$DB_PASSWORD'"
-fi
-if [ "$(pg -c "SELECT 1 FROM pg_database WHERE datname='mailroom'")" != "1" ]; then
-  pg -c "CREATE DATABASE mailroom OWNER $APP_USER"
-fi
-
-# --- settings file (created once, never overwritten) --------------------------------
+# --- settings file (created once, never overwritten; written BEFORE the role exists so a
+# stopped run can never lose the database password) ---------------------------------------------
+NEW_ENV=""
 if [ ! -f "$ENV_FILE" ]; then
   say "Creating $ENV_FILE (keep a copy of BACKUP_PASSPHRASE somewhere offline)"
-  [ -n "$DB_PASSWORD" ] || die "The database role exists but $ENV_FILE does not. Put its DATABASE_URL in that file by hand and run this again."
+  NEW_ENV=1
+  DB_PASSWORD="$(openssl rand -hex 24)"
   umask 027
   {
     echo "MAILROOM_SECRET_KEY=$(openssl rand -hex 32)"
@@ -119,14 +114,31 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "OPERATOR_EMAIL="
     echo "SUPPORT_EMAIL=hello@mailroom.studio"
     echo "MAILROOM_DOMAIN=$DOMAIN"
-  } > "$ENV_FILE"
-  chown "root:$APP_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
+  } > "$ENV_FILE.new"
+  chown "root:$APP_USER" "$ENV_FILE.new"; chmod 640 "$ENV_FILE.new"
+  mv "$ENV_FILE.new" "$ENV_FILE"
+fi
+DB_PASSWORD="$(sed -n 's#^DATABASE_URL=[^:]*://[^:]*:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -n 1)"
+[ -n "$DB_PASSWORD" ] || die "$ENV_FILE has no DATABASE_URL with a password."
+
+# --- Postgres -----------------------------------------------------------------------
+say "Database"
+pg() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tA "$@"; }
+if [ "$(pg -c "SELECT 1 FROM pg_roles WHERE rolname='$APP_USER'")" != "1" ]; then
+  # CREATEDB: the nightly restore test restores into a scratch database. The password goes
+  # in on stdin, never on a command line.
+  printf "CREATE ROLE %s LOGIN CREATEDB PASSWORD '%s'\n" "$APP_USER" "$DB_PASSWORD" | pg -f -
+elif [ -n "$NEW_ENV" ]; then
+  # The role is ours but its password was lost with an earlier settings file: set the new one.
+  printf "ALTER ROLE %s PASSWORD '%s'\n" "$APP_USER" "$DB_PASSWORD" | pg -f -
+fi
+if [ "$(pg -c "SELECT 1 FROM pg_database WHERE datname='mailroom'")" != "1" ]; then
+  pg -c "CREATE DATABASE mailroom OWNER $APP_USER"
 fi
 
 # --- migrations -------------------------------------------------------------------------
 say "Migrations"
-( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- env "DATABASE_URL=$DATABASE_URL" "SCHEMA_MANAGED=alembic" \
-    "MAILROOM_SECRET_KEY=$MAILROOM_SECRET_KEY" "$APP_DIR/venv/bin/alembic" upgrade head )
+( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/alembic" upgrade head )   # settings travel in the environment, not on a command line
 
 # --- services ---------------------------------------------------------------------------
 say "Services"
@@ -151,8 +163,11 @@ systemctl enable --now caddy >/dev/null
 
 # --- firewall: only SSH, HTTP and HTTPS ---------------------------------------------------------
 say "Firewall"
-SSH_PORT="$(awk '/^[[:space:]]*Port[[:space:]]+[0-9]+/ {print $2; exit}' "$ETC_DIR/ssh/sshd_config" 2>/dev/null || true)"
-ufw allow "${SSH_PORT:-22}/tcp" >/dev/null     # first, so enabling the firewall cannot lock you out
+# Every port sshd listens on (sshd -T sees drop-in files too); without it, read the config files.
+SSH_PORTS="$("${SSHD:-sshd}" -T 2>/dev/null | awk '/^port [0-9]+$/ {print $2}' || true)"
+[ -n "$SSH_PORTS" ] || SSH_PORTS="$(cat "$ETC_DIR/ssh/sshd_config" "$ETC_DIR"/ssh/sshd_config.d/*.conf 2>/dev/null | awk '/^[[:space:]]*Port[[:space:]]+[0-9]+/ {print $2}' || true)"
+[ -n "$SSH_PORTS" ] || SSH_PORTS=22
+for p in $SSH_PORTS; do ufw allow "$p/tcp" >/dev/null; done     # first, so enabling the firewall cannot lock you out
 ufw allow 80/tcp >/dev/null
 ufw allow 443/tcp >/dev/null
 ufw default deny incoming >/dev/null

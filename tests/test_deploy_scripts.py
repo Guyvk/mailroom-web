@@ -46,6 +46,7 @@ def make_stubs(d: Path):
         user="$2"; shift 3
         if [ "$user" = "postgres" ]; then
           sql="${{@: -1}}"
+          [ "$sql" = "-" ] && sql="$(cat)"
           echo "psql $sql" >> "$STUB_LOG"
           case "$sql" in
             *"FROM pg_roles"*) [ -f "{state}/role" ] && echo 1;;
@@ -55,8 +56,10 @@ def make_stubs(d: Path):
           esac
           exit 0
         fi
+        echo "runuser $user $*" >> "$STUB_LOG"
         exec "$@"
     ''')
+    script(d / "sshd", f'cat "$SSHD_OUT" 2>/dev/null\n')
     script(d / "python-stub", '''
         # python3 -m venv DIR  ->  a venv whose pip and alembic are stand-ins
         mkdir -p "$3/bin"
@@ -98,7 +101,7 @@ def box(tmp_path):
     b.env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "STUB_LOG": str(b.log),
              "ETC_DIR": str(b.etc), "APP_DIR": str(b.app), "BACKUP_DIR": str(b.backups),
              "SKIP_OS_CHECK": "1", "PYTHON": str(stubs / "python-stub"), "SRC_REPO": str(origin),
-             "REPO_URL": str(origin), "DOMAIN": "app.example.test", "HEALTH_URL": "http://stub/health"}
+             "REPO_URL": str(origin), "SSHD_OUT": str(tmp_path / "sshd.out"), "DOMAIN": "app.example.test", "HEALTH_URL": "http://stub/health"}
     return b
 
 
@@ -210,7 +213,8 @@ def update(box, tag, **extra):
 
 
 def head_tag(box):
-    return git("describe", "--tags", "--exact-match", "HEAD", cwd=box.app).stdout.strip()
+    return git("-c", f"safe.directory={box.app}", "describe", "--tags", "--exact-match", "HEAD",
+               cwd=box.app).stdout.strip()
 
 
 def value(box):
@@ -258,6 +262,7 @@ def test_update_to_a_tag_that_does_not_exist_changes_nothing(live):
     r = update(live, "v2030.01.01")
     assert r.returncode == 1 and "no release" in r.stderr.lower()
     assert head_tag(live) == "v2026.01.01" and value(live) == "before"
+    assert not any("systemctl stop" in l for l in log_lines(live))        # the running service was never touched
 
 
 def test_update_refuses_a_badly_named_tag_before_doing_anything(live):
@@ -272,6 +277,7 @@ def test_update_stops_before_any_change_when_the_backup_fails(live):
     r = update(live, "v2026.02.01", BACKUP_DIR="/proc/nope/backups")
     assert r.returncode == 1 and "backup failed" in r.stderr.lower()
     assert head_tag(live) == "v2026.01.01" and value(live) == "before"
+    assert log_lines(live)[-1].startswith("systemctl start")               # stopped for the backup, started again
 
 
 def test_update_when_already_on_the_tag_just_checks_health(live):
@@ -286,3 +292,70 @@ def test_scripts_are_executable_and_the_web_unit_always_restarts():
         assert subprocess.run(["bash", "-n", str(s)]).returncode == 0
     assert "Restart=always" in (ROOT / "deploy" / "systemd" / "mailroom-web.service").read_text()
     assert "Restart=always" in (ROOT / "deploy" / "systemd" / "mailroom-worker.service").read_text()
+
+
+def test_update_stops_the_services_before_the_backup_so_nothing_is_lost_on_rollback(live):
+    update(live, BAD_TAG)
+    log = log_lines(live)
+    first_stop = next(n for n, l in enumerate(log) if l.startswith("systemctl stop"))
+    assert first_stop < min(n for n, l in enumerate(log) if l.startswith("pip") or l.startswith("alembic"))
+    assert len(list(live.backups.glob("mailroom-*.bak"))) == 1
+
+
+def test_scripts_work_when_root_runs_git_in_a_folder_owned_by_the_service_user(live):
+    for dirpath, dirs, files in os.walk(live.app):
+        for n in dirs + files:
+            os.lchown(os.path.join(dirpath, n), 65534, 65534)
+    os.chown(live.app, 65534, 65534)
+    r = update(live, "v2026.02.01")
+    assert r.returncode == 0, r.stderr
+    assert head_tag(live) == "v2026.02.01"
+
+
+def test_setup_on_an_installed_server_does_not_silently_change_versions(box):
+    assert setup(box, "v2026.01.01").returncode == 0
+    r = setup(box, "v2026.02.01")
+    assert r.returncode == 1 and "update.sh" in r.stderr
+    assert (box.app / "VERSION").read_text() == "v2026.01.01"
+    assert setup(box, "v2026.01.01").returncode == 0                 # same version again is fine
+
+
+def test_setup_allows_every_ssh_port_including_ones_set_in_drop_in_files(box):
+    (box.tmp / "sshd.out").write_text("port 2222\nport 22022\nlistenaddress 0.0.0.0\n")
+    box.env["SSHD"] = str(box.stubs / "sshd")
+    assert setup(box).returncode == 0
+    ufw = [l for l in log_lines(box) if l.startswith("ufw")]
+    assert "ufw allow 2222/tcp" in ufw and "ufw allow 22022/tcp" in ufw and "ufw allow 22/tcp" not in ufw
+    assert max(i for i, l in enumerate(ufw) if l.startswith("ufw allow")) < ufw.index("ufw --force enable")
+
+
+def test_setup_falls_back_to_the_config_files_for_the_ssh_port(box):
+    (box.etc / "ssh" / "sshd_config.d").mkdir(parents=True)
+    (box.etc / "ssh" / "sshd_config").write_text("Include /etc/ssh/sshd_config.d/*.conf\n")
+    (box.etc / "ssh" / "sshd_config.d" / "50-cloud.conf").write_text("Port 2200\nPort 2201\n")
+    box.env["SSHD"] = "/nonexistent/sshd"
+    assert setup(box).returncode == 0
+    ufw = [l for l in log_lines(box) if l.startswith("ufw")]
+    assert "ufw allow 2200/tcp" in ufw and "ufw allow 2201/tcp" in ufw
+
+
+def test_no_secret_is_ever_on_a_command_line(box):
+    assert setup(box).returncode == 0
+    secrets = [l.partition("=")[2] for l in (box.etc / "mailroom" / "env").read_text().splitlines()
+               if l.startswith(("MAILROOM_SECRET_KEY", "BACKUP_PASSPHRASE"))]
+    password = (box.etc / "mailroom" / "env").read_text().split("mailroom:")[1].split("@")[0]
+    # the stand-in logs every command the script ran as another user, and the SQL it was given
+    cmdlines = [l for l in log_lines(box) if l.startswith("runuser")]
+    assert cmdlines and not any(x in l for l in cmdlines for x in secrets + ["postgresql+psycopg", "DATABASE_URL"])
+    assert not any(password in l for l in cmdlines)
+
+
+def test_setup_recovers_when_the_settings_file_was_lost_after_the_role_was_made(box):
+    assert setup(box).returncode == 0
+    (box.etc / "mailroom" / "env").unlink()                          # e.g. an earlier run stopped half way
+    box.log.write_text("")
+    r = setup(box)
+    assert r.returncode == 0, r.stderr
+    log = "\n".join(log_lines(box))
+    assert "ALTER ROLE mailroom PASSWORD" in log and "CREATE ROLE" not in log
+    assert (box.etc / "mailroom" / "env").exists()

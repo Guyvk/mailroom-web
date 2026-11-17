@@ -191,3 +191,24 @@ def test_verify_sweeps_a_scratch_database_left_by_a_crashed_run(pg_url, tmp_path
         left = c.execute(text("select count(*) from pg_database where datname like 'mailroom\\_restore\\_test\\_%'")).scalar()
     admin.dispose()
     assert left == 0
+
+
+def test_forced_restore_also_removes_tables_a_newer_migration_added(pg_url, tmp_path):
+    """The update rollback: tables the failed release created (even ones pointing at existing
+    tables) must disappear, and the old state must come back, in one transaction."""
+    command.upgrade(alembic_cfg(pg_url), "head")
+    eng = create_engine(pg_url)
+    with eng.begin() as c:
+        c.execute(text("insert into users (id,email,created_at) values (1,'old@example.com', now())"))
+    path = backup.make_backup(pg_url, tmp_path / "bk", PASS)
+    plain = backup.decrypt_bytes(path.read_bytes(), PASS)
+    with eng.begin() as c:                                  # what a bad release's migration might do
+        c.execute(text("create table later_standalone (id int primary key)"))
+        c.execute(text("create table later_child (id int primary key, user_id int references users(id))"))
+        c.execute(text("insert into users (id,email,created_at) values (2,'new@example.com', now())"))
+    backup.restore_database(plain, pg_url, force=True)
+    with eng.connect() as c:
+        assert [r[0] for r in c.execute(text("select email from users order by id"))] == ["old@example.com"]
+        names = {r[0] for r in c.execute(text("select table_name from information_schema.tables where table_schema='public'"))}
+    assert "later_standalone" not in names and "later_child" not in names and "users" in names
+    eng.dispose()

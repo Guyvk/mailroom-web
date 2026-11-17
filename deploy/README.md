@@ -9,7 +9,7 @@ On a fresh Debian 12 or Ubuntu 24.04 server, as root:
 Postgres, Caddy (certificate), firewall (SSH, 80, 443 only), automatic security updates, log limits, the systemd
 units and timers, creates `/etc/mailroom/env` once with fresh secrets, migrates and checks `/health`. Run it again
 any time: it only changes what is missing and never rewrites your settings file or touches your data.
-Update: `deploy/update.sh v2026.11.17`. It backs up, checks out the tag, installs, migrates, restarts and checks
+Update: `deploy/update.sh v2026.11.17`. It fetches and checks the tag first (nothing changes if it is missing), then stops Mailroom for a minute, backs up, checks out the tag, installs, migrates, restarts and checks
 health. If anything fails it puts the old code and the backed-up database back by itself and says so (exit 1).
 Releases are git tags named `vYYYY.MM.DD` (`-2` for a second one that day). Tested with `tests/test_deploy_scripts.py`
 (real git, real backup and restore, stand-ins for apt, systemctl, Postgres, curl: no real server was touched).
