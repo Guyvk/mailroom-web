@@ -98,7 +98,7 @@ with guyvankool@gmail.com. Never mail anyone else.
 
 **Which mailbox.** If the env vars `DEV_MAIL_USER` (develop@mailroom.studio)
 and `DEV_MAIL_PASSWORD` are set, use that mailbox: IMAP and SMTP on
-`mail.mailroom.studio` (IMAP 993 SSL, SMTP 465 SSL or 587 STARTTLS). Otherwise
+`mail.nederland.live` (same server; its certificate is valid, while mail.mailroom.studio has none yet), IMAP 993 SSL, SMTP 465 SSL or 587 STARTTLS, login = the full address. Otherwise
 fall back to the Gmail connector: send from Guy's own Gmail to
 guyvankool@gmail.com. Every mail you send has the subject prefix
 `[Mailroom build]` and ends with the line `-- Mailroom builder` so you can tell
