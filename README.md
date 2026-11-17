@@ -1,6 +1,6 @@
 # Mailroom (web)
 
-Multi-user web version of Mailroom, sold at mailroom.studio. Plan: https://claude.ai/artifact/7m4bVKkTgvZqZ6RmPEaSqp
+**A standalone web app:** people use Mailroom in their browser, by themselves, with nothing to install and no help needed. Sold at mailroom.studio. Plan: https://claude.ai/artifact/7m4bVKkTgvZqZ6RmPEaSqp
 
 A follow-up desk that tells you who you owe a reply to, across every mailbox.
 Customers connect mailboxes over IMAP with app passwords. Mailroom reads; the only things it ever writes are a reply you wrote and confirmed (sent through the mailbox's own SMTP server, after a short undo window) and a copy of that reply in the mailbox's Sent folder.

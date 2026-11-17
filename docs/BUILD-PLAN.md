@@ -5,6 +5,24 @@ for things. Product plan (with the 17 Nov user audit folded in):
 https://claude.ai/artifact/7m4bVKkTgvZqZ6RmPEaSqp. Read `CLAUDE.md` first: its
 hard invariants beat anything here.
 
+## The goal: a standalone web app (Guy, 17 Nov)
+
+**Mailroom is a web app that stands on its own for people to use.** People open
+it in their browser, on a computer or a phone, and work with it by themselves:
+nothing to install, no help from Guy, no other tool needed.
+
+Standalone means the product is complete for its users:
+- They find it, buy it, sign up, connect their mailboxes and use it every day,
+  all in the browser, without anyone stepping in.
+- Everything they need is inside the app: clear screens, help pages, settings,
+  export and delete. A person who never met Guy can get going alone.
+- It does not lean on Guy's Mac Mailroom, on Guy doing things by hand, or on
+  any other project. The server keeps it running behind the scenes, so it
+  stays usable on its own.
+
+It is not a download, a desktop app or something people host themselves.
+Judge every slice against this goal. Slices 16-20 close the remaining gaps.
+
 ## The product in one paragraph
 
 Mailroom is a follow-up desk, not a mail client. One screen each morning shows
@@ -63,14 +81,6 @@ Mark a slice done in the table in your PR (edit this file on your branch).
 | 18 | Safe setup and updates | `deploy/setup.sh` turns a fresh Debian 12/Ubuntu 24.04 server into a running Mailroom (user, firewall, unattended security upgrades, Postgres, Caddy, systemd units, log rotation, timers); idempotent, safe to re-run. `deploy/update.sh <tag>`: backup, fetch the release tag, install, `alembic upgrade head`, restart, health check, and roll back by itself (code + database restore) when the health check fails. Releases are git tags `vYYYY.MM.DD`. Web unit `Restart=always`. Tested in a throwaway container in the run (no real server) | - |
 | 19 | Data survives a dead server | Nightly encrypted backup also copied off the server to S3-compatible EU object storage (config by env, off until set), with the same 30-day rotation; a monthly restore drill from the off-server copy into a scratch database, alert on failure; `docs/OPERATIONS.md` section "Rebuild on a new server" that gets it running within an hour (setup.sh + restore + DNS) and was walked through in a container | EU object storage account (e.g. Hetzner Storage Box or Infomaniak Swiss Backup), only to go live |
 | 20 | Runnable without Claude | `docs/OPERATIONS.md` for a non-developer: what to do daily (nothing), weekly (read the Monday mail), what each alert means and the exact steps; how to update; how to rotate each secret (app key, mailbox-password key with re-encryption script, backup passphrase); how to end the service (admin button that mails every user 90 days' notice and the final export link, then a dated delete). A check script `deploy/check.sh` that lists anything still unset or unsafe in the server's environment. Test that the app has no run-time dependency on Guy's Mac, Hestia, PressDesk or the cloud builder | - |
-
-## Goal: a standalone tool (Guy, 17 Nov)
-
-Mailroom is a hosted web app that **runs on its own**: a stranger can buy it,
-sign up, connect mailboxes and use it every day without Guy doing anything; the
-server restarts, backs up, updates and reports on itself; and anyone can run it
-from `docs/OPERATIONS.md` without Claude, Guy's Mac or any other project.
-Slices 16-20 close the gaps. Judge every choice against this goal.
 
 After 20: stop and report. "You are waiting on them", reminder-on-send,
 contact list and card, pipeline are after the beta, not for the builder.
