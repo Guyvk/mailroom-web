@@ -185,6 +185,7 @@ button asks for a first draft: the message is fetched live (read-only), cleaned 
 data). A message that mentions passwords, codes, PINs, tokens or keys is never sent to the
 AI (the user is told to write it themselves); everything else is cleaned of account and
 card numbers, ID numbers, keys and private links, with earlier quoted mail left out.
+Known limit: earlier quoted mail is recognised by common markers (`>` lines, "On ... wrote:", Outlook header blocks, forward lines in many languages); an HTML-only mail whose history has no marker at all may send that history. Pattern-based cleaning cannot be perfect, which is why the feature is off until the owner sets `ANTHROPIC_API_KEY` and each user switches it on.
 The draft only fills the reply box with a note saying it is AI-written and what
 was removed; sending still needs Review and Send. The counter (100 a month) is
 reserved atomically before the call and refunded if the call fails.

@@ -66,8 +66,9 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     common language), through `redact.py` first (account and card numbers, ID numbers,
     keys, private links; any number of 4+ digits and any letter+digit token also goes, whatever
     the wording), redacting the whole text before cutting it to length. It
-    fails closed: a message that mentions passwords, codes, PINs, tokens or keys is
-    not sent at all (`redact.looks_private`); a draft only fills the reply box and is never sent on its own (it still
+    fails closed: a message that mentions passwords, codes, PINs, tokens or keys, or
+    holds a card number, is not sent at all (`redact.looks_private`), and neither is
+    one whose newest part cannot be told from the quoted history; a draft only fills the reply box and is never sent on its own (it still
     needs Review and `confirm=yes`); 100 per user per month, counted atomically
     before the call; nothing from the message or the draft is logged or stored.
     Tests: `tests/test_ai.py`, `tests/test_redact.py`.

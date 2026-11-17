@@ -89,7 +89,7 @@ _KEY_LABEL = re.compile(
 _KEY_AWS = re.compile(r"(?i)\b(?:" + _KEY_WORDS + r")\b[ \t]+(?=\S)(?!\[removed:)([A-Za-z0-9/+=_\-]{16,200})(?![\w/+=-])")
 _HEX = re.compile(r"\b[0-9a-fA-F]{20,}\b")
 _LONG_TOKEN = re.compile(r"(?<![\w/])[A-Za-z0-9_\-]{28,}(?![\w])")
-_LONG_B64 = re.compile(r"(?<![\w/+=])[A-Za-z0-9+/=_\-]{30,200}(?![\w/+=])")
+_LONG_B64 = re.compile(r"(?<![\w/+=])[A-Za-z0-9+/=_\-]{30,}(?![\w/+=])")
 
 _URL = re.compile(
     r"(?i)\b[a-z][a-z0-9+.\-]{1,20}://[^\s<>\")\]]+|\bwww\.[^\s<>\")\]]+|"
@@ -213,10 +213,10 @@ def redact(text: str):
 
 _TAG_RE = re.compile(r"\[removed: [a-zA-Z ]{1,30}\]")
 _NUMBER_RUN = re.compile(r"(?<![^\W_])\d(?:[\d ./,\-]{2,}\d)(?![^\W_])|(?<![^\W_])\d{4,}(?![^\W_])")
-_MIXED_RUN = re.compile(r"(?<![^\W_])[^\W_]{5,40}(?![^\W_])")
+_MIXED_RUN = re.compile(r"(?<![^\W_])[^\W_]{5,}(?![^\W_])")
 _GROUPS = re.compile(r"(?<![^\W_])(?:[^\W_]{3,5}[ -]){2,5}[^\W_]{3,5}(?![^\W_])")
 _LABEL_VALUE = re.compile(r"(?m)[:=][ \t]{0,3}([^\W_]{3,12})(?=[ \t]{0,3}(?:[.,;]|$))")
-_CAMEL_NOISE = re.compile(r"(?<![^\W_])(?=[A-Za-z]*[a-z])(?=[A-Za-z]*[A-Z])[A-Za-z0-9]{24,200}(?![^\W_])")
+_CAMEL_NOISE = re.compile(r"(?<![^\W_])(?=[A-Za-z]*[a-z])(?=[A-Za-z]*[A-Z])[A-Za-z0-9]{24,}(?![^\W_])")
 _SYMBOL_TOKEN = re.compile(r"(?<!\S)[^\s@]{6,60}(?!\S)")
 
 
@@ -340,6 +340,12 @@ _GATE_MORE = re.compile(r"""(?ix)
       пароль|парол\w*|salasana|şifre|sifre|jelszó|jelszo|heslo|密码|密碼|パスワード|비밀번호|كلمة\s+(?:السر|المرور)|κωδικ\w+|
       clave\s+\w+\s*[:=])
     | [a-z](?-i:Password|Passwd|Pwd|Secret|Token|ApiKey|Key)\s*[:=]
+    | (?:user\s?name|gebruikersnaam|benutzername|nom\s+d'utilisateur|usuario|utilisateur)(?=\s*[:=\n])
+    | log\s+in\s+as | sign\s+in\s+with | inlog\w*(?=\s*[:=]) | login(?=\s*[:=/]) | ssid | wlan(?=\s*[:=])
+    | wi-?fi[\s-]*(?:password|key|sleutel|wachtwoord|code|[:=])| netzwerkschl\w+ | network\s+key | wifi-sleutel | wi-?fi\s+(?:here\s+)?is | -u\s+\S+:\S+ | on\s+the\s+back
+    | achterkant | au\s+dos | prüf(?:ziffer|nummer) | controlegetal | back\s+of\s+the\s+card
+    | combination | combinatie | toegang(?=\s*[:=]) | toegangs?\s?code | alarm(?=\s*[:=])
+    | (?m:^[ \t]*(?:secret|token|key|password|wachtwoord|passwort|code|pin)[ \t]*$)
     | (?:code|pin|pass)\b[^.!?\n]{0,40}?(?:\bis\b|lautet|\best\b|\bes\b|\bé\b|\bär\b|:|=)\s*\W{0,2}(?-i:[A-Z0-9][A-Z0-9-]{2,}|\d)
   """)
 

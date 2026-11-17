@@ -32,10 +32,10 @@ class AiError(Exception):
 
 
 _HEADER_WORDS = ("from", "van", "von", "de", "da", "från", "fra", "od", "lähettäjä", "от", "kimden")
-_FOLLOW_KEYS = ("subject", "sent", "onderwerp", "verzonden", "betreff", "gesendet", "objet", "envoy\u00e9",
-                "asunto", "enviado", "enviada", "assunto", "oggetto", "inviato", "\u00e4mne", "skickat", "sendt",
-                "emne", "wys\u0142ano", "temat", "odesl\u00e1no", "p\u0159edm\u011bt", "l\u00e4hetetty", "aihe",
-                "\u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e", "\u0442\u0435\u043c\u0430", "g\u00f6nderilen", "konu")
+# A mail header block always has a "Sent"-type line; a contact form does not.
+_FOLLOW_KEYS = ("sent", "verzonden", "gesendet", "envoy\u00e9", "enviado", "enviada", "inviato", "skickat",
+                "sendt", "wys\u0142ano", "odesl\u00e1no", "l\u00e4hetetty", "\u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e",
+                "g\u00f6nderilen", "enviada em", "enviado em")
 _MARKERS = ("original message", "forwarded message", "urspr", "mensaje original", "message d'origine",
             "oorspronkelijk bericht", "messaggio originale", "mensagem original", "doorgestuurd bericht",
             "weitergeleitete nachricht", "mensaje reenviado", "message transf", "begin forwarded message",
@@ -61,10 +61,11 @@ def _is_quote_start(lines, i):
         return False
     line = _head(raw)
     bare = raw.strip("-_=* \t").lower()
-    if len(raw) < 80 and bare.startswith(_MARKERS):
+    framed = raw.startswith(("-", "_", "=")) or bare.startswith("begin forwarded message")
+    if len(raw) < 80 and framed and bare.startswith(_MARKERS):
         return True
     low = raw.lower()
-    if "[mailto:" in low or ("from:" in low and "sent:" in low and "subject:" in low):
+    if "from:" in low and "sent:" in low and "subject:" in low:
         return True
     # "On Mon, 3 Nov 2026 at 10:00, Jan <j@x.org> wrote:" (possibly wrapped, any language)
     if line.startswith(_WRAP_START) and len(line) < 300:
@@ -72,7 +73,7 @@ def _is_quote_start(lines, i):
         if i + 1 < len(lines) and not joined.rstrip().endswith(":"):
             joined = line + " " + lines[i + 1].strip().lower()
         if joined.rstrip().endswith(":") and any(w in joined for w in _WROTE) and \
-                (any(ch.isdigit() for ch in joined) or "@" in joined):
+                ("@" in joined or re.search(r"\d{1,2}:\d{2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}", joined)):
             return True
     if line.endswith(":") and "@" in line and any(w in line for w in _WROTE) and len(line) < 300:
         return True
@@ -100,19 +101,26 @@ def strip_quotes(text):
     return "\n".join(kept)
 
 
+NOT_SEPARABLE = ("Mailroom could not tell the newest message from the earlier ones in this "
+                 "mail, so it will not send it to an AI. Please write this reply yourself.")
 PRIVATE_MESSAGE = ("This message mentions passwords, codes or other private details, so "
                    "Mailroom will not send it to an AI. Please write this reply yourself.")
 
 
 def build_request(subject, text):
     """(clean_subject, clean_text, counts): everything that will be sent."""
-    subject, text = _normalize(subject or ""), strip_quotes(_normalize(text or ""))
+    subject, whole = _normalize(subject or ""), _normalize(text or "")
+    text = strip_quotes(whole)
+    if whole.strip() and not text.strip():
+        raise AiError(NOT_SEPARABLE)           # all quoted, or the cut ate everything
     if looks_private(subject) or looks_private(text):
         raise AiError(PRIVATE_MESSAGE)
     subj, c1 = redact(subject or "")
     # Redact everything first, cut afterwards: a secret straddling the limit
     # must not be cut into a piece no pattern recognises.
     body, c2 = redact(text)
+    if c2.get("card"):
+        raise AiError(PRIVATE_MESSAGE)         # card details present: security digits may remain
     body = body[:MAX_CHARS]
     counts = dict(c1)
     for k, v in c2.items():

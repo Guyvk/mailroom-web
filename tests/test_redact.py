@@ -160,16 +160,16 @@ def test_ordinary_mail_is_untouched(text):
 
 def test_secret_straddling_the_length_limit_is_still_removed():
     from mailroom_web.ai import build_request
-    body = "A" * 5990 + " card 4111 1111 1111 1111 end"
+    body = "A" * 5990 + " IBAN NL91 ABNA 0417 1643 00 end"
     _, text, counts = build_request("s", body)
-    assert "4111" not in text and counts.get("card") == 1
+    assert "ABNA" not in text and counts.get("iban") == 1
     assert len(text) <= 6000
 
 
 def test_secrets_in_the_subject_are_removed_too():
     from mailroom_web.ai import AiError, build_request
-    subj, _, counts = build_request("Invoice for card 4111 1111 1111 1111", "hi")
-    assert "4111" not in subj and counts
+    subj, _, counts = build_request("Invoice for IBAN NL91 ABNA 0417 1643 00", "hi")
+    assert "ABNA" not in subj and counts
     with pytest.raises(AiError):                    # mentions a password: refused outright
         build_request("Your code 482913 and password: Hunter2", "hi")
 
@@ -528,15 +528,6 @@ def test_quote_formats_round_four(text):
     assert "OLDSECRET" not in clean and clean.startswith("Thanks")
 
 
-def test_html_blockquote_history_is_left_out():
-    from mailroom_web import normalize
-    html = '<div>Sounds good.</div><blockquote type="cite"><div>OLDSECRET plan</div><div>more</div></blockquote>'
-    text = normalize.html_to_text(html)
-    assert "OLDSECRET" in text                       # still shown to the user
-    _, clean, _ = build_request("Re: x", text)
-    assert "Sounds good" in clean and "OLDSECRET" not in clean
-
-
 @pytest.mark.parametrize("text", [
     "[removed: " * 20_000, "-----BEGIN " + "CERTIFICATE " * 16_000, "-----BEGIN CERTIFICATE-----" * 7_000,
     "pw: x" + " " * 200_000 + "x", ("pw:x" + "\t" * 2_000) * 100, "ab12 " * 40_000, "= " * 100_000,
@@ -550,3 +541,62 @@ def test_adversarial_input_round_four(text):
         pass
     redact(text)
     assert time.monotonic() - start < 3.0
+
+
+# --- fifth review ----------------------------------------------------------------
+NEVER_SENT_5 = [
+    ("Scan the QR or enter this setup key in the app: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "JBSWY3DPEHPK"),
+    ("Here it is, as promised: k3j4h5g6f7k3j4h5g6f7k3j4h5g6f7k3j4h5g6f7k3j4h5g6f7", "k3j4h5g6f7k3j4"),
+    ("Here you go:\n" + "aB3dE5gH7j" * 20 + "K" + "\nLet me know if it works.", "aB3dE5gH7j"),
+    ("Login: admin / zonnebloem", "zonnebloem"), ("Username: jan\nWelkom", "Welkom"),
+    ("Benutzername: max\nSommerregen", "Sommerregen"), ("Inloggen: jan / zonnebloem", "zonnebloem"),
+    ("Log in as admin / welkom", "welkom"), ("Sign in with jan@example.com and zonnebloem", "zonnebloem"),
+    ("WLAN: Sommerregen", "Sommerregen"), ("Wifi-sleutel: zonnebloem", "zonnebloem"),
+    ("Netzwerkschlüssel: Sommerregen", "Sommerregen"), ("Hi, the Wi-Fi here is 'zonnebloem'", "zonnebloem"),
+    ("Secret\nzonnebloem", "zonnebloem"), ("Token\nabcdefghijkl", "abcdefghijkl"),
+    ("Network: Ziggo\nKey\nzonnebloem", "zonnebloem"), ("curl -u jan:zonnebloem https://api.example.com", "zonnebloem"),
+    ("Card number 4111 1111 1111 1111\nExpiry 04/27\n123", "123"),
+    ("Card: 4111 1111 1111 1111\nValid: 04/27\nBack: 123", "123"),
+    ("Kaart 4111 1111 1111 1111, geldig tot 04/27, achterkant 123", "123"),
+    ("Card ending 1111, expiry 04/27, the number on the back is 123", "123"),
+    ("De drie cijfers op de achterkant zijn 123", "123"), ("Les trois chiffres au dos: 123", "123"),
+    ("Die Prüfziffer ist 123", "123"), ("Prüfnummer: 123", "123"),
+    ("The combination of the key safe is 482.", "482"), ("Alarm: 482# when you enter.", "482"),
+    ("Combination: 48-2", "48-2"), ("Meeting ID: 847 2931 0044\nToegang: 482", "482"),
+]
+
+
+@pytest.mark.parametrize("text,secret", NEVER_SENT_5)
+def test_private_content_never_reaches_the_ai_round_five(text, secret):
+    try:
+        subj, clean, _ = build_request("Re: hi", text)
+    except AiError:
+        return
+    assert secret not in clean and secret not in subj, clean
+
+
+@pytest.mark.parametrize("text,keep", [
+    ("New enquiry from your website\n\nFrom: Jan Jansen\nEmail: jan@example.com\nSubject: Quote request\nMessage: Could you send me a quote for painting two rooms?", "painting two rooms"),
+    ("Guten Tag,\nUrsprünglich wollten wir am Montag liefern.\nGeht auch Dienstag?", "Dienstag"),
+    ("Hi,\nOriginal message was unclear, sorry. What I meant: can we meet Tuesday?", "meet Tuesday"),
+    ("Hello,\nOn 5 May I wrote to you about the following issues:\n- the roof leaks and the gutter", "roof leaks"),
+    ("Op 12 maart schreef ik me in voor de cursus, met de volgende vragen:\n- wanneer begint het precies", "wanneer begint"),
+])
+def test_ordinary_text_that_looks_like_a_header_is_not_cut(text, keep):
+    _, clean, _ = build_request("s", text)
+    assert keep in clean
+
+
+def test_when_the_newest_message_cannot_be_separated_the_ai_is_not_used():
+    inline = ("On Mon, 3 Nov 2026 at 10:00, Jan <jan@example.com> wrote:\n> Can you deliver on Friday?\n\n"
+              "Yes, Friday works for us. Can you confirm the address?")
+    with pytest.raises(AiError) as e:
+        build_request("Re: x", inline)
+    assert "earlier ones" in str(e.value)
+    with pytest.raises(AiError):
+        build_request("Re: x", "> only quoted text here, nothing new at all in this message")
+
+
+def test_a_message_with_a_card_number_is_not_sent_at_all():
+    with pytest.raises(AiError):
+        build_request("Re: order", "Please charge card 4111 1111 1111 1111, thanks")

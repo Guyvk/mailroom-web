@@ -13,7 +13,7 @@ from .fakeimap import FORBIDDEN, FakeServer, make_raw
 from .test_store_less import run
 
 ME = "me@example.com"
-BODY = ("Hi, my card 4111 1111 1111 1111 and IBAN NL91 ABNA 0417 1643 00 are on file. "
+BODY = ("Hi, my IBAN NL91 ABNA 0417 1643 00 and account 12345678 are on file. "
         "Can you send the offer by Friday? Details https://x.example/r?ref=abc123xyz")
 
 
@@ -75,11 +75,11 @@ def test_draft_fills_the_box_is_redacted_and_never_sent():
     assert r.status_code == 200
     assert "Thanks, I will send it Friday." in r.text and "written by an AI" in r.text
     (subject, text), = ai.calls
-    for secret in ("4111 1111 1111 1111", "ABNA 0417", "abc123xyz"):
+    for secret in ("12345678", "ABNA 0417", "abc123xyz"):
         assert secret not in subject + text
     assert "Friday" in text and "offer" in text.lower()
     assert "Removed before it was sent to the AI:" in r.text
-    assert "card number" in r.text and "bank account number" in r.text and "private link" in r.text
+    assert "bank account number" in r.text and "private link" in r.text
     assert "REDACTED" not in r.text and "[removed" not in r.text.split("Your reply")[0]
     with site.factory() as db:
         assert db.scalars(select(Outbox)).all() == []            # nothing queued, nothing sent
@@ -157,7 +157,7 @@ def test_logs_never_hold_the_message_or_the_draft(caplog):
     ai.error = RuntimeError("boom")
     draft(site, c, mid)
     text = "\n".join(r.getMessage() for r in caplog.records)
-    for s in ("4111", "Friday", "Thanks, I will", "offer", "pat@x.org"):
+    for s in ("12345678", "Friday", "Thanks, I will", "offer", "pat@x.org"):
         assert s not in text
 
 
