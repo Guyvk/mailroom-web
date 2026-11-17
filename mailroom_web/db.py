@@ -84,7 +84,7 @@ def _add_freshness_columns(engine):
     cols = {
         "months_read": "INTEGER DEFAULT 0",
         "fail_count": "INTEGER DEFAULT 0",
-        "failing_since": "TIMESTAMP",
+        "failing_since": "TIMESTAMP WITH TIME ZONE",
         "failure_mail_sent": "BOOLEAN DEFAULT FALSE",
         "operator_alerted": "BOOLEAN DEFAULT FALSE",
     }

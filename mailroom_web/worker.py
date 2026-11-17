@@ -53,7 +53,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         else:
             failed += 1
     if mailer is not None:
-        notify.check_health(session_factory, settings, mailer, now)
+        try:
+            notify.check_health(session_factory, settings, mailer, now)
+        except Exception as e:
+            log.warning("health check failed error_type=%s", type(e).__name__)
     with session_factory() as db:
         removed = sync.purge_expired(db, settings, now)
         db.commit()

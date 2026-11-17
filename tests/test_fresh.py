@@ -213,3 +213,62 @@ def test_old_database_gets_freshness_columns(tmp_path):
     with dbmod.make_engine(f"sqlite:///{tmp_path}/old.db").connect() as c:
         row = c.execute(text("select months_read, fail_count from mailboxes")).one()
     assert tuple(row) == (3, 0)
+
+
+def test_moved_mailbox_starts_over_with_the_newest_month_only(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    s = big_server()
+    for _ in range(3):
+        sync.sync_mailbox(site.factory, mb, site.settings, site.box, s.connect, now=NOW)
+    site.post(c, f"/mailboxes/{mb}", dict(label="Main", imap_host="imap2.example.com",
+              imap_port="993", username="me@example.com", password="",
+              smtp_host="", smtp_port="587"))
+    assert mb_row(site, mb).months_read == 0
+    s.commands.clear()
+    sync.sync_mailbox(site.factory, mb, site.settings, site.box, s.connect, now=NOW)
+    assert not [c_ for c_ in s.commands if c_[:3] == ("SEARCH", "UID", "1:*")]
+    with site.factory() as db:
+        assert {m.subject for m in db.scalars(select(Message))} == {"Subj1", "Subj2"}
+
+
+def test_migrated_empty_folder_does_not_download_everything(site):
+    _, mb = make_mailbox(site)
+    with site.factory() as db:
+        m = db.get(Mailbox, mb)
+        m.months_read, m.inbox_last_uid, m.sent_last_uid = 3, 0, 0
+        db.commit()
+    s = big_server()
+    sync.sync_mailbox(site.factory, mb, site.settings, site.box, s.connect, now=NOW)
+    with site.factory() as db:
+        subjects = {m.subject for m in db.scalars(select(Message))}
+    assert "Subj5" not in subjects and mb_row(site, mb).months_read == 4
+
+
+def test_console_mailer_never_logs_notices(site, caplog):
+    from mailroom_web.mailer import ConsoleMailer
+    make_mailbox(site, label="Work")
+    s = big_server()
+    s.fail_login = True
+    caplog.set_level(logging.DEBUG)
+    sweep(site, s, NOW, ConsoleMailer())
+    sweep(site, s, NOW + timedelta(hours=2), ConsoleMailer(), force=True)
+    out = "\n".join(r.getMessage() for r in caplog.records)
+    assert "DEV MAIL" not in out and "owner@example.com" not in out
+    assert mb_row(site, 1).failure_mail_sent is True
+
+
+def test_one_broken_notice_mail_does_not_stop_others_and_is_not_retried_at_once(site):
+    class Broken(MemoryMailer):
+        def send(self, to, subject, body):
+            self.tries = getattr(self, "tries", 0) + 1
+            raise OSError("relay down")
+    make_mailbox(site, label="Work")
+    s = big_server()
+    s.fail_login = True
+    m = Broken()
+    sweep(site, s, NOW, m)
+    sweep(site, s, NOW + timedelta(hours=2), m, force=True)
+    sweep(site, s, NOW + timedelta(hours=2, minutes=1), m, force=True)
+    assert m.tries == 1                                   # not hammered every pass
+    assert mb_row(site, 1).failure_mail_sent is False     # will try again later

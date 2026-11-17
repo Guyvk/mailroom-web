@@ -49,13 +49,21 @@ def _read_folder(conn, folder, validity_before, last_uid, months_read, target, n
     Today screen appears fast even for a huge mailbox."""
     validity = imap_client.examine(conn, folder)
     reset = bool(validity_before and validity and validity != validity_before)
-    fresh = reset or (last_uid == 0 and months_read == 0)
+    fresh = reset or last_uid == 0
     if fresh:
-        months = max(months_read, 1) if reset else 1
-        found = imap_client.uid_search(conn, "SINCE", _day(now, MONTH_DAYS * months))
+        # Take the high-water mark first: mail that arrives after it is picked
+        # up by UID next time, never skipped.
         everything = imap_client.uid_search(conn, "ALL")
         floor = max(everything) if everything else 0
-        done = months
+        done = max(months_read, 1)
+        found = imap_client.uid_search(conn, "SINCE", _day(now, MONTH_DAYS * done))
+        if not reset and 0 < months_read < target:
+            # Empty or migrated folder: keep filling in older months.
+            older = imap_client.uid_search(
+                conn, "SINCE", _day(now, MONTH_DAYS * (done + 1)),
+                "BEFORE", _day(now, MONTH_DAYS * done))
+            found = found + [u for u in older if u not in set(found)]
+            done += 1
     else:
         found = [u for u in imap_client.uid_search(conn, "UID", f"{last_uid + 1}:*")
                  if u > last_uid]
