@@ -21,7 +21,7 @@ Standalone means the product is complete for its users:
   stays usable on its own.
 
 It is not a download, a desktop app or something people host themselves.
-Judge every slice against this goal. Slices 16-20 close the remaining gaps.
+Judge every slice against this goal. Slices 16-25 close the remaining gaps.
 
 ## The product in one paragraph
 
@@ -81,8 +81,13 @@ Mark a slice done in the table in your PR (edit this file on your branch).
 | 18 | Safe setup and updates | `deploy/setup.sh` turns a fresh Debian 12/Ubuntu 24.04 server into a running Mailroom (user, firewall, unattended security upgrades, Postgres, Caddy, systemd units, log rotation, timers); idempotent, safe to re-run. `deploy/update.sh <tag>`: backup, fetch the release tag, install, `alembic upgrade head`, restart, health check, and roll back by itself (code + database restore) when the health check fails. Releases are git tags `vYYYY.MM.DD`. Web unit `Restart=always`. Tested in a throwaway container in the run (no real server) | - |
 | 19 | Data survives a dead server | Nightly encrypted backup also copied off the server to S3-compatible EU object storage (config by env, off until set), with the same 30-day rotation; a monthly restore drill from the off-server copy into a scratch database, alert on failure; `docs/OPERATIONS.md` section "Rebuild on a new server" that gets it running within an hour (setup.sh + restore + DNS) and was walked through in a container | EU object storage account (e.g. Hetzner Storage Box or Infomaniak Swiss Backup), only to go live |
 | 20 | Runnable without Claude | `docs/OPERATIONS.md` for a non-developer: what to do daily (nothing), weekly (read the Monday mail), what each alert means and the exact steps; how to update; how to rotate each secret (app key, mailbox-password key with re-encryption script, backup passphrase); how to end the service (admin button that mails every user 90 days' notice and the final export link, then a dated delete). A check script `deploy/check.sh` that lists anything still unset or unsafe in the server's environment. Test that the app has no run-time dependency on Guy's Mac, Hestia, PressDesk or the cloud builder | - |
+| 21 | Try-it demo in the browser | A visitor presses "Try the demo" on the sales page and lands in a read-only demo account in their browser, no sign-up: three made-up mailboxes with realistic made-up conversations (no real names, addresses or companies), Today, piles, Later, Reply (reply goes nowhere, says so), resets itself every night and per visitor session. Clearly marked "Demo" on every screen with a "Buy Mailroom" button. Cannot send mail, connect a mailbox or reach any real data (tenant test). Works at 390 px | - |
+| 22 | Phone first: plan, design, then test — OWNER: the Fable routine (builder SKIPS this slice) | A Fable session plans and designs every screen for the phone first (390 px, thumb reach, no sideways scroll) and desktop second, writes the design in `docs/DESIGN.md`, builds it, and only then adds browser journey tests (Playwright, Chromium headless) at 390 px and 1280 px: sign up, connect (fake IMAP), Today, Reply with undo, Later, Done, export, delete, demo; plus an accessibility check (labels, contrast, keyboard). Screenshots of each step saved under `docs/screens/` | - |
+| 23 | Real-mailbox check (read-only) | `scripts/real_check.py`: for each mailbox in env (`REAL_<NAME>_IMAP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_SMTP_HOST`, `_SMTP_PORT`), run the normal sync pipeline against the real server into a throwaway SQLite database, with an IMAP command recorder that FAILS the run if anything but LOGIN/CAPABILITY/LIST/EXAMINE/SEARCH/FETCH (BODY.PEEK, FLAGS, headers)/LOGOUT is sent; SMTP: connect + login only, never send. Output = counts and timings only (messages read, conversations, waiting-on-you count, piles, errors by class): never subjects, names, addresses or text. Tests with the fake server prove the recorder blocks STORE, COPY, MOVE, APPEND, EXPUNGE, SELECT and send. The real run happens in a separate routine that holds the credentials, never in the builder | - |
+| 24 | Beta kit + feedback button | A Feedback button on every screen (phone too): a short form (what happened, optional screenshot of the page, what screen it came from) saved per user and mailed to `SUPPORT_EMAIL`; admin page lists feedback. Beta invite mail (sent by the admin from /admin with an invite code), check-in mails on day 7 and day 21 asking one question each, opt-out link. The three measures shown per beta user on /admin | - |
+| 25 | Nightly full-stack check | `scripts/stack_check.sh`: starts Postgres 16, runs `alembic upgrade head`, starts web + worker the way the deploy files do, waits for /health, walks the main journey over HTTP against fake IMAP/SMTP, runs a backup + restore, stops everything, exits non-zero with a one-line reason on any failure. Runs in the cloud environment without Docker. A nightly routine runs it | - |
 
-After 20: stop and report. "You are waiting on them", reminder-on-send,
+After 25: stop and report. "You are waiting on them", reminder-on-send,
 contact list and card, pipeline are after the beta, not for the builder.
 
 ## How each run works (cloud builder)
@@ -90,7 +95,8 @@ contact list and card, pipeline are after the beta, not for the builder.
 1. Read and act on Guy's mail first (see "Talking to Guy"). Then
    `git fetch origin`; list remote branches `slice-*` and open/merged PRs.
 2. Next slice = the lowest number in the table with no `slice-<n>-*` branch on
-   origin. If every slice has a branch and Guy's mail asks for nothing, stop at
+   origin. Skip any slice marked "OWNER: the Fable routine": another
+   routine builds it (it uses the same branch names and lock). If every slice has a branch and Guy's mail asks for nothing, stop at
    once without mailing (spend nothing).
 3. Base branch: `main` (your previous slice is merged by then). Only if a
    previous slice PR is still open because it could not be merged, stack on it.
@@ -180,3 +186,10 @@ environment settings on claude.ai, which you name for him.
   memory mailer and fake IMAP/SMTP).
 - Never widen mailbox writes beyond CLAUDE.md invariant 1.
 - No bulk send, scheduled send, auto replies or open tracking, ever.
+
+## The sales site (`site/`)
+
+`site/` is the public site at mailroom.studio (static pages + `join.php`
+waitlist form, served by Hestia). It is built by the site routine, not the
+builder: branches `site-*`, never `slice-*`. Deploying it is done from Guy's
+Mac (FTP), not from the cloud. The builder never edits `site/`.
