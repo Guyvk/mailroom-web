@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_rows.html" import person_rows, undo_bar with context %}
+{% block title %}Today - Mailroom{% endblock %}
+{% block content %}
+{% if not boxes %}
+<div class="card narrow">
+  <h1>Add your first mailbox</h1>
+  <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Connect one with its IMAP details and an app password. Mailroom reads your mail and changes nothing in it, except when you press Send on a reply you wrote: that goes out through your own mailbox and a copy is filed in its Sent folder.</p>
+  <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
+</div>
+{% else %}
+<h1>Today</h1>
+{{ undo_bar(note) }}
+{% for b in problems %}
+<div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
+{% endfor %}
+{% if not synced %}
+<div class="card"><p>Your first sync is waiting for the worker. This page fills in once it has run.</p></div>
+{% endif %}
+{% if back %}
+<section>
+  <h2><span class="label">Back today</span> <span class="count">{{ back|length }}</span></h2>
+  {{ person_rows(back, True) }}
+</section>
+{% endif %}
+<section>
+  <h2><span class="label">Waiting on you</span> <span class="count">{{ waiting|length }}</span></h2>
+  {% if waiting %}{{ person_rows(waiting) }}
+  {% elif not back %}<p class="empty">You are done. Nobody is waiting on you.</p>
+  {% else %}<p class="empty">Nobody else is waiting on you.</p>{% endif %}
+  {% if later %}<p class="hint">{{ later }} more {{ 'is' if later == 1 else 'are' }} set for later.</p>{% endif %}
+</section>
+{% if summary %}
+<p class="quiet">Everything else: {{ summary }}.</p>
+{% endif %}
+<nav class="piles" aria-label="Piles">
+  {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}">{{ name }} {{ counts.get(key, 0) }}</a>{% endfor %}
+</nav>
+<p class="hint">Keys: j and k move, r replies, e is done, l is later, / opens the piles, ? shows help.</p>
+<div id="help" class="card help" hidden role="dialog" aria-label="Keyboard help">
+  <strong>Keys</strong>
+  <ul><li><kbd>j</kbd> <kbd>k</kbd> next, previous</li><li><kbd>r</kbd> reply</li><li><kbd>e</kbd> done</li><li><kbd>l</kbd> later</li><li><kbd>/</kbd> piles</li><li><kbd>?</kbd> this help</li></ul>
+</div>
+{% endif %}
+{% endblock %}

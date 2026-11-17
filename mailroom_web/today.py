@@ -1,0 +1,79 @@
+"""The Today screen: who is waiting on you, what came back, and one quiet line
+for everything else. Pure functions over the tenant scope; no content is logged.
+"""
+
+from datetime import datetime, timedelta, timezone
+
+from . import classify, digest
+
+
+def later_dates(now: datetime):
+    """The three quick choices for "Later": tomorrow, next week (Monday), and
+    the earliest date a custom day may take."""
+    today = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    tomorrow = today + timedelta(days=1)
+    next_week = today + timedelta(days=7 - today.weekday())
+    return {"tomorrow": tomorrow, "nextweek": next_week}
+
+
+def parse_later(choice: str, date_text: str, now: datetime):
+    """Return the day to come back on, or None if the choice is not valid."""
+    quick = later_dates(now)
+    if choice in quick:
+        return quick[choice]
+    if choice == "date":
+        try:
+            d = datetime.strptime((date_text or "").strip(), "%Y-%m-%d")
+        except ValueError:
+            return None
+        d = d.replace(tzinfo=timezone.utc)
+        if d < quick["tomorrow"] or d > now + timedelta(days=366):
+            return None
+        return d
+    return None
+
+
+def pile_of_row(row, rules):
+    return rules.get((row.from_addr or "").lower()) or classify.pile_for(row.bucket)
+
+
+def summary_text(counts):
+    """"46 newsletters, 9 about money" from {pile: n}. Empty if nothing."""
+    words = {
+        "people": lambda n: f"{n} from people",
+        "money": lambda n: f"{n} about money",
+        "security": lambda n: f"{n} security alert{'' if n == 1 else 's'}",
+        "events": lambda n: f"{n} about events",
+        "newsletters": lambda n: f"{n} newsletter{'' if n == 1 else 's'}",
+        "other": lambda n: f"{n} other",
+    }
+    order = ["newsletters", "money", "people", "security", "events", "other"]
+    parts = [words[p](counts[p]) for p in order if counts.get(p)]
+    return ", ".join(parts)
+
+
+def build_today(scope, now: datetime):
+    reminders = scope.reminders()
+    # A conversation set to Later must not age out of view while it sleeps.
+    data = digest.build_digest(scope, now, keep_keys=frozenset(reminders))
+    rules = scope.pile_rules()
+    waiting, back, later = [], [], 0
+    for r in data["waiting"]:
+        rem = reminders.get(r.key)
+        if rem is not None and rem.message_id == r.message_id:
+            if rem.remind_on > now:
+                later += 1
+                continue
+            r.reminder_id = rem.id
+            back.append(r)
+            continue
+        if r.days > scope.settings.waiting_days:
+            continue                    # too old, and not a postponed one
+        waiting.append(r)
+    piles = {}
+    for r in data["recent"]:
+        r.pile = pile_of_row(r, rules)
+        piles.setdefault(r.pile, []).append(r)
+    counts = {p: len(v) for p, v in piles.items()}
+    return {"waiting": waiting, "back": back, "later": later, "pile_rows": piles,
+            "counts": counts, "summary": summary_text(counts)}

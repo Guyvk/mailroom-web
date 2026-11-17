@@ -15,8 +15,9 @@ from sqlalchemy import delete, func, select, update
 
 from .config import Settings
 from . import sender
-from .models import (ConversationRule, Mailbox, Message, Outbox, SenderRule, User,
-                     utcnow)
+from . import classify
+from .models import (ConversationRule, Mailbox, Message, Outbox, PileRule, Reminder,
+                     SenderRule, User, utcnow)
 from .security import SecretBox
 
 
@@ -277,3 +278,67 @@ class TenantScope:
         if kind == "sender":
             return f"Mail from {row.address} will never show as waiting on you."
         return "That conversation is marked as needing no reply."
+
+    # --- Later (reminders) and pile corrections ------------------------------
+    def reminders(self) -> dict:
+        """{thread_key: Reminder} for this user."""
+        return {r.thread_key: r for r in self.db.scalars(
+            select(Reminder).where(Reminder.user_id == self.user.id))}
+
+    def set_reminder(self, message_id: int, remind_on: datetime) -> Reminder:
+        msg = self.message(message_id)
+        if msg.direction != "inbox":
+            raise HTTPException(404, "Not found")
+        key = self._thread_key_of(msg)
+        row = self.db.scalar(select(Reminder).where(
+            Reminder.user_id == self.user.id, Reminder.thread_key == key))
+        if row is None:
+            row = Reminder(user_id=self.user.id, thread_key=key,
+                           message_id=msg.id, remind_on=remind_on)
+            self.db.add(row)
+        else:
+            row.message_id, row.remind_on = msg.id, remind_on
+        self.db.commit()
+        return row
+
+    def reminder(self, reminder_id: int):
+        return self.db.scalar(select(Reminder).where(
+            Reminder.id == reminder_id, Reminder.user_id == self.user.id))
+
+    def undo_reminder(self, reminder_id: int):
+        row = self.reminder(reminder_id)
+        if row is None:
+            raise HTTPException(404, "Not found")
+        self.db.delete(row)
+        self.db.commit()
+
+    def pile_rules(self) -> dict:
+        """{address: pile} corrections for this user."""
+        return {r.address: r.pile for r in self.db.scalars(
+            select(PileRule).where(PileRule.user_id == self.user.id))}
+
+    def set_pile(self, message_id: int, pile: str) -> PileRule:
+        msg = self.message(message_id)
+        addr = (msg.from_addr or "").lower()
+        if msg.direction != "inbox" or not addr or pile not in classify.PILES:
+            raise HTTPException(404, "Not found")
+        row = self.db.scalar(select(PileRule).where(
+            PileRule.user_id == self.user.id, PileRule.address == addr))
+        if row is None:
+            row = PileRule(user_id=self.user.id, address=addr, pile=pile)
+            self.db.add(row)
+        else:
+            row.pile = pile
+        self.db.commit()
+        return row
+
+    def pile_rule(self, rule_id: int):
+        return self.db.scalar(select(PileRule).where(
+            PileRule.id == rule_id, PileRule.user_id == self.user.id))
+
+    def undo_pile_rule(self, rule_id: int):
+        row = self.pile_rule(rule_id)
+        if row is None:
+            raise HTTPException(404, "Not found")
+        self.db.delete(row)
+        self.db.commit()

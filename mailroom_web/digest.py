@@ -25,6 +25,9 @@ class Row:
     reason: str
     days: int = 0
     waiting: str = ""
+    key: str = ""          # conversation key (waiting rows)
+    pile: str = ""         # one of classify.PILES (filled in by today.py)
+    reminder_id: int = 0
 
 
 def _when(m):
@@ -46,7 +49,7 @@ def _row(m, labels, bucket, reason):
                classify.BUCKETS.get(bucket, bucket), reason)
 
 
-def build_digest(scope, now: datetime):
+def build_digest(scope, now: datetime, keep_keys=frozenset()):
     """Return {"waiting": [Row], "recent": [Row]} for the scope's user."""
     s = scope.settings
     mailboxes = scope.mailboxes()
@@ -63,11 +66,12 @@ def build_digest(scope, now: datetime):
             scope.messages("inbox") + sent, own, now,
             rules_conv=scope.conversation_rule_keys(),
             rules_sender=scope.sender_rule_addresses(),
-            max_age_days=s.waiting_days):
+            max_age_days=s.waiting_days, keep_keys=keep_keys):
         waiting_ids.add(w.message.id)
         row = _row(w.message, labels, "waiting",
                    "last message is from a person and you have not answered")
         row.days, row.waiting = w.days, conversations.waiting_text(w.days)
+        row.key = w.key
         waiting_rows.append(row)
 
     cutoff = now - timedelta(days=s.digest_days)

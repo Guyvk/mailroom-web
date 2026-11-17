@@ -87,3 +87,17 @@ textarea { width: 100%; font: 14px/1.5 var(--font); padding: 8px 10px; border: 1
 pre.quote { white-space: pre-wrap; word-wrap: break-word; font: 14px/1.5 var(--font); border-left: 3px solid var(--outline); padding: 4px 12px; margin: 8px 0; }
 fieldset { border: 1px solid var(--outline); border-radius: 4px; margin: 12px 0; }
 fieldset label { display: block; }
+
+/* today */
+.quiet { color: var(--ink-soft); margin: 0 0 12px; }
+.piles { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.piles .pill { text-decoration: none; color: var(--press); }
+.later { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.later label { margin: 0; }
+.later input[type=date] { width: auto; }
+.row:focus-visible, .row.current { outline: 2px solid var(--press); outline-offset: -2px; }
+.help[hidden] { display: none; }
+.help { position: fixed; right: 16px; bottom: 16px; max-width: 260px; }
+kbd { font: 500 12px var(--mono); border: 1px solid var(--outline); border-radius: 4px; padding: 1px 5px; }
+details.more summary { cursor: pointer; color: var(--press); }
+@media (max-width: 720px) { .row .meta { flex-wrap: wrap; } }

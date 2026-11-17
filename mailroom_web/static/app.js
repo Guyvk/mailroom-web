@@ -25,4 +25,30 @@
       if (!window.confirm(f.dataset.confirm)) e.preventDefault();
     });
   });
+
+  // Today: keyboard. j/k move, r reply, e done, l later, / piles, ? help.
+  var rows = Array.prototype.slice.call(document.querySelectorAll("[data-row]"));
+  var cur = -1;
+  function focusRow(i) {
+    if (!rows.length) return;
+    cur = Math.max(0, Math.min(rows.length - 1, i));
+    rows.forEach(function (r) { r.classList.remove("current"); });
+    rows[cur].classList.add("current");
+    rows[cur].focus();
+  }
+  if (!document.querySelector("[data-keys], #help")) return;
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "BUTTON" || tag === "SUMMARY" || tag === "A") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    var row = cur >= 0 ? rows[cur] : null;
+    if (e.key === "j") focusRow(cur + 1);
+    else if (e.key === "k") focusRow(cur < 0 ? 0 : cur - 1);
+    else if (e.key === "r" && row) { var a = row.querySelector("[data-key-reply]"); if (a) a.click(); }
+    else if (e.key === "e" && row) { var f = row.querySelector("[data-key-done]"); if (f) f.submit(); }
+    else if (e.key === "l" && row) { var d = row.querySelector("[data-key-later]"); if (d) d.open = !d.open; }
+    else if (e.key === "/") { e.preventDefault(); window.location.href = "/piles/newsletters"; }
+    else if (e.key === "?") { var h = document.getElementById("help"); if (h) h.hidden = !h.hidden; }
+  });
 })();

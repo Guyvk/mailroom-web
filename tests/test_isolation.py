@@ -48,8 +48,9 @@ def test_lists_and_digest_show_only_own_data(site):
     cb, *_ = seed(site, "b@example.com", "b@b.org")
     page = cb.get("/mailboxes").text
     assert "box-b@b.org" in page and "box-a@a.org" not in page
-    home = cb.get("/").text
-    assert "secret-subject-b@b.org" in home and "secret-subject-a@a.org" not in home
+    pile = cb.get("/piles/people").text
+    assert "secret-subject-b@b.org" in pile and "secret-subject-a@a.org" not in pile
+    assert "secret-subject-a@a.org" not in cb.get("/").text
 
 
 def test_deleting_a_mailbox_only_deletes_own_messages(site):

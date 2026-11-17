@@ -72,7 +72,7 @@ class Waiting:
 
 
 def waiting_on_you(messages, own, now, rules_conv=frozenset(), rules_sender=frozenset(),
-                   max_age_days=None):
+                   max_age_days=None, keep_keys=frozenset()):
     """messages: inbox + sent rows of one user. own: lowercase own addresses."""
     keys = thread_keys(messages, own)
     groups = {}
@@ -94,7 +94,7 @@ def waiting_on_you(messages, own, now, rules_conv=frozenset(), rules_sender=froz
             continue                                   # you are not in To/Cc
         when = _when(last)
         days = max(0, (now - when).days)
-        if max_age_days is not None and days > max_age_days:
+        if max_age_days is not None and days > max_age_days and key not in keep_keys:
             continue
         out.append(Waiting(last, key, when, days))
     out.sort(key=lambda w: w.since)                    # longest wait first
