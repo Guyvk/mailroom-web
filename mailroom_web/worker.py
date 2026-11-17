@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import exports_mail, morning, msauth, notify, sender, sync
+from . import exports_mail, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -41,10 +41,13 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
     """One pass. Returns (ok_count, failed_count)."""
     now = now or utcnow()
     with session_factory() as db:
+        # Accounts that are not unlocked (payment on): nothing is read, sent or mailed for them.
+        locked = payments.locked_user_ids(db, settings)
         ids = [mb.id for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
-               if force or is_due(mb, settings, now)]
+               if mb.user_id not in locked and (force or is_due(mb, settings, now))]
     if transport is not None:      # replies whose undo window has passed
-        sender.process_due(session_factory, settings, secretbox, transport, now, ms=ms)
+        sender.process_due(session_factory, settings, secretbox, transport, now, ms=ms,
+                           skip_users=locked)
     ok = failed = 0
     for mailbox_id in ids:
         if sync.sync_mailbox(session_factory, mailbox_id, settings, secretbox,

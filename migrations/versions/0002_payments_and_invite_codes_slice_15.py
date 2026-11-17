@@ -23,6 +23,7 @@ def upgrade():
     sa.Column('status', sa.String(length=12), nullable=False),
     sa.Column('amount_cents', sa.Integer(), nullable=False),
     sa.Column('currency', sa.String(length=8), nullable=False),
+    sa.Column('user_ref', sa.Integer(), nullable=True),
     sa.Column('created_at', mailroom_web.db.UTCDateTime(timezone=True), nullable=False),
     sa.Column('updated_at', mailroom_web.db.UTCDateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id'),
@@ -30,6 +31,7 @@ def upgrade():
     )
     with op.batch_alter_table('payments', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_payments_email'), ['email'], unique=False)
+        batch_op.create_index(batch_op.f('ix_payments_user_ref'), ['user_ref'], unique=False)
 
     op.create_table('invite_codes',
     sa.Column('id', sa.Integer(), nullable=False),
@@ -54,6 +56,7 @@ def downgrade():
 
     op.drop_table('invite_codes')
     with op.batch_alter_table('payments', schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f('ix_payments_user_ref'))
         batch_op.drop_index(batch_op.f('ix_payments_email'))
 
     op.drop_table('payments')

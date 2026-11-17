@@ -260,6 +260,7 @@ class Payment(Base):
     status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low
     amount_cents: Mapped[int] = mapped_column(Integer, default=0)
     currency: Mapped[str] = mapped_column(String(8), default="")
+    user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from checkout custom data
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 

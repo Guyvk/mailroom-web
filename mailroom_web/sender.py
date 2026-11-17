@@ -329,7 +329,8 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
     return True
 
 
-def process_due(session_factory, settings, secretbox, transport, now=None, ms=None):
+def process_due(session_factory, settings, secretbox, transport, now=None, ms=None,
+                skip_users=frozenset()):
     """Send every queued reply whose undo window has passed. Never raises.
     Returns the number sent. Also gives up on rows stuck in 'sending' (a crash):
     they are marked failed, never retried."""
@@ -339,9 +340,10 @@ def process_due(session_factory, settings, secretbox, transport, now=None, ms=No
         with session_factory() as db:
             stuck = [r for r in db.scalars(select(Outbox.id).where(
                 Outbox.status == "sending", Outbox.started_at <= now - STUCK_AFTER))]
-            due = list(db.scalars(select(Outbox.id).where(
-                Outbox.status == "queued", Outbox.send_after <= now)
-                .order_by(Outbox.id).limit(BATCH)))
+            q = select(Outbox.id).where(Outbox.status == "queued", Outbox.send_after <= now)
+            if skip_users:
+                q = q.where(Outbox.user_id.not_in(list(skip_users)))
+            due = list(db.scalars(q.order_by(Outbox.id).limit(BATCH)))
         for oid in stuck:
             _finish(session_factory, oid, "sending", status="uncertain",
                     error_class="Interrupted")

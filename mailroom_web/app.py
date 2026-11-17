@@ -81,7 +81,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not settings.payment_required:
             return
         path = request.url.path
-        if path.startswith(FREE_PREFIXES):
+        if any(path == f or path.startswith(f.rstrip("/") + "/") for f in FREE_PREFIXES):
             return
         user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
         if user is not None and not payments.is_unlocked(db, settings, user):
@@ -397,13 +397,21 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post(payments.WEBHOOK_PATH)
     async def payment_webhook(request: Request, db=Depends(get_db)):
         # No cookie, no CSRF token: the provider's HMAC signature over the raw body is the only way in.
-        raw = await request.body()
-        if len(raw) > payments.MAX_BODY or not payments.verify_signature(
-                settings.ls_webhook_secret, raw, request.headers.get("x-signature")):
+        declared = request.headers.get("content-length", "")
+        if declared.isascii() and declared.isdecimal() and int(declared) > payments.MAX_BODY:
+            return JSONResponse({"detail": "too large"}, status_code=413)
+        chunks, size = [], 0
+        async for chunk in request.stream():                  # never buffer more than the cap
+            size += len(chunk)
+            if size > payments.MAX_BODY:
+                return JSONResponse({"detail": "too large"}, status_code=413)
+            chunks.append(chunk)
+        raw = b"".join(chunks)
+        if not payments.verify_signature(settings.ls_webhook_secret, raw, request.headers.get("x-signature")):
             return JSONResponse({"detail": "invalid"}, status_code=401)
         try:
             payload = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             return JSONResponse({"detail": "invalid"}, status_code=400)
         outcome = payments.apply_event(db, settings, payload)
         log.info("payment webhook outcome=%s", outcome)
@@ -413,7 +421,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def unlock_page(request: Request, user=Depends(require_user), db=Depends(get_db)):
         if payments.is_unlocked(db, settings, user):
             return RedirectResponse("/", status_code=303)
-        return render(request, "unlock.html", user=user, checkout_url=settings.checkout_url,
+        buy = settings.checkout_url
+        if buy:                                   # prefill the buyer's email and carry the account id
+            from urllib.parse import urlencode
+            buy += ("&" if "?" in buy else "?") + urlencode({"checkout[email]": user.email,
+                                                              "checkout[custom][user_id]": user.id})
+        return render(request, "unlock.html", user=user, checkout_url=buy,
                       price=f"{settings.price_cents / 100:.0f}", bad=request.query_params.get("bad") == "1")
 
     @app.post("/unlock")
@@ -465,6 +478,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def data_page(request: Request, scope=Depends(scope_for)):
         gone = utcnow() + timedelta(days=settings.backup_days)
         return render(request, "data.html", user=scope.user, backup_days=settings.backup_days,
+                      payment_on=settings.payment_required,
                       gone_by=gone.strftime("%d %B %Y"))
 
     @app.get("/data/export.zip")
