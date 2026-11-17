@@ -43,13 +43,12 @@ _REST = (r"([^\n]{1,100}?[.!?]*)(?=[ \t]+(?i:and|en|und|et|but|please|thanks|tha
 
 _PW_LABEL = re.compile(r"(?im)\b(?:" + _PW_WORDS + r")\b(?:[ \t]+[^\s:=\n]{1,20}){0,3}?[ \t]*[:=\-–—][ \t]*(?=\S)(?!\[removed:)" + _REST)
 _PW_NEXTLINE = re.compile(
-    r"(?im)\b(?:" + _PW_WORDS + r"|" + _CODE_WORDS + r")\b[ \t]*:?[ \t]*\n\s*(?=\S)(?!\[removed:)" + _REST)
+    r"(?im)\b(?:" + _PW_WORDS + r"|" + _CODE_WORDS + r")\b[ \t]{0,3}:?[ \t]{0,3}\n\s{0,10}(?=\S)(?!\[removed:)" + _REST)
 _PW_IS = re.compile(
     r"(?i)\b(?:" + _PW_WORDS + r")\b" + _FILLER + r"\s+" + _IS + r"\s+(?=\S)(?!\[removed:)(\"[^\"\n]{1,80}\"|'[^'\n]{1,80}'|[^\s,;\"']{2,80})")
 _PW_AS = re.compile(
     r"(?i)(?<![\w])([^\s,;:\"']{3,80})\s+(?:as|is)\s+(?:your|je|uw|the|my|a|de|het)\s+"
     r"(?:temporary\s+|new\s+|tijdelijk(?:e)?\s+|nieuwe\s+)?(?:" + _PW_WORDS + r")\b")
-_LOGIN_PAIR = re.compile(r"(?i)\b(?:login|user(?:name)?|gebruiker(?:snaam)?)\b[ \t]*[:=]?[ \t]*\S+[ \t]*[/|,][ \t]*(?=\S)(?!\[removed:)(\S{2,80})")
 
 _CODE_LABEL = re.compile(
     r"(?i)\b" + _CODE_WORDS + r"\b(?:[ \t]*(?:is|are|es|ist|est|é|=|:|-|#|no\.?|number|nummer|nr\.?)){0,2}[ \t]*(?<![\w#-])((?:[A-Za-z]{1,2}-?)?\d{3,12}(?:[- ]\d{2,6})*)(?![\w])")
@@ -66,7 +65,8 @@ _CODE_LIST = re.compile(r"(?i)\b(?:recovery|backup|reserve)\s+codes?\b[^\n]*")
 _LABELLED_IBAN = re.compile(
     r"(?i)\b(?:iban|bic|rekening(?:nummer)?|account(?:\s+(?:number|no\.?))?|acct|bank\s+account|"
     r"konto(?:nummer|nr\.?)?|blz|bankleitzahl|sort\s+code|routing(?:\s+number)?|swift|nib|rib|bsb|clabe|"
-    r"num[eé]ro\s+de\s+compte|n[uú]mero\s+de\s+cuenta|n[uú]mero\s+de\s+conta|cuenta|conta)\b[^\n\d\[A-Za-z]{0,20}((?:[A-Za-z]{2}\d{2}(?:[ \-.]?[A-Za-z0-9]{2,4}){2,8}|\d[\d \-./]{4,28}\d))")
+    r"num[eé]ro\s+de\s+compte|n[uú]mero\s+de\s+cuenta|n[uú]mero\s+de\s+conta|cuenta|conta|aba)\b"
+    r"(?:[ \t]*(?:is|are|:|=|#|nr\.?|no\.?|number|nummer|ist|est|es|op|naar)){0,3}[^\n\d\[A-Za-z]{0,20}((?:[A-Za-z]{2}\d{2}(?:[ \-.]?[A-Za-z0-9]{2,4}){2,8}|\d[\d \-./]{4,28}\d))")
 _IBAN = re.compile(r"\b[A-Za-z]{2}\d{2}(?:[ \-.]?[A-Za-z0-9]{3,4}){2,8}(?:[ \-.]?[A-Za-z0-9]{1,4})?\b")
 _CARD = re.compile(r"(?<![\d.])(?:\d[ \-.]?){13,19}(?!\d)")
 _LABELLED_CARD = re.compile(
@@ -77,12 +77,13 @@ _ID = re.compile(
     r"passport|passnummer|paspoort(?:nummer)?|burgerservicenummer|national\s+(?:id|insurance)|id\s+number|"
     r"rijksregister\w*|belastingnummer|steuer\w*|personalausweis\w*|ausweis\w*|sozialversicherung\w*|"
     r"num[eé]ro\s+de\s+s[eé]curit[eé]\s+sociale|n[uú]mero\s+de\s+pasaporte|num[eé]ro\s+de\s+passeport|"
-    r"driver'?s?\s+licen[cs]e|rijbewijs\w*|my\s+social)\b[^\n\d]{0,25}([A-Za-z]?\d[\dA-Za-z\-. ]{5,22})")
+    r"driver'?s?\s+licen[cs]e|rijbewijs\w*|my\s+social|reisepass|pasaporte|codice\s+fiscale|ni\s+number|nhs\s+number|personnummer|pesel|cpr(?:-nr\.?)?|"
+    r"id\s+card(?:\s+no\.?)?|identiteitskaart)\b[^\n\d]{0,60}?([A-Za-z]?\d[\dA-Za-z\-. ]{5,22})")
 
 _PEM = re.compile(r"-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE)[A-Z ]*-----.*?(?:-----END [A-Z ]*-----|\Z)", re.S)
 _KEY_PREFIX = re.compile(
     r"\b(?:sk|pk|rk)[-_][A-Za-z0-9_\-]{10,}|\b(?:xox[abp]|ghp|gho|ghs|github_pat|AKIA|ASIA|AIza)[A-Za-z0-9_\-]{12,}|\b(?:glpat|dop_v1|npm|shpat|sq0csp|rk_live|sk_live)[-_][A-Za-z0-9_\-]{10,}|\bSG\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}|\beyJ[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]+)*")
-_BEARER = re.compile(r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._\-+/=]{6,}")
+_BEARER = re.compile(r"\b(?:Bearer|bearer|BEARER|Basic|BASIC)\s+[A-Za-z0-9._\-+/=]{6,}")
 _KEY_LABEL = re.compile(
     r"(?i)\b(?:" + _KEY_WORDS + r")\b[ \t]*[:=][ \t]*(?=\S)(?!\[removed:)(\"[^\"\n]{1,200}\"|'[^'\n]{1,200}'|[^\s,;]{3,200})")
 _KEY_AWS = re.compile(r"(?i)\b(?:" + _KEY_WORDS + r")\b[ \t]+(?=\S)(?!\[removed:)([A-Za-z0-9/+=_\-]{16,200})(?![\w/+=-])")
@@ -92,13 +93,24 @@ _LONG_B64 = re.compile(r"(?<![\w/+=])[A-Za-z0-9+/=_\-]{30,200}(?![\w/+=])")
 
 _URL = re.compile(
     r"(?i)\b[a-z][a-z0-9+.\-]{1,20}://[^\s<>\")\]]+|\bwww\.[^\s<>\")\]]+|"
-    r"\b[a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9-]{1,63}){1,5}/[^\s<>\")\]]*")
+    r"\b[a-z0-9][a-z0-9-]{0,62}+(?:\.[a-z0-9-]{1,63}+){1,5}+/[^\s<>\")\]]*")
 _QUERY_SECRET = re.compile(r"[?&;#][^&#\s]{1,40}=|[?#][^\s=/]{6,}")
-_USERINFO = re.compile(r"(?i)^(?:[a-z][a-z0-9+.\-]*://)?[^/\s@]+:[^/\s@]+@")
+_USERINFO = re.compile(r"(?i)^(?:[a-z][a-z0-9+.\-]*://)?[^/\s@:]+:[^/\s@]+@")
 _PATH_TOKEN = re.compile(r"/[A-Za-z0-9_\-]{8,}(?=[/?#]|$)")
 _PATH_SHARE = re.compile(
     r"(?i)/(?:s|u|j|d|i|r|t|p|invite|reset|verify|confirm|confirmation|unsubscribe|activate|"
     r"accept|share|shared|view|download|files?|login|auth|magic|redeem|claim|pay|invoice)/[^/?#\s]{4,}")
+
+
+def _random_segment(url: str) -> bool:
+    """A path piece that looks like an id: CamelCase noise or a meeting-room code."""
+    path = re.sub(r"(?i)^[a-z][a-z0-9+.\-]*://[^/]*", "", url).split("?")[0].split("#")[0]
+    for seg in path.split("/"):
+        if re.fullmatch(r"[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}", seg):
+            return True
+        if len(seg) >= 8 and sum(c.isupper() for c in seg) >= 2 and sum(c.islower() for c in seg) >= 2:
+            return True
+    return False
 
 
 def _luhn(digits: str) -> bool:
@@ -126,6 +138,7 @@ def _mixed(s: str) -> bool:
     return bool(re.search(r"\d", s)) and bool(re.search(r"[A-Za-z]", s))
 
 
+_SPACES = re.compile("[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad\u202a-\u202e]")
 
 
@@ -135,7 +148,7 @@ def _normalize(text: str) -> str:
     text = (text or "")[:MAX_INPUT]
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = _INVISIBLE.sub("", text)
-    return text.replace("\u00a0", " ").replace("\u202f", " ").replace("\u2007", " ")
+    return _SPACES.sub(" ", text)
 
 
 def redact(text: str):
@@ -166,13 +179,13 @@ def redact(text: str):
     def link_ok(url):
         u = url.rstrip(".,;:!?")
         return bool(_QUERY_SECRET.search(u) or _USERINFO.search(u)
-                    or _PATH_SHARE.search(u)
+                    or _PATH_SHARE.search(u) or _random_segment(u)
                     or any(_mixed(p.group(0)) or len(p.group(0)) > 20
                            for p in _PATH_TOKEN.finditer(u)))
     apply("link", _URL, check=link_ok)
 
     apply("key", _PEM)
-    apply("key", _BEARER)
+    apply("key", _BEARER, check=lambda t: (lambda v: re.search(r"[\d.+/=]", v) is not None or len(v) >= 20)(t.split(None, 1)[1]))
     apply("key", _KEY_PREFIX)
     apply("key", _KEY_LABEL, 1)
     apply("key", _KEY_AWS, 1, check=lambda s: _mixed(s) or len(s) >= 24)
@@ -186,19 +199,66 @@ def redact(text: str):
     apply("password", _PW_NEXTLINE, 1)
     apply("password", _PW_IS, 1)
     apply("password", _PW_AS, 1)
-    apply("password", _LOGIN_PAIR, 1)
     apply("code", _CODE_LIST)
-    apply("code", _CODE_LINE, 1)
-    apply("code", _CODE_ENTER, 1)
     apply("code", _CODE_USE, 1)
     apply("code", _CODE_IS_YOUR, 1)
     apply("code", _CODE_LABEL_ALNUM, 1)
     apply("code", _CODE_LABEL, 1)
     apply("key", _HEX, check=_mixed)
-    apply("key", _LONG_TOKEN, check=_mixed)
     apply("key", _LONG_B64, check=lambda t: _mixed(t) and re.search(r"[A-Z]", t) is not None
           and re.search(r"[a-z]", t) is not None)
+    text = _general_scrub(text, counts)
     return text, counts
+
+
+_TAG_RE = re.compile(r"\[removed: [^\]]+\]")
+_NUMBER_RUN = re.compile(r"(?<![\w])\d(?:[\d ./,\-]{2,}\d)(?![\w])|(?<![\w])\d{4,}(?![\w])")
+_MIXED_RUN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z0-9]{6,}(?![A-Za-z0-9])")
+_SYMBOL_TOKEN = re.compile(r"(?<!\S)[^\s@]{6,60}(?!\S)")
+
+
+def _general_scrub(text, counts):
+    """Whatever the wording: long numbers, letter+digit tokens and random-looking
+    strings are removed. Secrets rarely look like prose; prose rarely looks like
+    a secret. Dates, prices and phone numbers go too, a small price for safety."""
+    def bump(kind):
+        counts[kind] = counts.get(kind, 0) + 1
+
+    def number(m):
+        if len(re.sub(r"\D", "", m.group(0))) < 4:
+            return m.group(0)
+        bump("code")
+        return f"[removed: {KINDS['code'][0]}]"
+
+    def mixed(m):
+        t = m.group(0)
+        if not _mixed(t):
+            return t
+        bump("code")
+        return f"[removed: {KINDS['code'][0]}]"
+
+    def symbols(m):
+        t = m.group(0)
+        if (_TAG_RE.search(t) or "://" in t or "." in t and "/" not in t and t.count(".") >= 1
+                and re.fullmatch(r"[\w.\-]+", t)):
+            return t
+        if (re.search(r"\d", t) and re.search(r"[A-Za-z]", t) and re.search(r"[!-/:-@\[-`{-~]", t)
+                and not re.fullmatch(r"[\d:.,/\-+]+", t)):
+            bump("code")
+            return f"[removed: {KINDS['code'][0]}]"
+        return t
+
+    parts = _TAG_RE.split(text)
+    tags = _TAG_RE.findall(text)
+    out = []
+    for i, part in enumerate(parts):
+        part = _NUMBER_RUN.sub(number, part)
+        part = _MIXED_RUN.sub(mixed, part)
+        part = _SYMBOL_TOKEN.sub(symbols, part)
+        out.append(part)
+        if i < len(tags):
+            out.append(tags[i])
+    return "".join(out)
 
 
 def describe(counts) -> str:
@@ -218,24 +278,30 @@ def describe(counts) -> str:
 # passwords, codes, PINs, tokens or keys is not sent to an AI at all.
 _GATE = re.compile(r"""(?ix)
   (?<![\w])(?:
-    pass(?:words?|wd|code|codes|phrases?|wort|wörter)
-    | pwd | pw | p/w
-    | wachtwoord(?:en)? | kennwort | zugangsdaten | inloggegevens | identifiants | login[ ]details
-    | contrase(?:ñ|n)as? | clave | senha | palavra[ -]passe | mot[ ]de[ ]passe | mdp
-    | pin[ ]?code | pincode | pin(?=[ \t]*[:=\#\d]|[ \t]+(?:is|number|nummer|code)\b)
-    | otp | 2fa | mfa | cvv | cvc | csc
-    | seed[ ]phrase | recovery[ ]phrase | secret[ ]phrase | private[ ]key | secret(?:[ _-]?key)?
-    | (?:api|access)[ _-]?keys?
-    | tokens? | credentials?
+    pass(?:words?|wd|code|codes|phrases?|wort|wörter|woord)
+    | pwd | pw | ww | p/w | paswoord | passord | lösenord | hasło | haslo | geheimzahl
+    | wachtwoord(?:en)? | kennwort | zugangsdaten | inloggegevens | identifiants | login\s+details
+    | contrase(?:ñ|n)as? | senha | palavra[\s-]passe | mot\s+de\s+passe | mdp
+    | pin\s?code | pincode | pin(?=[ \t]*[:=\#]|[ \t]*\d{3})
+    | otp | 2fa | mtan | tan(?=\s*[:=]|\s+(?:lautet|is|ist)\b) | mfa(?=\s*[:=]|\s+code)
+    | cvv | cvc | csc | security\s+(?:number|code)
+    | seed\s+phrase | recovery\s+phrase | secret\s+phrase | private\s+key
+    | secret[\s_-]?key | secret(?=\s*[:=]) | client[\s_-]?secret
+    | (?:api|access)[\s_-]?keys? | api-schl\w+
+    | (?:access|api|auth|bearer|csrf|reset|refresh|session|login)[\s_-]?tokens? | token(?=\s*[:=])
+    | token\s+is\s+\S*\d
+    | (?:login|account|your|my|jouw|je|uw)\s+credentials | credentials\s*(?:are|is|[:=])
     | (?:verification|verificatie|verificaci[oó]n|verifica[cç][aã]o|v[eé]rification|security|confirmation|
-         bevestigings|best[aä]tigungs|sicherheits|login|sign[ -]?in|access|one[ -]?time|reset|recovery|backup|
-         activation|authentication|auth|inlog|toegangs|authenticatie|2[ -]?step|two[ -]?factor)
-      [ -]?(?:codes?|kode|c[oó]digo|codice)
-    | c[oó]digo | code[ ]de[ ]\w+ | codigo
-    | (?:your|my|je|uw|tu|su|seu|votre|ihr|jouw|mijn)[ ]+(?:[\w-]+[ ]+)?(?:code|key)
-    | (?:license|licence|product|serial|activation|licentie)[ -]?(?:key|number|code)
-    | pass(?=[ \t]*[:=])
-    | key(?=[ \t]*[:=]|[ \t]+is\b)
+         bevestigings|best[aä]tigungs|sicherheits|login|sign[\s-]?in|access|one[\s-]?time|reset|recovery|backup|
+         activation|authentication|auth|inlog|toegangs|authenticatie|2[\s-]?step|two[\s-]?factor|zugangs)
+      [\s-]?(?:codes?|kode|c[oó]digo|codice)
+    | c[oó]digo\s+de\s+(?:verific|segur|acceso|acesso)\w* | c[oó]digo(?=\s*[:=]|\s+(?:es|é)\b)
+    | clave(?=\s*[:=]|\s+(?:es|de\s+acceso)\b) | code\s+de\s+(?:v[eé]rification|s[eé]curit[eé]|confirmation|connexion|acc[eè]s)
+    | (?:your|my|je|uw|tu|su|seu|votre|ihr|jouw|mijn|dein|din|twój|il\s+tuo)\s+(?!(?:zip|postal|post|area|country|dress|promo|discount|bar)\b)(?:[\w-]+\s+)?(?:code|kode|codice|kod)
+    | (?:license|licence|product|activation|licentie)[\s-]?(?:key|code)
+    | pass(?=[ \t]*[:=]) | key(?=[ \t]*[:=]) | key\s+is\s+\S*\d
+    | wi-?fi(?=\s*[:=]) | wpa2?(?=\s*[:=]) | log\s?in\s+with | kod(?=\s*[:=]) | codice(?=\s+(?:è|e)\b)
+    | (?:code|pin|pass)\b[^.!?\n]{0,40}?(?:\bis\b|lautet|\best\b|\bes\b|\bé\b|\bär\b|:|=)\s*\W{0,2}[A-Za-z]{0,3}[- ]?\d
   )(?![\w])""")
 
 

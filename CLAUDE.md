@@ -64,7 +64,8 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 12. **AI drafts are narrow.** Off until the user switches it on in Settings;
     only on a press; only the newest message goes (quoted history left out in any
     common language), through `redact.py` first (account and card numbers, ID numbers,
-    keys, private links), redacting the whole text before cutting it to length. It
+    keys, private links; any number of 4+ digits and any letter+digit token also goes, whatever
+    the wording), redacting the whole text before cutting it to length. It
     fails closed: a message that mentions passwords, codes, PINs, tokens or keys is
     not sent at all (`redact.looks_private`); a draft only fills the reply box and is never sent on its own (it still
     needs Review and `confirm=yes`); 100 per user per month, counted atomically

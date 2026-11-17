@@ -12,7 +12,7 @@ import re
 import urllib.error
 import urllib.request
 
-from .redact import looks_private, redact
+from .redact import _normalize, looks_private, redact
 
 MAX_CHARS = 6000
 
@@ -31,36 +31,50 @@ class AiError(Exception):
     """The message is safe to show the user."""
 
 
-_HEADER_WORDS = ("from:", "van:", "von:", "de:", "da:", "från:", "fra:")
-_FOLLOW_WORDS = ("sent:", "date:", "to:", "subject:", "cc:", "verzonden:", "aan:", "onderwerp:",
-                 "datum:", "gesendet:", "an:", "betreff:", "enviado:", "para:", "asunto:",
-                 "envoy\u00e9:", "objet:", "\u00e0:", "enviada:", "assunto:", "data:")
-_WROTE_END = ("wrote:", "schreef:", "schrieb:", "a \u00e9crit :", "a \u00e9crit:", "escribi\u00f3:",
-              "escreveu:", "ha scritto:", "skrev:", "kirjoitti:", "napsal:")
-_WRAP_START = ("on ", "op ", "am ", "le ", "el ", "em ", "il ", "den ", "pa ")
+_HEADER_WORDS = ("from", "van", "von", "de", "da", "från", "fra")
+_FOLLOW_KEYS = ("subject", "sent", "onderwerp", "verzonden", "betreff", "gesendet", "objet", "envoy\u00e9",
+                "asunto", "enviado", "enviada", "assunto", "oggetto", "inviato", "\u00e4mne", "skickat")
+_WROTE = ("wrote", "schreef", "schrieb", "a \u00e9crit", "escribi\u00f3", "escreveu", "ha scritto",
+          "geschreven", "skrev", "kirjoitti", "napsal", "scrisse", "pisze")
+_WRAP_START = ("on ", "op ", "am ", "le ", "el ", "em ", "il ", "den ", "pa ", "p\u00e5 ")
+
+
+def _head(line):
+    """Lowercase, no bold/italic markers, "De :" folded to "de:"."""
+    line = line.strip().strip("*_ ").lower().replace("*", "")
+    for i in range(1, min(len(line), 14)):
+        if line[i:i + 1] == ":":
+            return line[:i].strip() + ":" + line[i + 1:]
+    return line
 
 
 def _is_quote_start(lines, i):
     """Linear, no regex: is lines[i] where earlier mail begins?"""
-    line = lines[i].strip().lower()
-    if not line:
+    raw = lines[i].strip()
+    if not raw:
         return False
+    line = _head(raw)
     if line.startswith(("-----original message", "-----forwarded message", "---------- forwarded",
                         "begin forwarded message", "-----urspr", "-----mensaje original",
                         "-----message d'origine", "-----oorspronkelijk bericht")):
         return True
-    if line.endswith(_WROTE_END):
-        return True
-    if line.startswith(_WRAP_START) and i + 1 < len(lines):
-        joined = (line + " " + lines[i + 1].strip().lower()).strip()
-        if joined.endswith(_WROTE_END) and len(joined) < 400:
+    # "On Mon, 3 Nov 2026 at 10:00, Jan <j@x.org> wrote:" (possibly wrapped, any language)
+    if line.startswith(_WRAP_START) and len(line) < 300:
+        joined = line
+        if i + 1 < len(lines) and not joined.rstrip().endswith(":"):
+            joined = line + " " + lines[i + 1].strip().lower()
+        if joined.rstrip().endswith(":") and any(w in joined for w in _WROTE) and \
+                (any(ch.isdigit() for ch in joined) or "@" in joined):
             return True
-    if line.startswith(_HEADER_WORDS):       # a header block: From: then Sent:/To:/Subject: nearby
-        for k in range(i + 1, min(i + 5, len(lines))):
-            if lines[k].strip().lower().startswith(_FOLLOW_WORDS):
+    if line.endswith(":") and "@" in line and any(w in line for w in _WROTE) and len(line) < 300:
+        return True
+    head = line.split(":", 1)[0]
+    if head in _HEADER_WORDS and ":" in line:       # From: ... then Subject:/Sent: close by
+        for k in range(i + 1, min(i + 6, len(lines))):
+            if _head(lines[k]).split(":", 1)[0] in _FOLLOW_KEYS:
                 return True
-    if len(line) >= 8 and set(line) <= set("_-=") and i + 1 < len(lines):
-        return lines[i + 1].strip().lower().startswith(_HEADER_WORDS)
+    if len(raw) >= 8 and set(raw) <= set("_-=") and i + 1 < len(lines):
+        return _head(lines[i + 1]).split(":", 1)[0] in _HEADER_WORDS
     return False
 
 
@@ -84,8 +98,8 @@ PRIVATE_MESSAGE = ("This message mentions passwords, codes or other private deta
 
 def build_request(subject, text):
     """(clean_subject, clean_text, counts): everything that will be sent."""
-    text = strip_quotes(text or "")
-    if looks_private(subject or "") or looks_private(text):
+    subject, text = _normalize(subject or ""), strip_quotes(_normalize(text or ""))
+    if looks_private(subject) or looks_private(text):
         raise AiError(PRIVATE_MESSAGE)
     subj, c1 = redact(subject or "")
     # Redact everything first, cut afterwards: a secret straddling the limit
