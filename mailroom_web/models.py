@@ -27,6 +27,9 @@ class User(Base):
     ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ai_month: Mapped[str | None] = mapped_column(String(7), nullable=True)
     ai_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Monthly data export mail (slice 11): opt in; last month it was sent.
+    export_monthly: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    export_last: Mapped[str | None] = mapped_column(String(7), nullable=True)
 
 
 class LoginToken(Base):

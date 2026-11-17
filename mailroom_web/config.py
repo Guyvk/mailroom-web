@@ -31,6 +31,7 @@ class Settings:
     retention_days: int = 365              # "12 months"
     digest_days: int = 14
     waiting_days: int = 30
+    backup_days: int = 30                  # backups of deleted data are gone after this
     magic_link_minutes: int = 15
     magic_link_per_window: int = 5         # requests per email per window
     session_days: int = 30

@@ -76,6 +76,8 @@ mailroom_web/
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
   ai.py         AI reply drafts (Anthropic Messages API, fake in tests)
   redact.py     strips secrets from text before it goes to the AI
+  export.py     Your data: the export zip and the 7-day download link token
+  exports_mail.py  the monthly "your export is ready" mail (a link, never the data)
   digest.py     "Waiting on you" + recent mail (feeds today.py)
   today.py      the Today screen: Waiting, Back today (Later), summary line, six piles
   sender.py     replies: the ONLY mailbox writes (SMTP send + Sent APPEND), outbox sender
@@ -189,6 +191,16 @@ Known limit: earlier quoted mail is recognised by common markers (`>` lines, "On
 The draft only fills the reply box with a note saying it is AI-written and what
 was removed; sending still needs Review and Send. The counter (100 a month) is
 reserved atomically before the call and refunded if the call fails.
+
+## Your data (slice 11)
+
+`/data`: download one zip (contacts as vCard and CSV, reminders, corrections, "needs
+no reply" rules, conversation list as CSV and JSON; headers only, no mail text),
+switch on a monthly mail with a download link (valid 7 days, needs sign-in, signed per
+user), see every change Mailroom made to your mailboxes (`/data/changes`, from the
+outbox journal: replies sent and Sent copies), and "Disconnect and delete everything"
+(type `delete`): every row of the user is deleted and the page says backups are gone
+after 30 days (`backup_days`).
 
 ## Next slices (not built)
 

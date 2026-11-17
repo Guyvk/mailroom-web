@@ -1,0 +1,84 @@
+"""Your data: one zip with everything Mailroom keeps about you, in plain files.
+
+Contents: contacts (vCard and CSV), reminders, corrections, "needs no reply"
+rules, and the conversation list (headers only, as CSV and JSON). Mail text is
+not stored here, so it cannot be in the export. Built in memory per request;
+nothing is written to disk and nothing is logged.
+"""
+
+import csv
+import hmac
+import io
+import json
+import zipfile
+from datetime import timedelta
+
+from .security import derive_key
+
+LINK_DAYS = 7
+
+
+def _csv(rows, header):
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(header)
+    for r in rows:
+        w.writerow([("" if v is None else v) for v in r])
+    return out.getvalue()
+
+
+def _vcard_escape(text):
+    return (text or "").replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\n", " ")
+
+
+def make_zip(data) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        contacts = data["contacts"]
+        z.writestr("contacts.csv", _csv(
+            [(c["name"], c["email"], c["received"], c["sent"], c["last"]) for c in contacts],
+            ["name", "email", "messages_from_them", "messages_to_them", "last_contact"]))
+        cards = []
+        for c in contacts:
+            cards.append("BEGIN:VCARD\r\nVERSION:3.0\r\n"
+                         f"FN:{_vcard_escape(c['name'] or c['email'])}\r\n"
+                         f"EMAIL:{_vcard_escape(c['email'])}\r\nEND:VCARD\r\n")
+        z.writestr("contacts.vcf", "".join(cards))
+        z.writestr("reminders.csv", _csv(
+            [(r["conversation"], r["remind_on"], r["created"]) for r in data["reminders"]],
+            ["conversation", "comes_back_on", "created"]))
+        z.writestr("corrections.csv", _csv(
+            [(r["address"], r["pile"], r["created"]) for r in data["corrections"]],
+            ["sender", "goes_in", "created"]))
+        z.writestr("needs_no_reply.csv", _csv(
+            [(r["kind"], r["what"], r["created"]) for r in data["rules"]],
+            ["kind", "conversation_or_sender", "created"]))
+        conv = data["conversations"]
+        z.writestr("conversations.csv", _csv(
+            [(c["date"], c["direction"], c["mailbox"], c["from"], c["to"], c["cc"], c["subject"],
+              c["conversation"]) for c in conv],
+            ["date", "direction", "mailbox", "from", "to", "cc", "subject", "conversation"]))
+        z.writestr("conversations.json", json.dumps(conv, indent=1, ensure_ascii=False))
+        z.writestr("README.txt",
+                   "Everything Mailroom keeps about you. Message text is not stored by Mailroom, "
+                   "so it is not here; your mail stays in your own mailbox.\n")
+    return buf.getvalue()
+
+
+def link_token(secret_key, user_id, expires) -> str:
+    key = derive_key(secret_key, "export-link")
+    return hmac.new(key, f"user:{user_id}:{expires}".encode(), "sha256").hexdigest()
+
+
+def link_ok(secret_key, user_id, expires, token, now) -> bool:
+    if not token or not token.isascii() or not str(expires).isdigit() or len(str(expires)) > 12:
+        return False
+    if int(expires) < int(now.timestamp()):
+        return False
+    return hmac.compare_digest(link_token(secret_key, user_id, expires), token)
+
+
+def download_url(settings, user_id, now) -> str:
+    expires = int((now + timedelta(days=LINK_DAYS)).timestamp())
+    return (f"{settings.base_url}/data/download?e={expires}"
+            f"&t={link_token(settings.secret_key, user_id, expires)}")

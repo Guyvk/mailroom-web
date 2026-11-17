@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Changes Mailroom made - Mailroom{% endblock %}
+{% block content %}
+<p><a href="/data">Back to Your data</a></p>
+<h1>What Mailroom changed in your mailboxes</h1>
+<p>Only replies you wrote and sent from Mailroom, and the copy filed in your Sent folder. Nothing else is ever changed. The text of a reply is not kept.</p>
+{% if rows %}
+<ul class="rows">
+{% for r in rows %}
+  <li class="row" style="grid-template-columns: 1fr 1fr 1fr 2fr">
+    <div><strong>{{ {'sent': 'Sent', 'failed': 'Not sent', 'cancelled': 'Undone', 'uncertain': 'Unsure if sent', 'queued': 'Waiting', 'sending': 'Sending'}.get(r.status, r.status) }}</strong></div>
+    <div class="label">{{ r.mailbox }}</div>
+    <time class="label" datetime="{{ r.when.isoformat() }}">{{ r.when|ago }}</time>
+    <div class="label">{{ r.to_count }} to, {{ r.cc_count }} copied, {{ r.body_len }} characters{% if r.status == 'sent' %}{% if r.filed %}, copy filed in Sent{% elif r.filed is not none %}, copy not filed{% endif %}{% endif %}</div>
+  </li>
+{% endfor %}
+</ul>
+{% else %}<p class="empty">Mailroom has not changed anything in your mailboxes.</p>{% endif %}
+{% endblock %}
