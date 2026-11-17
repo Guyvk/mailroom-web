@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="legal">
+  <p class="card alert" role="note"><strong>Draft, not yet reviewed.</strong> This text is a plain-language draft written for the owner to review with an accountant or lawyer. It is not final and does not bind anyone yet.</p>
+  <nav class="piles" aria-label="Legal pages">
+    <a class="pill" href="/privacy">Privacy</a> <a class="pill" href="/terms">Terms</a>
+    <a class="pill" href="/subprocessors">Sub-processors</a> <a class="pill" href="/dpa">Data processing</a>
+  </nav>
+  {% block legal %}{% endblock %}
+</article>
+{% endblock %}

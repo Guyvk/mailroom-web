@@ -1,0 +1,28 @@
+{% extends "legal/_base.html" %}
+{% block title %}Privacy - Mailroom{% endblock %}
+{% block legal %}
+<h1>Privacy</h1>
+<h2>What Mailroom is</h2>
+<p>Mailroom is a follow-up desk. It reads the mailboxes you connect and shows you who is waiting on you for a reply. Your mail stays in your own mailbox.</p>
+<h2>What we keep</h2>
+<ul>
+  <li>Your email address, to sign you in.</li>
+  <li>For each connected mailbox: the server details you typed and the password (encrypted) or Microsoft sign-in token (encrypted).</li>
+  <li>For each message: who sent it, to whom, the date, the subject, a few flags, and a preview of at most 200 characters. Never the full text. The full text is read from your mailbox only while you have the message open, and is not saved.</li>
+  <li>Your own settings: reminders, corrections, "needs no reply" rules, morning mail time and timezone.</li>
+  <li>A short record of replies you sent through Mailroom (time, counts, status), without their text.</li>
+</ul>
+<p>Stored mail details are deleted after 12 months.</p>
+<h2>What we do with it</h2>
+<p>We use it only to show your Today screen, to send the morning mail you asked for, and to send replies you write and confirm. We do not sell it, do not use it for advertising and do not read it ourselves.</p>
+<h2>Your mailbox</h2>
+<p>Mailroom reads your mail and changes nothing in it. The only things it writes are a reply you wrote and pressed Send on, and a copy of that reply in your Sent folder.</p>
+<h2>AI drafts</h2>
+<p>Off unless you switch it on. When you press the button on a reply, the newest message, with private details removed, is sent to Anthropic to write a first draft. Anthropic does not train on this data and deletes it within 30 days. Messages that mention passwords, codes or card numbers are never sent.</p>
+<h2>Your rights</h2>
+<p>You can download everything and delete everything yourself under Your data. Deleted data is gone from backups after 30 days.</p>
+<h2>Where it lives</h2>
+<p>On servers in the EU. See the list of sub-processors for the companies we use.</p>
+<h2>Contact</h2>
+<p>[Owner: contact address to be added before launch.]</p>
+{% endblock %}
