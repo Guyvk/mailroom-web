@@ -22,14 +22,23 @@ def test_chooser_lists_all_providers_and_states_what_an_app_password_does(site):
     assert "opens your whole mailbox" in page and "encrypted" in page
 
 
-def test_email_on_the_chooser_goes_to_its_provider_with_the_address_filled_in(site):
+def test_email_on_the_chooser_is_posted_and_fills_in_its_provider(site):
     c = site.login("a@example.com")
-    r = c.get("/mailboxes/new?email=pat%40gmail.com")
-    assert r.status_code == 303 and r.headers["location"].startswith("/mailboxes/new/gmail?")
-    page = c.get(r.headers["location"]).text
+    r = site.post(c, "/mailboxes/new", {"email": "pat@gmail.com"})
+    assert r.status_code == 200                  # rendered directly: no URL carries the address
+    page = r.text
     assert 'value="pat@gmail.com"' in page and 'value="imap.gmail.com"' in page
     assert 'value="smtp.gmail.com"' in page and "myaccount.google.com/apppasswords" in page
     assert "opens your whole mailbox" in page
+    assert 'method="post" action="/mailboxes/new"' in c.get("/mailboxes/new").text
+    assert c.post("/mailboxes/new", data={"email": "x@gmail.com"}).status_code == 403   # csrf
+
+
+def test_the_address_never_appears_in_a_url(site):
+    c = site.login("a@example.com")
+    r = site.post(c, "/mailboxes/new", {"email": "pat@outlook.com"})
+    assert "location" not in r.headers and "Sign in with Microsoft" in r.text
+    assert "pat%40" not in str(r.url) and "pat@" not in str(r.url)
 
 
 @pytest.mark.parametrize("key,imap,smtp,port", [
@@ -63,6 +72,9 @@ def test_microsoft_hosts_are_refused_on_save(site):
     c = site.login("a@example.com")
     r = site.add_mailbox(c, imap_host="outlook.office365.com", username="a@corp.com")
     assert r.status_code == 400 and "Sign in with Microsoft" in r.text
+    for host in ("outlook.office365.com.", "OUTLOOK.com"):
+        assert site.add_mailbox(c, imap_host=host).status_code == 400
+    assert site.add_mailbox(c, smtp_host="smtp.office365.com").status_code == 400
     from sqlalchemy import select
     from mailroom_web.models import Mailbox
     with site.factory() as db:
@@ -105,3 +117,22 @@ def test_edit_page_also_explains_the_app_password(site):
     c = site.login("a@example.com")
     site.add_mailbox(c)
     assert "opens your whole mailbox" in c.get("/mailboxes/1/edit").text
+
+
+def test_an_already_saved_microsoft_mailbox_can_still_be_edited_and_tested(site):
+    from mailroom_web.tenant import TenantScope
+    from sqlalchemy import select
+    from mailroom_web.models import Mailbox, User
+    c = site.login("a@example.com")
+    with site.factory() as db:
+        user = db.scalar(select(User))
+        mb = TenantScope(db, user, site.settings, site.box).create_mailbox(
+            label="Old", imap_host="outlook.office365.com", imap_port=993,
+            username="a@corp.com", password="pw", smtp_host="", smtp_port=587)
+        mb_id = mb.id
+    data = dict(label="Renamed", imap_host="outlook.office365.com", imap_port="993",
+                username="a@corp.com", password="", smtp_host="", smtp_port="587")
+    assert site.post(c, f"/mailboxes/{mb_id}", data).status_code == 303
+    assert site.post(c, "/mailboxes/test", dict(data, mailbox_id=str(mb_id))).json()["ok"] is True
+    bad = dict(data, imap_port="abc")
+    assert "opens your whole mailbox" in site.post(c, f"/mailboxes/{mb_id}", bad).text

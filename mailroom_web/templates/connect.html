@@ -3,7 +3,8 @@
 {% block content %}
 <div class="card narrow wide">
   <h1>Add a mailbox</h1>
-  <form method="get" action="/mailboxes/new">
+  <form method="post" action="/mailboxes/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="email">Your email address</label>
     <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
     <div class="actions"><button class="primary" type="submit">Continue</button></div>

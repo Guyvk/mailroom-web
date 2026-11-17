@@ -90,7 +90,7 @@ def detect(email: str) -> str:
 
 
 def is_microsoft_host(host: str) -> bool:
-    host = (host or "").strip().lower()
+    host = (host or "").strip().lower().rstrip(".")
     return any(host == h or host.endswith("." + h) for h in MICROSOFT_HOSTS)
 
 
