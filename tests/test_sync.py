@@ -82,7 +82,7 @@ def test_html_only_mail_is_stored_as_text(site):
     assert stored(site)[0].preview == "Hello world" and stored(site)[0].body_text == ""
 
 
-def test_first_sync_is_90_days_then_incremental_by_uid(site):
+def test_first_sync_is_newest_month_then_incremental_by_uid(site):
     _, mb = make_mailbox(site)
     s = FakeServer()
     s.add("INBOX", 1, make_raw("old@x.org", ME, "Ancient", "x", d(200), "old@x"), d(200))
@@ -91,7 +91,7 @@ def test_first_sync_is_90_days_then_incremental_by_uid(site):
     s.add("Sent", 1, make_raw(ME, "pat@x.org", "Re", "x", d(1), "s@me"), d(1))
     assert run(site, mb, s)
     assert len(stored(site, mb)) == 3                     # 200-day-old mail not fetched
-    assert ("SEARCH", "SINCE", (NOW - timedelta(days=90)).strftime("%d-%b-%Y")) in s.commands
+    assert ("SEARCH", "SINCE", (NOW - timedelta(days=30)).strftime("%d-%b-%Y")) in s.commands
 
     s.commands.clear()
     s.add("INBOX", 4, make_raw("new@x.org", ME, "Fresh", "y", d(0), "n@x"), d(0))

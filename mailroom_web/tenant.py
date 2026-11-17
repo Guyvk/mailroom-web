@@ -71,6 +71,9 @@ class TenantScope:
                                                   Message.user_id == self.user.id))
             mb.sent_folder = mb.inbox_uidvalidity = mb.sent_uidvalidity = None
             mb.inbox_last_uid = mb.sent_last_uid = 0
+            mb.months_read = mb.fail_count = 0
+            mb.failing_since = None
+            mb.failure_mail_sent = mb.operator_alerted = False
         mb.label, mb.imap_host, mb.imap_port = label, imap_host, imap_port
         mb.username, mb.smtp_host, mb.smtp_port = username, smtp_host, smtp_port
         if password:                       # empty box = keep the saved one

@@ -27,7 +27,7 @@ class Settings:
     mail_smtp_password: str = ""
     # Product limits and windows.
     mailbox_limit: int = 5                 # fair use, per user
-    first_sync_days: int = 90
+    history_months: int = 12               # how much history is read, a month per pass
     retention_days: int = 365              # "12 months"
     digest_days: int = 14
     waiting_days: int = 30
@@ -37,7 +37,10 @@ class Settings:
     # Replies: seconds between pressing Send and the hand-off to SMTP.
     undo_seconds: int = 10
     # Worker.
-    sync_interval_seconds: int = 300
+    sync_interval_seconds: int = 180
+    max_backoff_seconds: int = 3600        # a failing mailbox is retried at most this rarely
+    stale_after_seconds: int = 3600        # failed / not synced for this long: tell people
+    operator_email: str = ""               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
     # (dev and tests only): a hosted app that dials any host:port a customer
     # types is otherwise a way into the private network.
@@ -67,7 +70,8 @@ def load_settings(env=None) -> Settings:
         mail_smtp_port=int(env.get("MAIL_SMTP_PORT", "587")),
         mail_smtp_user=env.get("MAIL_SMTP_USER", ""),
         mail_smtp_password=env.get("MAIL_SMTP_PASSWORD", ""),
-        sync_interval_seconds=int(env.get("SYNC_INTERVAL_SECONDS", "300")),
+        sync_interval_seconds=int(env.get("SYNC_INTERVAL_SECONDS", "180")),
         undo_seconds=max(0, int(env.get("UNDO_SECONDS", "10"))),
+        operator_email=env.get("OPERATOR_EMAIL", "").strip(),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
     )

@@ -57,6 +57,7 @@ def init_db(engine):
     from . import models  # noqa: F401  (register tables)
     Base.metadata.create_all(engine)
     _store_less_cleanup(engine)
+    _add_freshness_columns(engine)
 
 
 def _store_less_cleanup(engine):
@@ -75,3 +76,33 @@ def _store_less_cleanup(engine):
     from . import sync
     with make_session_factory(engine)() as db:
         sync.wipe_stored_bodies(db)
+
+
+def _add_freshness_columns(engine):
+    """Databases made before slice 6: add the mailbox freshness columns."""
+    from sqlalchemy import inspect, text
+    cols = {
+        "months_read": "INTEGER DEFAULT 0",
+        "fail_count": "INTEGER DEFAULT 0",
+        "failing_since": "TIMESTAMP WITH TIME ZONE",
+        "failure_mail_sent": "BOOLEAN DEFAULT FALSE",
+        "operator_alerted": "BOOLEAN DEFAULT FALSE",
+    }
+    have = {c["name"] for c in inspect(engine).get_columns("mailboxes")}
+    added_months = False
+    for name, ddl in cols.items():
+        if name in have:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE mailboxes ADD COLUMN {name} {ddl}"))
+            added_months = added_months or name == "months_read"
+        except Exception:
+            # Web and worker may start together; the other one added it first.
+            if name not in {c["name"] for c in inspect(engine).get_columns("mailboxes")}:
+                raise
+    if added_months:
+        # Mailboxes read under the old 90-day rule have three months already.
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE mailboxes SET months_read = 3 "
+                              "WHERE last_sync_at IS NOT NULL"))

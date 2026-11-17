@@ -94,6 +94,10 @@ class FakeConn:
             if crit[0] == "SINCE":
                 since = datetime.strptime(crit[1], "%d-%b-%Y").replace(tzinfo=timezone.utc)
                 found = [u for u, m in msgs.items() if m["date"] >= since]
+                if "BEFORE" in crit:
+                    before = datetime.strptime(crit[crit.index("BEFORE") + 1],
+                                               "%d-%b-%Y").replace(tzinfo=timezone.utc)
+                    found = [u for u in found if msgs[u]["date"] < before]
             elif crit[0] == "UNSEEN":
                 found = [u for u, m in msgs.items() if not m["seen"]]
             elif crit[0] == "UID":

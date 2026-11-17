@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (Boolean, ForeignKey, Index, Integer, String, Text,
-                        UniqueConstraint)
+                        UniqueConstraint, false)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, UTCDateTime
@@ -66,6 +66,13 @@ class Mailbox(Base):
     last_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Freshness (slice 6): history read so far (in 30-day months), failure
+    # streak, and which one-off notices were already sent for this episode.
+    months_read: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    fail_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    failing_since: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    failure_mail_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    operator_alerted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     messages: Mapped[list["Message"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True)
