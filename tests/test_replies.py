@@ -28,7 +28,7 @@ def seed(site, email="a@example.com", username="me@example.com", **msg):
             to_json=json.dumps([{"name": "", "email": username},
                                 {"name": "", "email": "pal@x.org"}]),
             cc_json=json.dumps([{"name": "", "email": "boss@x.org"}]),
-            body_text="ORIGINAL-BODY", date=utcnow() - timedelta(days=1), thread_id="t1")
+            preview="ORIGINAL-BODY", date=utcnow() - timedelta(days=1), thread_id="t1")
         fields.update(msg)
         m = Message(**fields)
         db.add(m)
@@ -324,7 +324,7 @@ def test_mailbox_writes_confined_to_sender_module():
 
 
 def test_no_content_in_logs_on_send_path(site, caplog, capsys):
-    c, _, mid = seed(site, body_text="TOPSECRET-ORIGINAL")
+    c, _, mid = seed(site, preview="TOPSECRET-ORIGINAL")
     caplog.set_level(logging.DEBUG)
     send(site, c, mid, body="TOPSECRET-REPLY-BODY")
     tr = FakeTransport(); tr.file_error = RuntimeError("friend@x.org TOPSECRET-REPLY-BODY")

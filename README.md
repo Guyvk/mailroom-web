@@ -88,6 +88,13 @@ scripts/dev.sh
 - **Errors**: each mailbox's last error is stored and shown. A failed sync
   writes nothing else.
 
+## Store less (slice 3)
+
+Sync stores headers plus a 200-character preview. Opening a message
+(`/messages/<id>`) reads the full text live from the mailbox, read-only, and
+shows it without saving it. On startup, `init_db` adds the `preview` column to
+an older database and wipes any full bodies stored before this slice.
+
 ## Next slices (not built)
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).

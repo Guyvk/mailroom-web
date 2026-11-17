@@ -36,7 +36,13 @@ class Site:
             self.tested.append(params)
             return self.test_result
 
-        self.app = create_app(self.settings, mailer=self.mailer, connection_tester=tester)
+        self.imap = None            # a FakeServer for live message reads
+
+        def imap_connect(params):
+            return self.imap.connect(params)
+
+        self.app = create_app(self.settings, mailer=self.mailer, connection_tester=tester,
+                              imap_connect=imap_connect)
         self.factory = self.app.state.session_factory
         self.box = SecretBox(SECRET)
 

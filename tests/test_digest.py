@@ -22,7 +22,7 @@ def add(site, uid_user, mb, direction, addr, when, subject="s", thread=None, bul
             thread_id=thread or f"t{_uid[0]}",
             from_addr=(addr if direction == "inbox" else ME),
             to_json=json.dumps([{"name": "", "email": addr}] if direction == "sent" else []),
-            subject=subject, date=when, bulk=bulk, unread=unread, body_text=""))
+            subject=subject, date=when, bulk=bulk, unread=unread, preview=""))
         db.commit()
 
 

@@ -96,6 +96,10 @@ class Message(Base):
     reply_to_json: Mapped[str] = mapped_column(Text, default="[]")
     subject: Mapped[str] = mapped_column(Text, default="")
     date: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+    # Stored: a short preview only (max 200 chars). Full text is fetched live
+    # over IMAP when a message is opened and never stored.
+    preview: Mapped[str] = mapped_column(String(200), default="")
+    # Legacy column from before "store less": always "" now; wiped at startup.
     body_text: Mapped[str] = mapped_column(Text, default="")
     unread: Mapped[bool] = mapped_column(Boolean, default=False)
     bulk: Mapped[bool] = mapped_column(Boolean, default=False)
