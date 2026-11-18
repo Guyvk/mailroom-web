@@ -21,7 +21,7 @@
 {% if reading %}
 <div class="card"{% if not synced %} role="status"{% endif %}><p><strong>Reading your mail</strong>{% if not synced %}: starting now. Mailroom reads your newest mail first, usually within a minute.{% endif %}</p>
   {% if synced %}<ul class="links">{% for b in reading %}<li>{{ b.label }}: {{ b.months_read }} of {{ months_target }} months read</li>{% endfor %}</ul>{% endif %}
-  <p class="hint">This page refreshes by itself.</p></div>
+  {% if not synced %}<p class="hint">This page refreshes by itself.</p>{% endif %}</div>
 {% endif %}
 {% if back %}
 <section>
@@ -32,7 +32,7 @@
 <section>
   <h2><span class="label">Waiting on you</span> <span class="count">{{ waiting|length }}</span></h2>
   {% if waiting %}{{ person_rows(waiting) }}
-  {% elif reading %}<p class="empty">Nobody found yet. Still reading.</p>
+  {% elif history_pending %}<p class="empty">Nobody found yet. Still reading.</p>
   {% elif not back %}<p class="empty">You are done. Nobody is waiting on you.</p>
   {% else %}<p class="empty">Nobody else is waiting on you.</p>{% endif %}
   {% if later %}<p class="hint">{{ later }} more {{ 'is' if later == 1 else 'are' }} set for later.</p>{% endif %}
@@ -40,7 +40,7 @@
 {% if summary %}
 <p class="quiet">Everything else: {{ summary }}.</p>
 {% endif %}
-{% if not (reading and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">
+{% if not (history_pending and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">
   {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}">{{ name }} {{ counts.get(key, 0) }}</a>{% endfor %}
 </nav>{% endif %}
 <p class="hint freshness">{% for b in boxes %}{{ b.label }}: {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% else %}not checked yet{% endif %}{% if b.last_sync_at and b.months_read < months_target %}, {{ b.months_read }} of {{ months_target }} months read{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>

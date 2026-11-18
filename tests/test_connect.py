@@ -83,7 +83,7 @@ def test_microsoft_hosts_are_refused_on_save(site):
 
 def test_failed_test_shows_plain_words_not_server_text(site):
     c = site.login("a@example.com")
-    data = dict(label="x", imap_host="imap.example.com", imap_port="993",
+    data = dict(label="x", imap_host="imap2.example.com", imap_port="993",
                 username="me@example.com", password="pw", smtp_host="", smtp_port="587")
     cases = [
         ("Incoming mail: the server rejected the login (AUTHENTICATIONFAILED me@example.com)",
@@ -185,7 +185,7 @@ def test_editing_checks_the_login_too(site):
     with site.factory() as db:
         mid = db.scalars(select(Mailbox)).one().id
     site.test_result = (False, "Incoming mail: the server rejected the login")
-    r = site.post(c, f"/mailboxes/{mid}", dict(label="x", imap_host="imap.example.com", imap_port="993",
+    r = site.post(c, f"/mailboxes/{mid}", dict(label="x", imap_host="imap2.example.com", imap_port="993",
                                               username="me@example.com", password="", smtp_host="smtp.example.com",
                                               smtp_port="587"))
     assert r.status_code == 400
@@ -208,3 +208,21 @@ def test_today_says_reading_with_progress_and_hides_empty_chips_until_history_is
         db.commit()
     page = c.get("/").text
     assert "You are done" in page and "Reading your mail" not in page and 'class="piles"' in page
+
+
+def test_rename_alone_needs_no_login_and_outgoing_blip_keeps_saved_smtp(site):
+    c = site.login("a@example.com")
+    site.add_mailbox(c)
+    from sqlalchemy import select
+    from mailroom_web.models import Mailbox
+    with site.factory() as db:
+        mid = db.scalars(select(Mailbox)).one().id
+    site.tested.clear()
+    form = dict(label="Renamed", imap_host="imap.example.com", imap_port="993", username="me@example.com",
+                password="", smtp_host="smtp.example.com", smtp_port="587")
+    assert site.post(c, f"/mailboxes/{mid}", form).status_code == 303 and site.tested == []
+    site.test_result = (False, "Incoming mail works, but timed out")
+    r = site.post(c, f"/mailboxes/{mid}", dict(form, password="new-pass-123"))
+    assert r.headers["location"] == "/mailboxes?saved=1&replies=off"
+    with site.factory() as db:
+        assert db.scalars(select(Mailbox)).one().smtp_host == "smtp.example.com"

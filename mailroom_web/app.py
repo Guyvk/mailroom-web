@@ -21,6 +21,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
+from . import security
 from .security import SecretBox, csrf_ok, csrf_token_for
 from .tenant import MailboxLimitReached, TenantScope
 
@@ -333,6 +334,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       synced=any(b.last_sync_at for b in boxes),
                       reading=[b for b in boxes if not b.last_error
                                and b.months_read < settings.history_months],
+                      history_pending=any(b.months_read < settings.history_months for b in boxes),
                       replies_off=request.query_params.get("replies") == "off",
                       problems=[b for b in boxes if b.last_error])
 
@@ -913,15 +915,28 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, "mailbox_form.html", user=scope.user, box=box,
                           form=data, errors=errors, status=400, note=providers.APP_PASSWORD_NOTE)
         replies_off = False
-        if box.auth_type != "microsoft":
-            check_pw = password or scope.saved_password(mailbox_id)
+        changed = bool(password) or (box.imap_host, box.imap_port, box.username, box.smtp_host,
+                                     box.smtp_port) != (data["imap_host"], data["imap_port"],
+                                                        data["username"], data["smtp_host"],
+                                                        data["smtp_port"])
+        if box.auth_type != "microsoft" and changed:        # a rename alone needs no login
+            try:
+                check_pw = password or scope.saved_password(mailbox_id)
+            except security.DecryptError:
+                check_pw = ""
+            if not check_pw:
+                return render(request, "mailbox_form.html", user=scope.user, box=box,
+                              form=data, status=400, note=providers.APP_PASSWORD_NOTE,
+                              errors=["The saved password cannot be read. Please enter it again."])
             state, message = vet_login(data, check_pw)
             if state == "fail":
                 return render(request, "mailbox_form.html", user=scope.user, box=box,
                               form=data, errors=[message], status=400,
                               note=providers.APP_PASSWORD_NOTE)
             if state == "outgoing":
-                data["smtp_host"], replies_off = "", True
+                replies_off = True
+                if data["smtp_host"] != box.smtp_host:       # keep a server that worked before
+                    data["smtp_host"] = box.smtp_host
         scope.update_mailbox(mailbox_id, password=password, **data)
         return RedirectResponse("/mailboxes?saved=1" + ("&replies=off" if replies_off else ""),
                                 status_code=303)
