@@ -348,3 +348,14 @@ send, piles, settings, help, admin, feedback, export, delete and the demo in Chr
 and on every step checks sideways scroll (also at 320 and 768 px), press-target size, axe-core's WCAG A/AA rules in
 light and contrast again in dark. Screenshots of every step: `docs/screens/phone/`, `docs/screens/desktop/` and a
 few in `docs/screens/tablet/`, numbered in the order of the journey.
+
+## Edit the sales site in the browser (slice 30)
+
+Guy edits mailroom.studio himself at `https://mailroom.studio/edit` (PHP, `site/edit/`, ported from his
+own editor in `docs/site/editor-reference/`). One password, chosen with a one-time setup code; hash, History and a
+copy of every edit live outside the web root (`private/` next to `public_html/`). 5 wrong tries = 15 minutes,
+CSRF on every POST, 8-hour session, `noindex` + `Disallow: /edit/`. Editable: headings, paragraphs, FAQ, button and link
+text on the home, four topic pages and privacy; share picture (1200 x 630, GD). `docs/site/build.py` writes the `data-e`
+marks (`docs/site/siteedit.py`) and applies `docs/site/live-edits/*.json` over its text, so a rebuild never wipes an edit:
+run `docs/site/pull-edits.sh` on the Mac first. Guide for Guy: `docs/site/EDITING.md`. Tests: `tests/test_site_editor.py`
+(real `php -S` flow; needs `php-cli php-gd`), `tests/php/unit.php`. Nothing is uploaded from the cloud.

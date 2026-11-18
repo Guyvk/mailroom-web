@@ -131,6 +131,12 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     UPDATE in the same transaction as the account); otherwise no account row is made and the page says "invite-only during the beta".
     Existing users, `ADMIN_EMAILS`, paid accounts (webhook) and the demo are never blocked; `/login` answers the same for known and
     unknown addresses. Tests: `tests/test_invite_only.py`.
+22. **The site editor is narrow.** `site/edit/` (mailroom.studio/edit, PHP, separate from the app) changes only parts build.py marked
+    `data-e`, only of the allowlisted pages, only with plain inline formatting and safe links (no script/style/on* attributes,
+    no `javascript:`), pictures only into `/img/uploads/` (redrawn by GD) and the share picture `og.png`. One password (hash outside
+    the web root), 5 wrong tries = 15 min, CSRF on every POST, 8-hour session, `noindex`. Every save keeps a backup and a
+    key->html copy in `private/edits`; a rebuild applies `docs/site/live-edits/` and never wipes it. The builder never uploads
+    it and never touches a server. Tests: `tests/test_site_editor.py`, `tests/php/unit.php`.
 
 ## Working notes
 

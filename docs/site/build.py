@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Generates the static pages in ../../site from the content below.
 Run: python3 docs/site/build.py   (no dependencies)"""
-import json, os, html
+import json, os, html, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import siteedit
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
 BASE = "https://mailroom.studio"
 APP = "https://app.mailroom.studio"
@@ -103,8 +105,18 @@ def faqld(items):
     return {"@context": "https://schema.org", "@type": "FAQPage",
             "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in items]}
 
+# Pages the browser editor (site/edit/) can change: file -> page id. Keep in step with PAGE_DEFS in site/edit/lib.php.
+EDITABLE = {"index.html": "index", "privacy/index.html": "privacy"}
+LIVE_EDITS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "live-edits")
+
+
 def write(path, content):
-    full = os.path.join(ROOT, path.lstrip("/"))
+    rel = path.lstrip("/")
+    page = EDITABLE.get(rel)
+    if page:
+        content = siteedit.apply_live_edits(siteedit.mark(content, page), page, LIVE_EDITS,
+                                            warn=lambda m: print("WARNING:", m, file=sys.stderr))
+    full = os.path.join(ROOT, rel)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     open(full, "w", encoding="utf-8").write(content)
 
@@ -297,6 +309,7 @@ PAGES = [
 
 def support_pages():
     for p in PAGES:
+        EDITABLE[p["path"].strip("/") + "/index.html"] = p["path"].strip("/")
         faq_html = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in p["faq"])
         others = " · ".join(f'<a href="{h}">{E(t)}</a>' for h, t in NAV if h != p["path"])
         crumb = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -353,7 +366,7 @@ def sitemap_robots():
     for u in urls:
         x += f"<url><loc>{BASE}{u}</loc><lastmod>{DATE}</lastmod></url>\n"
     write("sitemap.xml", x + "</urlset>\n")
-    write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /join.php\n\nSitemap: {BASE}/sitemap.xml\n")
+    write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /join.php\nDisallow: /edit/\n\nSitemap: {BASE}/sitemap.xml\n")
 
 OG = '''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#f8f9ff"/>
@@ -369,7 +382,7 @@ OG = '''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBo
 FAV = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26"><rect x="1" y="1" width="24" height="24" rx="4" fill="#f8f9ff" stroke="#0f172a" stroke-width="1.5"/><path d="M5 9l8 5.5L21 9" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17h6" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/></svg>\n'
 
 # Files to upload to the host. `backup-coming-soon/` is a private holding page: never uploaded.
-UPLOAD_EXCLUDE = ("backup-coming-soon/",)
+UPLOAD_EXCLUDE = ("backup-coming-soon/", "edit/data/", "edit/setup-code.php", "private/")
 
 
 def upload_list():
