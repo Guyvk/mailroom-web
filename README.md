@@ -51,6 +51,15 @@ Postgres server binaries, `openssl` and `pg_dump`, no Docker. It touches nothing
 venv/bin/python -m pytest -q
 ```
 
+Browser journeys (slice 22) are kept out of that normal run by the `browser` marker, because they need Chromium:
+
+```sh
+venv/bin/pip install -r requirements-browser.txt
+venv/bin/python -m playwright install chromium     # once; skipped where a Chromium is already at /opt/pw-browsers
+venv/bin/python -m pytest -m browser               # about a minute
+MAILROOM_SCREENS=docs/screens venv/bin/python -m pytest -m browser   # also refresh the screenshots in docs/screens/
+```
+
 No network: IMAP is a fake server (`tests/fakeimap.py`) that records every
 command, so tests assert that nothing but EXAMINE / SEARCH / FETCH BODY.PEEK[]
 is ever issued.
@@ -324,3 +333,17 @@ server's settings. `python -m mailroom_web.rotate` re-encrypts saved mailbox pas
 `/admin` has "End the service" (90 days' notice, final export link, dated delete, cancellable). A test checks that
 nothing the server runs refers to Guy's Mac, Hestia, PressDesk or the builder. Tests: `tests/test_runnable.py`.
 
+## Phone first (slice 22)
+
+`docs/DESIGN.md` is the design: principles, type and spacing scale, colours in light and dark with their contrast,
+one layout per screen at 390 px and how it grows at 768 and 1000 px. On a phone the main places are a bar along the
+bottom (Today, Mailboxes, Feedback, More); Later, More and "Wrong pile?" open as a sheet from the bottom edge; every
+press target is at least 44 px; nothing scrolls sideways from 320 px up. From 768 px the same links sit in the top
+bar. The keys (j, k, r, e, l, /, ?) are unchanged and Escape closes a sheet. An address that matches no page now
+shows the plain "Not found" page. `tests/test_design.py` (normal run) checks the colour contrast of the tokens, that
+the design file and the stylesheet agree, and that no template has inline style or script.
+`tests/test_browser_journeys.py` (`pytest -m browser`) walks sign-up, connect, Today, Later, Done, reply with undo,
+send, piles, settings, help, admin, feedback, export, delete and the demo in Chromium at 390 x 844 and 1280 x 800,
+and on every step checks sideways scroll (also at 320 and 768 px), press-target size, axe-core's WCAG A/AA rules in
+light and contrast again in dark. Screenshots of every step: `docs/screens/phone/`, `docs/screens/desktop/` and a
+few in `docs/screens/tablet/`, numbered in the order of the journey.

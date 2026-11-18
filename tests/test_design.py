@@ -1,0 +1,109 @@
+"""Slice 22: the design rules that can be checked without a browser (docs/DESIGN.md).
+
+The browser journeys (tests/test_browser_journeys.py, `pytest -m browser`) check the rest.
+"""
+
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CSS = (ROOT / "mailroom_web/static/style.css").read_text()
+TEMPLATES = sorted((ROOT / "mailroom_web/templates").rglob("*.html"))
+
+
+def _tokens(block):
+    return dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block))
+
+
+def _themes():
+    light = _tokens(CSS.split("@media (prefers-color-scheme: dark)")[0])
+    dark_auto = _tokens(CSS.split("@media (prefers-color-scheme: dark)")[1].split(':root[data-theme="dark"]')[0])
+    dark_set = _tokens(CSS.split(':root[data-theme="dark"]')[1].split("}")[0])
+    return light, dark_auto, dark_set
+
+
+def _lum(hex_):
+    def chan(c):
+        c = int(c, 16) / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    h = hex_.lstrip("#")
+    return 0.2126 * chan(h[0:2]) + 0.7152 * chan(h[2:4]) + 0.0722 * chan(h[4:6])
+
+
+def contrast(a, b):
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+TEXT_PAIRS = [("ink", "surface"), ("ink", "card"), ("ink", "note"), ("ink", "waiting"), ("ink", "row-hover"),
+              ("ink-soft", "surface"), ("ink-soft", "card"), ("ink-soft", "note"), ("ink-soft", "row-hover"),
+              ("press", "surface"), ("press", "card"), ("press", "note"), ("press", "row-hover"),
+              ("on-press", "press"), ("error", "error-bg"), ("error", "card"), ("error", "surface"),
+              ("ok", "card"), ("ok", "surface")]
+EDGE_PAIRS = [("field", "card"), ("field", "surface"), ("press", "card"), ("press", "surface")]
+
+
+def test_colour_tokens_meet_aa_in_light_and_dark():
+    light, dark_auto, dark_set = _themes()
+    assert dark_auto == dark_set, "the two dark blocks (device setting and Theme button) must match"
+    for name, theme in (("light", light), ("dark", {**light, **dark_set})):
+        for fg, bg in TEXT_PAIRS:
+            assert contrast(theme[fg], theme[bg]) >= 4.5, f"{name}: {fg} on {bg}"
+        for fg, bg in EDGE_PAIRS:                       # outlines of fields, focus rings
+            assert contrast(theme[fg], theme[bg]) >= 3, f"{name}: {fg} on {bg}"
+
+
+def test_design_doc_lists_the_same_colours_as_the_stylesheet():
+    doc = (ROOT / "docs/DESIGN.md").read_text()
+    light, _, dark = _themes()
+    for token, value in light.items():
+        row = re.search(rf"\| `--{token}`[^|]*\| `(#\w+)` \| `(#\w+)` \|", doc)
+        assert row, f"--{token} is missing from docs/DESIGN.md"
+        assert (row.group(1), row.group(2)) == (value, dark[token]), token
+
+
+def test_press_targets_and_text_sizes_in_the_stylesheet():
+    assert "--tap: 44px" in CSS and "--t-body: 16px" in CSS
+    for rule in (r"button, \.button \{[^}]*min-height: var\(--tap\)",
+                 r"input, select, textarea \{[^}]*min-height: var\(--tap\)[^}]*var\(--t-body\)",
+                 r"label\.check \{[^}]*min-height: var\(--tap\)",
+                 r"\.tab \{[^}]*min-height: var\(--bar\)"):
+        assert re.search(rule, CSS), rule
+    assert "prefers-reduced-motion: no-preference" in CSS          # motion only when it is welcome
+    assert "transition:" not in CSS
+    assert ":focus-visible { outline: 3px solid var(--press)" in CSS
+
+
+def test_templates_have_no_inline_style_or_script_and_fields_have_labels():
+    for path in TEMPLATES:
+        html = path.read_text()
+        assert not re.search(r"\sstyle=", html), f"inline style in {path.name} (the CSP blocks it)"
+        assert not re.search(r"<script(?![^>]*\ssrc=)", html), f"inline script in {path.name}"
+        assert not re.search(r"\son[a-z]+=\"", html), f"inline handler in {path.name}"
+        ids = set(re.findall(r"<label[^>]*\sfor=\"([^\"{]+)", html))
+        for tag in re.findall(r"<(?:input|select|textarea)\b[^>]*>", html):
+            if re.search(r'type="(hidden|checkbox|radio)"', tag):
+                continue
+            field = re.search(r'\sid="([^"{]+)', tag)
+            assert field and (field.group(1) in ids or field.group(1) == "d"), f"no label for {tag[:60]} in {path.name}"
+        assert "<img" not in html or "alt=" in html
+    base = (ROOT / "mailroom_web/templates/base.html").read_text()
+    assert 'name="viewport" content="width=device-width, initial-scale=1' in base and 'lang="en"' in base
+    assert 'href="#main"' in base and 'id="main"' in base and 'aria-label="Main"' in base
+
+
+def test_unknown_address_gets_the_plain_error_page(site):
+    r = site.client().get("/no-such-page")
+    assert r.status_code == 404 and "<h1>Not found</h1>" in r.text and "Back to the start" in r.text
+
+
+def test_phone_bar_and_more_hold_every_place(site):
+    c = site.login("owner@example.com")
+    page = c.get("/").text
+    bar = page.split('<nav class="tabs"')[1].split("</nav>")[0]
+    for href in ('href="/"', 'href="/mailboxes"', 'href="/feedback?from=/"', 'href="/settings"', 'href="/data"',
+                 'href="/help"', 'action="/logout"', 'id="theme-toggle"'):
+        assert href in bar, href
+    assert 'aria-current="page"' in bar.split("Today")[0]
+    assert page.count('id="theme-toggle"') == 1 and 'href="/admin"' not in page
+    assert "owner@example.com" in bar                     # your own address, under More

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
@@ -183,7 +184,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
-    @app.exception_handler(HTTPException)
+    # Starlette's own class, so an address that matches no route gets the same plain page.
+    @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
         if exc.status_code in (403, 404):
             user = None

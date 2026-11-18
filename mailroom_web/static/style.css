@@ -73,8 +73,8 @@ main:focus { outline: 0; }
 .wide-only { display: none; }
 .has-bar .foot { padding-bottom: calc(var(--bar) + var(--s5) + env(safe-area-inset-bottom, 0px)); }
 main { max-width: 1040px; margin: 0 auto; padding: var(--s4) var(--s4) var(--s6); }
-.foot { max-width: 1040px; margin: 0 auto; padding: 0 var(--s4) var(--s5); color: var(--ink-soft); font-size: var(--t-small); display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
-.foot a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.foot { max-width: 1040px; margin: 0 auto; padding: 0 var(--s2) var(--s5); color: var(--ink-soft); font-size: var(--t-small); display: flex; flex-wrap: wrap; gap: 0 var(--s1); }
+.foot a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s2); }
 
 /* ---- sheets: Later, More, Wrong pile, the bar's More ---- */
 details.sheet { position: relative; }
@@ -86,11 +86,11 @@ details.sheet > .panel { position: fixed; left: 0; right: 0; bottom: 0; z-index:
   border-top: 1px solid var(--field); border-radius: 12px 12px 0 0; text-align: left; font-size: var(--t-body); font-weight: 400; }
 details.sheet > .panel form { display: grid; gap: var(--s2); margin: 0; }
 details.sheet > .panel a, details.sheet > .panel button { width: 100%; justify-content: flex-start; }
-details.sheet > .panel a { display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--s3); text-decoration: none; font-weight: 500; }
+details.sheet > .panel a { display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--s4); text-decoration: none; font-weight: 500; }
 details.sheet > .panel a[aria-current="page"] { color: var(--ink); font-weight: 700; }
 details.sheet > .panel p { margin: 0; }
 details.sheet > .panel label { margin-top: var(--s2); }
-.panel .account { padding: var(--s2) var(--s3); text-transform: none; letter-spacing: 0; }
+.panel .account { padding: var(--s2) var(--s4); text-transform: none; letter-spacing: 0; }
 @media (prefers-reduced-motion: no-preference) {
   details.sheet[open] > .panel { animation: rise 160ms ease-out; }
   @keyframes rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -110,6 +110,8 @@ details.sheet > .panel label { margin-top: var(--s2); }
 .head h1, .head h2 { margin: 0; }
 .inline { display: inline; margin: 0; }
 .hint { color: var(--ink-soft); font-size: var(--t-small); }
+input + .hint, select + .hint, textarea + .hint, .two + .hint { margin-top: 6px; }
+form + .hint { margin-top: var(--s3); }
 .hint.ok { color: var(--ok); }
 .error, .hint.error { color: var(--error); }
 .empty, .quiet { color: var(--ink-soft); }
@@ -145,6 +147,7 @@ button:disabled { opacity: 1; background: var(--outline); border-color: var(--ou
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s3); }
 .pair > *, .pair button { width: 100%; }
 .pair form { margin: 0; }
+.card .pair form > button { margin-top: 0; }
 /* The buttons of a long page stay above the bottom bar, under the thumb. */
 .actions.stick { position: sticky; bottom: calc(var(--bar) + env(safe-area-inset-bottom, 0px)); z-index: 10; background: var(--card); margin: var(--s4) calc(-1 * var(--s4)) calc(-1 * var(--s4)); padding: var(--s3) var(--s4); border-top: 1px solid var(--outline); flex-wrap: nowrap; }
 .actions.stick > * { flex: 1 1 0; }
@@ -218,7 +221,7 @@ table.plain td::before { content: attr(data-th); color: var(--ink-soft); font-si
   .tab-more { margin-left: auto; }
   .has-bar .foot { padding-bottom: var(--s6); }
   main { padding: var(--s5) var(--s5) var(--s7); }
-  .foot { padding: 0 var(--s5) var(--s6); }
+  .foot { padding: 0 var(--s4) var(--s6); }
   .card { padding: var(--s5); }
   .card.narrow { margin-top: var(--s6); }
   details.sheet[open] > summary::before { background: transparent; }
@@ -247,7 +250,7 @@ table.plain td::before { content: attr(data-th); color: var(--ink-soft); font-si
 
 /* ================= 1000px and up: desktop ================= */
 @media (min-width: 1000px) {
-  .row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) minmax(0, auto) auto auto; grid-template-areas: "who subj box age acts"; gap: var(--s3); padding: var(--s2) var(--s3); }
+  .row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr) minmax(0, auto) auto auto; grid-template-areas: "who subj box age acts"; gap: var(--s3); padding: var(--s2) var(--s3); }
   .row:hover { background: var(--row-hover); }
   .row .subj > span { display: block; white-space: nowrap; text-overflow: ellipsis; }
   .row .subj { min-width: 0; }

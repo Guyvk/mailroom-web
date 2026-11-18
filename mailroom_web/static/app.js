@@ -39,7 +39,8 @@
     sheets.forEach(function (d) {
       if (!d.open) return;
       d.open = false;
-      var s = d.querySelector("summary"); if (s) s.focus();
+      // Back to the row (so j, k, r, e, l go on working) or else to the opener.
+      var back = d.closest("[data-row]") || d.querySelector("summary"); if (back) back.focus();
     });
     var h = document.getElementById("help"); if (h) h.hidden = true;
   });
