@@ -36,6 +36,15 @@ throwaway database, through a whitelist that refuses everything but LOGIN, CAPAB
 SEARCH, FETCH (BODY.PEEK) and LOGOUT. SMTP is login only. It prints counts and timings, never mail.
 Run it only in the separate routine that holds the credentials.
 
+## Nightly full-stack check
+
+`scripts/stack_check.sh` starts a throwaway Postgres 16, runs `alembic upgrade head`, starts web and worker
+as the deploy units do, waits for `/health`, walks the main journey over HTTP against fake IMAP/SMTP servers
+on local sockets (sign in, connect, sync, Today, open, Later, reply once with one Sent copy, export), then
+makes an encrypted backup and runs the restore test. It prints `STACK CHECK OK`, or one line
+`STACK CHECK FAILED: <reason>` and exits 1 (`STACK_DEBUG=1` shows log tails). About 15 seconds; needs the
+Postgres server binaries, `openssl` and `pg_dump`, no Docker. It touches nothing real.
+
 ## Tests
 
 ```sh

@@ -115,6 +115,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     from `demo.py`, never from a server; a reply goes nowhere (no outbox row); every route except Today, piles, messages,
     reminders/rules, Help and the legal pages is refused 403 for them (`demo_guard`); deleted every night by the worker
     (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
+20. **The stack check touches nothing real.** `scripts/stack_check.sh` uses a private Postgres cluster, fake IMAP/SMTP
+    servers bound to 127.0.0.1 with a throwaway certificate (trusted only through `SSL_CERT_FILE`; the app's TLS checks are
+    never loosened), made-up mail, and a temp directory that is removed at the end. It fails with one line and a non-zero exit.
+    Tests: `tests/test_stack_check.py`.
 
 ## Working notes
 
