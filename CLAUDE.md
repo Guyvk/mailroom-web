@@ -104,6 +104,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     cancel is refused after the planned end; the worker (a system-level reader, like `admin.py`) does all
     mailing and deleting, the web routes never read other people's rows. Key rotation (`rotate.py`) is
     all-or-nothing and takes keys from the environment, never arguments. Tests: `tests/test_runnable.py`.
+18. **The real-mailbox check can only read.** `scripts/real_check.py` (`realcheck.py`) sends IMAP commands only through
+    `GuardedConn` (LOGIN, CAPABILITY, LIST, EXAMINE, SEARCH, FETCH with BODY.PEEK/FLAGS, LOGOUT; anything else is never sent
+    and fails the run) and SMTP only through `GuardedSmtp` (login, quit). It writes to a throwaway database and prints
+    counts, timings and fixed labels only. It runs in a separate routine that holds the credentials, never in the builder.
+    Tests: `tests/test_realcheck.py`.
 
 ## Working notes
 
