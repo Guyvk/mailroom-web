@@ -97,7 +97,7 @@ def test_admin_sends_a_beta_invite_with_a_working_code():
     r = s.post(boss, "/admin/beta-invite", {"email": "friend@example.com"})
     assert r.status_code == 303
     [m] = s.mailer.outbox
-    assert m["to"] == "friend@example.com" and "/login" in m["body"]
+    assert m["to"] == "friend@example.com" and "/join" in m["body"]
     code = re.search(r"invite code: (\S+)", m["body"]).group(1)
     with s.factory() as db:
         friend = User(email="friend@example.com")

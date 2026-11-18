@@ -90,9 +90,42 @@ def test_login_answer_is_the_same_for_known_and_unknown_addresses():
     assert strip(a.text) == strip(b.text)
 
 
-def test_login_page_shows_the_invite_field_only_in_invite_mode():
-    assert 'name="invite_code"' in invite_site().client().get("/login").text
-    assert 'name="invite_code"' not in Site(signup_mode="open").client().get("/login").text
+def test_login_page_is_email_only_with_a_new_here_button():
+    # Guy, 18 Nov: the code field on the log-in page confused him. Log in = email only;
+    # "New here?" goes to /join, which asks for email + invite code.
+    page = invite_site().client().get("/login").text
+    assert 'name="invite_code"' not in page
+    assert 'name="email"' in page and "New here?" in page and 'href="/join"' in page
+
+
+def test_join_page_shows_the_invite_field_only_in_invite_mode():
+    assert 'name="invite_code"' in invite_site().client().get("/join").text
+    assert 'name="invite_code"' not in Site(signup_mode="open").client().get("/join").text
+
+
+def test_join_form_creates_the_account_with_a_valid_code():
+    site = invite_site()
+    c = site.client()
+    code = new_code(site)
+    r = site.post(c, "/login", {"email": "new@example.com", "invite_code": code, "form": "join"})
+    assert r.status_code == 200 and "Check your email" in r.text
+    token = re.search(r"token=([\w-]+)", site.mailer.outbox[-1]["body"]).group(1)
+    spend(site, c, token)
+    assert users(site) == 1
+
+
+def test_join_form_with_a_bad_address_comes_back_to_the_join_page():
+    site = invite_site()
+    c = site.client()
+    r = site.post(c, "/login", {"email": "not-an-address", "invite_code": "abc", "form": "join"})
+    assert r.status_code == 400 and "Create your account" in r.text and 'name="invite_code"' in r.text
+
+
+def test_signed_in_user_opening_join_goes_home():
+    site = invite_site()
+    c = site.login("boss@example.com")
+    r = c.get("/join", follow_redirects=False)
+    assert r.status_code == 303
 
 
 def test_open_mode_lets_anyone_in():
