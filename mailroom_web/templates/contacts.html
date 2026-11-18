@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_rows.html" import undo_bar with context %}
+{% block title %}Contacts - Mailroom{% endblock %}
+{% block content %}
+<h1>Contacts</h1>
+{{ undo_bar(note) }}
+<p class="hint">People and organisations you have written to and heard back from. Newsletters and automated mail never show here.</p>
+<form method="get" action="/contacts" class="two" role="search">
+  <label for="q">Search</label>
+  <input id="q" name="q" type="search" value="{{ q }}" placeholder="Name, email or organisation">
+  <label for="kind">Show</label>
+  <select id="kind" name="kind">
+    <option value="">Everyone</option>
+    <option value="person" {% if kind == 'person' %}selected{% endif %}>People</option>
+    <option value="organisation" {% if kind == 'organisation' %}selected{% endif %}>Organisations</option>
+    <option value="unknown" {% if kind == 'unknown' %}selected{% endif %}>Not sure yet</option>
+  </select>
+  {% if tags %}
+  <label for="tag">Tag</label>
+  <select id="tag" name="tag">
+    <option value="">Any tag</option>
+    {% for t in tags %}<option value="{{ t }}" {% if t|lower == tag|lower %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <label for="sort">Sort by</label>
+  <select id="sort" name="sort">
+    <option value="last" {% if sort != 'name' %}selected{% endif %}>Latest contact</option>
+    <option value="name" {% if sort == 'name' %}selected{% endif %}>Name</option>
+  </select>
+  <div class="actions"><button class="primary" type="submit">Show</button></div>
+</form>
+{% if contacts %}
+<ul class="rows">
+{% for c in contacts %}
+  <li class="row">
+    <div class="who"><a href="/contacts/{{ c.id }}"><strong>{{ c.name or c.email }}</strong></a>{% if c.name %} <span class="addr">{{ c.email }}</span>{% endif %}</div>
+    <div class="age label">{% if c.last_contact %}{{ c.last_contact|ago }}{% endif %}</div>
+    <div class="box label">{{ c.org_name }}{% if c.org_name and c.job_title %} &middot; {% endif %}{{ c.job_title }}{% if c.kind == 'organisation' %} Organisation{% endif %}</div>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="empty">{% if q or kind or tag %}Nobody matches.{% else %}No contacts yet. Someone appears here after you have written to each other.{% endif %}</p>
+{% endif %}
+{% endblock %}

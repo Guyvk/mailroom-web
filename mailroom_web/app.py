@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -57,6 +57,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     imap_connect = imap_connect or sync.real_connect(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
+    templates.env.filters["waiting_days"] = lambda days: conversations.waiting_text(days)
 
     # --- dependencies ------------------------------------------------------
     def get_db():
@@ -336,6 +337,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 {"waiting": [], "back": [], "later": 0, "pile_rows": {}, "counts": {},
                  "summary": ""})
         return render(request, "today.html", user=user, boxes=boxes,
+                      contact_ids={} if user.is_demo else scope.contact_ids_by_email(),
                       note=_note(request, scope), piles=classify.PILES, **data,
                       synced=any(b.last_sync_at for b in boxes),
                       reading=[b for b in boxes if not b.last_error
@@ -957,6 +959,85 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.request_sync(mailbox_id)      # the worker picks this up
         return RedirectResponse("/mailboxes?syncing=1", status_code=303)
 
+    # --- contacts (slice 31) -------------------------------------------------------
+    def _contact_note(request, scope):
+        """Undo bar after an edit, a merge or "Not a contact", from ?edit= / ?merge= / ?hidden=."""
+        rid = _id_param(request, "edit")
+        e = scope.contact_edit(rid) if rid is not None else None
+        if e and not e.undone:
+            return {"text": "Saved.", "action": f"/contacts/edits/{e.id}/undo"}
+        rid = _id_param(request, "merge")
+        m = scope.contact_merge(rid) if rid is not None else None
+        if m and not m.undone and utcnow() - m.created_at <= timedelta(seconds=contacts_mod.MERGE_UNDO_SECONDS):
+            return {"text": "Merged. You can undo this for 30 seconds.",
+                    "action": f"/contacts/merges/{m.id}/undo"}
+        rid = _id_param(request, "hidden")
+        if rid is not None:
+            try:
+                c = scope.contact(rid, hidden_ok=True)
+            except HTTPException:
+                c = None
+            if c is not None and c.hidden:
+                return {"text": "Removed from your contacts. Mailroom will not add it again.",
+                        "action": f"/contacts/{c.id}/show"}
+        return None
+
+    @app.get("/contacts")
+    def contacts_page(request: Request, q: str = "", kind: str = "", tag: str = "", sort: str = "last",
+                      scope=Depends(scope_for)):
+        scope.sync_contacts()
+        rows = scope.contacts_list(q=q[:100], kind=kind, tag=tag[:40], sort=sort)
+        return render(request, "contacts.html", user=scope.user, contacts=rows, q=q[:100], kind=kind,
+                      tag=tag[:40], sort=sort, tags=scope.contact_tags(),
+                      note=_contact_note(request, scope))
+
+    @app.get("/contacts/{contact_id}")
+    def contact_page(request: Request, contact_id: int, scope=Depends(scope_for)):
+        c = scope.contact(contact_id)
+        waiting, recent = scope.contact_conversations(contact_id)
+        org = scope.contact(c.org_contact_id) if c.org_contact_id else None
+        return render(request, "contact.html", user=scope.user, c=c, emails=scope.contact_emails(c.id),
+                      waiting=waiting, recent=recent, org=org, kinds=contacts_mod.KINDS,
+                      others=[o for o in scope.contacts_list(sort="name") if o.id != c.id],
+                      tag_list=contacts_mod.tag_list(c.tags), links=c.links.splitlines(),
+                      note=_contact_note(request, scope))
+
+    @app.post("/contacts/{contact_id}/edit")
+    def contact_edit(contact_id: int, name: str = Form(""), kind: str = Form("unknown"),
+                     org_name: str = Form(""), job_title: str = Form(""), phone: str = Form(""),
+                     links: str = Form(""), location: str = Form(""), tags: str = Form(""),
+                     notes: str = Form(""), follow_up: str = Form(""), scope=Depends(scope_for)):
+        e = scope.update_contact(contact_id, dict(name=name, kind=kind, org_name=org_name,
+                                                  job_title=job_title, phone=phone, links=links,
+                                                  location=location, tags=tags, notes=notes,
+                                                  follow_up=follow_up))
+        return RedirectResponse(f"/contacts/{contact_id}?edit={e.id}", status_code=303)
+
+    @app.post("/contacts/edits/{edit_id}/undo")
+    def contact_edit_undo(edit_id: int, scope=Depends(scope_for)):
+        c = scope.undo_contact_edit(edit_id)
+        return RedirectResponse(f"/contacts/{c.id}", status_code=303)
+
+    @app.post("/contacts/{contact_id}/hide")
+    def contact_hide(contact_id: int, scope=Depends(scope_for)):
+        scope.set_contact_hidden(contact_id, True)
+        return RedirectResponse(f"/contacts?hidden={contact_id}", status_code=303)
+
+    @app.post("/contacts/{contact_id}/show")
+    def contact_show(contact_id: int, scope=Depends(scope_for)):
+        scope.set_contact_hidden(contact_id, False)
+        return RedirectResponse(f"/contacts/{contact_id}", status_code=303)
+
+    @app.post("/contacts/{contact_id}/merge")
+    def contact_merge(contact_id: int, other_id: int = Form(...), scope=Depends(scope_for)):
+        log = scope.merge_contacts(contact_id, other_id)
+        return RedirectResponse(f"/contacts/{contact_id}?merge={log.id}", status_code=303)
+
+    @app.post("/contacts/merges/{merge_id}/undo")
+    def contact_merge_undo(merge_id: int, scope=Depends(scope_for)):
+        c = scope.undo_merge(merge_id)
+        return RedirectResponse(f"/contacts/{c.id}", status_code=303)
+
     # --- replies -----------------------------------------------------------
     # The recipient is never read from the request: To comes from the stored
     # original, Cc may only be unticked. Anything named `to` is ignored.
@@ -974,8 +1055,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             log.warning("message fetch failed error_type=%s", type(e).__name__)
             error = (str(e) if isinstance(e, imap_client.ImapError)
                      else "Could not read this message right now. Try again in a moment.")
-        return render(request, "message.html", user=scope.user,
-                      msg=scope.message(message_id), text=text, error=error)
+        msg = scope.message(message_id)
+        card = scope.contact_ids_by_email().get((msg.from_addr or "").lower()) if not scope.user.is_demo else None
+        return render(request, "message.html", user=scope.user, msg=msg, text=text, error=error,
+                      contact_id=card)
 
     @app.post("/messages/{message_id}/no-reply")
     def message_no_reply(message_id: int, scope=Depends(scope_for)):

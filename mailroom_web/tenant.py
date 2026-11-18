@@ -15,8 +15,8 @@ from sqlalchemy import delete, func, select, update
 
 from .config import Settings
 from . import sender
-from . import ai as ai_mod, classify, msauth
-from .models import (Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from . import ai as ai_mod, classify, msauth, contacts as contacts_mod
+from .models import (Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -486,6 +486,277 @@ class TenantScope:
                                  "in a moment.")
         return {"body": body, "removed": describe(counts)}
 
+    # --- contacts (slice 31) ---------------------------------------------------------
+    def _own_addresses(self, pool):
+        own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
+        own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
+        return own
+
+    def sync_contacts(self):
+        """Add contacts for people with a real two-way exchange (never newsletters,
+        noreply, lists or automated senders), and refresh counts and dates. Addresses
+        already tied to a contact (including a hidden "Not a contact") are never re-added."""
+        pool = self.messages("inbox") + self.messages("sent")
+        own = self._own_addresses(pool)
+        per = {}
+
+        def slot(email):
+            return per.setdefault(email, {"name": "", "name_at": None, "in": 0, "out": 0,
+                                          "first": None, "last": None})
+        for m in pool:
+            when = m.date or m.fetched_at
+            if m.direction == "inbox":
+                addr = (m.from_addr or "").lower()
+                if addr in own or not contacts_mod.real_person(addr, m.bulk):
+                    continue
+                people = [(addr, m.from_name or "")]
+            else:
+                people = []
+                for raw in (m.to_json, m.cc_json):
+                    for i in json.loads(raw or "[]"):
+                        e = (i.get("email") or "").lower()
+                        if e and e not in own and contacts_mod.real_person(e):
+                            people.append((e, i.get("name") or ""))
+            for email, name in people:
+                p = slot(email)
+                p["in" if m.direction == "inbox" else "out"] += 1
+                if name and (p["name_at"] is None or when >= p["name_at"]):
+                    p["name"], p["name_at"] = name, when
+                p["first"] = when if p["first"] is None else min(p["first"], when)
+                p["last"] = when if p["last"] is None else max(p["last"], when)
+        have = {e.email: e.contact_id for e in self.db.scalars(
+            select(ContactEmail).where(ContactEmail.user_id == self.user.id))}
+        now = utcnow()
+        for email, p in sorted(per.items()):
+            if email in have or not (p["in"] and p["out"]):
+                continue
+            c = Contact(user_id=self.user.id, name=p["name"], email=email,
+                        kind=contacts_mod.guess_kind(p["name"]), created_at=now, updated_at=now)
+            self.db.add(c)
+            self.db.flush()
+            self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=email))
+            have[email] = c.id
+        by_contact = {}
+        for email, cid in have.items():
+            if email in per:
+                by_contact.setdefault(cid, []).append(per[email])
+        for c in self.db.scalars(select(Contact).where(Contact.user_id == self.user.id,
+                                                       Contact.merged_into.is_(None))):
+            rows = by_contact.get(c.id)
+            if not rows:
+                continue
+            c.msg_in, c.msg_out = sum(r["in"] for r in rows), sum(r["out"] for r in rows)
+            c.first_contact, c.last_contact = (min(r["first"] for r in rows),
+                                               max(r["last"] for r in rows))
+        self.db.commit()
+
+    def _visible_contacts(self):
+        return select(Contact).where(Contact.user_id == self.user.id, Contact.hidden.is_(False),
+                                     Contact.merged_into.is_(None))
+
+    def contacts_list(self, q="", kind="", tag="", sort="last"):
+        """The visible contacts, filtered and sorted. q matches name, any email, organisation."""
+        rows = list(self.db.scalars(self._visible_contacts()))
+        emails = {}
+        for e in self.db.scalars(select(ContactEmail).where(ContactEmail.user_id == self.user.id)):
+            emails.setdefault(e.contact_id, []).append(e.email)
+        q = (q or "").strip().lower()
+        if q:
+            rows = [c for c in rows if q in (c.name or "").lower() or q in (c.org_name or "").lower()
+                    or any(q in e for e in emails.get(c.id, []))]
+        if kind in contacts_mod.KINDS:
+            rows = [c for c in rows if c.kind == kind]
+        if tag:
+            rows = [c for c in rows if tag.lower() in [t.lower() for t in contacts_mod.tag_list(c.tags)]]
+        epoch = datetime(1970, 1, 1, tzinfo=utcnow().tzinfo)
+        if sort == "name":
+            rows.sort(key=lambda c: ((c.name or c.email).lower(), c.id))
+        else:
+            rows.sort(key=lambda c: (c.last_contact or epoch, c.id), reverse=True)
+        return rows
+
+    def contact_tags(self):
+        return sorted({t for c in self.db.scalars(self._visible_contacts())
+                       for t in contacts_mod.tag_list(c.tags)}, key=str.lower)
+
+    def contact(self, contact_id: int, hidden_ok=False) -> Contact:
+        c = self.db.scalar(select(Contact).where(Contact.id == contact_id,
+                                                 Contact.user_id == self.user.id))
+        if c is None or c.merged_into is not None or (c.hidden and not hidden_ok):
+            raise HTTPException(404, "Not found")
+        return c
+
+    def contact_emails(self, contact_id: int):
+        return [e.email for e in self.db.scalars(select(ContactEmail).where(
+            ContactEmail.user_id == self.user.id, ContactEmail.contact_id == contact_id)
+            .order_by(ContactEmail.id))]
+
+    def contact_ids_by_email(self) -> dict:
+        """{address: contact id} for visible contacts: Today and the message view link names to cards."""
+        ids = {c.id for c in self.db.scalars(self._visible_contacts())}
+        return {e.email: e.contact_id for e in self.db.scalars(
+            select(ContactEmail).where(ContactEmail.user_id == self.user.id)) if e.contact_id in ids}
+
+    def organisations(self):
+        return [c for c in self.db.scalars(self._visible_contacts()) if c.kind == "organisation"]
+
+    def _link_org(self, c):
+        name = (c.org_name or "").strip().lower()
+        c.org_contact_id = None
+        if name:
+            for o in self.organisations():
+                if o.id != c.id and (o.name or "").strip().lower() == name:
+                    c.org_contact_id = o.id
+                    break
+
+    def update_contact(self, contact_id: int, form: dict) -> ContactEdit:
+        c = self.contact(contact_id)
+        new = contacts_mod.clean_fields(form)
+        edit = ContactEdit(user_id=self.user.id, contact_id=c.id,
+                           before_json=json.dumps(contacts_mod.snapshot(c)))
+        self.db.add(edit)
+        for k, v in new.items():
+            setattr(c, k, v)
+        self._link_org(c)
+        c.updated_at = utcnow()
+        self.db.commit()
+        return edit
+
+    def contact_edit(self, edit_id: int):
+        return self.db.scalar(select(ContactEdit).where(
+            ContactEdit.id == edit_id, ContactEdit.user_id == self.user.id))
+
+    def undo_contact_edit(self, edit_id: int) -> Contact:
+        e = self.contact_edit(edit_id)
+        if e is None or e.undone:
+            raise HTTPException(404, "Not found")
+        c = self.contact(e.contact_id)
+        for k, v in json.loads(e.before_json).items():
+            if k in contacts_mod.EDITABLE:
+                setattr(c, k, v)
+        self._link_org(c)
+        e.undone = True
+        c.updated_at = utcnow()
+        self.db.commit()
+        return c
+
+    def set_contact_hidden(self, contact_id: int, hidden: bool) -> Contact:
+        """"Not a contact": hide it and stop auto-adding its addresses. Undo shows it again."""
+        c = self.contact(contact_id, hidden_ok=True)
+        c.hidden = hidden
+        self.db.commit()
+        return c
+
+    def merge_contacts(self, keep_id: int, other_id: int, now=None) -> ContactMerge:
+        now = now or utcnow()
+        if keep_id == other_id:
+            raise HTTPException(404, "Not found")
+        keep, other = self.contact(keep_id), self.contact(other_id)
+        before = contacts_mod.snapshot(keep)
+        before.update({"email": keep.email, "msg_in": keep.msg_in, "msg_out": keep.msg_out,
+                       "first_contact": keep.first_contact.isoformat() if keep.first_contact else None,
+                       "last_contact": keep.last_contact.isoformat() if keep.last_contact else None,
+                       "org_contact_id": keep.org_contact_id})
+        moved = [e for e in self.db.scalars(select(ContactEmail).where(
+            ContactEmail.user_id == self.user.id, ContactEmail.contact_id == other.id))]
+        relinked = [c for c in self.db.scalars(select(Contact).where(
+            Contact.user_id == self.user.id, Contact.org_contact_id == other.id))]
+        log = ContactMerge(user_id=self.user.id, kept_id=keep.id, merged_id=other.id, created_at=now,
+                           kept_before_json=json.dumps(before),
+                           moved_emails_json=json.dumps({"emails": [e.id for e in moved],
+                                                         "orgs": [c.id for c in relinked]}))
+        self.db.add(log)
+        for f in ("name", "org_name", "job_title", "phone", "location", "follow_up"):
+            if not getattr(keep, f) and getattr(other, f):
+                setattr(keep, f, getattr(other, f))
+        if keep.kind == "unknown" and other.kind != "unknown":
+            keep.kind = other.kind
+        keep.tags = contacts_mod.clean_tags(f"{keep.tags}, {other.tags}")
+        keep.links = contacts_mod.clean_links(f"{keep.links}\n{other.links}")
+        if other.notes and other.notes != keep.notes:
+            keep.notes = f"{keep.notes}\n\n{other.notes}".strip()
+        keep.msg_in += other.msg_in
+        keep.msg_out += other.msg_out
+        dates = [d for d in (keep.first_contact, other.first_contact) if d]
+        keep.first_contact = min(dates) if dates else None
+        dates = [d for d in (keep.last_contact, other.last_contact) if d]
+        keep.last_contact = max(dates) if dates else None
+        for e in moved:
+            e.contact_id = keep.id
+        for c in relinked:
+            c.org_contact_id = keep.id
+        other.hidden, other.merged_into = True, keep.id
+        keep.updated_at = now
+        self.db.commit()
+        return log
+
+    def contact_merge(self, merge_id: int):
+        return self.db.scalar(select(ContactMerge).where(
+            ContactMerge.id == merge_id, ContactMerge.user_id == self.user.id))
+
+    def undo_merge(self, merge_id: int, now=None) -> Contact:
+        """Undo a merge within 30 seconds; anything later is refused (the log stays)."""
+        now = now or utcnow()
+        log = self.contact_merge(merge_id)
+        if log is None:
+            raise HTTPException(404, "Not found")
+        if log.undone or now - log.created_at > timedelta(seconds=contacts_mod.MERGE_UNDO_SECONDS):
+            raise HTTPException(409, "That merge can no longer be undone.")
+        keep = self.contact(log.kept_id)
+        other = self.db.scalar(select(Contact).where(Contact.id == log.merged_id,
+                                                     Contact.user_id == self.user.id))
+        before, moved = json.loads(log.kept_before_json), json.loads(log.moved_emails_json)
+        for k, v in before.items():
+            if k in ("first_contact", "last_contact"):
+                v = datetime.fromisoformat(v) if v else None
+            setattr(keep, k, v)
+        for e in self.db.scalars(select(ContactEmail).where(
+                ContactEmail.user_id == self.user.id, ContactEmail.id.in_(moved["emails"] or [0]))):
+            e.contact_id = other.id
+        for c in self.db.scalars(select(Contact).where(
+                Contact.user_id == self.user.id, Contact.id.in_(moved["orgs"] or [0]))):
+            c.org_contact_id = other.id
+        other.hidden, other.merged_into = False, None
+        log.undone = True
+        self.db.commit()
+        return keep
+
+    def contact_conversations(self, contact_id: int, now=None):
+        """(waiting, recent): this person's "waiting on you" conversations and their latest
+        messages, headers only (links open the message view)."""
+        from . import conversations
+        now = now or utcnow()
+        addrs = set(self.contact_emails(contact_id))
+        pool = self.messages("inbox") + self.messages("sent")
+        own = self._own_addresses(pool)
+        waiting = [w for w in conversations.waiting_on_you(
+            pool, own, now, self.conversation_rule_keys(), self.sender_rule_addresses())
+            if (w.message.from_addr or "").lower() in addrs]
+
+        def involves(m):
+            if m.direction == "inbox":
+                return (m.from_addr or "").lower() in addrs
+            return any((i.get("email") or "").lower() in addrs
+                       for raw in (m.to_json, m.cc_json) for i in json.loads(raw or "[]"))
+        recent = sorted((m for m in pool if involves(m)),
+                        key=lambda m: (m.date or m.fetched_at, m.id), reverse=True)[:10]
+        return waiting, recent
+
+    def contact_book(self) -> list:
+        """Every visible contact as plain values, for the export."""
+        out = []
+        for c in self.contacts_list(sort="name"):
+            out.append({"name": c.name, "kind": c.kind, "email": c.email,
+                        "other_emails": [e for e in self.contact_emails(c.id) if e != c.email],
+                        "organisation": c.org_name, "job_title": c.job_title, "phone": c.phone,
+                        "links": c.links.splitlines(), "location": c.location,
+                        "tags": contacts_mod.tag_list(c.tags), "notes": c.notes,
+                        "follow_up": c.follow_up,
+                        "first_contact": c.first_contact.isoformat() if c.first_contact else "",
+                        "last_contact": c.last_contact.isoformat() if c.last_contact else "",
+                        "messages_from_them": c.msg_in, "messages_to_them": c.msg_out})
+        return out
+
     # --- your data ---------------------------------------------------------------
     def export_data(self) -> dict:
         """Everything kept about this user, as plain rows (headers only, no text)."""
@@ -523,7 +794,9 @@ class TenantScope:
         corrections = [{"address": a, "pile": p, "created": ""} for a, p in self.pile_rules().items()]
         rules = [{"kind": "conversation", "what": k, "created": ""} for k in sorted(self.conversation_rule_keys())]
         rules += [{"kind": "sender", "what": a, "created": ""} for a in sorted(self.sender_rule_addresses())]
+        self.sync_contacts()
         return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
+                "contact_book": self.contact_book(),
                 "corrections": corrections, "rules": rules, "conversations": conv,
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(
@@ -566,7 +839,7 @@ class TenantScope:
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

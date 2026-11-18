@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_rows.html" import undo_bar with context %}
+{% block title %}{{ c.name or c.email }} - Mailroom{% endblock %}
+{% block content %}
+<p><a href="/contacts">Back to Contacts</a></p>
+<h1>{{ c.name or c.email }}</h1>
+{{ undo_bar(note) }}
+<p class="hint">
+  {{ emails|join(', ') }}
+  {% if org %}&middot; <a href="/contacts/{{ org.id }}">{{ org.name or org.email }}</a>{% elif c.org_name %}&middot; {{ c.org_name }}{% endif %}
+  {% if c.job_title %}&middot; {{ c.job_title }}{% endif %}
+</p>
+<p class="hint">
+  {% if c.first_contact %}First contact {{ c.first_contact|ago }}. {% endif %}
+  {% if c.last_contact %}Latest {{ c.last_contact|ago }}. {% endif %}
+  {{ c.msg_in }} from them, {{ c.msg_out }} to them.
+</p>
+{% if tag_list %}<p>{% for t in tag_list %}<a class="button ghost" href="/contacts?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</p>{% endif %}
+{% if links %}<ul>{% for l in links %}<li><a href="{{ l }}" rel="noopener noreferrer nofollow">{{ l }}</a></li>{% endfor %}</ul>{% endif %}
+
+<h2>Waiting on you</h2>
+{% if waiting %}
+<ul class="rows">
+{% for w in waiting %}
+  <li class="row"><a class="subj" href="/messages/{{ w.message.id }}"><span>{{ w.message.subject or "(no subject)" }}</span></a>
+    <div class="age label">{{ w.days|waiting_days }}</div></li>
+{% endfor %}
+</ul>
+{% else %}<p class="empty">Nothing is waiting on you from {{ c.name or c.email }}.</p>{% endif %}
+
+<h2>Latest conversations</h2>
+{% if recent %}
+<ul class="rows">
+{% for m in recent %}
+  <li class="row"><a class="subj" href="/messages/{{ m.id }}"><span>{{ m.subject or "(no subject)" }}</span></a>
+    <div class="age label">{{ 'You wrote' if m.direction == 'sent' else 'They wrote' }}{% if m.date %}, {{ m.date|ago }}{% endif %}</div></li>
+{% endfor %}
+</ul>
+{% else %}<p class="empty">No mail kept for this person.</p>{% endif %}
+
+<h2>Details</h2>
+<form method="post" action="/contacts/{{ c.id }}/edit">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="name">Name</label>
+  <input id="name" name="name" value="{{ c.name }}" maxlength="320">
+  <label for="kind">Kind</label>
+  <select id="kind" name="kind">
+    {% for k, label in [('person','Person'),('organisation','Organisation'),('unknown','Not sure')] %}<option value="{{ k }}" {% if c.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="org_name">Organisation</label>
+  <input id="org_name" name="org_name" value="{{ c.org_name }}" maxlength="320">
+  <label for="job_title">Job title</label>
+  <input id="job_title" name="job_title" value="{{ c.job_title }}" maxlength="200">
+  <label for="phone">Phone</label>
+  <input id="phone" name="phone" type="tel" value="{{ c.phone }}" maxlength="100">
+  <label for="location">Place</label>
+  <input id="location" name="location" value="{{ c.location }}" maxlength="200">
+  <label for="links">Links (one web address per line)</label>
+  <textarea id="links" name="links" rows="2">{{ c.links }}</textarea>
+  <label for="tags">Tags (separated by commas)</label>
+  <input id="tags" name="tags" value="{{ c.tags }}" maxlength="500">
+  <label for="notes">Notes</label>
+  <textarea id="notes" name="notes" rows="5">{{ c.notes }}</textarea>
+  <label for="follow_up">Follow up</label>
+  <textarea id="follow_up" name="follow_up" rows="2">{{ c.follow_up }}</textarea>
+  <div class="actions"><button class="primary" type="submit">Save</button></div>
+</form>
+
+<h2>More</h2>
+<details class="sheet"><summary class="button">Merge with another contact</summary>
+  <div class="panel">
+  {% if others %}
+  <form method="post" action="/contacts/{{ c.id }}/merge">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="other_id">Fold this contact into {{ c.name or c.email }}</label>
+    <select id="other_id" name="other_id">
+      {% for o in others %}<option value="{{ o.id }}">{{ o.name or o.email }} ({{ o.email }})</option>{% endfor %}
+    </select>
+    <p class="hint">Their addresses and history join this card. You can undo it for 30 seconds.</p>
+    <div class="actions"><button class="primary" type="submit">Merge</button></div>
+  </form>
+  {% else %}<p>There is nobody else to merge with.</p>{% endif %}
+  <button type="button" class="ghost" data-close hidden>Close</button>
+  </div>
+</details>
+<form method="post" action="/contacts/{{ c.id }}/hide">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">This is not a contact</button>
+</form>
+{% endblock %}

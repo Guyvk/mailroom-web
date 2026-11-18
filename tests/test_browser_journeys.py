@@ -487,3 +487,47 @@ def test_reduced_motion_and_no_script(chromium, live, tmp_path):
     page.get_by_role("status").wait_for()
     assert page.locator("[data-row]").count() == before - 1
     ctx.close()
+
+
+@pytest.mark.parametrize("size", ["phone", "desktop"])
+def test_contacts_journey(chromium, live, size, tmp_path):
+    """Contacts at 390 and 1280 px: list, search, card, edit with undo, hide with undo."""
+    from .helpers import make_mailbox
+    from .test_contacts import msg
+    w = Walk(chromium, live, size, tmp_path)
+    page = w.page
+    w.n = 60
+    u, mb = make_mailbox(live, email=ME, username=ME)
+    msg(live, u, mb, "inbox", "ana@studio-norte.example", "Ana Lopes", 6, "Quote")
+    msg(live, u, mb, "sent", "ana@studio-norte.example", "Ana Lopes", 5, "Re: Quote")
+    msg(live, u, mb, "inbox", "tom@becker-bau.example", "Tom Becker", 4, "Parking")
+    msg(live, u, mb, "sent", "tom@becker-bau.example", "Tom Becker", 3, "Re: Parking")
+    msg(live, u, mb, "inbox", "ana@studio-norte.example", "Ana Lopes", 1, "Second question")
+    w.go("/login")
+    page.get_by_label("Your email address").fill(ME)
+    page.get_by_role("button", name="Email me a link").click()
+    page.get_by_role("heading", name="Check your email").wait_for()
+    page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
+    page.get_by_role("button", name="Sign in to Mailroom").click()
+    w.go("/contacts")
+    assert page.locator(".row").count() == 2
+    w.snap("contacts")
+    page.get_by_label("Search").fill("becker")
+    page.get_by_role("button", name="Show").click()
+    assert page.locator(".row").count() == 1
+    w.go("/contacts")
+    page.get_by_role("link", name="Ana Lopes").click()
+    page.get_by_text("Second question").first.wait_for()
+    w.snap("contact-card")
+    page.get_by_label("Job title").fill("Designer")
+    page.get_by_label("Notes").fill("Prefers short mails.")
+    page.get_by_role("button", name="Save").click()
+    page.get_by_role("status").get_by_role("button", name="Undo").wait_for()
+    w.snap("contact-saved")
+    page.get_by_role("status").get_by_role("button", name="Undo").click()
+    assert page.get_by_label("Notes").input_value() == ""
+    page.get_by_role("button", name="This is not a contact").click()
+    page.get_by_role("status").get_by_role("button", name="Undo").wait_for()
+    assert page.locator(".row").count() == 1
+    w.snap("contact-hidden")
+    w.close()

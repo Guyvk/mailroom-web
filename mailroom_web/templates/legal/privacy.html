@@ -9,13 +9,14 @@
   <li>Your email address, to sign you in.</li>
   <li>For each connected mailbox: the server details you typed and the password (encrypted) or Microsoft sign-in token (encrypted).</li>
   <li>For each message: who sent it and to whom (including Cc and Reply-To), the date, the subject, the message and thread identifiers, a few flags (read, list mail), and a preview of at most 200 characters. Never the full text. The full text is read from your mailbox only while you have the message open, and is not saved.</li>
+  <li>Your contacts: for people you have written to and heard back from (never newsletters or automated mail): name, email addresses, organisation, job title, phone, links, place, tags, notes and follow-up text (the ones you type), first and latest contact dates and message counts.</li>
   <li>Your own settings: reminders, corrections, "needs no reply" rules, morning mail time and timezone, whether AI drafts are on and how many you used this month.</li>
   <li>Replies you send through Mailroom: the text, recipients and subject are held only from the moment you press Send until it has been sent or undone, then erased. What stays is a record: time, status, number of recipients, the length of the reply and a fingerprint (hash) of it.</li>
   <li>If you pay (Stripe, as merchant of record, takes the payment; we never see your card): the order number, amount and status (and the email you paid with, until you delete your account). After you delete your account the order number, amount and status are kept for accounting [Owner: confirm the retention period].</li>
   <li>Sign-in: your session (a cookie), and the sign-in links you requested (stored as one-way hashes). A security cookie is also set for every visitor.</li>
   <li>Our servers keep technical logs. The application writes only numbers and error types to its logs, never mail content, addresses or passwords. The web server may log IP addresses and the pages visited.</li>
 </ul>
-<p>Mail details (headers and previews) are deleted after {{ limits.retention_months }} months. Your reminders, corrections and rules stay until you delete them or delete your account.</p>
+<p>Mail details (headers and previews) are deleted after {{ limits.retention_months }} months. Your contacts, reminders, corrections and rules stay until you delete them or delete your account.</p>
 <h2>What we do with it</h2>
 <p>We use it to show your Today screen, to send replies you write and confirm, and to email you: sign-in links, the weekday morning mail (on unless you switch it off, with an unsubscribe link in every mail), a notice if a mailbox cannot be read for an hour, and the monthly data export link if you switch it on. We do not sell it and do not use it for advertising. Our policy is not to read customer mail; technically the operator can see headers and previews in the database, and nothing in the software hides them.</p>
 <h2>Your mailbox</h2>
