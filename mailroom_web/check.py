@@ -57,6 +57,10 @@ def check(env, env_file=None):
         unsafe.append("BASE_URL: must start with https:// (sign-in cookies and links need it)")
     if base and ("localhost" in base or "127.0.0.1" in base):
         unsafe.append("BASE_URL: points at this machine; people receive links that cannot open")
+    if get("SIGNUP_MODE").lower() == "open":
+        notes.append("SIGNUP_MODE is open: anyone can create an account (default is invite-only)")
+    else:
+        notes.append("SIGNUP_MODE is invite (default): a new address needs an invite code made in /admin")
     if get("MAIL_BACKEND").lower() != "smtp":
         unsafe.append("MAIL_BACKEND: must be smtp (the default only prints mails to a log)")
     if get("SCHEMA_MANAGED").lower() != "alembic":

@@ -49,6 +49,8 @@ class LoginToken(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Slice 27: hash of the invite code typed with this address; spent when the link is.
+    invite_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class Session(Base):

@@ -70,7 +70,7 @@ export BACKUP_DIR="$TMP/backups"; mkdir -p "$BACKUP_DIR"
 export BACKUP_PASSPHRASE="stack-check-passphrase-not-secret"
 export DEMO_ENABLED=0
 # Nothing from the caller's environment may reach a real service or change the outcome.
-export HEALTH_URL= PAYMENT_REQUIRED=0 OPERATOR_EMAIL= ADMIN_EMAILS= ANTHROPIC_API_KEY= MS_CLIENT_ID= MS_CLIENT_SECRET=
+export HEALTH_URL= PAYMENT_REQUIRED=0 OPERATOR_EMAIL= ADMIN_EMAILS= ANTHROPIC_API_KEY= MS_CLIENT_ID= MS_CLIENT_SECRET= SIGNUP_MODE=open
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 unset PGSSLMODE PGSERVICE PGOPTIONS PGPASSWORD OFFSITE_BUCKET OFFSITE_ENDPOINT OFFSITE_KEY OFFSITE_SECRET MAIL_SMTP_HOST CHECKOUT_URL LS_WEBHOOK_SECRET
 for v in $(env | grep -E '^(OFFSITE_|REAL_|MAIL_SMTP_)' | cut -d= -f1); do unset "$v"; done

@@ -182,6 +182,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
             ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
+            invite_mode=settings.signup_mode == "invite",
             demo_enabled=settings.demo_enabled, ai_available=ai is not None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         return templates.TemplateResponse(request, name, ctx, status_code=status)
@@ -212,13 +213,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/login")
     def login_submit(request: Request, email: str = Form(""), next: str = Form(""),
-                     db=Depends(get_db)):
+                     invite_code: str = Form(""), db=Depends(get_db)):
         clean = auth.clean_email(email)
         if clean is None:
             return render(request, "login.html", status=400, next=auth.safe_next(next),
                           error="That does not look like an email address.")
         try:
-            auth.request_link(db, settings, mailer, clean, next_path=next)
+            auth.request_link(db, settings, mailer, clean, next_path=next,
+                              invite_code=invite_code)
         except Exception as e:
             # Never a bare 500: say what happened, keep the address typed in. No address in the log.
             detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
@@ -241,7 +243,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       db=Depends(get_db)):
         try:
             user = auth.consume_link(db, token, allow_new=ending.load(settings) is None,
-                                     exempt=settings.admin_emails)
+                                     exempt=settings.admin_emails,
+                                     invite_required=settings.signup_mode == "invite")
+        except auth.InviteRequired:
+            return render(request, "invite_only.html", status=403,
+                          waitlist_url=settings.waitlist_url)
         except auth.SignupClosed:
             return render(request, "verify.html", status=400, token="",
                           error="Mailroom is closing and no longer accepts new accounts.")

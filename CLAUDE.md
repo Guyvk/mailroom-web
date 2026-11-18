@@ -126,6 +126,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     servers bound to 127.0.0.1 with a throwaway certificate (trusted only through `SSL_CERT_FILE`; the app's TLS checks are
     never loosened), made-up mail, and a temp directory that is removed at the end. It fails with one line and a non-zero exit.
     Tests: `tests/test_stack_check.py`.
+21. **Sign-up is invite-only by default.** `SIGNUP_MODE` = `invite` (default) or `open`. In `invite` mode a NEW address gets an account
+    only when its sign-in link is spent with a valid unused invite code (typed at login, stored hashed on the link, spent by one guarded
+    UPDATE in the same transaction as the account); otherwise no account row is made and the page says "invite-only during the beta".
+    Existing users, `ADMIN_EMAILS`, paid accounts (webhook) and the demo are never blocked; `/login` answers the same for known and
+    unknown addresses. Tests: `tests/test_invite_only.py`.
 
 ## Working notes
 

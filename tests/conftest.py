@@ -19,7 +19,8 @@ NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 
 def make_settings(**kw):
     base = dict(secret_key=SECRET, database_url="sqlite://",
-                base_url="http://testserver", allow_private_hosts=True)
+                base_url="http://testserver", allow_private_hosts=True,
+                signup_mode="open")
     base.update(kw)
     return Settings(**base)
 
