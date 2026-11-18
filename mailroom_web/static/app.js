@@ -30,9 +30,25 @@
   // Escape closes and gives the focus back to the opener.
   var sheets = Array.prototype.slice.call(document.querySelectorAll("details.sheet"));
   sheets.forEach(function (d) {
+    var opened = 0;
     d.addEventListener("toggle", function () {
-      if (d.open) sheets.forEach(function (o) { if (o !== d) o.open = false; });
+      if (!d.open) return;
+      opened = Date.now();
+      sheets.forEach(function (o) { if (o !== d) o.open = false; });
     });
+    var panel = d.querySelector(".panel");
+    // A sheet covers the spot that opened it: a second quick press must not hit what slid in.
+    if (panel) panel.addEventListener("click", function (e) {
+      if (Date.now() - opened < 400) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    var close = d.querySelector("[data-close]");
+    if (close) {
+      close.hidden = false;
+      close.addEventListener("click", function () {
+        d.open = false;
+        var back = d.closest("[data-row]") || d.querySelector("summary"); if (back) back.focus();
+      });
+    }
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
@@ -58,7 +74,8 @@
   if (!document.querySelector("[data-keys], #help")) return;
   document.addEventListener("keydown", function (e) {
     var t = e.target, tag = t && t.tagName;
-    if (tag === "BUTTON" || tag === "SUMMARY" || tag === "A") return;
+    var inLater = e.key === "l" && t && t.closest && t.closest("[data-key-later]");
+    if ((tag === "BUTTON" || tag === "SUMMARY" || tag === "A") && !inLater) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     var row = cur >= 0 ? rows[cur] : null;
@@ -68,7 +85,7 @@
     else if (e.key === "e" && row) { var f = row.querySelector("[data-key-done]"); if (f) (f.requestSubmit ? f.requestSubmit() : f.submit()); }
     else if (e.key === "l" && row) {
       var d = row.querySelector("[data-key-later]");
-      if (d) { d.open = !d.open; var b = d.open && d.querySelector(".panel button"); if (b) b.focus(); }
+      if (d) { d.open = !d.open; var b = d.open ? d.querySelector(".panel button") : row; if (b) b.focus(); }
     }
     else if (e.key === "/") { e.preventDefault(); window.location.href = "/piles/newsletters"; }
     else if (e.key === "?") { var h = document.getElementById("help"); if (h) h.hidden = !h.hidden; }

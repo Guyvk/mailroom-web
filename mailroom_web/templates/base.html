@@ -9,7 +9,8 @@
 <script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-{% set path = request.url.path %}
+{# An error page looks the same whatever address was asked for (see the admin test). #}
+{% set path = '' if is_error else request.url.path %}
 <body{% if user %} class="has-bar"{% endif %}>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
@@ -40,6 +41,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit">{{ 'Leave the demo' if user.is_demo else 'Log out' }}</button>
         </form>
+        <button type="button" class="ghost" data-close hidden>Close</button>
       </div>
     </details>
   </nav>
@@ -55,7 +57,7 @@
 <main id="main" tabindex="-1">
 {% block content %}{% endblock %}
 </main>
-{% if user and not user.is_demo %}<a class="feedback-fab" href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>{% endif %}
+{% if user and not user.is_demo %}<a class="feedback-fab" href="/feedback?from={{ path|urlencode }}">Feedback</a>{% endif %}
 <footer class="foot"><a href="/help">Help</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/subprocessors">Sub-processors</a> <a href="/dpa">Data processing</a></footer>
 <script src="/static/app.js"></script>
 </body>

@@ -188,11 +188,18 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
         if exc.status_code in (403, 404):
+            # Whoever is signed in keeps the navigation (on a phone the bar is the only way around).
             user = None
+            try:
+                with session_factory() as db:
+                    user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+            except Exception as e:
+                log.warning("error page user lookup failed error_type=%s", type(e).__name__)
             return render(request, "error.html", status=exc.status_code,
-                          user=user, title="Not found" if exc.status_code == 404 else "Not allowed",
+                          user=user, is_error=True, title="Not found" if exc.status_code == 404 else "Not allowed",
                           message=str(exc.detail))
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
+                            headers=getattr(exc, "headers", None))
 
     # --- auth pages --------------------------------------------------------
     @app.get("/login")

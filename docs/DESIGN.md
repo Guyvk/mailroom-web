@@ -113,6 +113,13 @@ slides up from the bottom edge, over a dimmed page; pressing the dimmed page,
 the opener again or Escape closes it. From 768 px it is a small menu under its
 opener. Only one is open at a time.
 
+A sheet covers the spot that opened it, so three things keep a second press
+harmless: the bar's More sheet sits above the bar (More itself stays visible
+and closes it; Log out is never under the thumb by accident), every sheet ends
+with a Close button, and presses in the first 400 ms after a sheet opens are
+ignored. What a row sheet does (Later, never needs a reply, another pile) can
+always be undone from the message that follows.
+
 ## Keys (desktop)
 
 Kept as they were: `j` / `k` next and previous person, `r` reply, `e` done,
@@ -225,7 +232,9 @@ scrolling at 390 x 844, what is under More, and how it grows.
   Verify is a single button ("Sign in to Mailroom").
 
 ### Errors, deleted, unsubscribe, check-in stop
-- One card, one sentence, one way back.
+- One card, one sentence, one way back. Signed in, the bar (and the Demo
+  banner) stay, so a wrong address is never a dead end on a phone. The page is
+  the same whatever address was asked for.
 
 ## Accessibility checks
 

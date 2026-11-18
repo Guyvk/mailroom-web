@@ -29,8 +29,11 @@ import pytest
 
 pytestmark = pytest.mark.browser
 
-sync_api = pytest.importorskip("playwright.sync_api")
-uvicorn = pytest.importorskip("uvicorn")
+try:                                       # the normal run only collects this module, it must not need a browser
+    import playwright.sync_api as sync_api
+    import uvicorn
+except ImportError:                        # asked for with `-m browser` and missing: fail, never skip quietly
+    sync_api = uvicorn = None
 
 from sqlalchemy import func, select  # noqa: E402
 
@@ -60,7 +63,7 @@ def _axe_source():
         for p in (ROOT / "node_modules/axe-core/axe.min.js",):
             if p.exists():
                 return p.read_text()
-    pytest.skip("axe-core is not installed (pip install -r requirements-browser.txt)")
+    pytest.fail("axe-core is not installed (pip install -r requirements-browser.txt)")
 
 
 class Live:
@@ -118,6 +121,8 @@ class Live:
 
 @pytest.fixture(scope="module")
 def chromium():
+    if sync_api is None:
+        pytest.fail("playwright is not installed (pip install -r requirements-browser.txt)")
     with sync_api.sync_playwright() as p:
         args = ["--no-sandbox"]
         try:
@@ -125,7 +130,7 @@ def chromium():
         except Exception:
             exe = os.environ.get("MAILROOM_CHROMIUM", "/opt/pw-browsers/chromium")
             if not os.path.exists(exe):
-                pytest.skip("no Chromium: run `python -m playwright install chromium`")
+                pytest.fail("no Chromium: run `python -m playwright install chromium`")
             b = p.chromium.launch(args=args, executable_path=exe)
         yield b
         b.close()
@@ -169,8 +174,9 @@ class Walk:
                 for v in res["violations"]]
 
     def _overflow(self):
+        # clientWidth, not innerWidth: a phone browser zooms out to fit, which would hide an overflow.
         return self.page.evaluate(
-            "() => document.scrollingElement.scrollWidth - window.innerWidth")
+            "() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth")
 
     def settle(self):
         self.page.wait_for_load_state("load")
@@ -183,7 +189,8 @@ class Walk:
         assert self._overflow() <= 0, f"sideways scroll on {where}"
         if self.phone:
             small = page.evaluate("""() => [...document.querySelectorAll(
-                'main button, main .button, main summary, .tabs .tab, .panel a, main select, main textarea, '
+                'main button, main .button, main summary, .tabs .tab, .panel a, .panel button, main select, main textarea, '
+                + '.row .subj, .links a, .actions > a, '
                 + 'main input:not([type=hidden]):not([type=checkbox]):not([type=radio]), label.check, .piles a, .foot a')]
                 .map(e => [e, e.getBoundingClientRect()])
                 .filter(([e, r]) => (e.tagName === 'SUMMARY' || !e.closest('details:not([open])')) && r.width > 0 && r.height > 0
@@ -222,6 +229,7 @@ class Walk:
         page = self.page
         if self.phone:
             page.locator(".tabs summary").click()
+            page.wait_for_timeout(450)                   # presses right after a sheet opens are ignored
             page.locator(".tabs .panel").get_by_role("link", name=name, exact=True).click()
         else:
             page.locator(".tabs").get_by_role("link", name=name, exact=True).click()
@@ -279,8 +287,9 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     w.go("/")
     rows = page.locator("[data-row]")
     assert rows.count() == 4
-    first = page.evaluate("() => document.querySelector('[data-row] .acts').getBoundingClientRect().bottom")
-    assert first < page.viewport_size["height"], "the first person's buttons must show without scrolling"
+    third = page.evaluate("() => document.querySelectorAll('[data-row] .acts')[2].getBoundingClientRect().bottom")
+    assert third < page.viewport_size["height"] - (57 if w.phone else 0), \
+        "the first three people and their buttons must show without scrolling"
     w.snap("today")
 
     if size == "desktop":                               # keys kept on a real keyboard
@@ -292,6 +301,9 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
         page.keyboard.press("l")
         assert page.evaluate("() => document.activeElement.textContent") == "Tomorrow"
         w.snap("keys-later-open")
+        page.keyboard.press("l")                         # the same key closes it again
+        assert page.locator("details.sheet[open]").count() == 0
+        page.keyboard.press("l")
         page.keyboard.press("Escape")
         assert page.locator("details.sheet[open]").count() == 0
         page.keyboard.press("?")
@@ -304,6 +316,9 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     # --- Later, with undo on the message ---
     row = rows.filter(has_text="Lunch next week?")
     row.locator("summary", has_text="Later").click()
+    row.get_by_role("button", name="Tomorrow").click()          # too quick after opening: ignored on purpose
+    assert rows.count() == 4
+    page.wait_for_timeout(450)
     if w.phone:                                         # a sheet at the bottom edge, under the thumb
         w.settle()
         box = row.locator("details[open] .panel").bounding_box()
@@ -372,8 +387,15 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     # --- More, settings, help, legal, admin ---
     w.go("/")
     page.locator(".tabs summary").click()
+    w.settle()
+    if w.phone:                                          # a second press on More closes it; it never lands on Log out
+        hit = page.evaluate("""() => { const r = document.querySelector('.tabs summary').getBoundingClientRect();
+            const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.tagName; }""")
+        assert hit == "SUMMARY"
     w.snap("more-open")
-    page.keyboard.press("Escape")
+    page.wait_for_timeout(450)
+    page.locator(".tabs .panel").get_by_role("button", name="Close").click()
+    assert page.locator("details.sheet[open]").count() == 0
     w.more("Settings")
     page.get_by_role("heading", name="Settings").wait_for()
     w.snap("settings")
@@ -444,8 +466,9 @@ def test_demo_journey(chromium, live, size, tmp_path):
     page.get_by_role("heading", name="Your reply went nowhere").wait_for()
     w.snap("demo-reply-went-nowhere")
     assert _count(live, Outbox) == 0 and live.mailer.outbox == []
-    w.go("/mailboxes")                                  # sealed off
+    w.go("/mailboxes")                                  # sealed off, but the bar and the banner stay
     page.get_by_role("heading", name="Not allowed").wait_for()
+    assert page.locator(".tabs .tab", has_text="Today").is_visible() and page.get_by_role("note").is_visible()
     w.snap("demo-not-allowed")
     w.close()
 

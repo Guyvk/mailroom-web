@@ -9,7 +9,7 @@
     <div class="acts">
       <a class="button primary" href="/messages/{{ r.message_id }}/reply" data-key-reply>Reply</a>
       <form method="post" action="/messages/{{ r.message_id }}/no-reply" data-key-done><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Done</button></form>
-      <details class="sheet" data-key-later><summary class="button">Later</summary>
+      <details class="sheet" data-key-later><summary class="button" aria-label="Later for {{ r.from_name or r.from_addr }}">Later</summary>
         <div class="panel">
         <form method="post" action="/messages/{{ r.message_id }}/later" class="later">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -20,11 +20,13 @@
           <input id="d{{ r.message_id }}" type="date" name="date">
           <button type="submit" name="choice" value="date">Pick this day</button>
         </form>
+        <button type="button" class="ghost" data-close hidden>Close</button>
         </div>
       </details>
       <details class="sheet"><summary class="button" aria-label="More for {{ r.from_name or r.from_addr }}">More</summary>
         <div class="panel">
         <form method="post" action="/messages/{{ r.message_id }}/never-reply"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Never needs a reply from this sender</button></form>
+        <button type="button" class="ghost" data-close hidden>Close</button>
         </div>
       </details>
     </div>
@@ -48,6 +50,7 @@
           <p>Mail from this sender goes in:</p>
           {% for key, name in piles.items() %}{% if key != r.pile %}<button type="submit" name="pile" value="{{ key }}">{{ name }}</button>{% endif %}{% endfor %}
         </form>
+        <button type="button" class="ghost" data-close hidden>Close</button>
         </div>
       </details>
     </div>

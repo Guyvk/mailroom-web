@@ -85,8 +85,9 @@ def test_templates_have_no_inline_style_or_script_and_fields_have_labels():
             if re.search(r'type="(hidden|checkbox|radio)"', tag):
                 continue
             field = re.search(r'\sid="([^"{]+)', tag)
-            assert field and (field.group(1) in ids or field.group(1) == "d"), f"no label for {tag[:60]} in {path.name}"
-        assert "<img" not in html or "alt=" in html
+            assert field and field.group(1) in ids, f"no label for {tag[:60]} in {path.name}"
+        for img in re.findall(r"<img\b[^>]*>", html):
+            assert "alt=" in img, f"picture without alt text in {path.name}"
     base = (ROOT / "mailroom_web/templates/base.html").read_text()
     assert 'name="viewport" content="width=device-width, initial-scale=1' in base and 'lang="en"' in base
     assert 'href="#main"' in base and 'id="main"' in base and 'aria-label="Main"' in base
@@ -95,6 +96,11 @@ def test_templates_have_no_inline_style_or_script_and_fields_have_labels():
 def test_unknown_address_gets_the_plain_error_page(site):
     r = site.client().get("/no-such-page")
     assert r.status_code == 404 and "<h1>Not found</h1>" in r.text and "Back to the start" in r.text
+    assert '<nav class="tabs"' not in r.text
+    c = site.login("owner@example.com")                   # signed in: the navigation stays
+    r = c.get("/no-such-page")
+    assert r.status_code == 404 and '<nav class="tabs"' in r.text and "no-such-page" not in r.text
+    assert c.put("/login").status_code == 405 and "allow" in c.put("/login").headers
 
 
 def test_phone_bar_and_more_hold_every_place(site):
