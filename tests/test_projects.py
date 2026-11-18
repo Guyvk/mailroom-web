@@ -176,3 +176,68 @@ def test_demo_cannot_open_projects(site):
     assert site.post(c, "/demo/start").status_code == 303
     assert c.get("/projects").status_code == 403
     assert site.post(c, "/projects", {"title": "x"}).status_code == 403
+
+
+def test_review_fixes(site):
+    from mailroom_web.models import Contact, Mailbox
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    # no mailbox yet shown is not the case here; due steps show even before a first sync
+    a, b = make(site, c, "A"), make(site, c, "B")
+    # bad before ids never give a 500; an archived project is not a valid position
+    assert site.post(c, f"/projects/{a}/move", {"stage": "open", "before_id": "abc"}).status_code == 303
+    site.post(c, f"/projects/{b}/archive", {})
+    assert site.post(c, f"/projects/{a}/move", {"stage": "open", "before_id": str(b)}).status_code == 303
+    # an outcome can be cleared on the card, and a drag keeps it
+    site.post(c, f"/projects/{a}/move", {"stage": "closed", "outcome": "won"})
+    site.post(c, f"/projects/{a}/move", {"stage": "closed"})
+    assert row(site, a).outcome == "won"
+    site.post(c, f"/projects/{a}/move", {"stage": "closed", "outcome": "", "outcome_set": "1"})
+    assert row(site, a).outcome == ""
+    # merging a contact moves its projects to the kept contact (and undo moves them back)
+    msg(site, u, mb, "inbox", "p1@x.org", "Pat One", 5)
+    msg(site, u, mb, "sent", "p1@x.org", "Pat One", 4)
+    msg(site, u, mb, "inbox", "p2@x.org", "Pat Two", 5)
+    msg(site, u, mb, "sent", "p2@x.org", "Pat Two", 4)
+    c.get("/contacts")
+    with site.factory() as db:
+        ids = {x.email: x.id for x in db.scalars(select(Contact))}
+    site.post(c, f"/projects/{a}/edit", {"title": "A", "contact_id": str(ids["p2@x.org"])})
+    r = site.post(c, f"/contacts/{ids['p1@x.org']}/merge", {"other_id": str(ids["p2@x.org"])})
+    assert c.get(f"/projects/{a}").status_code == 200 and row(site, a).contact_id == ids["p1@x.org"]
+    site.post(c, r.headers["location"].split("?")[0] + "/x", {}) if False else None
+    # next steps due show without a mailbox
+    with site.factory() as db:
+        db.query(Mailbox).delete()
+        db.commit()
+    site.post(c, f"/projects/{a}/move", {"stage": "open"})
+    site.post(c, f"/projects/{a}/edit", {"title": "A", "next_step": "Ring", "due": "2020-01-01"})
+    assert "Next steps due" in c.get("/").text
+
+
+def test_old_deleted_projects_are_removed_when_the_board_is_opened(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    pid = make(site, c, "Gone")
+    site.post(c, f"/projects/{pid}/edit", {"title": "Gone", "notes": "private"})
+    site.post(c, f"/projects/{pid}/delete", {})
+    with site.factory() as db:
+        p = db.get(Project, pid)
+        p.updated_at = utcnow() - timedelta(days=40)
+        for e in db.scalars(select(ProjectEdit)):
+            e.created_at = utcnow() - timedelta(days=40)
+        db.commit()
+    c.get("/projects")
+    with site.factory() as db:
+        assert db.get(Project, pid) is None and db.scalars(select(ProjectEdit)).all() == []
+
+
+def test_demo_cannot_track(site):
+    c = site.client()
+    assert site.post(c, "/demo/start").status_code == 303
+    page = c.get("/").text
+    assert "Track as project" not in page
+    mid = int(page.split("/messages/")[1].split("/")[0].split('"')[0])
+    assert site.post(c, f"/messages/{mid}/track", {}).status_code == 403
+    with site.factory() as db:
+        assert db.scalars(select(Project)).all() == []

@@ -20,6 +20,7 @@
     if (!column) { return; }
     e.preventDefault();
     var before = e.target.closest('[data-project]');
+    if (before === dragged) { dragged = null; return; }
     var form = document.createElement('form');
     form.method = 'post';
     form.action = '/projects/' + dragged.getAttribute('data-project') + '/move';

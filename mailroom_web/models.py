@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import (Boolean, LargeBinary, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (Boolean, Float, LargeBinary, ForeignKey, Index, Integer, String, Text,
                         UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -389,7 +389,7 @@ class Project(Base):
     due: Mapped[str] = mapped_column(String(10), default="")          # YYYY-MM-DD or ""
     stage: Mapped[str] = mapped_column(String(12), default="open")    # open|talking|waiting|active|closed
     outcome: Mapped[str] = mapped_column(String(8), default="")       # won|lost|not_now, only when closed
-    rank: Mapped[float] = mapped_column(default=0.0)                  # order within a stage
+    rank: Mapped[float] = mapped_column(Float, default=0.0)                  # order within a stage
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     source: Mapped[str] = mapped_column(String(32), default="web", server_default="web")

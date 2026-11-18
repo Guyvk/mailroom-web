@@ -670,10 +670,15 @@ class TenantScope:
             Contact.id != keep.id))]
         if keep.org_contact_id == other.id:
             keep.org_contact_id = None
+        moved_projects = [p for p in self.db.scalars(select(Project).where(
+            Project.user_id == self.user.id, Project.contact_id == other.id))]
+        for p in moved_projects:
+            p.contact_id = keep.id
         log = ContactMerge(user_id=self.user.id, kept_id=keep.id, merged_id=other.id, created_at=now,
                            kept_before_json=json.dumps(before),
                            moved_emails_json=json.dumps({"emails": [e.id for e in moved],
-                                                         "orgs": [c.id for c in relinked]}))
+                                                         "orgs": [c.id for c in relinked],
+                                                         "projects": [p.id for p in moved_projects]}))
         self.db.add(log)
         for f in ("name", "org_name", "job_title", "phone", "location", "follow_up"):
             if not getattr(keep, f) and getattr(other, f):
@@ -729,6 +734,9 @@ class TenantScope:
         for c in self.db.scalars(select(Contact).where(
                 Contact.user_id == self.user.id, Contact.id.in_(moved["orgs"] or [0]))):
             c.org_contact_id = other.id
+        for p in self.db.scalars(select(Project).where(
+                Project.user_id == self.user.id, Project.id.in_(moved.get("projects") or [0]))):
+            p.contact_id = other.id
         other.hidden, other.merged_into = False, None
         log.undone = True
         self.db.commit()
@@ -792,6 +800,12 @@ class TenantScope:
     def _record_project(self, p) -> ProjectEdit:
         """Remember the project as it is now, so the change about to be made can be undone.
         Old undo rows, and projects deleted more than a day ago, are cleaned up here."""
+        self._prune_projects()
+        e = ProjectEdit(user_id=self.user.id, project_id=p.id, before_json=json.dumps(self._snap_project(p)))
+        self.db.add(e)
+        return e
+
+    def _prune_projects(self):
         cutoff = utcnow() - timedelta(days=projects_mod.UNDO_KEEP_DAYS)
         self.db.execute(delete(ProjectEdit).where(ProjectEdit.user_id == self.user.id,
                                                   ProjectEdit.created_at < cutoff))
@@ -801,12 +815,11 @@ class TenantScope:
             self.db.execute(delete(ProjectThread).where(ProjectThread.user_id == self.user.id,
                                                         ProjectThread.project_id.in_(gone)))
             self.db.execute(delete(Project).where(Project.user_id == self.user.id, Project.id.in_(gone)))
-        e = ProjectEdit(user_id=self.user.id, project_id=p.id, before_json=json.dumps(self._snap_project(p)))
-        self.db.add(e)
-        return e
+        self.db.commit()
 
     def projects_board(self, archived=False):
         """{stage: [Project]} in rank order, every stage present."""
+        self._prune_projects()
         board = {k: [] for k in projects_mod.STAGE_KEYS}
         for p in self.db.scalars(self._projects_q(archived)):
             board.setdefault(p.stage if p.stage in board else "open", []).append(p)
@@ -831,6 +844,7 @@ class TenantScope:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
             raise HTTPException(400, "A project needs a title.")
+        self._prune_projects()
         now = utcnow()
         p = Project(user_id=self.user.id, contact_id=self._valid_contact_id(contact_id),
                     stage="open", rank=self._end_rank("open"), created_at=now, updated_at=now, **vals)
@@ -852,16 +866,18 @@ class TenantScope:
         self.db.commit()
         return e
 
-    def move_project(self, project_id: int, stage: str, outcome="", before_id=None) -> ProjectEdit:
+    def move_project(self, project_id: int, stage: str, outcome=None, before_id=None) -> ProjectEdit:
         """Move to a stage (at the end, or just before another project of that stage)."""
         if stage not in projects_mod.STAGE_KEYS:
             raise HTTPException(404, "Not found")
         p = self.project(project_id)
-        before = self.project(int(before_id)) if before_id not in (None, "", 0) else None
-        if before is not None and (before.stage != stage or before.id == p.id):
-            before = None
+        before = None
+        if str(before_id or "").isdecimal():
+            before = self.project(int(before_id))
         e = self._record_project(p)
         rows = [x for x in self.projects_board().get(stage, []) if x.id != p.id]
+        if before is not None and before not in rows:
+            before = None
         if before is None:
             p.rank = (rows[-1].rank + 1.0) if rows else 1.0
         else:
@@ -872,7 +888,8 @@ class TenantScope:
         elif stage != "closed":
             p.closed_at = None
         p.stage = stage
-        p.outcome = projects_mod.fix_outcome(stage, outcome or (p.outcome if stage == "closed" else ""))
+        keep = p.outcome if (outcome is None and stage == "closed") else (outcome or "")
+        p.outcome = projects_mod.fix_outcome(stage, keep)
         p.updated_at = utcnow()
         self.db.commit()
         return e

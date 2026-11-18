@@ -12,6 +12,7 @@
 <form method="post" action="/projects/{{ p.id }}/move">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="back" value="card">
+  <input type="hidden" name="outcome_set" value="1">
   <label for="stage">Stage</label>
   <select id="stage" name="stage">{% for k, l in stages %}<option value="{{ k }}" {% if k == p.stage %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   <label for="outcome">How it ended (only when Closed)</label>

@@ -115,7 +115,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         path = request.url.path
         ok = path == "/" or any(path == a.rstrip("/") or path.startswith(a if a.endswith("/") else a + "/")
                                 for a in DEMO_ALLOWED if a != "/")
-        if path.endswith("/ai-draft") or path == "/help/contact":
+        if path.endswith("/ai-draft") or path.endswith("/track") or path == "/help/contact":
             ok = False
         if not ok:
             raise HTTPException(403, "This is the demo, so this part is switched off. "
@@ -344,7 +344,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         data = (today.build_today(scope, utcnow()) if boxes else
-                {"waiting": [], "back": [], "later": 0, "pile_rows": {}, "counts": {},
+                {"next_due": scope.next_steps_due(utcnow()), "waiting": [], "back": [], "later": 0,
+                 "pile_rows": {}, "counts": {},
                  "summary": ""})
         return render(request, "today.html", user=user, boxes=boxes,
                       contact_ids={} if user.is_demo else scope.contact_ids_by_email(),
@@ -1095,9 +1096,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse(f"/projects/{project_id}?edit={e.id}", status_code=303)
 
     @app.post("/projects/{project_id}/move")
-    def project_move(request: Request, project_id: int, stage: str = Form(""), outcome: str = Form(""),
+    def project_move(request: Request, project_id: int, stage: str = Form(""), outcome: str | None = Form(None),
+                     outcome_set: str = Form(""),
                      before_id: str = Form(""), back: str = Form(""), scope=Depends(scope_for)):
-        e = scope.move_project(project_id, stage, outcome, before_id or None)
+        e = scope.move_project(project_id, stage, outcome or ("" if outcome_set else None),
+                               before_id or None)
         dest = f"/projects/{project_id}" if back == "card" else "/projects"
         return RedirectResponse(f"{dest}?edit={e.id}&what=moved", status_code=303)
 

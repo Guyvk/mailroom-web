@@ -1,5 +1,19 @@
 {% extends "base.html" %}
 {% from "_rows.html" import person_rows, undo_bar with context %}
+{% macro next_steps(next_due) %}
+{% if next_due %}
+<section>
+  <h2><span class="label">Next steps due</span> <span class="count">{{ next_due|length }}</span></h2>
+  <ul class="rows">
+  {% for p in next_due %}
+    <li class="row"><a class="subj" href="/projects/{{ p.id }}"><span>{{ p.next_step }}</span></a>
+      <div class="age label">due {{ p.due }}</div>
+      <div class="box label">{{ p.title }}</div></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endmacro %}
 {% block title %}Today - Mailroom{% endblock %}
 {% block head %}{% if boxes and reading and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
@@ -9,6 +23,7 @@
   <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Pick your provider and we will walk you through it. Mailroom reads your mail and changes nothing in it, except when you press Send on a reply you wrote: that goes out through your own mailbox and a copy is filed in its Sent folder.</p>
   <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
 </div>
+{{ next_steps(next_due) }}
 {% else %}
 <h1>Today</h1>
 {{ undo_bar(note) }}
@@ -37,18 +52,7 @@
   {% else %}<p class="empty">Nobody else is waiting on you.</p>{% endif %}
   {% if later %}<p class="hint">{{ later }} more {{ 'is' if later == 1 else 'are' }} set for later.</p>{% endif %}
 </section>
-{% if next_due %}
-<section>
-  <h2><span class="label">Next steps due</span> <span class="count">{{ next_due|length }}</span></h2>
-  <ul class="rows">
-  {% for p in next_due %}
-    <li class="row"><a class="subj" href="/projects/{{ p.id }}"><span>{{ p.next_step }}</span></a>
-      <div class="age label">due {{ p.due }}</div>
-      <div class="box label">{{ p.title }}</div></li>
-  {% endfor %}
-  </ul>
-</section>
-{% endif %}
+{{ next_steps(next_due) }}
 {% if summary %}
 <p class="quiet">Everything else: {{ summary }}.</p>
 {% endif %}
