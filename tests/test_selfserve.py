@@ -18,7 +18,7 @@ def welcome_mails(site):
 def test_the_whole_path_from_checkout_to_today():
     site = paywalled()
     # 1. the provider reports a paid order: the stranger gets a sign-in mail by itself
-    assert post(site, payload("order_created_paid.json")).json() == {"status": "paid"}
+    assert post(site, payload("checkout_completed_paid.json")).json() == {"status": "paid"}
     (mail,) = welcome_mails(site)
     assert mail["to"] == "buyer@example.com"
     token = re.search(r"token=([\w-]+)", mail["body"]).group(1)
@@ -36,7 +36,7 @@ def test_the_whole_path_from_checkout_to_today():
     page = c.get(r.headers["location"])
     assert page.status_code == 200 and "Today" in page.text
     # the same order delivered again sends no second mail
-    post(site, payload("order_created_paid.json"))
+    post(site, payload("checkout_completed_paid.json"))
     assert len(welcome_mails(site)) == 1
 
 
@@ -58,9 +58,9 @@ def test_first_sign_in_without_a_next_goes_to_connect_and_later_ones_to_today():
 
 def test_unpaid_replay_refund_and_bad_orders_send_no_welcome():
     site = paywalled()
-    post(site, payload("order_created_underpaid.json"))
-    post(site, payload("order_created_test_mode.json"))
-    post(site, payload("order_refunded.json"))
+    post(site, payload("checkout_completed_underpaid.json"))
+    post(site, payload("checkout_completed_test_mode.json"))
+    post(site, payload("charge_refunded.json"))
     assert welcome_mails(site) == []
 
 
@@ -70,7 +70,7 @@ def test_a_failed_welcome_mail_does_not_lose_the_order():
     def boom(*a, **k):
         raise OSError("smtp down")
     site.mailer.send = boom
-    assert post(site, payload("order_created_paid.json")).json() == {"status": "paid"}
+    assert post(site, payload("checkout_completed_paid.json")).json() == {"status": "paid"}
 
 
 @pytest.mark.parametrize("path", ["/help", "/help/connect/gmail", "/help/connect/icloud",
@@ -153,9 +153,7 @@ def test_welcome_goes_to_the_account_that_started_the_checkout():
     uid = c.get("/unlock").text and None
     with site.factory() as db:
         uid = db.scalar(select(User.id).where(User.email == "owner@example.com"))
-    raw = json.loads(payload("order_created_paid.json"))
-    raw["meta"]["custom_data"] = {"user_id": str(uid)}
-    post(site, json.dumps(raw).encode())
+    post(site, payload("checkout_completed_paid.json", client_reference_id=str(uid)))
     (mail,) = welcome_mails(site)
     assert mail["to"] == "owner@example.com"
 

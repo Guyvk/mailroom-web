@@ -50,9 +50,9 @@ class Settings:
     ms_client_secret: str = ""
     ms_tenant: str = "common"
     # Payment (slice 15). Off until PAYMENT_REQUIRED=1; then an account needs a paid
-    # order (Lemon Squeezy webhook) or an invite code before anything but Your data works.
+    # order (Stripe webhook) or an invite code before anything but Your data works.
     payment_required: bool = False
-    ls_webhook_secret: str = ""
+    stripe_webhook_secret: str = ""
     checkout_url: str = ""
     signup_mode: str = "invite"            # SIGNUP_MODE: "invite" (a new address needs an invite code) or "open"
     waitlist_url: str = "https://mailroom.studio/#join"   # WAITLIST_URL: where "invite-only" sends people
@@ -95,8 +95,8 @@ def load_settings(env=None) -> Settings:
             "MAILROOM_SECRET_KEY must be set to a random string of at least "
             "16 characters (try: python -c 'import secrets;"
             "print(secrets.token_urlsafe(32))')")
-    if _bool(env.get("PAYMENT_REQUIRED")) and not env.get("LS_WEBHOOK_SECRET", "").strip():
-        raise ConfigError("PAYMENT_REQUIRED=1 needs LS_WEBHOOK_SECRET (otherwise nobody could ever pay).")
+    if _bool(env.get("PAYMENT_REQUIRED")) and not env.get("STRIPE_WEBHOOK_SECRET", "").strip():
+        raise ConfigError("PAYMENT_REQUIRED=1 needs STRIPE_WEBHOOK_SECRET (otherwise nobody could ever pay).")
     return Settings(
         secret_key=secret,
         database_url=env.get("DATABASE_URL", Settings.database_url),
@@ -115,7 +115,7 @@ def load_settings(env=None) -> Settings:
         ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
         payment_required=_bool(env.get("PAYMENT_REQUIRED")),
-        ls_webhook_secret=env.get("LS_WEBHOOK_SECRET", "").strip(),
+        stripe_webhook_secret=env.get("STRIPE_WEBHOOK_SECRET", "").strip(),
         payment_currency=(env.get("PAYMENT_CURRENCY", "EUR").strip().upper() or "EUR"),
         price_cents=int(env.get("PRICE_CENTS", "5000")),
         payment_accept_test=_bool(env.get("PAYMENT_ACCEPT_TEST")),

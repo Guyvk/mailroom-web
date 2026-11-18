@@ -555,8 +555,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 return JSONResponse({"detail": "too large"}, status_code=413)
             chunks.append(chunk)
         raw = b"".join(chunks)
-        if not payments.verify_signature(settings.ls_webhook_secret, raw, request.headers.get("x-signature")):
-            if request.headers.get("x-signature"):       # a provider call with a wrong signature: the operator hears about repeats
+        if not payments.verify_signature(settings.stripe_webhook_secret, raw, request.headers.get("stripe-signature")):
+            if request.headers.get("stripe-signature"):  # a provider call with a wrong signature: the operator hears about repeats
                 alerts.record_webhook_failure(settings.state_dir)
             return JSONResponse({"detail": "invalid"}, status_code=401)
         try:
@@ -584,8 +584,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         buy = settings.checkout_url
         if buy:                                   # prefill the buyer's email and carry the account id
             from urllib.parse import urlencode
-            buy += ("&" if "?" in buy else "?") + urlencode({"checkout[email]": user.email,
-                                                              "checkout[custom][user_id]": user.id})
+            buy += ("&" if "?" in buy else "?") + urlencode({"prefilled_email": user.email,
+                                                              "client_reference_id": user.id})
         return render(request, "unlock.html", user=user, checkout_url=buy,
                       price=f"{settings.price_cents / 100:.0f}", bad=request.query_params.get("bad") == "1")
 

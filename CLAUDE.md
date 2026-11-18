@@ -50,7 +50,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    error class names. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
    against the visitor's cookie (`test_every_post_route_requires_csrf`). The one
-   exception is the payment provider's webhook (`/webhooks/lemonsqueezy`): a server
+   exception is the payment provider's webhook (`/webhooks/stripe`, Stripe): a server
    calls it, it has no cookie, and its HMAC signature over the raw body is its
    authentication (that test asserts it answers 401 without a valid signature). New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.

@@ -306,7 +306,7 @@ def test_if_the_worker_was_down_the_whole_time_nobody_is_deleted_on_the_day_they
 
 def test_an_account_that_unlocks_during_the_countdown_gets_its_own_90_days(tmp_path):
     site = Site(state_dir=str(tmp_path / "st"), admin_emails=("boss@example.com",), payment_required=True,
-                ls_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
+                stripe_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
     c = site.login("late@example.com")
     ending.announce(site.settings, "END MAILROOM", NOW)
     end = ending.end_datetime(ending.load(site.settings))
@@ -390,7 +390,7 @@ def test_during_the_countdown_expired_links_say_so_and_admins_can_still_come_in(
 
 def test_a_person_told_late_who_becomes_locked_is_still_kept_until_their_own_end(tmp_path):
     site = Site(state_dir=str(tmp_path / "st"), admin_emails=("boss@example.com",), payment_required=True,
-                ls_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
+                stripe_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
     site.login("late@example.com")
     ending.announce(site.settings, "END MAILROOM", NOW)
     end = ending.end_datetime(ending.load(site.settings))
@@ -481,7 +481,7 @@ def test_no_new_accounts_while_the_service_is_closing(tmp_path):
 
 def test_locked_accounts_get_no_product_mail_but_are_deleted_at_the_end(tmp_path):
     site = Site(state_dir=str(tmp_path / "st"), admin_emails=("boss@example.com",), payment_required=True,
-                ls_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
+                stripe_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
     site.login("unpaid@example.com")
     ending.announce(site.settings, "END MAILROOM", NOW)
     n = len(site.mailer.outbox)
@@ -586,7 +586,7 @@ def test_every_problem_is_named_and_no_secret_is_printed(capsys):
     unset, unsafe, notes = check.check(env)
     text = "\n".join(unset + unsafe)
     for needle in ("OPERATOR_EMAIL", "MAILROOM_SECRET_KEY", "BASE_URL", "MAIL_BACKEND", "ALLOW_PRIVATE_HOSTS",
-                   "PAYMENT_ACCEPT_TEST", "SQLite", "LS_WEBHOOK_SECRET", "CHECKOUT_URL", "OFFSITE_*", "BACKUP_PASSPHRASE"):
+                   "PAYMENT_ACCEPT_TEST", "SQLite", "STRIPE_WEBHOOK_SECRET", "CHECKOUT_URL", "OFFSITE_*", "BACKUP_PASSPHRASE"):
         assert needle in text, needle
     assert "change-me-please" not in text and "short" not in text.replace("too short", "")
 
@@ -656,7 +656,7 @@ def test_the_app_starts_and_works_with_nothing_but_its_own_settings(tmp_path):
 
 
 def test_the_check_catches_a_free_price_and_plain_http_storage():
-    unset, unsafe, notes = check.check({**GOOD, "PAYMENT_REQUIRED": "1", "LS_WEBHOOK_SECRET": "w", "CHECKOUT_URL": "https://x",
+    unset, unsafe, notes = check.check({**GOOD, "PAYMENT_REQUIRED": "1", "STRIPE_WEBHOOK_SECRET": "w", "CHECKOUT_URL": "https://x",
                                         "PRICE_CENTS": "0", "OFFSITE_ALLOW_HTTP": "1"})
     text = "\n".join(unsafe)
     assert "PRICE_CENTS" in text and "OFFSITE_ALLOW_HTTP" in text

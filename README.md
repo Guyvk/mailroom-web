@@ -79,7 +79,7 @@ is ever issued.
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
 | `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |
 | `SUPPORT_EMAIL` | Where the Help contact form goes (default hello@mailroom.studio). One mail to this address, no auto-reply. |
-| `PAYMENT_REQUIRED`, `LS_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Lemon Squeezy style webhook). Off unless `PAYMENT_REQUIRED=1`. Webhook URL to register: `BASE_URL` + `/webhooks/lemonsqueezy`. |
+| `PAYMENT_REQUIRED`, `STRIPE_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Stripe Managed Payments, webhook only: the app never calls Stripe). Off unless `PAYMENT_REQUIRED=1`, which needs `STRIPE_WEBHOOK_SECRET`. `CHECKOUT_URL` is the Stripe Payment Link. Webhook URL to register: `BASE_URL` + `/webhooks/stripe`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
 | `SIGNUP_MODE`, `WAITLIST_URL` | `invite` (default): a new address needs an unused invite code (made in /admin) when it spends its sign-in link; `open` lets anyone sign up. Existing users, `ADMIN_EMAILS`, paid accounts and the demo are never blocked. `WAITLIST_URL` is where the invite-only page sends people. |
@@ -272,11 +272,11 @@ with distinctive content and checks none of it can appear.
 ## Payment (slice 15)
 
 With `PAYMENT_REQUIRED=1` an account is locked until it has a paid order (EUR 50 excluding VAT, from a signed
-Lemon Squeezy `order_created` webhook, matched by the signed-in email address) or an invite code (the admin makes
+Stripe `checkout.session.completed` / `async_payment_succeeded` webhook, matched by the signed-in email address or the
+`client_reference_id` the buy link carries) or an invite code (the admin makes
 single-use codes on `/admin`; only hashes are stored). Locked accounts can reach only `/unlock`, Your data, the legal
 pages and sign-out. Refunds lock again and are final. Test-mode and under-priced orders never unlock. Built and tested
-against recorded fake payloads (`tests/payloads/`); to go live the owner chooses the merchant of record (Lemon Squeezy
-or Paddle; another provider needs its own signature check), sets the webhook URL and secret.
+against recorded fake payloads (`tests/payloads/`); to go live the owner follows "Set up Stripe" in `docs/OPERATIONS.md` (slice 28: Stripe replaced Lemon Squeezy).
 
 ## Next slices (not built)
 

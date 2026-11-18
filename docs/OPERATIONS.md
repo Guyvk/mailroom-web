@@ -32,7 +32,7 @@ Alert mails carry only fixed words and numbers, never anyone's mail. Look at the
 | the monthly restore drill ... failing or overdue | restoring the off-server copy into a scratch database failed or has not succeeded in 40 days | `systemctl start mailroom-drill.service`; read `journalctl -u mailroom-drill -n 50`. "Wrong passphrase" means `BACKUP_PASSPHRASE` was changed: see "Rotate the backup passphrase". |
 | the disk is almost full | a disk is over 80% | `df -h` to see which; `journalctl --vacuum-size=200M`; remove old files in `/root`; if `/var/backups/mailroom` is the big one, keep fewer days only with a developer's help. Then rent a bigger disk. |
 | the web certificate is about to expire | under 14 days left | Caddy renews by itself; this means it cannot. Check DNS still points here and ports 80 and 443 are open (`ufw status`), then `systemctl restart caddy` and `journalctl -u caddy -n 50`. |
-| payment webhook calls are being rejected | 5+ calls with a wrong signature in an hour | `LS_WEBHOOK_SECRET` here differs from the one in the payment provider's webhook settings. Copy the provider's signing secret into `/etc/mailroom/env`, then `systemctl restart mailroom-web`. People who paid during this time unlock when the provider re-sends the event (use "resend" in the provider's dashboard). |
+| payment webhook calls are being rejected | 5+ calls with a wrong signature in an hour | `STRIPE_WEBHOOK_SECRET` here differs from the signing secret of the webhook endpoint in Stripe (or the server clock is wrong by more than five minutes). Copy the endpoint's signing secret (starts with `whsec_`) into `/etc/mailroom/env`, then `systemctl restart mailroom-web`. People who paid during this time unlock when Stripe re-sends the event (Developers, Webhooks, the endpoint, the failed event, "Resend"). |
 | a mailbox is stale (separate mail) | one customer mailbox has not synced for an hour | Usually the customer changed their password; they get their own mail about it. Only if many mailboxes fail at once look at the worker (`journalctl -u mailroom-worker`). |
 
 ## Check the settings
@@ -80,7 +80,7 @@ end to end. Store the new passphrase offline too, and record the date you may di
 `systemctl restart mailroom-worker`, run `systemctl start mailroom-backup.service` and check it prints no error, then revoke the old pair.
 
 **4. Mail, payment and database passwords.** `MAIL_SMTP_PASSWORD`: change it at the mail provider, then in the file, then
-`systemctl restart mailroom-web mailroom-worker`. `LS_WEBHOOK_SECRET`: change it at the payment provider and in the file together.
+`systemctl restart mailroom-web mailroom-worker`. `STRIPE_WEBHOOK_SECRET`: roll it in Stripe (the endpoint, "Roll secret") and change it in the file together.
 Database password (letters and digits only, so it fits inside the URL): `read -rs PW` (paste the new password, Enter), then
 `printf "ALTER ROLE mailroom PASSWORD '%s'\n" "$PW" | runuser -u postgres -- psql -f -`, put the same password in the `DATABASE_URL`
 line of `/etc/mailroom/env`, restart both services, then `unset PW`. (This way the password is never on a command line.)
@@ -121,6 +121,32 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
 - **Monthly restore drill** (the 2nd, 04:30): downloads the newest off-server copy, decrypts it and
   restores it into a scratch database. If it fails, or does not succeed for 40 days, you get an alert mail.
 
+## Set up Stripe (once, before opening sales)
+
+Stripe is the merchant of record (Managed Payments): Stripe sells Mailroom to your customers, charges and pays the
+VAT, and handles refunds. Mailroom only listens for Stripe's signed messages; it never calls Stripe.
+
+1. **Account.** Create an account at stripe.com (a Dutch or Portuguese business is supported). Finish the identity and
+   bank steps it asks for.
+2. **Managed Payments.** In the Stripe dashboard open Settings, then Managed Payments, and turn it on. Stripe reviews
+   your business first (eligibility review). Wait for its yes before selling.
+3. **Product.** Products, Add product: name `Mailroom`, one-time price EUR 50 (the price excludes VAT; Stripe adds it at
+   checkout). Set the tax code to `txcd_10103001` (SaaS, business use).
+4. **Payment Link.** Payment Links, New: pick the product, make sure Managed Payments is on, set the success page to
+   `https://app.mailroom.studio/login` (people then wait for the welcome mail with their sign-in link). Copy the link.
+5. **Webhook.** Developers, Webhooks, Add endpoint: URL `https://app.mailroom.studio/webhooks/stripe`. Choose these
+   events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`.
+   Save, then reveal the signing secret (starts with `whsec_`).
+6. **Put the secrets on the server.** In `/etc/mailroom/env` set `STRIPE_WEBHOOK_SECRET=<the whsec_ value>`,
+   `CHECKOUT_URL=<the Payment Link>` and `PAYMENT_REQUIRED=1`. Then `systemctl restart mailroom-web mailroom-worker`
+   and run `deploy/check.sh`: it should list nothing for payment.
+7. **Try it.** Stripe's test mode sends test events; Mailroom ignores test-mode orders on purpose (unless
+   `PAYMENT_ACCEPT_TEST=1` on a throw-away server). Do one real EUR 50 order yourself and refund it: the account unlocks,
+   then locks again.
+
+A paid order unlocks the account that signed in with the email used at checkout (or the account whose id the link
+carries). A refund of the full price locks it again, for good.
+
 ## Keep these safe, away from the server (a password manager and a printed copy)
 
 1. `MAILROOM_SECRET_KEY` (without it the saved mailbox passwords cannot be read again)
@@ -152,7 +178,7 @@ Everything after your last nightly backup (at most about a day) is lost; people'
    Setup finishes with a working but empty Mailroom and a fresh `/etc/mailroom/env`.
 3. **Put the old secrets back.** Edit `/etc/mailroom/env`: replace `MAILROOM_SECRET_KEY` and
    `BACKUP_PASSPHRASE` with your saved copies, and fill in `MAIL_*`, `ADMIN_EMAILS`, `OPERATOR_EMAIL`,
-   `LS_WEBHOOK_SECRET`, `CHECKOUT_URL`, `PAYMENT_REQUIRED`, and the four `OFFSITE_*` values (copy them
+   `STRIPE_WEBHOOK_SECRET`, `CHECKOUT_URL`, `PAYMENT_REQUIRED`, and the four `OFFSITE_*` values (copy them
    from your saved env file). Keep the new `DATABASE_URL` line as setup wrote it.
 4. **Stop everything that could write:**
    `systemctl stop mailroom-web mailroom-worker mailroom-backup.timer mailroom-drill.timer`

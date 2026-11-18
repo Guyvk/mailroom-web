@@ -168,15 +168,15 @@ def test_tls_check_failure_is_reported_by_class_only(env):
 
 def test_payment_webhook_failures_from_the_real_webhook(tmp_path):
     secret = "whsec-test-0123456789abcdef"
-    site = Site(payment_required=True, ls_webhook_secret=secret, state_dir=str(tmp_path / "s"),
+    site = Site(payment_required=True, stripe_webhook_secret=secret, state_dir=str(tmp_path / "s"),
                 operator_email="ops@example.test")
     c = site.client()
     for _ in range(4):
-        assert c.post(payments.WEBHOOK_PATH, content=b"{}", headers={"X-Signature": "0" * 64}).status_code == 401
+        assert c.post(payments.WEBHOOK_PATH, content=b"{}", headers={"Stripe-Signature": "t=1,v1=" + "0" * 64}).status_code == 401
     assert c.post(payments.WEBHOOK_PATH, content=b"{}").status_code == 401   # no header: a scanner, not counted
     al = alerts.run_checks(site.settings, site.mailer, utc_now(), force=True, only={"webhook"})
     assert site.mailer.outbox == []
-    c.post(payments.WEBHOOK_PATH, content=b"{}", headers={"X-Signature": "1" * 64})
+    c.post(payments.WEBHOOK_PATH, content=b"{}", headers={"Stripe-Signature": "t=1,v1=" + "1" * 64})
     alerts.run_checks(site.settings, site.mailer, utc_now(), force=True, only={"webhook"})
     assert subjects(site.mailer) == ["Mailroom problem: payment webhook calls are being rejected"]
     # an hour later the failures have aged out
