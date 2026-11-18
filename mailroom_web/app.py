@@ -93,7 +93,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # delete, AI, contact form or admin.
     DEMO_ALLOWED = ("/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
-                    "/subprocessors", "/dpa", "/demo", "/login")
+                    "/subprocessors", "/dpa", "/demo", "/login", "/auth/", "/unsubscribe")
 
     def demo_guard(request: Request, db=Depends(get_db)):
         if not request.cookies.get(auth.SESSION_COOKIE):
@@ -188,7 +188,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # --- auth pages --------------------------------------------------------
     @app.get("/login")
     def login_page(request: Request, next: str = "", user=Depends(current_user)):
-        if user:
+        if user and not user.is_demo:
             return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
         return render(request, "login.html", next=auth.safe_next(next))
 
@@ -242,6 +242,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def demo_start(request: Request, db=Depends(get_db)):
         if not settings.demo_enabled:
             raise HTTPException(404, "Not found")
+        if ending.load(settings) is not None:
+            raise HTTPException(404, "Not found")          # the service is closing
+        have = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if have is not None:                               # already in: keep that account
+            return RedirectResponse("/", status_code=303)
         du = demo_mod.create(db, utcnow(), settings.demo_max)
         if du is None:
             return render(request, "demo.html", status=503, user=None,

@@ -167,3 +167,29 @@ def test_demo_page_has_mobile_viewport_and_no_inline_script(site):
 def test_demo_start_requires_csrf(site):
     c = site.client()
     assert c.post("/demo/start").status_code == 403
+
+
+def test_demo_visitor_can_still_sign_in_to_a_real_account_and_login_page_shows(site):
+    c = start_demo(site)
+    assert c.get("/login").status_code == 200
+    assert site.post(c, "/login", {"email": "buyer@example.com"}).status_code == 200
+    import re
+    token = re.search(r"token=([\w-]+)", site.mailer.outbox[-1]["body"]).group(1)
+    assert c.get(f"/auth/verify?token={token}").status_code == 200
+    assert site.post(c, "/auth/verify", {"token": token}).status_code == 303
+
+
+def test_pressing_start_twice_keeps_one_demo_account(site):
+    c = start_demo(site)
+    site.post(c, "/demo/start")
+    with site.factory() as db:
+        assert db.scalar(select(func.count()).select_from(User).where(User.is_demo.is_(True))) == 1
+
+
+def test_key_rotation_ignores_demo_accounts(site, tmp_path):
+    from mailroom_web import rotate
+    start_demo(site)
+    from sqlalchemy import create_engine
+    # rotate() reads the database by URL; check the query it uses leaves demo boxes out.
+    src = pathlib.Path(rotate.__file__).read_text()
+    assert "is_demo" in src

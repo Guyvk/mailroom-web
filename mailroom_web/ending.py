@@ -363,7 +363,7 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
             state = load(settings)
             if state:
                 with session_factory() as db:
-                    left = db.scalar(select(User.id).limit(1))
+                    left = db.scalar(select(User.id).where(User.is_demo.is_(False)).limit(1))
                 if left is None and not state.get("deleted"):
                     state["deleted"] = True
                     state["deleted_at"] = now.isoformat()
