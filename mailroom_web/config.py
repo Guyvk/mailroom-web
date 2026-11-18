@@ -54,6 +54,8 @@ class Settings:
     payment_required: bool = False
     ls_webhook_secret: str = ""
     checkout_url: str = ""
+    demo_enabled: bool = True              # "Try the demo": throw-away accounts with made-up mail
+    demo_max: int = 200                    # at most this many demo accounts at once
     payment_currency: str = "EUR"
     price_cents: int = 5000                # EUR 50 excluding VAT; a paid order must be at least this
     payment_accept_test: bool = False      # test-mode orders never unlock a real account
@@ -116,6 +118,8 @@ def load_settings(env=None) -> Settings:
         price_cents=int(env.get("PRICE_CENTS", "5000")),
         payment_accept_test=_bool(env.get("PAYMENT_ACCEPT_TEST")),
         checkout_url=env.get("CHECKOUT_URL", "").strip(),
+        demo_enabled=env.get("DEMO_ENABLED", "1").strip() != "0",
+        demo_max=int(env.get("DEMO_MAX", "200") or 200),
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),
         state_dir=env.get("STATE_DIR", "").strip(),
         backup_dir=env.get("BACKUP_DIR", "").strip(),

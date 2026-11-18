@@ -122,7 +122,7 @@ def send_due(session_factory, settings, secretbox, mailer, now) -> int:
     """Run on every sweep. Returns the number of mails sent. Each user is
     handled on their own; one failure never stops the others."""
     with session_factory() as db:
-        ids = list(db.scalars(select(User.id).where(User.morning_enabled.is_(True))
+        ids = list(db.scalars(select(User.id).where(User.morning_enabled.is_(True), User.is_demo.is_(False))
                               .order_by(User.id)))
     sent = 0
     for uid in ids:

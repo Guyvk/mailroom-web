@@ -118,3 +118,8 @@ table.plain { width: 100%; border-collapse: collapse; background: var(--card); b
 table.plain th, table.plain td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--outline); }
 table.plain th { font: 500 11px/1.4 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-soft); }
 @media (max-width: 720px) { table.plain { display: block; overflow-x: auto; } }
+
+/* Demo banner (slice 21): on every screen of a demo account */
+.demo-banner { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center;
+  justify-content: center; padding: .5rem 16px; background: var(--surface-2, #f1f1f1);
+  border-bottom: 1px solid var(--line, #ccc); font-size: .95rem; }

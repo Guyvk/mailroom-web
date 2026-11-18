@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import alerts, ending, exports_mail, morning, msauth, notify, payments, sender, sync
+from . import alerts, demo, ending, exports_mail, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -82,6 +82,9 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         except Exception as e:
             log.warning("morning mail pass failed error_type=%s", type(e).__name__)
     with session_factory() as db:
+        gone = demo.purge(db, now)          # the nightly demo reset
+        if gone:
+            log.info("demo reset removed=%d", gone)
         removed = sync.purge_expired(db, settings, now)
         db.commit()
     if removed:

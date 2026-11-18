@@ -137,6 +137,9 @@ class TenantScope:
         from . import imap_client, normalize
         msg = self.message(message_id)
         mb = self.mailbox(msg.mailbox_id)
+        if self.user.is_demo:                     # made-up mail: no server is ever contacted
+            from . import demo
+            return {"message": msg, "mailbox": mb, "text": demo.full_text(msg)}
         if msg.direction == "inbox":
             folder, validity = "INBOX", mb.inbox_uidvalidity
         else:

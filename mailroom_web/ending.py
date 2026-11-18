@@ -289,7 +289,7 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
         return out
     with session_factory() as db:
         users = [(u.id, u.email, payments.is_unlocked(db, settings, u))
-                 for u in db.scalars(select(User).order_by(User.id))]
+                 for u in db.scalars(select(User).where(User.is_demo.is_(False)).order_by(User.id))]
     # 1. Notices and final export links, each recorded at once. A mailer that cannot send (the console
     # backend) mails nobody and counts no attempt, so nobody can be "given up on" without a real try.
     if isinstance(mailer, ConsoleMailer):

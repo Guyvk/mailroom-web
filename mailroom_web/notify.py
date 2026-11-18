@@ -50,7 +50,8 @@ def check_health(session_factory, settings, mailer, now) -> dict:
     handled in its own transaction; a problem with one never stops the rest."""
     sent = {"failed": 0, "recovered": 0, "operator": 0}
     with session_factory() as db:
-        ids = list(db.scalars(select(Mailbox.id).order_by(Mailbox.id)))
+        ids = list(db.scalars(select(Mailbox.id).join(User, User.id == Mailbox.user_id)
+                              .where(User.is_demo.is_(False)).order_by(Mailbox.id)))
     for mailbox_id in ids:
         try:
             _check_one(session_factory, settings, mailer, now, mailbox_id, sent)

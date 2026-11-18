@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, alerts, auth, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import admin, alerts, auth, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -88,7 +88,30 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is not None and not payments.is_unlocked(db, settings, user):
             raise Locked()
 
-    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect), Depends(paywall)],
+    # A demo visitor may look around, press Later / Done / piles, open and write a reply
+    # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
+    # delete, AI, contact form or admin.
+    DEMO_ALLOWED = ("/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+                    "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
+                    "/subprocessors", "/dpa", "/demo", "/login")
+
+    def demo_guard(request: Request, db=Depends(get_db)):
+        if not request.cookies.get(auth.SESSION_COOKIE):
+            return
+        user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if user is None or not user.is_demo:
+            return
+        path = request.url.path
+        ok = path == "/" or any(path == a.rstrip("/") or path.startswith(a if a.endswith("/") else a + "/")
+                                for a in DEMO_ALLOWED if a != "/")
+        if path.endswith("/ai-draft") or path == "/help/contact":
+            ok = False
+        if not ok:
+            raise HTTPException(403, "This is the demo, so this part is switched off. "
+                                     "The real Mailroom does this for you.")
+
+    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect), Depends(paywall),
+                                                  Depends(demo_guard)],
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.session_factory = session_factory
@@ -148,7 +171,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, ai_available=ai is not None,
+            ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
+            demo_enabled=settings.demo_enabled, ai_available=ai is not None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
@@ -205,6 +229,27 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
                         samesite="lax", secure=settings.secure_cookies, path="/",
                         max_age=settings.session_days * 86400)
+        return resp
+
+    # --- the try-it demo ---------------------------------------------------
+    @app.get("/demo")
+    def demo_page(request: Request, user=Depends(current_user)):
+        if not settings.demo_enabled:
+            raise HTTPException(404, "Not found")
+        return render(request, "demo.html", user=user)
+
+    @app.post("/demo/start")
+    def demo_start(request: Request, db=Depends(get_db)):
+        if not settings.demo_enabled:
+            raise HTTPException(404, "Not found")
+        du = demo_mod.create(db, utcnow(), settings.demo_max)
+        if du is None:
+            return render(request, "demo.html", status=503, user=None,
+                          error="The demo is busy right now. Please try again in a few minutes.")
+        token = auth.start_session(db, settings, du)
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
+                        secure=settings.secure_cookies, path="/", max_age=86400)
         return resp
 
     @app.post("/logout")
@@ -839,6 +884,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         try:
             if confirm != "yes":
                 raise sender.ReplyError("Tick the box to confirm before sending.")
+            if scope.user.is_demo:
+                scope.check_reply(message_id, body, cc)       # same checks, then nowhere to go
+                return render(request, "demo_reply.html", user=scope.user,
+                              ctx=scope.reply_context(message_id))
             row = scope.queue_reply(message_id, body, cc)
         except sender.ReplyError as e:
             return reply_page(request, scope, message_id, body=body, cc=cc,

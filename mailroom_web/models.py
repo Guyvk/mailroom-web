@@ -32,6 +32,8 @@ class User(Base):
     export_last: Mapped[str | None] = mapped_column(String(7), nullable=True)
     # Measures (slice 13): when the user first saw a Today screen with data.
     first_today_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Try-it demo (slice 21): a throw-away account with made-up mail; see demo.py.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class LoginToken(Base):

@@ -55,6 +55,7 @@ is ever issued.
 | `SUPPORT_EMAIL` | Where the Help contact form goes (default hello@mailroom.studio). One mail to this address, no auto-reply. |
 | `PAYMENT_REQUIRED`, `LS_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Lemon Squeezy style webhook). Off unless `PAYMENT_REQUIRED=1`. Webhook URL to register: `BASE_URL` + `/webhooks/lemonsqueezy`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
+| `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
@@ -77,6 +78,7 @@ mailroom_web/
   providers.py  Connect screen text per provider, host/port presets, plain error messages
   msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
+  demo.py       the try-it demo: seeds a throw-away account with made-up mail, nightly purge
   ai.py         AI reply drafts (Anthropic Messages API, fake in tests)
   redact.py     strips secrets from text before it goes to the AI
   export.py     Your data: the export zip and the 7-day download link token
