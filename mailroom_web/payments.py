@@ -145,6 +145,14 @@ def new_invite_codes(db, n: int):
     return codes
 
 
+def discard_invite_code(db, code: str):
+    """Remove a code that was never given to anyone (the mail failed)."""
+    from sqlalchemy import delete
+    db.execute(delete(InviteCode).where(InviteCode.code_hash == hash_token(code),
+                                        InviteCode.used_by_user_id.is_(None)))
+    db.commit()
+
+
 def redeem(db, user, code: str) -> bool:
     """Spend a code for this user. One guarded UPDATE: two people cannot both win it."""
     code = (code or "").strip()

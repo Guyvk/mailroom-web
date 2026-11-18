@@ -88,6 +88,7 @@ mailroom_web/
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
   realcheck.py  read-only real-mailbox check (scripts/real_check.py): whitelist of IMAP commands, counts only
   demo.py       the try-it demo: seeds a throw-away account with made-up mail, nightly purge
+  beta.py       beta kit: invite mail, day-7/day-21 check-ins, feedback helpers
   ai.py         AI reply drafts (Anthropic Messages API, fake in tests)
   redact.py     strips secrets from text before it goes to the AI
   export.py     Your data: the export zip and the 7-day download link token

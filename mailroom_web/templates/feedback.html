@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Feedback - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Tell us what happened</h1>
+  {% if sent %}
+  <p role="status">Thank you. We read every note.</p>
+  <p><a class="button primary" href="/">Back to Today</a></p>
+  {% else %}
+  <form method="post" action="/feedback" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="screen" value="{{ screen }}">
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <label for="text">What happened, or what would help?</label>
+    <textarea id="text" name="text" rows="6" maxlength="2000" required autofocus>{{ text or "" }}</textarea>
+    <label for="shot">A picture of the screen (optional)</label>
+    <input id="shot" name="shot" type="file" accept="image/png,image/jpeg">
+    <p class="hint">A screenshot may show your mail. Only add one if you are happy for us to see it.{% if screen %} You came from {{ screen }}.{% endif %}</p>
+    <button class="primary" type="submit">Send</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
