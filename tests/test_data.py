@@ -51,7 +51,7 @@ def test_export_has_all_files_and_no_message_text(site):
     c = site.login("owner@example.com")
     seed(site)
     z = zip_of(c.get("/data/export.zip"))
-    assert set(z.namelist()) == {"contacts.csv", "contacts.vcf", "address_book.csv", "address_book.json", "address_book.vcf", "reminders.csv", "corrections.csv",
+    assert set(z.namelist()) == {"contacts.csv", "contacts.vcf", "address_book.csv", "address_book.json", "address_book.vcf", "projects.csv", "projects.json", "reminders.csv", "corrections.csv",
                                  "needs_no_reply.csv", "conversations.csv", "conversations.json", "README.txt", "feedback.csv"}
     everything = b"".join(z.read(n) for n in z.namelist()).decode()
     assert "PREVIEW-TEXT" not in everything and "imap-pass-xyz" not in everything

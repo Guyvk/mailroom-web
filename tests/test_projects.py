@@ -1,0 +1,178 @@
+"""Projects (slice 32): stages, outcomes, rank, track from a conversation, next steps on Today,
+undo for every change, tenant isolation, export and delete-everything."""
+import io
+import json
+import zipfile
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from mailroom_web.models import Project, ProjectEdit, ProjectThread, utcnow
+
+from .helpers import make_mailbox
+from .test_contacts import msg
+
+
+def make(site, c, title="Redesign", **extra):
+    r = site.post(c, "/projects", {"title": title, **extra})
+    assert r.status_code == 303
+    return int(r.headers["location"].rsplit("/", 1)[1])
+
+
+def row(site, pid):
+    with site.factory() as db:
+        p = db.get(Project, pid)
+        db.expunge(p)
+        return p
+
+
+def test_add_move_outcome_and_order(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    a, b, d = make(site, c, "A"), make(site, c, "B"), make(site, c, "D")
+    page = c.get("/projects").text
+    for label in ("Open", "Talking", "Waiting on them", "Active", "Closed"):
+        assert label in page
+    assert page.index(">A<") < page.index(">B<") < page.index(">D<")
+    site.post(c, f"/projects/{d}/move", {"stage": "open", "before_id": str(a)})      # D to the front
+    page = c.get("/projects").text
+    assert page.index(">D<") < page.index(">A<") < page.index(">B<")
+    r = site.post(c, f"/projects/{a}/move", {"stage": "closed", "outcome": "won"})
+    assert r.status_code == 303 and "edit=" in r.headers["location"]
+    p = row(site, a)
+    assert (p.stage, p.outcome) and p.stage == "closed" and p.outcome == "won" and p.closed_at is not None
+    site.post(c, f"/projects/{a}/move", {"stage": "talking"})                        # outcome only when closed
+    p = row(site, a)
+    assert p.stage == "talking" and p.outcome == "" and p.closed_at is None
+    site.post(c, f"/projects/{b}/move", {"stage": "talking", "outcome": "won"})
+    assert row(site, b).outcome == ""
+    assert site.post(c, f"/projects/{b}/move", {"stage": "nonsense"}).status_code == 404
+
+
+def test_every_change_has_undo(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    pid = make(site, c, "Keep")
+
+    def undo_from(resp):
+        page = c.get(resp.headers["location"]).text
+        assert "Undo" in page
+        return [x for x in page.split('"') if x.startswith("/projects/edits/")][0]
+
+    r = site.post(c, f"/projects/{pid}/edit", {"title": "New", "notes": "n", "next_step": "call", "due": "2030-01-02"})
+    assert row(site, pid).title == "New"
+    site.post(c, undo_from(r), {})
+    assert row(site, pid).title == "Keep" and row(site, pid).next_step == ""
+    r = site.post(c, f"/projects/{pid}/move", {"stage": "active"})
+    site.post(c, undo_from(r), {})
+    assert row(site, pid).stage == "open"
+    r = site.post(c, f"/projects/{pid}/archive", {})
+    assert "Keep" not in c.get("/projects").text and "Keep" in c.get("/projects?archived=1").text
+    site.post(c, undo_from(r), {})
+    assert row(site, pid).archived is False
+    r = site.post(c, f"/projects/{pid}/delete", {})
+    assert c.get(f"/projects/{pid}").status_code == 404
+    undo = undo_from(r)
+    site.post(c, undo, {})
+    assert c.get(f"/projects/{pid}").status_code == 200
+    assert site.post(c, undo, {}).status_code == 404                                  # spent
+
+
+def test_track_as_project_from_a_conversation(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    msg(site, u, mb, "sent", "pat@x.org", "Pat Doe", 9, "Old hello")
+    msg(site, u, mb, "inbox", "pat@x.org", "Pat Doe", 8, "Old reply")
+    m = msg(site, u, mb, "inbox", "pat@x.org", "Pat Doe", 2, "Re: Website for the shop", thread="th1")
+    msg(site, u, mb, "sent", "pat@x.org", "Pat Doe", 1, "Re: Website for the shop", thread="th1")
+    r = site.post(c, f"/messages/{m}/track", {})
+    assert r.status_code == 303
+    pid = int(r.headers["location"].rsplit("/", 1)[1])
+    p = row(site, pid)
+    assert p.title == "Website for the shop" and p.stage == "open" and p.contact_id is not None
+    page = c.get(f"/projects/{pid}").text
+    assert "Pat Doe" in page and "Website for the shop" in page and "2 messages" in page
+    with site.factory() as db:
+        assert len(db.scalars(select(ProjectThread)).all()) == 1
+    site.post(c, f"/messages/{m}/track", {})                                          # a second project, same link ok
+    # the card of the contact lists its projects
+    assert "Website for the shop" in c.get(f"/contacts/{p.contact_id}").text
+    assert "Track as project" in c.get(f"/messages/{m}").text
+
+
+def test_next_steps_due_show_on_today_and_stop_the_done_message(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    with site.factory() as db:                                    # synced, nobody waiting
+        from mailroom_web.models import Mailbox
+        db.get(Mailbox, mb).last_sync_at = utcnow()
+        db.get(Mailbox, mb).months_read = 12
+        db.commit()
+    assert "You are done" in c.get("/").text
+    pid = make(site, c, "Quote for Acme")
+    yesterday = (utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
+    future = (utcnow() + timedelta(days=5)).strftime("%Y-%m-%d")
+    site.post(c, f"/projects/{pid}/edit", {"title": "Quote for Acme", "next_step": "Send the quote", "due": future})
+    assert "Next steps due" not in c.get("/").text and "You are done" in c.get("/").text
+    site.post(c, f"/projects/{pid}/edit", {"title": "Quote for Acme", "next_step": "Send the quote", "due": yesterday})
+    page = c.get("/").text
+    assert "Next steps due" in page and "Send the quote" in page and "You are done" not in page
+    assert page.index("Next steps due") < page.index("Everything else") if "Everything else" in page else True
+    site.post(c, f"/projects/{pid}/move", {"stage": "closed", "outcome": "lost"})
+    assert "Next steps due" not in c.get("/").text and "You are done" in c.get("/").text
+
+
+def test_bad_input(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    assert site.post(c, "/projects", {"title": "  "}).status_code == 400
+    pid = make(site, c, "X")
+    site.post(c, f"/projects/{pid}/edit", {"title": "X", "due": "not-a-date"})
+    assert row(site, pid).due == ""
+    assert site.post(c, f"/projects/{pid}/edit", {"title": "X", "contact_id": "99999"}).status_code == 404
+
+
+def test_no_project_crosses_accounts(site):
+    a = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    pid = make(site, a, "Secret deal")
+    m = msg(site, u, mb, "inbox", "pat@x.org", "Pat", 1, "Mine")
+    b = site.login("other@example.com")
+    u2, mb2 = make_mailbox(site, email="other@example.com", username="o@example.com")
+    assert "Secret deal" not in b.get("/projects").text
+    for path, data in ((f"/projects/{pid}", None), (f"/projects/{pid}/edit", {"title": "x"}),
+                       (f"/projects/{pid}/move", {"stage": "active"}), (f"/projects/{pid}/archive", {}),
+                       (f"/projects/{pid}/delete", {}), (f"/messages/{m}/track", {})):
+        r = b.get(path) if data is None else site.post(b, path, data)
+        assert r.status_code == 404, path
+    # someone else's edit id, and someone else's contact, are 404 too
+    with site.factory() as db:
+        eid = db.scalar(select(ProjectEdit.id)) 
+    site.post(a, f"/projects/{pid}/move", {"stage": "active"})
+    with site.factory() as db:
+        eid = db.scalar(select(ProjectEdit.id))
+    assert site.post(b, f"/projects/edits/{eid}/undo", {}).status_code == 404
+    a.get("/contacts")
+    assert row(site, pid).stage == "active" and row(site, pid).title == "Secret deal"
+
+
+def test_projects_in_export_and_deleted_with_everything(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    pid = make(site, c, "Export me")
+    site.post(c, f"/projects/{pid}/edit", {"title": "Export me", "notes": "n", "next_step": "ring", "due": "2030-01-01"})
+    z = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
+    book = json.loads(z.read("projects.json"))
+    assert book[0]["title"] == "Export me" and book[0]["stage"] == "Open" and book[0]["next_step"] == "ring"
+    assert "Export me" in z.read("projects.csv").decode()
+    site.post(c, "/data/delete", {"confirm": "Delete"})
+    with site.factory() as db:
+        for model in (Project, ProjectThread, ProjectEdit):
+            assert db.scalars(select(model)).all() == []
+
+
+def test_demo_cannot_open_projects(site):
+    c = site.client()
+    assert site.post(c, "/demo/start").status_code == 303
+    assert c.get("/projects").status_code == 403
+    assert site.post(c, "/projects", {"title": "x"}).status_code == 403

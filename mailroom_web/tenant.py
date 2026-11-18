@@ -16,8 +16,8 @@ from sqlalchemy import delete, func, select, update
 
 from .config import Settings
 from . import sender
-from . import ai as ai_mod, classify, msauth, contacts as contacts_mod
-from .models import (Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from . import ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
+from .models import (Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -772,6 +772,220 @@ class TenantScope:
                         "messages_from_them": c.msg_in, "messages_to_them": c.msg_out})
         return out
 
+    # --- projects (slice 32) ---------------------------------------------------------
+    def _projects_q(self, archived=False):
+        return select(Project).where(Project.user_id == self.user.id, Project.deleted.is_(False),
+                                     Project.archived.is_(archived))
+
+    def project(self, project_id: int, deleted_ok=False) -> Project:
+        p = self.db.scalar(select(Project).where(Project.id == project_id,
+                                                 Project.user_id == self.user.id))
+        if p is None or (p.deleted and not deleted_ok):
+            raise HTTPException(404, "Not found")
+        return p
+
+    def _snap_project(self, p):
+        d = {f: getattr(p, f) for f in projects_mod.EDITABLE}
+        d["closed_at"] = p.closed_at.isoformat() if p.closed_at else None
+        return d
+
+    def _record_project(self, p) -> ProjectEdit:
+        """Remember the project as it is now, so the change about to be made can be undone.
+        Old undo rows, and projects deleted more than a day ago, are cleaned up here."""
+        cutoff = utcnow() - timedelta(days=projects_mod.UNDO_KEEP_DAYS)
+        self.db.execute(delete(ProjectEdit).where(ProjectEdit.user_id == self.user.id,
+                                                  ProjectEdit.created_at < cutoff))
+        gone = [i for i in self.db.scalars(select(Project.id).where(
+            Project.user_id == self.user.id, Project.deleted.is_(True), Project.updated_at < cutoff))]
+        if gone:
+            self.db.execute(delete(ProjectThread).where(ProjectThread.user_id == self.user.id,
+                                                        ProjectThread.project_id.in_(gone)))
+            self.db.execute(delete(Project).where(Project.user_id == self.user.id, Project.id.in_(gone)))
+        e = ProjectEdit(user_id=self.user.id, project_id=p.id, before_json=json.dumps(self._snap_project(p)))
+        self.db.add(e)
+        return e
+
+    def projects_board(self, archived=False):
+        """{stage: [Project]} in rank order, every stage present."""
+        board = {k: [] for k in projects_mod.STAGE_KEYS}
+        for p in self.db.scalars(self._projects_q(archived)):
+            board.setdefault(p.stage if p.stage in board else "open", []).append(p)
+        for rows in board.values():
+            rows.sort(key=lambda p: (p.rank, p.id))
+        return board
+
+    def _end_rank(self, stage):
+        top = self.db.scalar(select(func.max(Project.rank)).where(
+            Project.user_id == self.user.id, Project.stage == stage))
+        return (top or 0.0) + 1.0
+
+    def _valid_contact_id(self, contact_id):
+        if contact_id in (None, "", 0):
+            return None
+        try:
+            return self.contact(int(contact_id), hidden_ok=True).id
+        except (HTTPException, ValueError):
+            raise HTTPException(404, "Not found")
+
+    def create_project(self, form: dict, contact_id=None) -> Project:
+        vals = projects_mod.clean(form)
+        if not vals.get("title"):
+            raise HTTPException(400, "A project needs a title.")
+        now = utcnow()
+        p = Project(user_id=self.user.id, contact_id=self._valid_contact_id(contact_id),
+                    stage="open", rank=self._end_rank("open"), created_at=now, updated_at=now, **vals)
+        self.db.add(p)
+        self.db.commit()
+        return p
+
+    def update_project(self, project_id: int, form: dict, contact_id="keep") -> ProjectEdit:
+        p = self.project(project_id)
+        vals = projects_mod.clean(form)
+        if "title" in vals and not vals["title"]:
+            raise HTTPException(400, "A project needs a title.")
+        e = self._record_project(p)
+        for k, v in vals.items():
+            setattr(p, k, v)
+        if contact_id != "keep":
+            p.contact_id = self._valid_contact_id(contact_id)
+        p.updated_at = utcnow()
+        self.db.commit()
+        return e
+
+    def move_project(self, project_id: int, stage: str, outcome="", before_id=None) -> ProjectEdit:
+        """Move to a stage (at the end, or just before another project of that stage)."""
+        if stage not in projects_mod.STAGE_KEYS:
+            raise HTTPException(404, "Not found")
+        p = self.project(project_id)
+        before = self.project(int(before_id)) if before_id not in (None, "", 0) else None
+        if before is not None and (before.stage != stage or before.id == p.id):
+            before = None
+        e = self._record_project(p)
+        rows = [x for x in self.projects_board().get(stage, []) if x.id != p.id]
+        if before is None:
+            p.rank = (rows[-1].rank + 1.0) if rows else 1.0
+        else:
+            i = rows.index(before)
+            p.rank = (rows[i - 1].rank + before.rank) / 2 if i else before.rank - 1.0
+        if stage == "closed" and p.stage != "closed":
+            p.closed_at = utcnow()
+        elif stage != "closed":
+            p.closed_at = None
+        p.stage = stage
+        p.outcome = projects_mod.fix_outcome(stage, outcome or (p.outcome if stage == "closed" else ""))
+        p.updated_at = utcnow()
+        self.db.commit()
+        return e
+
+    def set_project_archived(self, project_id: int, archived: bool) -> ProjectEdit:
+        p = self.project(project_id)
+        e = self._record_project(p)
+        p.archived, p.updated_at = archived, utcnow()
+        self.db.commit()
+        return e
+
+    def delete_project(self, project_id: int) -> ProjectEdit:
+        p = self.project(project_id)
+        e = self._record_project(p)
+        p.deleted, p.updated_at = True, utcnow()
+        self.db.commit()
+        return e
+
+    def project_edit(self, edit_id: int):
+        return self.db.scalar(select(ProjectEdit).where(
+            ProjectEdit.id == edit_id, ProjectEdit.user_id == self.user.id))
+
+    def undo_project_edit(self, edit_id: int) -> Project:
+        e = self.project_edit(edit_id)
+        if e is None or e.undone:
+            raise HTTPException(404, "Not found")
+        p = self.project(e.project_id, deleted_ok=True)
+        for k, v in json.loads(e.before_json).items():
+            if k not in projects_mod.EDITABLE:
+                continue
+            if k == "closed_at":
+                v = datetime.fromisoformat(v) if v else None
+            setattr(p, k, v)
+        e.undone = True
+        p.updated_at = utcnow()
+        self.db.commit()
+        return p
+
+    def link_conversation(self, project_id: int, message_id: int) -> ProjectThread:
+        p = self.project(project_id)
+        msg = self.message(message_id)
+        key = self._thread_key_of(msg)
+        row = self.db.scalar(select(ProjectThread).where(
+            ProjectThread.project_id == p.id, ProjectThread.user_id == self.user.id,
+            ProjectThread.thread_key == key))
+        if row is None:
+            row = ProjectThread(user_id=self.user.id, project_id=p.id, thread_key=key,
+                                message_id=msg.id)
+            self.db.add(row)
+            self.db.commit()
+        return row
+
+    def track_message(self, message_id: int) -> Project:
+        """"Track as project": title from the subject, contact from the sender, conversation linked."""
+        from . import conversations
+        msg = self.message(message_id)
+        title = conversations._PREFIX_RE.sub("", msg.subject or "").strip() or "New project"
+        addr = (msg.from_addr or "").lower()
+        if msg.direction == "sent":
+            addr = ""
+        self.sync_contacts()
+        cid = self.contact_ids_by_email().get(addr)
+        p = self.create_project({"title": title}, contact_id=cid)
+        self.link_conversation(p.id, message_id)
+        return p
+
+    def project_conversations(self, project_id: int):
+        """Linked conversations as headers only: the latest message of each and the count."""
+        from . import conversations
+        p = self.project(project_id)
+        links = list(self.db.scalars(select(ProjectThread).where(
+            ProjectThread.project_id == p.id, ProjectThread.user_id == self.user.id)))
+        if not links:
+            return []
+        pool = self.messages("inbox") + self.messages("sent")
+        keys = conversations.thread_keys(pool, self._own_addresses(pool))
+        out = []
+        for link in links:
+            msgs = [m for m in pool if keys.get(m.id) == link.thread_key]
+            if msgs:
+                last = max(msgs, key=lambda m: (m.date or m.fetched_at, m.id))
+                out.append({"message": last, "count": len(msgs)})
+        return out
+
+    def contact_projects(self, contact_id: int):
+        return list(self.db.scalars(self._projects_q().where(Project.contact_id == contact_id)
+                                    .order_by(Project.id.desc())))
+
+    def project_contact_names(self) -> dict:
+        names = {c.id: (c.name or c.email) for c in self.db.scalars(select(Contact).where(
+            Contact.user_id == self.user.id))}
+        return names
+
+    def next_steps_due(self, now) -> list:
+        """Projects whose next step is due today or earlier (not closed, archived or deleted)."""
+        today = now.strftime("%Y-%m-%d")
+        rows = [p for p in self.db.scalars(self._projects_q())
+                if p.stage != "closed" and p.due and p.due <= today and p.next_step]
+        return sorted(rows, key=lambda p: (p.due, p.id))
+
+    def project_book(self) -> list:
+        names = self.project_contact_names()
+        out = []
+        for p in self.db.scalars(select(Project).where(Project.user_id == self.user.id,
+                                                       Project.deleted.is_(False)).order_by(Project.id)):
+            out.append({"title": p.title, "contact": names.get(p.contact_id, ""),
+                        "organisation": p.org_name, "stage": projects_mod.STAGE_NAMES.get(p.stage, p.stage),
+                        "outcome": projects_mod.OUTCOME_NAMES.get(p.outcome, ""), "next_step": p.next_step,
+                        "due": p.due, "notes": p.notes, "archived": p.archived,
+                        "created": p.created_at.isoformat(),
+                        "closed": p.closed_at.isoformat() if p.closed_at else ""})
+        return out
+
     # --- your data ---------------------------------------------------------------
     def export_data(self) -> dict:
         """Everything kept about this user, as plain rows (headers only, no text)."""
@@ -811,7 +1025,7 @@ class TenantScope:
         rules += [{"kind": "sender", "what": a, "created": ""} for a in sorted(self.sender_rule_addresses())]
         self.sync_contacts()
         return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
-                "contact_book": self.contact_book(),
+                "contact_book": self.contact_book(), "project_book": self.project_book(),
                 "corrections": corrections, "rules": rules, "conversations": conv,
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(
@@ -854,7 +1068,7 @@ class TenantScope:
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

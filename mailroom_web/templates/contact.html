@@ -38,6 +38,16 @@
 </ul>
 {% else %}<p class="empty">No mail kept for this person.</p>{% endif %}
 
+<h2>Projects</h2>
+{% if projects %}
+<ul class="rows">
+{% for pr in projects %}
+  <li class="row"><a class="subj" href="/projects/{{ pr.id }}"><span>{{ pr.title }}</span></a>
+    <div class="age label">{{ stage_names[pr.stage] }}</div></li>
+{% endfor %}
+</ul>
+{% else %}<p class="empty">No projects with {{ c.name or c.email }} yet.</p>{% endif %}
+
 <h2>Details</h2>
 <form method="post" action="/contacts/{{ c.id }}/edit">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

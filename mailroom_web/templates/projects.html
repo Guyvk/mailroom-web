@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_rows.html" import undo_bar with context %}
+{% block title %}Projects - Mailroom{% endblock %}
+{% block content %}
+<h1>Projects</h1>
+{{ undo_bar(note) }}
+<p class="hint">New opportunities, from the first mail to won or lost.{% if archived %} Showing archived projects. <a href="/projects">Back to the board</a>.{% else %} <a href="/projects?archived=1">Archived</a>{% endif %}</p>
+{% if not archived %}
+<details class="sheet"><summary class="button primary">Add a project</summary>
+  <div class="panel">
+  <form method="post" action="/projects">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="new-title">What is it?</label>
+    <input id="new-title" name="title" maxlength="300" required>
+    <div class="actions"><button class="primary" type="submit">Add</button></div>
+  </form>
+  <button type="button" class="ghost" data-close hidden>Close</button>
+  </div>
+</details>
+{% endif %}
+<div class="board" data-board data-csrf="{{ csrf_token }}">
+{% for key, label in stages %}
+  <section class="column" data-stage="{{ key }}" aria-label="{{ label }}">
+    <h2><span class="label">{{ label }}</span> <span class="count">{{ board[key]|length }}</span></h2>
+    <ul class="rows cards">
+    {% for p in board[key] %}
+      <li class="row card-row" data-project="{{ p.id }}" draggable="true">
+        <div class="who"><a href="/projects/{{ p.id }}"><strong>{{ p.title }}</strong></a></div>
+        <div class="age label">{% if p.outcome %}{{ {'won':'Won','lost':'Lost','not_now':'Not now'}[p.outcome] }}{% endif %}</div>
+        <div class="box label">{{ names.get(p.contact_id, '') }}{% if p.org_name %}{% if p.contact_id %} &middot; {% endif %}{{ p.org_name }}{% endif %}</div>
+        {% if p.next_step %}<div class="subj"><span>Next: {{ p.next_step }}{% if p.due %} ({{ p.due }}){% endif %}</span></div>{% endif %}
+        <div class="acts one">
+          <details class="sheet"><summary class="button" aria-label="Move {{ p.title }}">Move to...</summary>
+            <div class="panel">
+            <form method="post" action="/projects/{{ p.id }}/move" class="later">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <p><strong>Move to</strong></p>
+              {% for k2, l2 in stages %}{% if k2 != key %}<button type="submit" name="stage" value="{{ k2 }}">{{ l2 }}</button>{% endif %}{% endfor %}
+            </form>
+            <button type="button" class="ghost" data-close hidden>Close</button>
+            </div>
+          </details>
+        </div>
+      </li>
+    {% else %}
+      <li class="empty">Nothing here.</li>
+    {% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+</div>
+<script src="/static/projects.js" defer></script>
+{% endblock %}

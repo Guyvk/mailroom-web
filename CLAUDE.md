@@ -145,6 +145,13 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     a 404); "Not a contact" hides it and stops auto-adding its addresses; edits and merges are undoable (merge: 30 seconds) and every
     merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. Tests: `tests/test_contacts.py`.
 
+24. **Projects are the user's own notes.** A project (`projects.py`, `TenantScope`) holds only what the user typed (title, next step and
+    date, notes, stage, outcome) plus a link to a contact and to conversations by key; conversation headers are read from the stored
+    messages, never text. Stages are Open, Talking, Waiting on them, Active, Closed; an outcome (Won, Lost, Not now) exists only on
+    Closed. Every change (edit, move, archive, delete) is undoable and every query filters by `user_id` (someone else's project, edit or
+    contact is a 404); no project field sends, schedules or changes mail. Projects are in the export and in delete-everything; demo
+    accounts get 403. Tests: `tests/test_projects.py`.
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

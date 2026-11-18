@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_rows.html" import undo_bar with context %}
+{% block title %}{{ p.title }} - Mailroom{% endblock %}
+{% block content %}
+<p><a href="/projects">Back to Projects</a></p>
+<h1>{{ p.title }}</h1>
+{{ undo_bar(note) }}
+<p class="hint">{% for k, l in stages %}{% if k == p.stage %}{{ l }}{% endif %}{% endfor %}{% if p.outcome %}: {{ {'won':'Won','lost':'Lost','not_now':'Not now'}[p.outcome] }}{% endif %}{% if p.archived %} &middot; Archived{% endif %}
+  {% if contact %}&middot; <a href="/contacts/{{ contact.id }}">{{ contact.name or contact.email }}</a>{% endif %}</p>
+
+<h2>Stage</h2>
+<form method="post" action="/projects/{{ p.id }}/move">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="back" value="card">
+  <label for="stage">Stage</label>
+  <select id="stage" name="stage">{% for k, l in stages %}<option value="{{ k }}" {% if k == p.stage %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <label for="outcome">How it ended (only when Closed)</label>
+  <select id="outcome" name="outcome">
+    <option value="">Not decided</option>
+    {% for k, l in outcomes %}<option value="{{ k }}" {% if k == p.outcome %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  <div class="actions"><button class="primary" type="submit">Move</button></div>
+</form>
+
+<h2>Conversations</h2>
+{% if convs %}
+<ul class="rows">
+{% for c in convs %}
+  <li class="row"><a class="subj" href="/messages/{{ c.message.id }}"><span>{{ c.message.subject or "(no subject)" }}</span></a>
+    <div class="age label">{{ c.count }} message{{ '' if c.count == 1 else 's' }}</div></li>
+{% endfor %}
+</ul>
+{% else %}<p class="empty">No conversation linked. Open a message and press Track as project.</p>{% endif %}
+
+<h2>Details</h2>
+<form method="post" action="/projects/{{ p.id }}/edit">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="title">Title</label>
+  <input id="title" name="title" value="{{ p.title }}" maxlength="300" required>
+  <label for="contact_id">Who it is with</label>
+  <select id="contact_id" name="contact_id">
+    <option value="">Nobody yet</option>
+    {% for c in contacts %}<option value="{{ c.id }}" {% if c.id == p.contact_id %}selected{% endif %}>{{ c.name or c.email }}</option>{% endfor %}
+  </select>
+  <label for="org_name">Organisation</label>
+  <input id="org_name" name="org_name" value="{{ p.org_name }}" maxlength="320">
+  <label for="next_step">Next step</label>
+  <input id="next_step" name="next_step" value="{{ p.next_step }}" maxlength="500">
+  <label for="due">Next step due</label>
+  <input id="due" name="due" type="date" value="{{ p.due }}">
+  <label for="notes">Notes</label>
+  <textarea id="notes" name="notes" rows="5">{{ p.notes }}</textarea>
+  <div class="actions"><button class="primary" type="submit">Save</button></div>
+</form>
+
+<h2>More</h2>
+<form method="post" action="/projects/{{ p.id }}/archive">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if p.archived %}<input type="hidden" name="undo" value="1"><button type="submit">Bring back from the archive</button>
+  {% else %}<button type="submit">Archive</button>{% endif %}
+</form>
+<form method="post" action="/projects/{{ p.id }}/delete">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">Delete this project</button>
+</form>
+{% endblock %}
