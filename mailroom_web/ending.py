@@ -89,11 +89,13 @@ def load(settings):
         data = json.loads((_dir(settings) / "ending.json").read_text())
     except (OSError, ValueError):
         return None
-    if not isinstance(data, dict) or not data.get("end"):
+    if not isinstance(data, dict) or not data.get("end") or not isinstance(data.get("notified"), dict):
         return None
-    if isinstance(data.get("notified"), list):             # older format: a plain list of ids
-        data["notified"] = {str(u): data["announced"] for u in data["notified"]}
-    data.setdefault("notified", {})
+    try:
+        if end_datetime(data).tzinfo is None or datetime.fromisoformat(data["announced"]).tzinfo is None:
+            return None
+    except (KeyError, ValueError, TypeError):
+        return None
     data.setdefault("final", [])
     data.setdefault("tries", {})
     return data
@@ -191,26 +193,37 @@ def _beat(settings):
     alerts.write_heartbeat(settings.state_dir)
 
 
-def _tell_cancelled(session_factory, settings, mailer):
+def _tell_cancelled(session_factory, settings, mailer, now):
     """The worker tells the people who were notified that the ending is off (3 tries each, then dropped)."""
     f = _dir(settings) / "ending-cancelled.json"
-    with _locked(settings):
+    def read():
         try:
-            pending = json.loads(f.read_text())
+            data = json.loads(f.read_text())
+            if not isinstance(data, dict) or not isinstance(data.get("notified"), list):
+                raise ValueError
         except (OSError, ValueError):
             f.unlink(missing_ok=True)
-            return 0
+            return None
+        for key, empty in (("told", []), ("tries", {}), ("at", {})):
+            if not isinstance(data.get(key), type(empty)):
+                data[key] = empty
+        return data
+
+    with _locked(settings):
+        pending = read()
+    if pending is None:
+        return 0
     sent = 0
     for uid in pending.get("notified", []):
         with _locked(settings):
-            try:
-                pending = json.loads(f.read_text())          # re-read: a newer list may have replaced it
-            except (OSError, ValueError):
+            pending = read()                                  # re-read: a newer list may have replaced it
+            if pending is None:
                 return sent
             if uid in pending["told"]:
                 continue
             tries = pending["tries"].get(str(uid), 0)
-            if tries >= CANCEL_TRIES:
+            last = pending["at"].get(str(uid))
+            if tries >= CANCEL_TRIES or (last and now - datetime.fromisoformat(last) < RETRY_FAST):
                 continue
             with session_factory() as db:
                 user = db.get(User, uid)
@@ -224,12 +237,12 @@ def _tell_cancelled(session_factory, settings, mailer):
                 sent += ok
             else:
                 pending["tries"][str(uid)] = tries + 1
+                pending["at"][str(uid)] = now.isoformat()
             _atomic_write(f, pending)
         _beat(settings)
     with _locked(settings):
-        try:
-            pending = json.loads(f.read_text())
-        except (OSError, ValueError):
+        pending = read()
+        if pending is None:
             return sent
         if all(u in pending["told"] or pending["tries"].get(str(u), 0) >= CANCEL_TRIES for u in pending["notified"]):
             f.unlink(missing_ok=True)
@@ -251,10 +264,10 @@ def _try(state, uid, kind, now):
 def _may_delete(state, uid, unlocked, now) -> bool:
     if now < end_datetime(state):
         return False
-    if not unlocked:
-        return True                                       # never told, never mailed: deleted at the planned end
     if str(uid) in state["notified"]:
-        return now >= user_end(state, uid)                # their own 90+ days
+        return now >= user_end(state, uid)                # their own 90+ days, whether or not they are locked now
+    if not unlocked:
+        return True                                       # never mailed (unpaid): deleted at the planned end
     return state["tries"].get(f"notice:{uid}", {"n": 0})["n"] >= GIVE_UP_AFTER   # unreachable after a week of trying
 
 
@@ -267,7 +280,7 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
         return out
     _last[settings.state_dir] = now
     if (_dir(settings) / "ending-cancelled.json").exists():
-        _tell_cancelled(session_factory, settings, mailer)
+        _tell_cancelled(session_factory, settings, mailer, now)
     state = load(settings)
     if not state or state.get("deleted"):
         return out
@@ -277,8 +290,14 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
     with session_factory() as db:
         users = [(u.id, u.email, payments.is_unlocked(db, settings, u))
                  for u in db.scalars(select(User).order_by(User.id))]
-    # 1. Notices and final export links, each recorded at once.
-    for uid, email, unlocked in users:
+    # 1. Notices and final export links, each recorded at once. A mailer that cannot send (the console
+    # backend) mails nobody and counts no attempt, so nobody can be "given up on" without a real try.
+    if isinstance(mailer, ConsoleMailer):
+        log.warning("ending: mail backend cannot send, notices paused")
+        users_to_mail = []
+    else:
+        users_to_mail = users
+    for uid, email, unlocked in users_to_mail:
         if not unlocked:
             continue
         for kind in ("notice", "final"):
@@ -331,10 +350,15 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
                     if user is not None and payments.is_unlocked(db, settings, user) == unlocked:
                         TenantScope(db, user, settings, secretbox).delete_everything()
                         out["deleted"] += 1
+                        state = load(settings)               # never write back an old copy: a cancel may have removed it
+                        if state:
+                            for key in (f"notice:{uid}", f"final:{uid}"):
+                                state["tries"].pop(key, None)
+                            _save(settings, state)
             except Exception as e:
                 log.warning("ending delete failed user=%s error_type=%s", uid, type(e).__name__)
         _beat(settings)
-    if out["deleted"] or now >= end_datetime(state):
+    if out["deleted"] or (state and now >= end_datetime(state)):
         with _locked(settings):
             state = load(settings)
             if state:

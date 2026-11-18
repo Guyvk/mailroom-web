@@ -370,9 +370,9 @@ def test_cancel_mails_are_tried_three_times_then_dropped(tmp_path):
         raise OSError("down")
     site.mailer.send = refuse
     ending.cancel(site.settings, NOW)
-    for minutes in range(1, 60):
+    for minutes in range(1, 60 * 6):
         run_process(site, NOW + timedelta(minutes=minutes))
-    assert len(attempts) == 3 and not (tmp_path / "st" / "ending-cancelled.json").exists()
+    assert len(attempts) == 3 and not (tmp_path / "st" / "ending-cancelled.json").exists()   # an hour apart, then dropped
 
 
 def test_during_the_countdown_expired_links_say_so_and_admins_can_still_come_in(tmp_path):
@@ -386,6 +386,72 @@ def test_during_the_countdown_expired_links_say_so_and_admins_can_still_come_in(
     r = site.post(site.client(), "/auth/verify", {"token": token})              # the same link again
     assert r.status_code == 400 and "expired or was already used" in r.text and "closing" not in r.text
     site.login("boss@example.com")                                              # an admin who never signed in before
+
+
+def test_a_person_told_late_who_becomes_locked_is_still_kept_until_their_own_end(tmp_path):
+    site = Site(state_dir=str(tmp_path / "st"), admin_emails=("boss@example.com",), payment_required=True,
+                ls_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
+    site.login("late@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    from mailroom_web import payments
+    with site.factory() as db:
+        code = payments.new_invite_codes(db, 1)[0]
+        payments.redeem(db, db.scalar(select(User)), code)
+    run_process(site, end - timedelta(days=2))                              # told two days before the planned end
+    with site.factory() as db:                                              # then locked again (e.g. the code is revoked)
+        from mailroom_web.models import InviteCode
+        db.query(InviteCode).update({InviteCode.used_by_user_id: None})
+        db.commit()
+    assert run_process(site, end + timedelta(minutes=1))["deleted"] == 0 and users(site) == ["late@example.com"]
+
+
+def test_a_mailer_that_cannot_send_counts_no_tries_and_deletes_nobody_untold(tmp_path):
+    from mailroom_web.mailer import ConsoleMailer
+    site = admin_site(tmp_path)
+    site.login("a@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    t = NOW
+    while t < end + timedelta(days=1):
+        ending.process(site.factory, site.settings, site.box, ConsoleMailer(), t, force=True)
+        t += timedelta(hours=6)
+    assert ending.load(site.settings)["tries"] == {} and users(site) == ["a@example.com"]
+
+
+def test_a_state_or_cancel_file_of_an_unexpected_shape_never_crashes_the_pass_or_deletes(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("a@example.com")
+    st = tmp_path / "st"
+    st.mkdir(exist_ok=True)
+    (st / "ending-cancelled.json").write_text(json.dumps({"notified": [1]}))      # missing keys
+    assert run_process(site, NOW) == {"notified": 0, "final": 0, "deleted": 0}
+    (st / "ending-cancelled.json").write_text("[1, 2]")                            # another shape
+    run_process(site, NOW + timedelta(minutes=2))
+    assert not (st / "ending-cancelled.json").exists()
+    for bad in ({"end": "2027-02-15", "announced": "2026-11-17T00:00:00+00:00", "notified": {}},       # naive end
+                {"end": "2027-02-15T12:00:00+00:00", "announced": "2026-11-17T00:00:00+00:00", "notified": [1]}):
+        (st / "ending.json").write_text(json.dumps(bad))
+        assert ending.load(site.settings) is None
+        assert run_process(site, NOW + timedelta(days=400)) == {"notified": 0, "final": 0, "deleted": 0}
+    assert users(site) == ["a@example.com"]
+
+
+def test_the_unreached_list_forgets_people_who_are_gone(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("bounce@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    def refuse(*a, **k):
+        raise OSError("no")
+    site.mailer.send = refuse
+    t = NOW
+    while t < NOW + timedelta(days=12):
+        run_process(site, t)
+        t += timedelta(minutes=30)
+    assert ending.unreached(ending.load(site.settings)) == [1]
+    run_process(site, end + timedelta(minutes=1))
+    assert users(site) == [] and ending.unreached(ending.load(site.settings)) == []
 
 
 def test_the_pass_acts_at_most_once_a_minute(tmp_path):
