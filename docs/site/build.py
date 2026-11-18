@@ -70,13 +70,14 @@ def head(title, desc, path, robots="index,follow", jsonld=None):
 <meta name="twitter:title" content="{E(title)}">
 <meta name="twitter:description" content="{E(desc)}">
 <meta name="twitter:image" content="{BASE}/og.png">
-<link rel="stylesheet" href="/assets/style.css?v=1">
+<link rel="stylesheet" href="/assets/style.css?v=2">
 {ld}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/">{LOGO}Mailroom</a>
-<a class="btn" href="/#join">Join the waitlist</a>
+<div class="top-actions"><a class="login" href="{APP}/login">Log in</a>
+<a class="btn" href="/#join">Join the waitlist</a></div>
 </div></header>
 <main id="main">
 '''
