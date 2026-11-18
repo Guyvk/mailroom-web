@@ -21,6 +21,20 @@
     <input id="count" name="count" value="1" inputmode="numeric" style="width:80px">
     <button type="submit">Make codes</button>
   </form>
+  <form method="post" action="/admin/beta-invite" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="invite_email">Send a beta invitation to</label>
+    <input id="invite_email" name="email" type="email" required>
+    <button type="submit">Send invite</button>
+  </form>
+  {% if invited %}<p class="hint" role="status">Invitation sent.</p>{% endif %}
+</section>
+<section>
+  <h2><span class="label">Feedback</span></h2>
+  <p class="hint">Notes people wrote with the Feedback button, newest first.</p>
+  <ul class="rows">
+  {% for f in data.feedback %}<li class="row" style="grid-template-columns: 1fr"><span><strong>#{{ f.id }}</strong> user #{{ f.user_id }} &middot; {{ f.when|ago }} &middot; {{ f.screen or "unknown screen" }}{% if f.has_shot %} &middot; <a href="/admin/feedback/{{ f.id }}/screenshot">screenshot</a>{% endif %}<br>{{ f.text }}</span></li>{% else %}<li class="row">none yet</li>{% endfor %}
+  </ul>
 </section>
 <section>
   <h2><span class="label">End the service</span></h2>
@@ -61,9 +75,9 @@
 <section>
   <h2><span class="label">The three measures, per user id</span> <span class="count">{{ data.shown }} of {{ data.total_users }}</span></h2>
   <table class="plain">
-    <thead><tr><th>User</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Today</th></tr></thead>
+    <thead><tr><th>User</th><th>Beta</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Today</th></tr></thead>
     <tbody>
-    {% for u in data.users %}<tr><td>#{{ u.id }}</td><td>{{ u.mailboxes }}</td><td>{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td>{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td>{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
+    {% for u in data.users %}<tr><td>#{{ u.id }}</td><td>{{ "yes" if u.beta else "" }}</td><td>{{ u.mailboxes }}</td><td>{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td>{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td>{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>

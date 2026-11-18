@@ -142,6 +142,9 @@ def _add_morning_columns(engine):
         "export_last": "VARCHAR(7)",
         "first_today_at": "TIMESTAMP WITH TIME ZONE",
         "is_demo": "BOOLEAN DEFAULT FALSE",
+        "checkin7_sent": "BOOLEAN DEFAULT FALSE",
+        "checkin21_sent": "BOOLEAN DEFAULT FALSE",
+        "checkin_optout": "BOOLEAN DEFAULT FALSE",
     }
     have = {c["name"] for c in inspect(engine).get_columns("users")}
     for name, ddl in cols.items():

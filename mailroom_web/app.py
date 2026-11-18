@@ -8,13 +8,13 @@ from fastapi.responses import Response
 from urllib.parse import quote
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, alerts, auth, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
@@ -76,7 +76,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/auth/", "/privacy", "/terms",
-                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin")
+                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
+                     "/feedback", "/checkin")
 
     def paywall(request: Request, db=Depends(get_db)):
         if not settings.payment_required:
@@ -566,6 +567,83 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         codes = payments.new_invite_codes(db, n)
         return render(request, "invites.html", user=user, codes=codes)
 
+    @app.post("/admin/beta-invite")
+    def admin_beta_invite(request: Request, email: str = Form(""), user=Depends(require_user),
+                          db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        address = auth.clean_email(email)
+        if not address:
+            raise HTTPException(400, "Enter a valid email address.")
+        code = payments.new_invite_codes(db, 1)[0]
+        subject, body = beta.invite_mail(settings, code)
+        try:
+            mailer.send(address, subject, body, headers={"Reply-To": settings.support_email})
+        except Exception as e:
+            log.warning("beta invite failed error_type=%s", type(e).__name__)
+            raise HTTPException(503, "The invitation could not be sent. Try again in a few minutes.")
+        log.info("beta invite sent")
+        return RedirectResponse("/admin?invited=1", status_code=303)
+
+    @app.get("/admin/feedback/{feedback_id}/screenshot")
+    def admin_feedback_shot(feedback_id: int, user=Depends(current_user), db=Depends(get_db)):
+        if user is None or user.email.lower() not in settings.admin_emails:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        data, kind = admin.feedback_shot(db, feedback_id)
+        if data is None:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return Response(data, media_type=kind, headers={"Content-Disposition": "inline",
+                                                        "X-Content-Type-Options": "nosniff"})
+
+    # --- Feedback button, check-in opt-out ------------------------------------------
+    @app.get("/feedback")
+    def feedback_page(request: Request, user=Depends(require_user)):
+        return render(request, "feedback.html", user=user,
+                      screen=beta.clean_screen(request.query_params.get("from", "")))
+
+    @app.post("/feedback")
+    async def feedback_send(request: Request, text: str = Form(""), screen: str = Form(""),
+                            shot: UploadFile | None = File(None), scope=Depends(scope_for)):
+        text = text.strip()
+        screen = beta.clean_screen(screen)
+        def again(msg, status=400):
+            return render(request, "feedback.html", user=scope.user, screen=screen, text=text,
+                          error=msg, status=status)
+        if not text or len(text) > beta.FEEDBACK_MAX_CHARS:
+            return again(f"Write what happened, up to {beta.FEEDBACK_MAX_CHARS} characters.")
+        data, kind = b"", ""
+        if shot is not None and shot.filename:
+            data = await shot.read(beta.SCREENSHOT_MAX + 1)
+            kind = beta.screenshot_type(data)
+            if len(data) > beta.SCREENSHOT_MAX or kind is None:
+                return again("The screenshot must be a PNG or JPEG picture under 1 MB.")
+        row = scope.add_feedback(text, screen, data, kind, utcnow())
+        if row is None:
+            return again("That is a lot of notes for one day. Please try again tomorrow.", 429)
+        try:      # one mail to us, nothing back (no auto-reply); the note is the user's own words
+            mailer.send(settings.support_email, "Mailroom feedback",
+                        f"Feedback #{row.id} from account {scope.user.id} ({scope.user.email}), "
+                        f"screen {screen or 'unknown'}"
+                        f"{', with a screenshot (see the admin page)' if data else ''}.\n\n{text}\n",
+                        headers={"Reply-To": scope.user.email})
+        except Exception as e:
+            log.warning("feedback mail failed error_type=%s", type(e).__name__)
+        log.info("feedback saved id=%s user_id=%s", row.id, scope.user.id)
+        return render(request, "feedback.html", user=scope.user, sent=True)
+
+    @app.get("/checkin/stop")
+    def checkin_stop_page(request: Request, u: str = "", t: str = "", db=Depends(get_db)):
+        ok = bool(u.isascii() and u.isdecimal() and len(u) <= 9 and beta.optout_ok(settings.secret_key, int(u), t))
+        return render(request, "checkin_stop.html", ok=ok, u=u if ok else "", t=t if ok else "",
+                      done=False, status=200 if ok else 400)
+
+    @app.post("/checkin/stop")
+    def checkin_stop_do(request: Request, u: str = Form(""), t: str = Form(""), db=Depends(get_db)):
+        ok = bool(u.isascii() and u.isdecimal() and len(u) <= 9 and beta.optout_ok(settings.secret_key, int(u), t))
+        if ok:
+            auth.set_checkin_optout(db, int(u))
+        return render(request, "checkin_stop.html", ok=ok, u="", t="", done=ok, status=200 if ok else 400)
+
     # --- Admin: counts and measures, for ADMIN_EMAILS only ---------------------------
     @app.get("/admin")
     def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):
@@ -573,7 +651,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is None or user.email.lower() not in settings.admin_emails:
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         return render(request, "admin.html", user=user,
-                      data=admin.collect(db, settings, secretbox, utcnow()),
+                      data=admin.collect(db, settings, secretbox, utcnow()), invited=request.query_params.get("invited") == "1",
                       pay=payments.counts(db), ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(),
                       ending_ok=bool(settings.state_dir), end_phrase=ending.PHRASE,
                       end_error="",

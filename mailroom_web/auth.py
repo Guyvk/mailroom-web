@@ -105,6 +105,12 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=()):
     return user
 
 
+def set_checkin_optout(db, user_id):
+    from sqlalchemy import update
+    db.execute(update(User).where(User.id == user_id).values(checkin_optout=True))
+    db.commit()
+
+
 def start_session(db, settings: Settings, user: User, now=None) -> str:
     now = now or utcnow()
     token = new_token()
