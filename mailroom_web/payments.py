@@ -1,20 +1,20 @@
-"""Payment: a verified webhook from the payment provider unlocks accounts.
+"""Payment: a verified webhook from Stripe (Managed Payments, Stripe is the merchant of record)
+unlocks accounts.
 
-Lemon Squeezy style: the body is JSON, signed with HMAC-SHA256 (hex) in the
-`X-Signature` header, keyed by LS_WEBHOOK_SECRET. The signature is the only
-authentication (no cookie, no CSRF token: a server calls it), so it is checked
-on the raw bytes, in constant time, before anything is parsed. Orders are stored
-by the provider's order id: a repeated delivery changes nothing, and a refund is
-final (an old "paid" event replayed afterwards cannot unlock again).
+The body is JSON; the `Stripe-Signature` header carries `t=<unix time>,v1=<hex>[,v1=<hex>...]`, each v1
+being HMAC-SHA256 of `"{t}.{raw body}"` keyed by STRIPE_WEBHOOK_SECRET. The signature is the only
+authentication (no cookie, no CSRF token: a server calls it), so it is checked on the raw bytes, in
+constant time, with a five-minute tolerance, before anything is parsed. Orders are stored by the
+Checkout Session id: a repeated delivery changes nothing, and a refund is final (an old "paid" event
+replayed afterwards cannot unlock again). The app never calls Stripe; this webhook is all it sees.
 
 Nothing here is logged except order counts and statuses; never an email address.
 """
 
 import hashlib
 import hmac
-import json
 import secrets
-from datetime import datetime
+import time
 
 from sqlalchemy import select, update
 
@@ -22,14 +22,31 @@ from .models import InviteCode, Payment, User, utcnow
 from .security import hash_token
 
 MAX_BODY = 100_000
-WEBHOOK_PATH = "/webhooks/lemonsqueezy"
+WEBHOOK_PATH = "/webhooks/stripe"
+TOLERANCE_SECONDS = 300
+PAID_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded")
+REFUND_EVENTS = ("charge.refunded", "refund.created")
 
 
-def verify_signature(secret: str, raw: bytes, header) -> bool:
+def verify_signature(secret: str, raw: bytes, header, now=None) -> bool:
     if not secret or not header or not header.isascii():
         return False
-    expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, header.strip().lower())
+    stamp, sigs = "", []
+    for part in header.split(","):
+        key, _, value = part.strip().partition("=")
+        if key == "t":
+            stamp = value.strip()
+        elif key == "v1":
+            sigs.append(value.strip().lower())
+    if not stamp.isdecimal() or len(stamp) > 12 or not sigs:
+        return False
+    if abs((time.time() if now is None else now) - int(stamp)) > TOLERANCE_SECONDS:
+        return False
+    expected = hmac.new(secret.encode(), stamp.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    ok = False
+    for sig in sigs:                                     # compare all of them: no early exit
+        ok |= hmac.compare_digest(expected, sig)
+    return ok
 
 
 def _int(value, default=0):
@@ -55,6 +72,29 @@ def apply_event(db, settings, payload) -> str:
     return apply_event_ex(db, settings, payload)[0]
 
 
+def _clean(value, n):
+    return str(value or "").strip()[:n].replace("\x00", "")
+
+
+def _refund(db, intent: str) -> str:
+    """Lock the order(s) paid with this payment intent for good. An order we have not seen yet
+    gets a refunded marker, so a late 'paid' event cannot unlock it."""
+    now = utcnow()
+    res = db.execute(update(Payment).where(Payment.payment_ref == intent).values(
+        status="refunded", updated_at=now))
+    if res.rowcount == 0:
+        db.add(Payment(order_id=("refund:" + intent)[:100], email="", status="refunded", amount_cents=0,
+                       currency="", payment_ref=intent, created_at=now, updated_at=now))
+    try:
+        db.commit()
+    except Exception:                                    # a simultaneous delivery of the same refund
+        db.rollback()
+        db.execute(update(Payment).where(Payment.payment_ref == intent).values(
+            status="refunded", updated_at=now))
+        db.commit()
+    return "refunded"
+
+
 def apply_event_ex(db, settings, payload):
     """Like apply_event, but returns (outcome, email) where email is set only when
     this delivery is the one that turned the order into "paid" (so a replayed
@@ -62,37 +102,49 @@ def apply_event_ex(db, settings, payload):
     from sqlalchemy.exc import IntegrityError
     if not isinstance(payload, dict):
         return "ignored", ""
-    meta, data = payload.get("meta"), payload.get("data")
-    if not isinstance(meta, dict) or not isinstance(data, dict):
+    data = payload.get("data")
+    obj = data.get("object") if isinstance(data, dict) else None
+    event = _clean(payload.get("type"), 80)
+    if not isinstance(obj, dict) or event not in PAID_EVENTS + REFUND_EVENTS:
         return "ignored", ""
-    attrs = data.get("attributes")
-    if not isinstance(attrs, dict):
-        return "ignored", ""
-    event = str(meta.get("event_name") or "")
-    order_id = str(data.get("id") or "")[:64].replace("\x00", "")
-    if event not in ("order_created", "order_refunded") or not order_id:
-        return "ignored", ""
-    email = str(attrs.get("user_email") or "").strip().lower()[:320].replace("\x00", "")
-    # Price excluding tax (after discounts) when the provider gives it, else the total.
-    amount = _int(attrs.get("subtotal") if attrs.get("subtotal") is not None else attrs.get("total"))
-    currency = str(attrs.get("currency") or "").upper()[:8].replace("\x00", "")
-    custom = meta.get("custom_data") if isinstance(meta.get("custom_data"), dict) else {}
-    user_ref = _int(custom.get("user_id"), None) if str(custom.get("user_id", "")).isdigit() else None
-    status_attr = attrs.get("status")
-    if event == "order_refunded":
-        if status_attr != "refunded":            # a partial refund (e.g. VAT back) does not lock anyone
+    intent = _clean(obj.get("payment_intent"), 80)
+    if event in REFUND_EVENTS:
+        if not intent:
             return "ignored", ""
-        status = "refunded"
-    elif status_attr == "refunded":
-        status = "refunded"
-    elif status_attr != "paid":
-        return "ignored", ""
-    elif attrs.get("test_mode") and not settings.payment_accept_test:
+        if event == "charge.refunded":
+            if obj.get("refunded") is not True:          # a partial refund (e.g. VAT back) does not lock anyone
+                return "ignored", ""
+            return _refund(db, intent), ""
+        if obj.get("status") != "succeeded":          # a pending refund can still fail
+            return "ignored", ""
+        row = db.scalar(select(Payment).where(Payment.payment_ref == intent))
+        if row is None or _int(obj.get("amount")) < row.amount_cents or row.amount_cents <= 0:
+            return "ignored", ""                         # unknown order, or only part of the price
+        return _refund(db, intent), ""
+    order_id = _clean(obj.get("id"), 100)
+    if not order_id or obj.get("payment_status") != "paid":
+        return "ignored", ""                             # e.g. a card still pending: its later event pays
+    details = obj.get("customer_details") if isinstance(obj.get("customer_details"), dict) else {}
+    email = (_clean(details.get("email") or obj.get("customer_email"), 320)).lower()
+    # Price excluding tax (after discounts): the total minus the tax when both are given.
+    total = obj.get("amount_total")
+    totals = obj.get("total_details") if isinstance(obj.get("total_details"), dict) else {}
+    if total is not None and totals.get("amount_tax") is not None:
+        amount = max(0, _int(total) - _int(totals.get("amount_tax")))
+    else:
+        amount = _int(obj.get("amount_subtotal") if obj.get("amount_subtotal") is not None else total)
+    currency = _clean(obj.get("currency"), 8).upper()
+    ref = _clean(obj.get("client_reference_id"), 20)
+    user_ref = int(ref) if ref.isascii() and ref.isdecimal() and int(ref) < 10 ** 9 else None
+    if obj.get("livemode") is not True and not settings.payment_accept_test:
         status = "test"
     elif currency != settings.payment_currency or amount < settings.price_cents:
         status = "low"
     else:
         status = "paid"
+    if status == "paid" and intent and db.scalar(select(Payment.id).where(
+            Payment.payment_ref == intent, Payment.status == "refunded")) is not None:
+        status = "refunded"                              # the refund arrived first
     now = utcnow()
     for _attempt in (1, 2):
         row = db.scalar(select(Payment).where(Payment.order_id == order_id))
@@ -100,12 +152,19 @@ def apply_event_ex(db, settings, payload):
             became_paid = row.status != "refunded" and row.status != "paid" and status == "paid"
             if row.status != "refunded":                      # a refund is final
                 row.status, row.updated_at = status, now
+            if intent and not row.payment_ref:
+                row.payment_ref = intent
             db.commit()                                       # never writes the email back (it may have been deleted)
             return (row.status if row.status == "refunded" else status), (_welcome_to(db, user_ref, email) if became_paid else "")
         db.add(Payment(order_id=order_id, email=email, status=status, amount_cents=amount,
-                       currency=currency, user_ref=user_ref, created_at=now, updated_at=now))
+                       currency=currency, user_ref=user_ref, payment_ref=intent or None,
+                       created_at=now, updated_at=now))
         try:
             db.commit()
+            if status == "paid" and intent and db.scalar(select(Payment.id).where(
+                    Payment.order_id == "refund:" + intent[:90])) is not None:
+                _refund(db, intent)                           # the refund raced in between: it wins
+                return "refunded", ""
             return status, (_welcome_to(db, user_ref, email) if status == "paid" else "")
         except IntegrityError:                                # a simultaneous delivery of the same order
             db.rollback()
@@ -113,7 +172,7 @@ def apply_event_ex(db, settings, payload):
 
 
 def is_unlocked(db, settings, user) -> bool:
-    if not settings.payment_required:
+    if not settings.payment_required or user.is_demo:
         return True
     if user.email.lower() in settings.admin_emails:
         return True
@@ -125,10 +184,12 @@ def is_unlocked(db, settings, user) -> bool:
 
 
 def locked_user_ids(db, settings) -> set:
-    """Users whose account is not unlocked (empty while payment is off)."""
+    """Users the worker must leave alone: demo accounts always, and (payment on)
+    accounts that are not unlocked."""
+    demo = set(db.scalars(select(User.id).where(User.is_demo.is_(True))))
     if not settings.payment_required:
-        return set()
-    return {u.id for u in db.scalars(select(User)) if not is_unlocked(db, settings, u)}
+        return demo
+    return demo | {u.id for u in db.scalars(select(User)) if not is_unlocked(db, settings, u)}
 
 
 def new_invite_codes(db, n: int):
@@ -141,6 +202,14 @@ def new_invite_codes(db, n: int):
         codes.append(code)
     db.commit()
     return codes
+
+
+def discard_invite_code(db, code: str):
+    """Remove a code that was never given to anyone (the mail failed)."""
+    from sqlalchemy import delete
+    db.execute(delete(InviteCode).where(InviteCode.code_hash == hash_token(code),
+                                        InviteCode.used_by_user_id.is_(None)))
+    db.commit()
 
 
 def redeem(db, user, code: str) -> bool:

@@ -62,6 +62,9 @@ def make_zip(data) -> bytes:
         z.writestr("needs_no_reply.csv", _csv(
             [(r["kind"], r["what"], r["created"]) for r in data["rules"]],
             ["kind", "conversation_or_sender", "created"]))
+        z.writestr("feedback.csv", _csv(
+            [(r["created"], r["screen"], r["text"]) for r in data.get("feedback", [])],
+            ["created", "screen", "text"]))
         conv = data["conversations"]
         z.writestr("conversations.csv", _csv(
             [(c["date"], c["direction"], c["mailbox"], c["from"], c["to"], c["cc"], c["subject"],

@@ -2,40 +2,63 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>{% block title %}Mailroom{% endblock %}</title>
 {% block head %}{% endblock %}
 <script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+{# An error page looks the same whatever address was asked for (see the admin test). #}
+{% set path = '' if is_error else request.url.path %}
+<body{% if user %} class="has-bar"{% endif %}>
+<a class="skip" href="#main">Skip to the content</a>
 <header class="top">
   <a class="brand" href="/">Mailroom</a>
   {% if user %}
-  <nav>
-    <a href="/">Today</a>
-    <a href="/mailboxes">Mailboxes</a>
-    <a href="/settings">Settings</a>
-    <a href="/data">Your data</a>
-    <a href="/help">Help</a>
-    {% if is_admin %}<a href="/admin">Admin</a>{% endif %}
+  <nav class="tabs" aria-label="Main">
+    <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Today</a>
+    {% if not user.is_demo %}
+    <a class="tab" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
+    <a class="tab wide-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
+    <a class="tab wide-only" href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>
+    {% endif %}
+    <a class="tab{% if not user.is_demo %} wide-only{% endif %}" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
+    {% if is_admin %}<a class="tab wide-only" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a>{% endif %}
+    {% if not user.is_demo %}<a class="tab narrow-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>{% endif %}
+    <details class="sheet tab-more">
+      <summary class="tab">More</summary>
+      <div class="panel">
+        {% if not user.is_demo %}
+        <a class="narrow-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
+        <a class="narrow-only" href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>
+        <a class="narrow-only" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
+        {% if is_admin %}<a class="narrow-only" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a>{% endif %}
+        {% endif %}
+        <button type="button" class="ghost" id="theme-toggle">Switch light or dark</button>
+        <p class="label account">{% if user.is_demo %}Demo account{% else %}Signed in as {{ user.email }}{% endif %}</p>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">{{ 'Leave the demo' if user.is_demo else 'Log out' }}</button>
+        </form>
+        <button type="button" class="ghost" data-close hidden>Close</button>
+      </div>
+    </details>
   </nav>
-  <span class="grow"></span>
-  <span class="label">{{ user.email }}</span>
-  <button type="button" class="ghost" id="theme-toggle" aria-label="Switch light or dark">Theme</button>
-  <form method="post" action="/logout" class="inline">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="ghost" type="submit">Log out</button>
-  </form>
   {% else %}
   <span class="grow"></span>
   <button type="button" class="ghost" id="theme-toggle" aria-label="Switch light or dark">Theme</button>
   {% endif %}
 </header>
-<main>
+{% if user and user.is_demo %}
+<div class="demo-banner" role="note"><span><strong>Demo</strong> &middot; made-up mail, nothing here is real.</span>
+  <a class="button primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>
+{% endif %}
+<main id="main" tabindex="-1">
 {% block content %}{% endblock %}
 </main>
-<footer class="foot"><a href="/help">Help</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/subprocessors">Sub-processors</a> &middot; <a href="/dpa">Data processing</a></footer>
+{% if user and not user.is_demo %}<a class="feedback-fab" href="/feedback?from={{ path|urlencode }}">Feedback</a>{% endif %}
+<footer class="foot"><a href="/help">Help</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/subprocessors">Sub-processors</a> <a href="/dpa">Data processing</a></footer>
 <script src="/static/app.js"></script>
 </body>
 </html>

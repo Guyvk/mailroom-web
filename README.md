@@ -28,10 +28,36 @@ venv/bin/uvicorn mailroom_web.app:create_app --factory --reload
 venv/bin/python -m mailroom_web.worker          # loop; --once for one pass
 ```
 
+## Real-mailbox check (read-only)
+
+`scripts/real_check.py` runs the normal sync against real mailboxes given as
+`REAL_<NAME>_IMAP_HOST`, `_IMAP_PORT`, `_USER`, `_PASSWORD`, `_SMTP_HOST`, `_SMTP_PORT`, into a
+throwaway database, through a whitelist that refuses everything but LOGIN, CAPABILITY, LIST, EXAMINE,
+SEARCH, FETCH (BODY.PEEK) and LOGOUT. SMTP is login only. It prints counts and timings, never mail.
+Run it only in the separate routine that holds the credentials.
+
+## Nightly full-stack check
+
+`scripts/stack_check.sh` starts a throwaway Postgres 16, runs `alembic upgrade head`, starts web and worker
+as the deploy units do, waits for `/health`, walks the main journey over HTTP against fake IMAP/SMTP servers
+on local sockets (sign in, connect, sync, Today, open, Later, reply once with one Sent copy, export), then
+makes an encrypted backup and runs the restore test. It prints `STACK CHECK OK`, or one line
+`STACK CHECK FAILED: <reason>` and exits 1 (`STACK_DEBUG=1` shows log tails). About 15 seconds; needs the
+Postgres server binaries, `openssl` and `pg_dump`, no Docker. It touches nothing real.
+
 ## Tests
 
 ```sh
 venv/bin/python -m pytest -q
+```
+
+Browser journeys (slice 22) are kept out of that normal run by the `browser` marker, because they need Chromium:
+
+```sh
+venv/bin/pip install -r requirements-browser.txt
+venv/bin/python -m playwright install chromium     # once; skipped where a Chromium is already at /opt/pw-browsers
+venv/bin/python -m pytest -m browser               # about a minute
+MAILROOM_SCREENS=docs/screens venv/bin/python -m pytest -m browser   # also refresh the screenshots in docs/screens/
 ```
 
 No network: IMAP is a fake server (`tests/fakeimap.py`) that records every
@@ -53,8 +79,10 @@ is ever issued.
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
 | `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |
 | `SUPPORT_EMAIL` | Where the Help contact form goes (default hello@mailroom.studio). One mail to this address, no auto-reply. |
-| `PAYMENT_REQUIRED`, `LS_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Lemon Squeezy style webhook). Off unless `PAYMENT_REQUIRED=1`. Webhook URL to register: `BASE_URL` + `/webhooks/lemonsqueezy`. |
+| `PAYMENT_REQUIRED`, `STRIPE_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Stripe Managed Payments, webhook only: the app never calls Stripe). Off unless `PAYMENT_REQUIRED=1`, which needs `STRIPE_WEBHOOK_SECRET`. `CHECKOUT_URL` is the Stripe Payment Link. Webhook URL to register: `BASE_URL` + `/webhooks/stripe`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
+| `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
+| `SIGNUP_MODE`, `WAITLIST_URL` | `invite` (default): a new address needs an unused invite code (made in /admin) when it spends its sign-in link; `open` lets anyone sign up. Existing users, `ADMIN_EMAILS`, paid accounts and the demo are never blocked. `WAITLIST_URL` is where the invite-only page sends people. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
@@ -77,6 +105,9 @@ mailroom_web/
   providers.py  Connect screen text per provider, host/port presets, plain error messages
   msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
+  realcheck.py  read-only real-mailbox check (scripts/real_check.py): whitelist of IMAP commands, counts only
+  demo.py       the try-it demo: seeds a throw-away account with made-up mail, nightly purge
+  beta.py       beta kit: invite mail, day-7/day-21 check-ins, feedback helpers
   ai.py         AI reply drafts (Anthropic Messages API, fake in tests)
   redact.py     strips secrets from text before it goes to the AI
   export.py     Your data: the export zip and the 7-day download link token
@@ -241,11 +272,11 @@ with distinctive content and checks none of it can appear.
 ## Payment (slice 15)
 
 With `PAYMENT_REQUIRED=1` an account is locked until it has a paid order (EUR 50 excluding VAT, from a signed
-Lemon Squeezy `order_created` webhook, matched by the signed-in email address) or an invite code (the admin makes
+Stripe `checkout.session.completed` / `async_payment_succeeded` webhook, matched by the signed-in email address or the
+`client_reference_id` the buy link carries) or an invite code (the admin makes
 single-use codes on `/admin`; only hashes are stored). Locked accounts can reach only `/unlock`, Your data, the legal
 pages and sign-out. Refunds lock again and are final. Test-mode and under-priced orders never unlock. Built and tested
-against recorded fake payloads (`tests/payloads/`); to go live the owner chooses the merchant of record (Lemon Squeezy
-or Paddle; another provider needs its own signature check), sets the webhook URL and secret.
+against recorded fake payloads (`tests/payloads/`); to go live the owner follows "Set up Stripe" in `docs/OPERATIONS.md` (slice 28: Stripe replaced Lemon Squeezy).
 
 ## Next slices (not built)
 
@@ -266,3 +297,54 @@ errors, why someone is waiting, export, delete and the limits; `/help/contact`
 (sign in needed, 5 per hour) sends one mail to `SUPPORT_EMAIL`. Limits (5 mailboxes,
 100 AI drafts, 12 months) were already enforced; messages at the limit are plain.
 Walk-through test: `tests/test_selfserve.py`.
+
+## Looks after itself: alerts (slice 17)
+
+`mailroom_web/alerts.py`. Set `OPERATOR_EMAIL` and `STATE_DIR` (and `BACKUP_DIR`, optional
+`HEALTH_URL`). Each problem (web not answering /health, worker heartbeat older than 10
+minutes, backup or restore test failed or newest backup older than 36 hours, disk over 80%,
+certificate expiring within 14 days, 5+ rejected payment webhook calls in an hour) sends one
+mail when it opens and one when it clears; state lives in `STATE_DIR/alerts.json`. The worker
+checks once a minute; the worker's own death is caught by `deploy/systemd/mailroom-watchdog.timer`
+(every 5 minutes, `python -m mailroom_web.alerts watchdog`; the compose file has a `watchdog` service for the same). Monday 08:00 Lisbon: a weekly
+mail, "all fine" or the open problems, plus the three measures as counts. Alerts never carry
+mail content, names or subjects. Tests: `tests/test_alerts.py`.
+
+## Safe setup and updates (slice 18)
+
+`deploy/setup.sh` (fresh Debian 12 / Ubuntu 24.04 to a running Mailroom, safe to re-run) and
+`deploy/update.sh <tag>` (backup, fetch tag, install, migrate, restart, health check, automatic
+rollback of code and database). Releases are tags `vYYYY.MM.DD`. See `deploy/README.md`.
+Tests: `tests/test_deploy_scripts.py` (no Docker here, so system commands are stand-ins).
+
+## Data survives a dead server (slice 19)
+
+`mailroom_web/offsite.py`: after each nightly backup the encrypted file is copied to S3-compatible EU
+object storage (`OFFSITE_ENDPOINT`, `OFFSITE_BUCKET`, `OFFSITE_ACCESS_KEY`, `OFFSITE_SECRET_KEY`, optional
+`OFFSITE_REGION`, `OFFSITE_PREFIX`; off until set), same 30-day rotation. `python -m mailroom_web.backup offsite | drill | fetch DIR`.
+Monthly restore drill (`mailroom-drill.timer`) with alerts when it or the copy fails or is overdue.
+`docs/OPERATIONS.md` has "Rebuild on a new server". Tests: `tests/test_offsite.py` (a fake S3 that checks the
+AWS signature). Needs from Guy only to go live: an EU object storage account.
+
+## Runnable without Claude (slice 20)
+
+`docs/OPERATIONS.md` is the manual for a non-developer (routine, every alert and its steps, update, secret rotation,
+rebuild, ending the service). `deploy/check.sh` (`python -m mailroom_web.check`) lists anything unset or unsafe in the
+server's settings. `python -m mailroom_web.rotate` re-encrypts saved mailbox passwords under a new `MAILROOM_SECRET_KEY`.
+`/admin` has "End the service" (90 days' notice, final export link, dated delete, cancellable). A test checks that
+nothing the server runs refers to Guy's Mac, Hestia, PressDesk or the builder. Tests: `tests/test_runnable.py`.
+
+## Phone first (slice 22)
+
+`docs/DESIGN.md` is the design: principles, type and spacing scale, colours in light and dark with their contrast,
+one layout per screen at 390 px and how it grows at 768 and 1000 px. On a phone the main places are a bar along the
+bottom (Today, Mailboxes, Feedback, More); Later, More and "Wrong pile?" open as a sheet from the bottom edge; every
+press target is at least 44 px; nothing scrolls sideways from 320 px up. From 768 px the same links sit in the top
+bar. The keys (j, k, r, e, l, /, ?) are unchanged and Escape closes a sheet. An address that matches no page now
+shows the plain "Not found" page. `tests/test_design.py` (normal run) checks the colour contrast of the tokens, that
+the design file and the stylesheet agree, and that no template has inline style or script.
+`tests/test_browser_journeys.py` (`pytest -m browser`) walks sign-up, connect, Today, Later, Done, reply with undo,
+send, piles, settings, help, admin, feedback, export, delete and the demo in Chromium at 390 x 844 and 1280 x 800,
+and on every step checks sideways scroll (also at 320 and 768 px), press-target size, axe-core's WCAG A/AA rules in
+light and contrast again in dark. Screenshots of every step: `docs/screens/phone/`, `docs/screens/desktop/` and a
+few in `docs/screens/tablet/`, numbered in the order of the journey.

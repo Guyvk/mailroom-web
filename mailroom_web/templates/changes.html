@@ -7,7 +7,7 @@
 {% if rows %}
 <ul class="rows">
 {% for r in rows %}
-  <li class="row" style="grid-template-columns: 1fr 1fr 1fr 2fr">
+  <li class="row plain four">
     <div><strong>{{ {'sent': 'Sent', 'failed': 'Not sent', 'cancelled': 'Undone', 'uncertain': 'Unsure if sent', 'queued': 'Waiting', 'sending': 'Sending'}.get(r.status, r.status) }}</strong></div>
     <div class="label">{{ r.mailbox }}</div>
     <time class="label" datetime="{{ r.when.isoformat() }}">{{ r.when|ago }}</time>

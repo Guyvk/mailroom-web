@@ -50,14 +50,22 @@ class Settings:
     ms_client_secret: str = ""
     ms_tenant: str = "common"
     # Payment (slice 15). Off until PAYMENT_REQUIRED=1; then an account needs a paid
-    # order (Lemon Squeezy webhook) or an invite code before anything but Your data works.
+    # order (Stripe webhook) or an invite code before anything but Your data works.
     payment_required: bool = False
-    ls_webhook_secret: str = ""
+    stripe_webhook_secret: str = ""
     checkout_url: str = ""
+    signup_mode: str = "invite"            # SIGNUP_MODE: "invite" (a new address needs an invite code) or "open"
+    waitlist_url: str = "https://mailroom.studio/#join"   # WAITLIST_URL: where "invite-only" sends people
+    demo_enabled: bool = True              # "Try the demo": throw-away accounts with made-up mail
+    demo_max: int = 200                    # at most this many demo accounts at once
     payment_currency: str = "EUR"
     price_cents: int = 5000                # EUR 50 excluding VAT; a paid order must be at least this
     payment_accept_test: bool = False      # test-mode orders never unlock a real account
     operator_email: str = ""
+    state_dir: str = ""                    # STATE_DIR: heartbeat, alert state (alerts off while empty)
+    backup_dir: str = ""                   # BACKUP_DIR: where the backup status is read from
+    health_url: str = ""                   # HEALTH_URL (default BASE_URL + /health)
+    offsite_on: bool = False               # all OFFSITE_* storage settings are present
     support_email: str = "hello@mailroom.studio"   # where the Help contact form goes (SUPPORT_EMAIL)
     admin_emails: tuple = ()               # who may open /admin (ADMIN_EMAILS, comma separated)               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
@@ -87,8 +95,8 @@ def load_settings(env=None) -> Settings:
             "MAILROOM_SECRET_KEY must be set to a random string of at least "
             "16 characters (try: python -c 'import secrets;"
             "print(secrets.token_urlsafe(32))')")
-    if _bool(env.get("PAYMENT_REQUIRED")) and not env.get("LS_WEBHOOK_SECRET", "").strip():
-        raise ConfigError("PAYMENT_REQUIRED=1 needs LS_WEBHOOK_SECRET (otherwise nobody could ever pay).")
+    if _bool(env.get("PAYMENT_REQUIRED")) and not env.get("STRIPE_WEBHOOK_SECRET", "").strip():
+        raise ConfigError("PAYMENT_REQUIRED=1 needs STRIPE_WEBHOOK_SECRET (otherwise nobody could ever pay).")
     return Settings(
         secret_key=secret,
         database_url=env.get("DATABASE_URL", Settings.database_url),
@@ -107,12 +115,21 @@ def load_settings(env=None) -> Settings:
         ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
         payment_required=_bool(env.get("PAYMENT_REQUIRED")),
-        ls_webhook_secret=env.get("LS_WEBHOOK_SECRET", "").strip(),
+        stripe_webhook_secret=env.get("STRIPE_WEBHOOK_SECRET", "").strip(),
         payment_currency=(env.get("PAYMENT_CURRENCY", "EUR").strip().upper() or "EUR"),
         price_cents=int(env.get("PRICE_CENTS", "5000")),
         payment_accept_test=_bool(env.get("PAYMENT_ACCEPT_TEST")),
         checkout_url=env.get("CHECKOUT_URL", "").strip(),
+        signup_mode="open" if env.get("SIGNUP_MODE", "").strip().lower() == "open" else "invite",
+        waitlist_url=env.get("WAITLIST_URL", "").strip() or Settings.waitlist_url,
+        demo_enabled=env.get("DEMO_ENABLED", "1").strip() != "0",
+        demo_max=int(env.get("DEMO_MAX", "200") or 200),
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),
+        state_dir=env.get("STATE_DIR", "").strip(),
+        backup_dir=env.get("BACKUP_DIR", "").strip(),
+        health_url=env.get("HEALTH_URL", "").strip(),
+        offsite_on=all(env.get(k, "").strip() for k in (
+            "OFFSITE_ENDPOINT", "OFFSITE_BUCKET", "OFFSITE_ACCESS_KEY", "OFFSITE_SECRET_KEY")),
         support_email=env.get("SUPPORT_EMAIL", "").strip() or Settings.support_email,
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),

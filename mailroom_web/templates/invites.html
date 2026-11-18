@@ -3,6 +3,6 @@
 {% block content %}
 <h1>New invite codes</h1>
 <p class="hint">Shown only once. Each works once. Copy them now.</p>
-<ul class="rows">{% for c in codes %}<li class="row" style="grid-template-columns: 1fr"><code>{{ c }}</code></li>{% endfor %}</ul>
+<ul class="rows">{% for c in codes %}<li class="row plain"><code>{{ c }}</code></li>{% endfor %}</ul>
 <p><a href="/admin">Back to admin</a></p>
 {% endblock %}

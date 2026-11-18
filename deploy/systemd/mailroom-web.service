@@ -9,11 +9,13 @@ WorkingDirectory=/opt/mailroom
 EnvironmentFile=/etc/mailroom/env
 ExecStartPre=/opt/mailroom/venv/bin/alembic upgrade head
 ExecStart=/opt/mailroom/venv/bin/uvicorn mailroom_web.app:create_app --factory --host 127.0.0.1 --port 8000 --proxy-headers
-Restart=on-failure
+Restart=always
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 PrivateTmp=true
+StateDirectory=mailroom
+Environment=STATE_DIR=/var/lib/mailroom
 
 [Install]
 WantedBy=multi-user.target

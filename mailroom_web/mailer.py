@@ -32,7 +32,7 @@ class MemoryMailer(Mailer):
 
 
 class SmtpMailer(Mailer):
-    """Production backend. Minimal and not yet exercised against a real server."""
+    """Production backend: STARTTLS on 587 (or SSL on 465), then login and send."""
 
     def __init__(self, settings):
         self.s = settings
@@ -43,13 +43,16 @@ class SmtpMailer(Mailer):
         for k, v in (headers or {}).items():
             msg[k] = v
         msg.set_content(body)
+        if not self.s.mail_smtp_host:
+            raise RuntimeError("MAIL_SMTP_HOST is not set: no mail server to send through")
         ctx = ssl.create_default_context()
         if self.s.mail_smtp_port == 465:
             smtp = smtplib.SMTP_SSL(self.s.mail_smtp_host, 465, context=ctx, timeout=30)
         else:
             smtp = smtplib.SMTP(self.s.mail_smtp_host, self.s.mail_smtp_port, timeout=30)
-            smtp.starttls(context=ctx)
         with smtp:
+            if self.s.mail_smtp_port != 465:
+                smtp.starttls(context=ctx)
             if self.s.mail_smtp_user:
                 smtp.login(self.s.mail_smtp_user, self.s.mail_smtp_password)
             smtp.send_message(msg)

@@ -1,0 +1,16 @@
+[Unit]
+Description=Mailroom monthly restore drill from the off-server backup copy
+
+[Service]
+Type=oneshot
+User=mailroom
+WorkingDirectory=/opt/mailroom
+EnvironmentFile=/etc/mailroom/env
+Environment=BACKUP_DIR=/var/backups/mailroom
+# Needs a Postgres role with CREATEDB (restores into a scratch database, then drops it).
+# A failure is recorded and alerted by the worker, so it is not fatal for the unit.
+ExecStart=-/opt/mailroom/venv/bin/python -m mailroom_web.backup drill
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/mailroom
+PrivateTmp=true

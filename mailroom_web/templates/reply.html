@@ -3,28 +3,29 @@
 {% block content %}
 <div class="card narrow wide">
   <h1>Reply</h1>
-  {% for e in errors %}<p class="error">{{ e }}</p>{% endfor %}
+  {% for e in errors %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
   {% if not ctx.can_send %}<p class="error">This mailbox has no outgoing (SMTP) server set up, so it cannot send. <a href="/mailboxes/{{ ctx.mailbox.id }}/edit">Add one</a>.</p>{% endif %}
-  <p class="label">From: {{ ctx.mailbox.username }} ({{ ctx.mailbox.label }})</p>
-  <p class="label">To: {{ ctx.to|join(', ') }} (taken from the message you are answering)</p>
-  <p class="label">Subject: {{ ctx.subject }}</p>
-  <details><summary>The message you are answering</summary>
+  <p class="to-line"><strong>To:</strong> {{ ctx.to|join(', ') }}</p>
+  <p class="hint">Taken from the message you are answering.</p>
+  <details class="fold"><summary>Details</summary>
+    <p class="label">From: {{ ctx.mailbox.username }} ({{ ctx.mailbox.label }})</p>
+    <p class="label">Subject: {{ ctx.subject }}</p>
     <p><strong>{{ ctx.message.from_name or ctx.message.from_addr }}</strong>: {{ ctx.message.subject }}</p>
     <p class="quote">{{ ctx.message.preview }}</p>
     <p><a href="/messages/{{ ctx.message.id }}">Read the whole message</a></p>
   </details>
-  {% if ai_note %}<p class="card" role="status">{{ ai_note }}</p>{% endif %}
+  {% if ai_note %}<p class="card note" role="status">{{ ai_note }}</p>{% endif %}
   <form method="post" action="/messages/{{ ctx.message.id }}/reply/review">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if ctx.cc_options %}
     <fieldset><legend>Also copy (untick to leave someone out)</legend>
       {% for a in ctx.cc_options %}
-      <label><input type="checkbox" name="cc" value="{{ a }}" {% if a in chosen %}checked{% endif %}> {{ a }}</label>
+      <label class="check"><input type="checkbox" name="cc" value="{{ a }}" {% if a in chosen %}checked{% endif %}> {{ a }}</label>
       {% endfor %}
     </fieldset>
     {% endif %}
     <label for="body">Your reply</label>
-    <textarea id="body" name="body" rows="10" required>{{ body }}</textarea>
+    <textarea id="body" name="body" rows="8" required>{{ body }}</textarea>
     <div class="actions">
       <button class="primary" type="submit" {% if not ctx.can_send %}disabled{% endif %}>Review</button>
       {% if ai_available and user.ai_enabled %}<button type="submit" formnovalidate formaction="/messages/{{ ctx.message.id }}/reply/ai-draft">Write a first draft with AI</button>{% endif %}

@@ -2,22 +2,26 @@
 
 import json
 import logging
+import smtplib
 import secrets
 from datetime import timedelta
 from fastapi.responses import Response
 from urllib.parse import quote
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, auth, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
+from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
+from . import security
 from .security import SecretBox, csrf_ok, csrf_token_for
 from .tenant import MailboxLimitReached, TenantScope
 
@@ -69,6 +73,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return
         if request.url.path == payments.WEBHOOK_PATH:
             return          # the one exception: a server calls it; the HMAC signature is its authentication
+        if request.headers.get("content-type", "").startswith("multipart/"):
+            # An upload is only ever a small screenshot: refuse a big one before it is read at all.
+            declared = request.headers.get("content-length", "")
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > beta.MAX_REQUEST_BYTES:
+                raise HTTPException(413, "That upload is too large.")
         form = await request.form()
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
@@ -76,7 +85,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/auth/", "/privacy", "/terms",
-                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin")
+                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
+                     "/feedback", "/checkin")
 
     def paywall(request: Request, db=Depends(get_db)):
         if not settings.payment_required:
@@ -88,7 +98,30 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is not None and not payments.is_unlocked(db, settings, user):
             raise Locked()
 
-    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect), Depends(paywall)],
+    # A demo visitor may look around, press Later / Done / piles, open and write a reply
+    # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
+    # delete, AI, contact form or admin.
+    DEMO_ALLOWED = ("/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+                    "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
+                    "/subprocessors", "/dpa", "/demo", "/login", "/auth/", "/unsubscribe")
+
+    def demo_guard(request: Request, db=Depends(get_db)):
+        if not request.cookies.get(auth.SESSION_COOKIE):
+            return
+        user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if user is None or not user.is_demo:
+            return
+        path = request.url.path
+        ok = path == "/" or any(path == a.rstrip("/") or path.startswith(a if a.endswith("/") else a + "/")
+                                for a in DEMO_ALLOWED if a != "/")
+        if path.endswith("/ai-draft") or path == "/help/contact":
+            ok = False
+        if not ok:
+            raise HTTPException(403, "This is the demo, so this part is switched off. "
+                                     "The real Mailroom does this for you.")
+
+    app = FastAPI(title="Mailroom", dependencies=[Depends(csrf_protect), Depends(paywall),
+                                                  Depends(demo_guard)],
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.session_factory = session_factory
@@ -148,34 +181,54 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, ai_available=ai is not None,
+            ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
+            invite_mode=settings.signup_mode == "invite",
+            demo_enabled=settings.demo_enabled, ai_available=ai is not None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
-    @app.exception_handler(HTTPException)
+    # Starlette's own class, so an address that matches no route gets the same plain page.
+    @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
         if exc.status_code in (403, 404):
+            # Whoever is signed in keeps the navigation (on a phone the bar is the only way around).
             user = None
+            try:
+                with session_factory() as db:
+                    user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+            except Exception as e:
+                log.warning("error page user lookup failed error_type=%s", type(e).__name__)
             return render(request, "error.html", status=exc.status_code,
-                          user=user, title="Not found" if exc.status_code == 404 else "Not allowed",
+                          user=user, is_error=True, title="Not found" if exc.status_code == 404 else "Not allowed",
                           message=str(exc.detail))
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
+                            headers=getattr(exc, "headers", None))
 
     # --- auth pages --------------------------------------------------------
     @app.get("/login")
     def login_page(request: Request, next: str = "", user=Depends(current_user)):
-        if user:
+        if user and not user.is_demo:
             return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
         return render(request, "login.html", next=auth.safe_next(next))
 
     @app.post("/login")
     def login_submit(request: Request, email: str = Form(""), next: str = Form(""),
-                     db=Depends(get_db)):
+                     invite_code: str = Form(""), db=Depends(get_db)):
         clean = auth.clean_email(email)
         if clean is None:
             return render(request, "login.html", status=400, next=auth.safe_next(next),
                           error="That does not look like an email address.")
-        auth.request_link(db, settings, mailer, clean, next_path=next)
+        try:
+            auth.request_link(db, settings, mailer, clean, next_path=next,
+                              invite_code=invite_code)
+        except Exception as e:
+            # Never a bare 500: say what happened, keep the address typed in. No address in the log.
+            detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
+            log.error("sign-in mail failed error_type=%s smtp_code=%s detail=%s",
+                      type(e).__name__, getattr(e, "smtp_code", None), detail)
+            return render(request, "login.html", status=503, next=auth.safe_next(next), email=clean,
+                          error="We could not send the sign-in email just now. "
+                                "Please try again in a few minutes.")
         # Same answer whether or not the address is known, or rate limited.
         return render(request, "link_sent.html", minutes=settings.magic_link_minutes)
 
@@ -188,7 +241,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/auth/verify")
     def verify_submit(request: Request, token: str = Form(""), next: str = Form(""),
                       db=Depends(get_db)):
-        user = auth.consume_link(db, token)
+        try:
+            user = auth.consume_link(db, token, allow_new=ending.load(settings) is None,
+                                     exempt=settings.admin_emails,
+                                     invite_required=settings.signup_mode == "invite")
+        except auth.InviteRequired:
+            return render(request, "invite_only.html", status=403,
+                          waitlist_url=settings.waitlist_url)
+        except auth.SignupClosed:
+            return render(request, "verify.html", status=400, token="",
+                          error="Mailroom is closing and no longer accepts new accounts.")
         if user is None:
             return render(request, "verify.html", status=400, token="",
                           error="This link has expired or was already used. Ask for a new one.")
@@ -200,6 +262,32 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
                         samesite="lax", secure=settings.secure_cookies, path="/",
                         max_age=settings.session_days * 86400)
+        return resp
+
+    # --- the try-it demo ---------------------------------------------------
+    @app.get("/demo")
+    def demo_page(request: Request, user=Depends(current_user)):
+        if not settings.demo_enabled:
+            raise HTTPException(404, "Not found")
+        return render(request, "demo.html", user=user)
+
+    @app.post("/demo/start")
+    def demo_start(request: Request, db=Depends(get_db)):
+        if not settings.demo_enabled:
+            raise HTTPException(404, "Not found")
+        if ending.load(settings) is not None:
+            raise HTTPException(404, "Not found")          # the service is closing
+        have = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if have is not None:                               # already in: keep that account
+            return RedirectResponse("/", status_code=303)
+        du = demo_mod.create(db, utcnow(), settings.demo_max)
+        if du is None:
+            return render(request, "demo.html", status=503, user=None,
+                          error="The demo is busy right now. Please try again in a few minutes.")
+        token = auth.start_session(db, settings, du)
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
+                        secure=settings.secure_cookies, path="/", max_age=86400)
         return resp
 
     @app.post("/logout")
@@ -250,6 +338,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "today.html", user=user, boxes=boxes,
                       note=_note(request, scope), piles=classify.PILES, **data,
                       synced=any(b.last_sync_at for b in boxes),
+                      reading=[b for b in boxes if not b.last_error
+                               and b.months_read < settings.history_months],
+                      history_pending=any(b.months_read < settings.history_months for b in boxes),
+                      replies_off=request.query_params.get("replies") == "off",
                       problems=[b for b in boxes if b.last_error])
 
     @app.get("/piles/{pile}")
@@ -309,7 +401,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def mailboxes_page(request: Request, scope=Depends(scope_for)):
         boxes = scope.mailboxes()
         counts = {b.id: scope.message_count(b.id) for b in boxes}
-        return render(request, "mailboxes.html", user=scope.user, boxes=boxes, counts=counts)
+        return render(request, "mailboxes.html", user=scope.user, boxes=boxes, counts=counts,
+                      replies_off=request.query_params.get("replies") == "off")
 
     @app.get("/mailboxes/new")
     def mailbox_new(request: Request, scope=Depends(scope_for)):
@@ -462,11 +555,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 return JSONResponse({"detail": "too large"}, status_code=413)
             chunks.append(chunk)
         raw = b"".join(chunks)
-        if not payments.verify_signature(settings.ls_webhook_secret, raw, request.headers.get("x-signature")):
+        if not payments.verify_signature(settings.stripe_webhook_secret, raw, request.headers.get("stripe-signature")):
+            if request.headers.get("stripe-signature"):  # a provider call with a wrong signature: the operator hears about repeats
+                alerts.record_webhook_failure(settings.state_dir)
             return JSONResponse({"detail": "invalid"}, status_code=401)
         try:
             payload = json.loads(raw)
         except (ValueError, RecursionError):
+            alerts.record_webhook_failure(settings.state_dir)
             return JSONResponse({"detail": "invalid"}, status_code=400)
         outcome, buyer = payments.apply_event_ex(db, settings, payload)
         buyer = auth.clean_email(buyer)
@@ -488,8 +584,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         buy = settings.checkout_url
         if buy:                                   # prefill the buyer's email and carry the account id
             from urllib.parse import urlencode
-            buy += ("&" if "?" in buy else "?") + urlencode({"checkout[email]": user.email,
-                                                              "checkout[custom][user_id]": user.id})
+            buy += ("&" if "?" in buy else "?") + urlencode({"prefilled_email": user.email,
+                                                              "client_reference_id": user.id})
         return render(request, "unlock.html", user=user, checkout_url=buy,
                       price=f"{settings.price_cents / 100:.0f}", bad=request.query_params.get("bad") == "1")
 
@@ -503,24 +599,144 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def admin_invites(request: Request, count: str = Form("1"), user=Depends(require_user),
                       db=Depends(get_db)):
         if user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         n = int(count) if count.isascii() and count.isdecimal() and len(count) <= 3 else 1
         codes = payments.new_invite_codes(db, n)
         return render(request, "invites.html", user=user, codes=codes)
+
+    @app.post("/admin/beta-invite")
+    async def admin_beta_invite(request: Request, email: str = Form(""), user=Depends(require_user),
+                          db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
+        address = auth.clean_email(email)
+        if not address:
+            raise HTTPException(400, "Enter a valid email address.")
+        if isinstance(mailer, ConsoleMailer):          # the dev mailer would print the address and the code
+            raise HTTPException(503, "Mail is not set up on this server (MAIL_BACKEND), so no invitation was sent.")
+        code = payments.new_invite_codes(db, 1)[0]
+        subject, body = beta.invite_mail(settings, code)
+        try:
+            await run_in_threadpool(mailer.send, address, subject, body,
+                                    headers={"Reply-To": settings.support_email})
+        except Exception as e:
+            payments.discard_invite_code(db, code)       # nobody got it, so it must not stay valid
+            log.warning("beta invite failed error_type=%s", type(e).__name__)
+            raise HTTPException(503, "The invitation could not be sent. Try again in a few minutes.")
+        log.info("beta invite sent")
+        return RedirectResponse("/admin?invited=1", status_code=303)
+
+    @app.get("/admin/feedback/{feedback_id}/screenshot")
+    def admin_feedback_shot(feedback_id: int, user=Depends(current_user), db=Depends(get_db)):
+        if user is None or user.email.lower() not in settings.admin_emails:
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
+        data, kind = admin.feedback_shot(db, feedback_id)
+        if data is None:
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
+        return Response(data, media_type=kind, headers={"Content-Disposition": "inline",
+                                                        "X-Content-Type-Options": "nosniff"})
+
+    # --- Feedback button, check-in opt-out ------------------------------------------
+    @app.get("/feedback")
+    def feedback_page(request: Request, user=Depends(require_user)):
+        return render(request, "feedback.html", user=user,
+                      screen=beta.clean_screen(request.query_params.get("from", "")))
+
+    @app.post("/feedback")
+    async def feedback_send(request: Request, text: str = Form(""), screen: str = Form(""),
+                            shot: UploadFile | None = File(None), scope=Depends(scope_for)):
+        text = text.strip()
+        screen = beta.clean_screen(screen)
+        def again(msg, status=400):
+            return render(request, "feedback.html", user=scope.user, screen=screen, text=text,
+                          error=msg, status=status)
+        if not text or len(text) > beta.FEEDBACK_MAX_CHARS:
+            return again(f"Write what happened, up to {beta.FEEDBACK_MAX_CHARS} characters.")
+        data, kind = b"", ""
+        if shot is not None and shot.filename:
+            data = await shot.read(beta.SCREENSHOT_MAX + 1)
+            kind = beta.screenshot_type(data)
+            if len(data) > beta.SCREENSHOT_MAX or kind is None:
+                return again("The screenshot must be a PNG or JPEG picture under 1 MB.")
+        row = scope.add_feedback(text, screen, data, kind, utcnow())
+        if row is None:
+            return again("That is a lot of notes for one day. Please try again tomorrow.", 429)
+        try:      # one mail to us, nothing back (no auto-reply); the note is the user's own words
+            if not isinstance(mailer, ConsoleMailer):        # the dev mailer would print it
+                await run_in_threadpool(
+                    mailer.send, settings.support_email, "Mailroom feedback",
+                    f"Feedback #{row.id} from account {scope.user.id} ({scope.user.email}), "
+                    f"screen {screen or 'unknown'}"
+                    f"{', with a screenshot (see the admin page)' if data else ''}.\n\n{text}\n",
+                    headers={"Reply-To": scope.user.email})
+        except Exception as e:
+            log.warning("feedback mail failed error_type=%s", type(e).__name__)
+        log.info("feedback saved id=%s user_id=%s", row.id, scope.user.id)
+        return render(request, "feedback.html", user=scope.user, sent=True)
+
+    @app.get("/checkin/stop")
+    def checkin_stop_page(request: Request, u: str = "", t: str = "", db=Depends(get_db)):
+        ok = bool(u.isascii() and u.isdecimal() and len(u) <= 9 and beta.optout_ok(settings.secret_key, int(u), t))
+        return render(request, "checkin_stop.html", ok=ok, u=u if ok else "", t=t if ok else "",
+                      done=False, status=200 if ok else 400)
+
+    @app.post("/checkin/stop")
+    def checkin_stop_do(request: Request, u: str = Form(""), t: str = Form(""), db=Depends(get_db)):
+        ok = bool(u.isascii() and u.isdecimal() and len(u) <= 9 and beta.optout_ok(settings.secret_key, int(u), t))
+        if ok:
+            auth.set_checkin_optout(db, int(u))
+        return render(request, "checkin_stop.html", ok=ok, u="", t="", done=ok, status=200 if ok else 400)
 
     # --- Admin: counts and measures, for ADMIN_EMAILS only ---------------------------
     @app.get("/admin")
     def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):
         # Anyone who is not an admin (signed in or not) gets exactly what an unknown path gets.
         if user is None or user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         return render(request, "admin.html", user=user,
-                      data=admin.collect(db, settings, secretbox, utcnow()),
-                      pay=payments.counts(db))
+                      data=admin.collect(db, settings, secretbox, utcnow()), invited=request.query_params.get("invited") == "1",
+                      pay=payments.counts(db), ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(),
+                      ending_ok=bool(settings.state_dir), end_phrase=ending.PHRASE,
+                      end_error="",
+                      end_days=ending.NOTICE_DAYS)
+
+    def _end_text():
+        st = ending.load(settings)
+        return ending.date_text(st) if st else ""
+
+    def _unreached():
+        st = ending.load(settings)
+        return ending.unreached(st) if st else []
+
+    @app.post("/admin/end")
+    def admin_end(request: Request, phrase: str = Form(""), user=Depends(require_user), db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
+        try:
+            ending.announce(settings, phrase, utcnow())
+        except ending.EndingError as e:
+            return render(request, "admin.html", user=user, status=400,
+                          data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
+                          ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(), ending_ok=bool(settings.state_dir),
+                          end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
+        return RedirectResponse("/admin", status_code=303)
+
+    @app.post("/admin/end/cancel")
+    def admin_end_cancel(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
+        try:
+            ending.cancel(settings, utcnow())
+        except ending.EndingError as e:
+            return render(request, "admin.html", user=user, status=400,
+                          data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
+                          ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(), ending_ok=bool(settings.state_dir),
+                          end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
+        return RedirectResponse("/admin", status_code=303)
 
     @app.get("/admin/")
     def admin_slash():
-        return JSONResponse({"detail": "Not Found"}, status_code=404)
+        raise HTTPException(404, "Not Found")          # the same page as any unknown address
 
     # --- Legal pages (drafts, public) --------------------------------------------
     def legal_page(name):
@@ -621,6 +837,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/mailboxes?saved=1" if mailbox_id else "/?connected=1",
                                 status_code=303)
 
+    def vet_login(data, password):
+        """Test the login before anything is saved: ('ok'|'outgoing'|'fail', plain message).
+        'outgoing' = incoming mail works, only sending does not."""
+        ok, message = connection_tester(dict(data, password=password))
+        if ok:
+            return "ok", ""
+        if (message or "").startswith("Incoming mail works, but"):
+            return "outgoing", providers.plain_error(message)
+        return "fail", providers.plain_error(message)
+
     @app.post("/mailboxes/test")
     def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
                      imap_port: str = Form("993"), username: str = Form(""),
@@ -656,10 +882,18 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           + (": pick it on the Add a mailbox page." if ms is not None
                              else ", which is not set up yet.")
                           + " A password box does not work for them.")
+        replies_off = False
+        if not errors:
+            state, message = vet_login(data, password)
+            if state == "fail":
+                errors.append(message)
+            elif state == "outgoing":
+                data["smtp_host"], replies_off = "", True      # reading works, replies stay off
         if not errors:
             try:
                 scope.create_mailbox(password=password, **data)
-                return RedirectResponse("/?connected=1", status_code=303)
+                return RedirectResponse("/?connected=1" + ("&replies=off" if replies_off else ""),
+                                        status_code=303)
             except MailboxLimitReached:
                 errors.append(f"You can connect up to {settings.mailbox_limit} mailboxes. "
                               "Remove one to add another.")
@@ -686,8 +920,32 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if errors:
             return render(request, "mailbox_form.html", user=scope.user, box=box,
                           form=data, errors=errors, status=400, note=providers.APP_PASSWORD_NOTE)
+        replies_off = False
+        changed = bool(password) or (box.imap_host, box.imap_port, box.username, box.smtp_host,
+                                     box.smtp_port) != (data["imap_host"], data["imap_port"],
+                                                        data["username"], data["smtp_host"],
+                                                        data["smtp_port"])
+        if box.auth_type != "microsoft" and changed:        # a rename alone needs no login
+            try:
+                check_pw = password or scope.saved_password(mailbox_id)
+            except security.DecryptError:
+                check_pw = ""
+            if not check_pw:
+                return render(request, "mailbox_form.html", user=scope.user, box=box,
+                              form=data, status=400, note=providers.APP_PASSWORD_NOTE,
+                              errors=["The saved password cannot be read. Please enter it again."])
+            state, message = vet_login(data, check_pw)
+            if state == "fail":
+                return render(request, "mailbox_form.html", user=scope.user, box=box,
+                              form=data, errors=[message], status=400,
+                              note=providers.APP_PASSWORD_NOTE)
+            if state == "outgoing":
+                replies_off = True
+                if data["smtp_host"] != box.smtp_host:       # keep a server that worked before
+                    data["smtp_host"] = box.smtp_host
         scope.update_mailbox(mailbox_id, password=password, **data)
-        return RedirectResponse("/mailboxes?saved=1", status_code=303)
+        return RedirectResponse("/mailboxes?saved=1" + ("&replies=off" if replies_off else ""),
+                                status_code=303)
 
     @app.post("/mailboxes/{mailbox_id}/delete")
     def mailbox_delete(mailbox_id: int, scope=Depends(scope_for)):
@@ -794,6 +1052,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         try:
             if confirm != "yes":
                 raise sender.ReplyError("Tick the box to confirm before sending.")
+            if scope.user.is_demo:
+                scope.check_reply(message_id, body, cc)       # same checks, then nowhere to go
+                return render(request, "demo_reply.html", user=scope.user,
+                              ctx=scope.reply_context(message_id))
             row = scope.queue_reply(message_id, body, cc)
         except sender.ReplyError as e:
             return reply_page(request, scope, message_id, body=body, cc=cc,

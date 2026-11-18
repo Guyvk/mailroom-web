@@ -76,6 +76,8 @@ def init_db(engine, managed=None):
     _store_less_cleanup(engine)
     _add_freshness_columns(engine)
     _add_morning_columns(engine)
+    _add_login_token_columns(engine)
+    _add_payment_columns(engine)
 
 
 def _store_less_cleanup(engine):
@@ -141,6 +143,10 @@ def _add_morning_columns(engine):
         "export_monthly": "BOOLEAN DEFAULT FALSE",
         "export_last": "VARCHAR(7)",
         "first_today_at": "TIMESTAMP WITH TIME ZONE",
+        "is_demo": "BOOLEAN DEFAULT FALSE",
+        "checkin7_sent": "BOOLEAN DEFAULT FALSE",
+        "checkin21_sent": "BOOLEAN DEFAULT FALSE",
+        "checkin_optout": "BOOLEAN DEFAULT FALSE",
     }
     have = {c["name"] for c in inspect(engine).get_columns("users")}
     for name, ddl in cols.items():
@@ -152,6 +158,33 @@ def _add_morning_columns(engine):
         except Exception:
             if name not in {c["name"] for c in inspect(engine).get_columns("users")}:
                 raise
+
+
+def _add_login_token_columns(engine):
+    """Databases made before slice 27: the invite code typed with a sign-in request."""
+    from sqlalchemy import inspect, text
+    if "invite_hash" in {c["name"] for c in inspect(engine).get_columns("login_tokens")}:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE login_tokens ADD COLUMN invite_hash VARCHAR(64)"))
+    except Exception:
+        if "invite_hash" not in {c["name"] for c in inspect(engine).get_columns("login_tokens")}:
+            raise
+
+
+def _add_payment_columns(engine):
+    """Databases made before slice 28: the Stripe payment intent on an order."""
+    from sqlalchemy import inspect, text
+    if "payment_ref" in {c["name"] for c in inspect(engine).get_columns("payments")}:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE payments ADD COLUMN payment_ref VARCHAR(80)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_payments_payment_ref ON payments (payment_ref)"))
+    except Exception:
+        if "payment_ref" not in {c["name"] for c in inspect(engine).get_columns("payments")}:
+            raise
 
 
 def _check_at_head(engine):

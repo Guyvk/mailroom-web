@@ -50,10 +50,35 @@ def third_week_days(db, user, now):
         UserDay.user_id == user.id, UserDay.day >= start, UserDay.day < end)) or 0
 
 
+MAX_FEEDBACK = 100
+
+
+def feedback_list(db):
+    """The newest feedback notes. The user wrote these for us (see Feedback in models.py);
+    this is the one place the admin page shows user-written text, never mail."""
+    from .models import Feedback
+    return [{"id": f.id, "user_id": f.user_id, "when": f.created_at, "screen": f.screen,
+             "text": f.text, "has_shot": bool(f.shot)}
+            for f in db.scalars(select(Feedback).order_by(Feedback.id.desc()).limit(MAX_FEEDBACK))]
+
+
+def feedback_shot(db, feedback_id):
+    from .models import Feedback
+    f = db.get(Feedback, feedback_id)
+    return (f.shot, f.shot_type) if f is not None and f.shot else (None, None)
+
+
+def beta_user_ids(db):
+    from .models import InviteCode
+    return set(db.scalars(select(InviteCode.used_by_user_id).where(
+        InviteCode.used_by_user_id.isnot(None))))
+
+
 def collect(db, settings, secretbox, now) -> dict:
     hour_ago = now - timedelta(hours=1)
     # Only the columns needed: never the password, the label or the address.
-    boxes = db.execute(select(Mailbox.last_sync_at, Mailbox.last_error)).all()
+    boxes = db.execute(select(Mailbox.last_sync_at, Mailbox.last_error).join(User, User.id == Mailbox.user_id)
+                       .where(User.is_demo.is_(False))).all()
     sync_classes = Counter(error_class(err) for _, err in boxes if err)
     out_classes = Counter()
     for ec, fe in db.execute(select(Outbox.error_class, Outbox.file_error_class)
@@ -62,15 +87,17 @@ def collect(db, settings, secretbox, now) -> dict:
             if c:
                 out_classes[c[:64]] += 1
     outbox = {s: n for s, n in db.execute(select(Outbox.status, func.count()).group_by(Outbox.status))}
-    total_users = db.scalar(select(func.count()).select_from(User)) or 0
-    users = list(db.scalars(select(User).order_by(User.id).limit(MAX_USERS)))     # oldest first
+    total_users = db.scalar(select(func.count()).select_from(User).where(User.is_demo.is_(False))) or 0
+    users = list(db.scalars(select(User).where(User.is_demo.is_(False)).order_by(User.id).limit(MAX_USERS)))     # oldest first
     box_counts = dict(db.execute(select(Mailbox.user_id, func.count()).group_by(Mailbox.user_id)).all())
     per_user = []
+    beta = beta_user_ids(db)
     for u in users:
         n_boxes = box_counts.get(u.id, 0)
         scope = TenantScope(db, u, settings, secretbox)
         per_user.append({
             "id": u.id,
+            "beta": u.id in beta,
             "mailboxes": n_boxes,
             "third_week_days": third_week_days(db, u, now),
             "oldest_waiting_days": digest.oldest_waiting_days(scope, now) if n_boxes else None,
@@ -91,4 +118,5 @@ def collect(db, settings, secretbox, now) -> dict:
         "users": per_user,
         "shown": len(per_user),
         "total_users": total_users,
+        "feedback": feedback_list(db),
     }

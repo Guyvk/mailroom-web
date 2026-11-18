@@ -1,0 +1,16 @@
+{
+ "id": "evt_1",
+ "object": "event",
+ "type": "charge.refunded",
+ "livemode": true,
+ "data": {
+  "object": {
+   "id": "ch_3Abc",
+   "object": "charge",
+   "payment_intent": "pi_3Abc",
+   "amount": 5000,
+   "amount_refunded": 5000,
+   "refunded": true
+  }
+ }
+}

@@ -50,7 +50,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    error class names. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
    against the visitor's cookie (`test_every_post_route_requires_csrf`). The one
-   exception is the payment provider's webhook (`/webhooks/lemonsqueezy`): a server
+   exception is the payment provider's webhook (`/webhooks/stripe`, Stripe): a server
    calls it, it has no cookie, and its HMAC signature over the raw body is its
    authentication (that test asserts it answers 401 without a valid signature). New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
@@ -85,6 +85,52 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     mail goes to a locked account. The webhook logs outcome only, never an email.
     Deleting an account blanks the email on its orders (accounting keeps the
     order number, amount and status). Tests: `tests/test_payment.py`.
+14. **Operator alerts hold no content.** `alerts.py` mails `OPERATOR_EMAIL` fixed wording plus
+    counts, percentages and dates only (never a subject, name, address or mailbox label); one mail
+    when a problem opens, one when it clears. Test: `tests/test_alerts.py`
+    (`test_weekly_mail_lists_open_problems_and_holds_no_content`).
+15. **Only encrypted backups leave the server.** The off-server copy (`offsite.py`, S3-compatible EU
+    storage, off until `OFFSITE_*` is set) uploads only files already encrypted by `backup.py`, rotated
+    at the same `backup_days` (30). Keys and backup content are never logged. Tests:
+    `tests/test_offsite.py` (`test_new_backups_are_uploaded_once_and_rotation_matches_the_local_30_days`,
+    `test_no_key_or_backup_content_in_the_logs`).
+16. **Ending the service is slow, announced, per person and reversible until the planned end.** Only an admin,
+    typing the phrase, starts it (`ending.py`, `/admin/end`); the planned end is more than 90 days after the
+    announcement, and nobody who was mailed is deleted before 90+ days after their own notice (a person who
+    could only be told later keeps the full time); an unlocked account that was never told is not deleted
+    (except after ten failed attempts over more than a week, past the planned end). New accounts are refused
+    meanwhile (admins excepted). Mails go to unlocked accounts only, are recorded as sent and never repeated; every
+    state change is under a file lock after re-reading the file, so a cancel cannot be undone by a running pass;
+    cancel is refused after the planned end; the worker (a system-level reader, like `admin.py`) does all
+    mailing and deleting, the web routes never read other people's rows. Key rotation (`rotate.py`) is
+    all-or-nothing and takes keys from the environment, never arguments. Tests: `tests/test_runnable.py`.
+18. **The real-mailbox check can only read.** `scripts/real_check.py` (`realcheck.py`) sends IMAP commands (after the app's own connector has logged in) only through
+    `GuardedConn` (LOGIN, CAPABILITY, LIST, EXAMINE, SEARCH, FETCH with BODY.PEEK/FLAGS, LOGOUT; anything else is never sent
+    and fails the run) and SMTP only through `GuardedSmtp` (login, quit). It writes to a in-memory database and prints
+    counts, timings and fixed labels only. It runs in a separate routine that holds the credentials, never in the builder.
+    Tests: `tests/test_realcheck.py`.
+17. **The demo is sealed off.** "Try the demo" (`demo.py`, `/demo`) gives a visitor a throw-away account (`User.is_demo`)
+    with three made-up mailboxes (example.* addresses, no real names). Demo accounts: no password or sign-in link;
+    never read by the worker, mailed, or counted on `/admin` (`locked_user_ids` always includes them); mail text comes
+    from `demo.py`, never from a server; a reply goes nowhere (no outbox row); every route except Today, piles, messages,
+    reminders/rules, Help and the legal pages is refused 403 for them (`demo_guard`); deleted every night by the worker
+    (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
+19. **Feedback and check-ins are narrow.** The Feedback button (`/feedback`) saves a note the user wrote (text up to 2000
+    characters, the screen path, an optional PNG/JPEG under 1 MB) per user, at most 10 a day, mails it once to `SUPPORT_EMAIL`
+    with no auto-reply, and is deleted with the account. It is the one place the admin page shows user-written text (never mail
+    content); screenshots are served only to admins. Beta invite mails are sent only by an admin from `/admin`. Check-in mails
+    (day 7 and day 21 after an invite code was used, `beta.py`) go only to people with a used invite code, never to demo or
+    opted-out accounts, are marked sent before sending and never repeated, and carry a one-click opt-out (spent by POST).
+    Tests: `tests/test_beta.py`.
+20. **The stack check touches nothing real.** `scripts/stack_check.sh` uses a private Postgres cluster, fake IMAP/SMTP
+    servers bound to 127.0.0.1 with a throwaway certificate (trusted only through `SSL_CERT_FILE`; the app's TLS checks are
+    never loosened), made-up mail, and a temp directory that is removed at the end. It fails with one line and a non-zero exit.
+    Tests: `tests/test_stack_check.py`.
+21. **Sign-up is invite-only by default.** `SIGNUP_MODE` = `invite` (default) or `open`. In `invite` mode a NEW address gets an account
+    only when its sign-in link is spent with a valid unused invite code (typed at login, stored hashed on the link, spent by one guarded
+    UPDATE in the same transaction as the account); otherwise no account row is made and the page says "invite-only during the beta".
+    Existing users, `ADMIN_EMAILS`, paid accounts (webhook) and the demo are never blocked; `/login` answers the same for known and
+    unknown addresses. Tests: `tests/test_invite_only.py`.
 
 ## Working notes
 
@@ -92,7 +138,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 - Dates are timezone-aware UTC (`UTCDateTime` type refuses naive values).
 - Tests inject a fake IMAP (`tests/fakeimap.py`), a memory mailer and a stub
   connection tester; nothing touches the network.
-- Design: "Kinetic Utility", tokens in `static/style.css`; blue only for things
+- Design: phone first, see `docs/DESIGN.md` (`tests/test_design.py`; browser journeys: `pytest -m browser`). "Kinetic Utility", tokens in `static/style.css`; blue only for things
   you can press; plain words in the UI; no inline scripts (CSP).
 - Adapted from the single-user Mailroom: normalize, classify (owner-specific
   lists removed), imap_route (Sent detection). `redact.py` is written fresh here.

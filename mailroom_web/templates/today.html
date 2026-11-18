@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_rows.html" import person_rows, undo_bar with context %}
 {% block title %}Today - Mailroom{% endblock %}
-{% block head %}{% if boxes and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block head %}{% if boxes and reading and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
 {% if not boxes %}
 <div class="card narrow">
@@ -15,8 +15,13 @@
 {% for b in problems %}
 <div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
 {% endfor %}
-{% if not synced %}
-<div class="card" role="status"><p>Your first sync is waiting for the worker. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.</p></div>
+{% if replies_off %}
+<div class="card" role="status"><p>Connected. Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. <a href="/mailboxes">Fix it under Mailboxes</a>.</p></div>
+{% endif %}
+{% if reading %}
+<div class="card"{% if not synced %} role="status"{% endif %}><p><strong>Reading your mail</strong>{% if not synced %}: starting now. Mailroom reads your newest mail first, usually within a minute.{% endif %}</p>
+  {% if synced %}<ul class="links">{% for b in reading %}<li>{{ b.label }}: {{ b.months_read }} of {{ months_target }} months read</li>{% endfor %}</ul>{% endif %}
+  {% if not synced %}<p class="hint">This page refreshes by itself.</p>{% endif %}</div>
 {% endif %}
 {% if back %}
 <section>
@@ -27,6 +32,7 @@
 <section>
   <h2><span class="label">Waiting on you</span> <span class="count">{{ waiting|length }}</span></h2>
   {% if waiting %}{{ person_rows(waiting) }}
+  {% elif history_pending %}<p class="empty">Nobody found yet. Still reading.</p>
   {% elif not back %}<p class="empty">You are done. Nobody is waiting on you.</p>
   {% else %}<p class="empty">Nobody else is waiting on you.</p>{% endif %}
   {% if later %}<p class="hint">{{ later }} more {{ 'is' if later == 1 else 'are' }} set for later.</p>{% endif %}
@@ -34,14 +40,14 @@
 {% if summary %}
 <p class="quiet">Everything else: {{ summary }}.</p>
 {% endif %}
-<nav class="piles" aria-label="Piles">
+{% if not (history_pending and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">
   {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}">{{ name }} {{ counts.get(key, 0) }}</a>{% endfor %}
-</nav>
+</nav>{% endif %}
 <p class="hint freshness">{% for b in boxes %}{{ b.label }}: {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% else %}not checked yet{% endif %}{% if b.last_sync_at and b.months_read < months_target %}, {{ b.months_read }} of {{ months_target }} months read{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
-<p class="hint">Keys: j and k move, r replies, e is done, l is later, / opens the piles, ? shows help.</p>
+<p class="hint keys-hint">Keys: j and k move, r replies, e is done, l is later, / opens the piles, ? shows help, Escape closes.</p>
 <div id="help" class="card help" hidden role="dialog" aria-label="Keyboard help">
   <strong>Keys</strong>
-  <ul><li><kbd>j</kbd> <kbd>k</kbd> next, previous</li><li><kbd>r</kbd> reply</li><li><kbd>e</kbd> done</li><li><kbd>l</kbd> later</li><li><kbd>/</kbd> piles</li><li><kbd>?</kbd> this help</li></ul>
+  <ul class="links"><li><kbd>j</kbd> <kbd>k</kbd> next, previous</li><li><kbd>r</kbd> reply</li><li><kbd>e</kbd> done</li><li><kbd>l</kbd> later</li><li><kbd>/</kbd> piles</li><li><kbd>?</kbd> this help</li><li><kbd>Esc</kbd> close</li></ul>
 </div>
 {% endif %}
 {% endblock %}

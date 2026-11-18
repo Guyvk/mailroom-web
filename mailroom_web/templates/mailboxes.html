@@ -10,22 +10,24 @@
 {% if not boxes %}
 <div class="card"><p>No mailboxes yet. Add one to start.</p></div>
 {% endif %}
+{% if replies_off %}<div class="card" role="status"><p>Saved. Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works.</p></div>{% endif %}
 {% for b in boxes %}
 <div class="card">
   <div class="head">
-    <h2>{{ b.label }}</h2><span class="label">{{ b.username }}</span>
-    <span class="grow"></span>
-    <a class="button" href="/mailboxes/{{ b.id }}/edit">Edit</a>
-    <form method="post" action="/mailboxes/{{ b.id }}/sync" class="inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit">Sync now</button>
-    </form>
+    <h2>{{ b.label }}</h2><span class="hint">{{ b.username }}</span>
   </div>
-  <p class="label">{% if b.auth_type == 'microsoft' %}Signed in with Microsoft{% else %}{{ b.imap_host }}:{{ b.imap_port }}{% endif %} &middot; {{ counts[b.id] }} messages stored
-    &middot; {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% elif b.sync_requested or not b.last_attempt_at %}waiting for first sync{% else %}not synced yet{% endif %}</p>
+  <p>{% if b.auth_type == 'microsoft' %}Signed in with Microsoft. {% endif %}{{ counts[b.id] }} messages stored,
+    {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% elif b.sync_requested or not b.last_attempt_at %}waiting for first sync{% else %}not synced yet{% endif %}.</p>
   {% if b.last_sync_at and b.months_read < months_target %}<p class="hint">{{ b.months_read }} of {{ months_target }} months read. Older mail is still coming in.</p>{% endif %}
   {% if b.last_error %}<p class="error">Last problem: {{ b.last_error }}</p>
   {% if b.auth_type == 'microsoft' and ms_enabled %}<form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ b.id }}"><button type="submit">Sign in with Microsoft again</button></form>{% endif %}{% endif %}
+  <div class="pair">
+    <a class="button" href="/mailboxes/{{ b.id }}/edit" aria-label="Edit {{ b.label }}">Edit</a>
+    <form method="post" action="/mailboxes/{{ b.id }}/sync">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" aria-label="Sync {{ b.label }} now">Sync now</button>
+    </form>
+  </div>
 </div>
 {% endfor %}
 {% endblock %}

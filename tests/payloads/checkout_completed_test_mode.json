@@ -1,0 +1,32 @@
+{
+ "id": "evt_1",
+ "object": "event",
+ "type": "checkout.session.completed",
+ "livemode": false,
+ "data": {
+  "object": {
+   "id": "cs_test_9",
+   "object": "checkout.session",
+   "mode": "payment",
+   "livemode": false,
+   "payment_status": "paid",
+   "status": "complete",
+   "currency": "eur",
+   "amount_subtotal": 5000,
+   "amount_total": 5000,
+   "total_details": {
+    "amount_tax": 0,
+    "amount_discount": 0
+   },
+   "customer_details": {
+    "email": "buyer@example.com",
+    "name": "Pat Doe",
+    "address": {
+     "country": "NL"
+    }
+   },
+   "payment_intent": "pi_3Abc",
+   "client_reference_id": null
+  }
+ }
+}

@@ -6,6 +6,7 @@
   {% if provider %}
   <p class="label">{{ provider.name }}</p>
   <ol class="steps">{% for s in provider.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+  {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
   {% endif %}
   {% if provider and provider.microsoft %}
   <p>Outlook, Hotmail and Microsoft 365 use a Microsoft sign-in instead of a password.</p>
@@ -38,11 +39,20 @@
   </form>
   {% else %}
   <p class="hint">{{ note }}</p>
-  {% for e in errors or [] %}<p class="error">{{ e }}</p>{% endfor %}
+  {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
   <form method="post" id="mailbox-form" action="{{ '/mailboxes/' ~ box.id if box else '/mailboxes' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if box %}<input type="hidden" name="mailbox_id" value="{{ box.id }}">{% endif %}
     {% if provider %}<input type="hidden" name="provider" value="{{ provider.key }}">{% endif %}
+    {% set simple = (provider and provider.key != 'other') or box %}
+    {% if simple %}
+    <label for="username">{{ 'Email address' if provider else 'Username' }}</label>
+    <input id="username" name="username" value="{{ form.username or '' }}" required autocomplete="off">
+    {% endif %}
+    <label for="password">{{ 'App password' if provider and provider.key != 'other' else 'Password' }}</label>
+    <input id="password" name="password" type="password" autocomplete="new-password"
+           placeholder="{{ 'Set (' ~ box.password_len ~ ' characters). Leave empty to keep it.' if box else '' }}">
+    {% if simple %}<details class="advanced"{% if errors %} open{% endif %}><summary>Advanced</summary>{% endif %}
     <label for="label">Name (optional)</label>
     <input id="label" name="label" value="{{ form.label or '' }}" maxlength="100" placeholder="Work, Personal...">
     <div class="two">
@@ -51,11 +61,10 @@
       <div><label for="imap_port">Port</label>
         <input id="imap_port" name="imap_port" inputmode="numeric" value="{{ form.imap_port }}" required></div>
     </div>
+    {% if not simple %}
     <label for="username">Username{% if provider %} ({{ provider.username_hint }}){% endif %}</label>
     <input id="username" name="username" value="{{ form.username or '' }}" required autocomplete="off">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="new-password"
-           placeholder="{{ 'Set (' ~ box.password_len ~ ' characters). Leave empty to keep it.' if box else '' }}">
+    {% endif %}
     <div class="two">
       <div><label for="smtp_host">Outgoing server (SMTP, optional)</label>
         <input id="smtp_host" name="smtp_host" value="{{ form.smtp_host or '' }}" placeholder="smtp.example.com"></div>
@@ -63,12 +72,12 @@
         <input id="smtp_port" name="smtp_port" inputmode="numeric" value="{{ form.smtp_port }}"></div>
     </div>
     <p class="hint">The outgoing server is used only to send replies you write and confirm. Uses the same username and password.</p>
+    {% if simple %}</details>{% endif %}
     <div class="actions">
-      <button type="button" id="test-btn" data-url="/mailboxes/test">Test connection</button>
-      <button class="primary" type="submit">{{ 'Save changes' if box else 'Save mailbox' }}</button>
+      <button class="primary" type="submit">{{ 'Save changes' if box else 'Connect' }}</button>
       <a href="/mailboxes">Cancel</a>
     </div>
-    <p id="test-result" class="hint" role="status" aria-live="polite"></p>
+    <p class="hint">Mailroom checks the login first and saves the mailbox only when incoming mail works.</p>
   </form>
   {% if box %}
   <hr>

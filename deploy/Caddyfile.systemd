@@ -1,0 +1,6 @@
+# Used by deploy/setup.sh (no Docker): Caddy on the same machine as the app.
+# TLS is automatic (Let's Encrypt) once DNS for the domain points at this server.
+{$MAILROOM_DOMAIN} {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000
+}

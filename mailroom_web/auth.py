@@ -9,10 +9,11 @@ from datetime import timedelta
 from urllib.parse import quote
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from .config import Settings
 from .mailer import Mailer
-from .models import LoginToken, Session, User, utcnow
+from .models import InviteCode, LoginToken, Payment, Session, User, utcnow
 from .security import hash_token, new_token
 
 EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
@@ -43,7 +44,8 @@ def clean_email(value):
 
 
 def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
-                 next_path: str = "", welcome: bool = False) -> bool:
+                 next_path: str = "", welcome: bool = False,
+                 invite_code: str = "") -> bool:
     """Create and send a sign-in link. Returns False if rate limited.
 
     The caller shows the same page either way, so the form cannot be used
@@ -56,8 +58,10 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     if recent >= settings.magic_link_per_window:
         return False
     token = new_token()
+    code = (invite_code or "").strip()
     db.add(LoginToken(email=email, token_hash=hash_token(token), created_at=now,
-                      expires_at=now + timedelta(minutes=settings.magic_link_minutes)))
+                      expires_at=now + timedelta(minutes=settings.magic_link_minutes),
+                      invite_hash=hash_token(code) if code and len(code) <= 100 else None))
     db.commit()
     link = f"{settings.base_url}/auth/verify?token={token}"
     if safe_next(next_path):
@@ -75,7 +79,16 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     return True
 
 
-def consume_link(db, token: str, now=None):
+class SignupClosed(Exception):
+    """A new address tried to sign in while the service is closing."""
+
+
+class InviteRequired(Exception):
+    """A new address tried to sign in without a valid, unused invite code."""
+
+
+def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
+                 invite_required: bool = False):
     """Spend a link. Returns the User, or None if unknown, used or expired."""
     now = now or utcnow()
     if not token:
@@ -89,13 +102,38 @@ def consume_link(db, token: str, now=None):
     if res.rowcount != 1:
         db.rollback()
         return None
-    email = db.scalar(select(LoginToken.email).where(LoginToken.token_hash == h))
+    email, invite_hash = db.execute(select(LoginToken.email, LoginToken.invite_hash).where(
+        LoginToken.token_hash == h)).one()
     user = db.scalar(select(User).where(User.email == email))
+    if user is None and not allow_new and email.lower() not in exempt:
+        db.rollback()                      # no new accounts while the service is closing (admins excepted)
+        raise SignupClosed()
     if user is None:
         user = User(email=email)
         db.add(user)
+        paid = db.scalar(select(Payment.id).where(Payment.status == "paid",
+                                                  Payment.email == email.lower())) is not None
+        if invite_required and email.lower() not in exempt and not paid:   # a buyer needs no code
+            try:
+                db.flush()
+            except IntegrityError:         # two links for one new address raced: the other one won
+                db.rollback()
+                return None
+            # One guarded UPDATE spends the code for this user, or the account is never made.
+            res = db.execute(update(InviteCode).where(
+                InviteCode.code_hash == (invite_hash or ""), InviteCode.used_at.is_(None))
+                .values(used_by_user_id=user.id, used_at=now))
+            if not invite_hash or res.rowcount != 1:
+                db.rollback()
+                raise InviteRequired()
     db.commit()
     return user
+
+
+def set_checkin_optout(db, user_id):
+    from sqlalchemy import update
+    db.execute(update(User).where(User.id == user_id).values(checkin_optout=True))
+    db.commit()
 
 
 def start_session(db, settings: Settings, user: User, now=None) -> str:

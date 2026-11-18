@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import (Boolean, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (Boolean, LargeBinary, ForeignKey, Index, Integer, String, Text,
                         UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,6 +32,12 @@ class User(Base):
     export_last: Mapped[str | None] = mapped_column(String(7), nullable=True)
     # Measures (slice 13): when the user first saw a Today screen with data.
     first_today_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Try-it demo (slice 21): a throw-away account with made-up mail; see demo.py.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Beta kit (slice 24): check-in mails on day 7 and day 21 after the invite code was used.
+    checkin7_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    checkin21_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    checkin_optout: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class LoginToken(Base):
@@ -43,6 +49,8 @@ class LoginToken(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Slice 27: hash of the invite code typed with this address; spent when the link is.
+    invite_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class Session(Base):
@@ -255,12 +263,13 @@ class Payment(Base):
     blanked and the order number, amount and status stay (accounting)."""
     __tablename__ = "payments"
     id: Mapped[int] = mapped_column(primary_key=True)
-    order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    order_id: Mapped[str] = mapped_column(String(100), unique=True)
     email: Mapped[str] = mapped_column(String(320), index=True, default="")
-    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low
+    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low (order_id: Checkout Session id; old rows hold Lemon Squeezy order numbers)
     amount_cents: Mapped[int] = mapped_column(Integer, default=0)
     currency: Mapped[str] = mapped_column(String(8), default="")
-    user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from checkout custom data
+    user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from client_reference_id
+    payment_ref: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)   # Stripe payment intent (refunds)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -274,3 +283,18 @@ class InviteCode(Base):
     used_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class Feedback(Base):
+    """A note from the Feedback button: what happened, which screen, optional
+    screenshot. The user wrote it for us, so (unlike mail) it may be shown on the
+    admin page and mailed to SUPPORT_EMAIL. Deleted with the account."""
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    screen: Mapped[str] = mapped_column(String(200), default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    shot_type: Mapped[str] = mapped_column(String(16), default="")
+    shot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
