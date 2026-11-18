@@ -32,6 +32,10 @@
   <button type="button" class="ghost" id="theme-toggle" aria-label="Switch light or dark">Theme</button>
   {% endif %}
 </header>
+{% if user and user.is_demo %}
+<div class="demo-banner" role="note"><strong>Demo</strong> &middot; made-up mail, nothing here is real.
+  <a class="button primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>
+{% endif %}
 <main>
 {% block content %}{% endblock %}
 </main>

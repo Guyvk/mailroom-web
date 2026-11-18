@@ -15,7 +15,7 @@ log = logging.getLogger("mailroom_web.exports")
 def send_monthly(session_factory, settings, mailer, now) -> int:
     month = now.strftime("%Y-%m")
     with session_factory() as db:
-        ids = list(db.scalars(select(User.id).where(User.export_monthly.is_(True),
+        ids = list(db.scalars(select(User.id).where(User.export_monthly.is_(True), User.is_demo.is_(False),
                                                     (User.export_last.is_(None)) | (User.export_last != month))))
     sent = 0
     for uid in ids:

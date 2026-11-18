@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Try the demo - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <p class="label">Demo</p>
+  <h1>Try Mailroom with made-up mail</h1>
+  <p>See the Today screen with three pretend mailboxes and pretend conversations. Nothing to sign up for, and nothing is real: the people, addresses and companies are invented.</p>
+  <ul>
+    <li>Press Reply, Later or Done on a row.</li>
+    <li>Write a reply. In the demo it goes nowhere, and says so.</li>
+    <li>It resets every night. Your changes are yours alone.</li>
+  </ul>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/demo/start">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="primary" type="submit">Start the demo</button>
+  </form>
+</div>
+{% endblock %}

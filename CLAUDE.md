@@ -109,6 +109,12 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     and fails the run) and SMTP only through `GuardedSmtp` (login, quit). It writes to a throwaway database and prints
     counts, timings and fixed labels only. It runs in a separate routine that holds the credentials, never in the builder.
     Tests: `tests/test_realcheck.py`.
+17. **The demo is sealed off.** "Try the demo" (`demo.py`, `/demo`) gives a visitor a throw-away account (`User.is_demo`)
+    with three made-up mailboxes (example.* addresses, no real names). Demo accounts: no password or sign-in link;
+    never read by the worker, mailed, or counted on `/admin` (`locked_user_ids` always includes them); mail text comes
+    from `demo.py`, never from a server; a reply goes nowhere (no outbox row); every route except Today, piles, messages,
+    reminders/rules, Help and the legal pages is refused 403 for them (`demo_guard`); deleted every night by the worker
+    (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
 
 ## Working notes
 

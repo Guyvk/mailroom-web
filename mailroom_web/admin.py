@@ -53,7 +53,8 @@ def third_week_days(db, user, now):
 def collect(db, settings, secretbox, now) -> dict:
     hour_ago = now - timedelta(hours=1)
     # Only the columns needed: never the password, the label or the address.
-    boxes = db.execute(select(Mailbox.last_sync_at, Mailbox.last_error)).all()
+    boxes = db.execute(select(Mailbox.last_sync_at, Mailbox.last_error).join(User, User.id == Mailbox.user_id)
+                       .where(User.is_demo.is_(False))).all()
     sync_classes = Counter(error_class(err) for _, err in boxes if err)
     out_classes = Counter()
     for ec, fe in db.execute(select(Outbox.error_class, Outbox.file_error_class)
@@ -62,8 +63,8 @@ def collect(db, settings, secretbox, now) -> dict:
             if c:
                 out_classes[c[:64]] += 1
     outbox = {s: n for s, n in db.execute(select(Outbox.status, func.count()).group_by(Outbox.status))}
-    total_users = db.scalar(select(func.count()).select_from(User)) or 0
-    users = list(db.scalars(select(User).order_by(User.id).limit(MAX_USERS)))     # oldest first
+    total_users = db.scalar(select(func.count()).select_from(User).where(User.is_demo.is_(False))) or 0
+    users = list(db.scalars(select(User).where(User.is_demo.is_(False)).order_by(User.id).limit(MAX_USERS)))     # oldest first
     box_counts = dict(db.execute(select(Mailbox.user_id, func.count()).group_by(Mailbox.user_id)).all())
     per_user = []
     for u in users:

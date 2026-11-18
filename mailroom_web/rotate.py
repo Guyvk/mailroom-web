@@ -18,7 +18,7 @@ import sys
 from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
-from .models import Mailbox, OAuthState
+from .models import Mailbox, OAuthState, User
 from .security import DecryptError, SecretBox
 
 log = logging.getLogger("mailroom_web.rotate")
@@ -33,7 +33,9 @@ def rotate(database_url, old_key, new_key, check_only=False) -> dict:
     engine = create_engine(database_url)
     try:
         with Session(engine) as db:
-            rows = list(db.scalars(select(Mailbox).order_by(Mailbox.id)))
+            # Demo accounts hold no password (empty on purpose); they are not customer secrets.
+            rows = list(db.scalars(select(Mailbox).join(User, User.id == Mailbox.user_id)
+                                   .where(User.is_demo.is_(False)).order_by(Mailbox.id)))
             unreadable = 0
             fresh = {}
             for mb in rows:
