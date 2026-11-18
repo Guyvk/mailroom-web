@@ -23,7 +23,7 @@ FAQ = [
  ("Will it send mail by itself?",
   "No. A reply goes out only after you press Review, look at the whole message and every recipient, and confirm. You then get a few seconds to undo. There is no bulk sending and no scheduled sending."),
  ("What does Mailroom store, and where?",
-  "Headers (who, when, subject) and a short preview of at most 200 characters per message. The full text of a message is fetched from your mailbox when you open it and is not stored. Mailroom is planned to run on servers in the EU. The full privacy policy is still a draft and will be published before anyone connects a mailbox."),
+  "Headers (who, when, subject) and a short preview of at most 200 characters per message. The full text of a message is fetched from your mailbox when you open it and is not stored. Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision. The full privacy policy is still a draft and will be published before anyone connects a mailbox."),
  ("What about the AI drafts?",
   "They are off until you switch them on in Settings, and they run only when you press the button. Only the newest message is used, and numbers, codes and similar private details are removed first. A message that looks private is not sent at all. When you press the button, the redacted text is sent to Anthropic's API to write the draft; Mailroom does not store it. The draft only fills the reply box: you edit it and you press send. Fair use is 100 drafts a month."),
  ("What does it cost, and what is fair use?",
@@ -117,7 +117,7 @@ MOCK = '''<div class="app" role="img" aria-label="Illustration of the Today scre
 <div class="sec-h">Back today</div>
 <div class="row"><span class="who">Lena Hoffmann</span><span class="when">back today</span><span class="what">Re: invoice for September</span><span class="tags"><span class="pill good">later</span></span></div>
 </div>
-<p class="example">Illustration, not a screenshot. Made-up people. Real screenshots come with the demo.</p>'''
+<p class="example">Illustration, not a screenshot. Made-up people. Want the real thing? Try the demo.</p>'''
 
 def waitlist_form():
     return '''<form class="join" id="joinForm" action="/join.php" method="post">
@@ -150,7 +150,7 @@ def home():
 <a class="btn" href="#join">Join the waitlist</a>
 <a class="btn ghost" href="{APP}/demo">Try the demo</a>
 </div>
-<p class="note">Demo opens at launch. EUR 50 once, excl. VAT, no subscription.</p>
+<p class="note">The demo is open now, with made-up mail. EUR 50 once, excl. VAT, no subscription.</p>
 </div>
 <div>{MOCK}</div>
 </div></div>
@@ -196,7 +196,7 @@ def home():
 <li>100 AI drafts a month (optional, off until you switch them on)</li>
 </ul>
 </div>
-<p class="sub" style="margin-top:14px"><b>Fair use</b> means those three limits. They exist so that one person's use stays within what the service can carry for a single payment.</p>
+<p class="sub" style="margin-top:14px"><b>Fair use</b> means those three limits. They exist so that one person's use stays within what the service can carry for a single payment. The payment is handled by Stripe, who sells Mailroom to you as merchant of record and adds the VAT at checkout.</p>
 </div>
 <div id="join">
 <span class="label">Waitlist</span>
@@ -310,7 +310,7 @@ def support_pages():
 <div class="faq">{faq_html}</div>
 <div class="cta-box"><p><b>Mailroom is not open yet.</b> Join the waitlist and I will write once, when your place is ready.</p>
 <a class="btn" href="/#join">Join the waitlist</a> <a class="btn ghost" href="{APP}/demo">Try the demo</a>
-<p class="note" style="margin:10px 0 0">Demo opens at launch.</p></div>
+<p class="note" style="margin:10px 0 0">The demo is open now, with made-up mail.</p></div>
 <p class="related">More: {others}</p>
 </div>
 ''' + foot()
@@ -368,7 +368,22 @@ OG = '''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBo
 '''
 FAV = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26"><rect x="1" y="1" width="24" height="24" rx="4" fill="#f8f9ff" stroke="#0f172a" stroke-width="1.5"/><path d="M5 9l8 5.5L21 9" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17h6" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/></svg>\n'
 
+# Files to upload to the host. `backup-coming-soon/` is a private holding page: never uploaded.
+UPLOAD_EXCLUDE = ("backup-coming-soon/",)
+
+
+def upload_list():
+    out = []
+    for dirpath, _dirs, files in os.walk(ROOT):
+        for f in files:
+            rel = os.path.relpath(os.path.join(dirpath, f), ROOT).replace(os.sep, "/")
+            if not rel.startswith(UPLOAD_EXCLUDE) and f not in (".DS_Store", "Thumbs.db") and not f.endswith(("~", ".swp")):
+                out.append(rel)
+    open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "upload-list.txt"), "w").write("\n".join(sorted(out)) + "\n")
+
+
 if __name__ == "__main__":
     home(); support_pages(); privacy(); notfound(); sitemap_robots()
     write("og.svg", OG); write("favicon.svg", FAV)
+    upload_list()
     print("built")
