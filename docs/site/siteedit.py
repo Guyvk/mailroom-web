@@ -6,6 +6,7 @@ apply_live_edits(...)   puts the text Guy saved in the editor (docs/site/live-ed
 
 Keys count the editable parts in page order, so the same page structure gives the same keys on every build.
 """
+import hashlib
 import json
 import os
 import re
@@ -83,7 +84,7 @@ def find_element(html, key):
     """(open_start, open_end, inner_start, inner_end, tag) of the element marked data-e=key, or None."""
     needle = f'data-e="{key}"'
     at = html.find(needle)
-    if at < 0:
+    if at < 0 or html.find(needle, at + 1) >= 0:
         return None
     open_start = html.rfind("<", 0, at)
     tag = re.match(r"<([a-zA-Z0-9]+)", html[open_start:]).group(1).lower()
@@ -125,6 +126,15 @@ def set_attr(html, key, name, value):
     return html[: el[0]] + new + html[el[1]:]
 
 
+def fingerprint(html, key):
+    """Same as the editor's: sha1 of 'tag|inner html' of the part as built."""
+    el = find_element(html, key)
+    if not el:
+        return None
+    inner = html[el[2]: el[3]] if el[2] is not None else ""
+    return hashlib.sha1(f"{el[4]}|{inner}".encode("utf-8")).hexdigest()
+
+
 def apply_live_edits(html, page, directory, warn=print):
     path = os.path.join(directory, page + ".json")
     if not os.path.isfile(path):
@@ -134,9 +144,26 @@ def apply_live_edits(html, page, directory, warn=print):
     except ValueError:
         warn(f"live edit file for {page} is not valid JSON: ignored")
         return html
-    attrs = edits.get("@attrs", {}) if isinstance(edits, dict) else {}
-    for key, value in (edits.items() if isinstance(edits, dict) else []):
-        if key == "@attrs" or not re.fullmatch(re.escape(page) + r"-\d+", key) or not isinstance(value, str):
+    if not isinstance(edits, dict):
+        return html
+    attrs = edits.get("@attrs", {})
+    base = edits.get("@base", {})
+    built = html
+    ok = {}
+
+    def fits(key):
+        if key not in ok:
+            want = base.get(key) if isinstance(base, dict) else None
+            ok[key] = want is None or fingerprint(built, key) == want
+            if not ok[key]:
+                warn(f"live edit {key} skipped: the built text of that part changed since Guy edited it "
+                     f"(the page structure moved). Look at {page}.json and re-apply by hand if wanted")
+        return ok[key]
+
+    for key, value in edits.items():
+        if key in ("@attrs", "@base") or not re.fullmatch(re.escape(page) + r"-\d+", key) or not isinstance(value, str):
+            continue
+        if not fits(key):
             continue
         new = set_inner(html, key, value)
         if new is None:
@@ -144,6 +171,8 @@ def apply_live_edits(html, page, directory, warn=print):
         else:
             html = new
     for key, values in attrs.items():
+        if not fits(key):
+            continue
         for name, value in (values or {}).items():
             if name not in ("href", "src", "alt") or not isinstance(value, str):
                 continue

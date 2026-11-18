@@ -324,7 +324,7 @@ def test_save_changes_only_the_marked_part_keeps_a_backup_and_leaves_a_copy_for_
     assert list((c.private / "site-editor/backups").glob(page + "--*.html"))
     # the build's copy
     edits = json.loads((c.private / "edits" / f"{page}.json").read_text())
-    assert edits == {h1: "Who is <b>waiting</b>?"}
+    assert edits[h1] == "Who is <b>waiting</b>?" and set(edits) == {h1, "@base"} and set(edits["@base"]) == {h1}
     # and a rebuild with that copy keeps the edit
     rebuilt = siteedit.apply_live_edits(siteedit.mark(before.replace(' data-e="%s"' % h1, "").replace(re.sub(r'data-e="[^"]+" ?', '', ""), ""), page), page, str(tmp_dir(c, edits, page)))
     assert "Who is <b>waiting</b>?" in rebuilt
@@ -402,3 +402,42 @@ def test_share_picture_is_cropped_to_1200_by_630_and_too_small_is_refused(editor
     w, h = struct.unpack(">II", (c.public / "og.png").read_bytes()[16:24])
     assert (w, h) == (1200, 630)
     assert (c.private / "site-editor/og-previous.png").read_bytes() == old
+
+
+def test_a_live_edit_never_lands_on_another_part_when_the_page_structure_moves(tmp_path):
+    original = '<main><p data-e="index-1">Intro</p><p data-e="index-2">First</p></main>'
+    fp = siteedit.fingerprint(original, "index-2")
+    (tmp_path / "index.json").write_text(json.dumps({"index-2": "First, as Guy rewrote it", "@base": {"index-2": fp}}))
+    assert "First, as Guy rewrote it" in siteedit.apply_live_edits(original, "index", str(tmp_path))
+    # a new paragraph is built in before it: the keys shift by one
+    moved = '<main><p data-e="index-1">Intro</p><p data-e="index-2">Brand new</p><p data-e="index-3">First</p></main>'
+    warnings = []
+    out = siteedit.apply_live_edits(moved, "index", str(tmp_path), warn=warnings.append)
+    assert out == moved and warnings and "index-2" in warnings[0]
+
+
+def test_duplicate_keys_are_never_edited():
+    assert siteedit.find_element('<p data-e="index-1">a</p><p data-e="index-1">b</p>', "index-1") is None
+
+
+@needs_php
+def test_parallel_wrong_guesses_cannot_get_past_the_lockout(editor):
+    import threading
+    c = editor
+    set_up(c)
+    results = []
+
+    def guess():
+        o = Client(c.base)
+        try:
+            results.append(o.form("/edit/", csrf=o.csrf(), action="login", password="wrong wrong wrong")[1])
+        except Exception as e:  # noqa
+            results.append(repr(e))
+
+    ts = [threading.Thread(target=guess) for _ in range(12)]
+    for t in ts: t.start()
+    for t in ts: t.join()
+    # php -S serves one request at a time, so this proves the count; the file lock covers real parallel workers
+    assert sum("Wrong password" in r for r in results) <= 5
+    attempts = json.loads((c.private / "site-editor/attempts.json").read_text())
+    assert len(attempts) >= 5

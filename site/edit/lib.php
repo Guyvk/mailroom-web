@@ -104,6 +104,17 @@ function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8')
 
 function attempts_file(): string { return data_dir() . '/attempts.json'; }
 
+/**
+ * Held until the request ends: checking, counting and verifying a password happen one request at a
+ * time, so parallel guesses cannot slip past the limit.
+ */
+function attempt_lock(): void {
+    static $handle = null;
+    if ($handle) return;
+    $handle = fopen(data_dir() . '/attempts.lock', 'c');
+    if ($handle) flock($handle, LOCK_EX);
+}
+
 function recent_attempts(): array {
     $a = json_decode((string)@file_get_contents(attempts_file()), true) ?: [];
     return array_values(array_filter($a, fn($t) => is_int($t) && $t > time() - LOCKOUT_SECONDS));
@@ -111,10 +122,11 @@ function recent_attempts(): array {
 
 function too_many_attempts(): bool { return count(recent_attempts()) >= LOCKOUT_TRIES; }
 
-function record_failed_attempt(): void {
+function record_failed_attempt(): ?bool {
     $a = recent_attempts();
     $a[] = time();
     file_put_contents(attempts_file(), json_encode($a), LOCK_EX);
+    return null;   // always null: lets a caller count first and verify second in one condition
 }
 
 function clear_attempts(): void { @unlink(attempts_file()); }
@@ -179,9 +191,10 @@ function set_attr(string $html, string $id, string $name, string $value): string
     $tagText = substr($html, $el['open'], $el['openEnd'] - $el['open']);
     $quoted = $name . '="' . h($value) . '"';
     $re = '/\s' . preg_quote($name, '/') . '="[^"]*"/';
+    // Callbacks, never a replacement string: "$0" or "\1" in a value must stay plain text.
     $new = preg_match($re, $tagText)
-        ? preg_replace($re, ' ' . $quoted, $tagText, 1)
-        : preg_replace('/(\s*\/?>)$/', ' ' . $quoted . '$1', $tagText, 1);
+        ? preg_replace_callback($re, fn($m) => ' ' . $quoted, $tagText, 1)
+        : preg_replace_callback('/(\s*\/?>)$/', fn($m) => ' ' . $quoted . $m[1], $tagText, 1);
     // A new picture has its own size: drop the old one so the browser measures it.
     if ($name === 'src') $new = preg_replace('/\s(srcset|width|height)="[^"]*"/', '', $new);
     return substr($html, 0, $el['open']) . $new . substr($html, $el['openEnd']);
@@ -284,7 +297,7 @@ function write_page(string $page, string $html): void {
 
 // --- A copy of every edit, as key -> html, outside the website. ---
 // build.py applies these files over its own text, so a rebuild never wipes an edit.
-// Format: {"index-3": "<html>", "@attrs": {"index-5": {"href": "/x/"}}}
+// Format: {"index-3": "<html>", "@attrs": {"index-5": {"href": "/x/"}}, "@base": {"index-3": "<sha1 of tag|original html>"}}
 
 const EDIT_ATTRS = ['href', 'src', 'alt'];
 
@@ -297,6 +310,7 @@ function element_state(string $html, string $key): ?array {
     $el = find_element($html, 'data-e', $key);
     if (!$el) return null;
     $state = ['html' => $el['inner'] === null ? null : substr($html, $el['inner'], $el['innerEnd'] - $el['inner']), 'attrs' => []];
+    $state['base'] = sha1($el['tag'] . '|' . ($state['html'] ?? ''));
     $tag = substr($html, $el['open'], $el['openEnd'] - $el['open']);
     foreach (EDIT_ATTRS as $a) {
         if (preg_match('/\s' . $a . '="([^"]*)"/', $tag, $mm)) $state['attrs'][$a] = html_entity_decode($mm[1], ENT_QUOTES, 'UTF-8');
@@ -314,6 +328,10 @@ function record_edits(string $page, string $old, string $new): void {
         $a = element_state($old, $key);
         $b = element_state($new, $key);
         if (!$b) continue;
+        $changed = !$a || $a['html'] !== $b['html'] || $a['attrs'] !== $b['attrs'];
+        // Fingerprint of the part as the build made it (first edit only): a rebuild whose page no
+        // longer has the same part under this key will skip the edit instead of misplacing it.
+        if ($a && $changed && !isset($edits['@base'][$key])) $edits['@base'][$key] = $a['base'];
         if ($b['html'] !== null && (!$a || $a['html'] !== $b['html'])) $edits[$key] = $b['html'];
         foreach ($b['attrs'] as $name => $value) {
             if (!$a || ($a['attrs'][$name] ?? null) !== $value) $edits['@attrs'][$key][$name] = $value;

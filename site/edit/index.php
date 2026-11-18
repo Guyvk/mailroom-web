@@ -16,6 +16,7 @@ if (!$config) {
         check_csrf();
         $codeHash = is_file($setupFile) ? (require $setupFile) : '';
         $pw = (string)($_POST['password'] ?? '');
+        attempt_lock();
         if (too_many_attempts()) {
             $error = 'Too many wrong codes. Wait 15 minutes and try again.';
         } elseif (!$codeHash || !hash_equals($codeHash, hash('sha256', trim((string)($_POST['code'] ?? ''))))) {
@@ -39,9 +40,10 @@ if (!$config) {
 
 if ($config && $action === 'login') {
     check_csrf();
+    attempt_lock();
     if (too_many_attempts()) {
         $error = 'Too many wrong passwords. Wait 15 minutes and try again.';
-    } elseif (password_verify((string)($_POST['password'] ?? ''), $config['password'])) {
+    } elseif (record_failed_attempt() === null && password_verify((string)($_POST['password'] ?? ''), $config['password'])) {
         clear_attempts();
         session_regenerate_id(true);
         $_SESSION['user'] = 'owner';
@@ -49,7 +51,6 @@ if ($config && $action === 'login') {
         header('Location: ./');
         exit;
     } else {
-        record_failed_attempt();
         usleep(800000);
         $error = 'Wrong password.';
     }

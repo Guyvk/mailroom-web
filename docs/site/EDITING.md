@@ -31,9 +31,13 @@ It works on your phone too.
 ## For Claude on the Mac (never done from the cloud)
 1. **Before every rebuild** run `docs/site/pull-edits.sh`. It downloads `private/edits/*.json` into
    `docs/site/live-edits/`; `python3 docs/site/build.py` applies them over its own text, so a rebuild
-   never wipes Guy's edits. It warns (stderr) about an edit that no longer fits the page (text moved or removed).
+   never wipes Guy's edits. It skips, and warns (stderr) about, an edit whose part no longer exists or whose built text changed since Guy edited it (each edit remembers a fingerprint of the original part), so an edit never lands on the wrong element; those stay in the JSON to re-apply by hand.
    Commit `live-edits/` so the cloud builder's rebuilds keep them too.
-2. Upload the files in `docs/site/upload-list.txt` (this now includes `edit/`). Never upload `private/`,
+2. Pull, build and upload in one go, with no pause: anything Guy saves between the pull and the upload is put back
+   to the older text on the live page (it stays in `private/edits`, so pull again and re-upload), and a share
+   picture he replaced in that window would be overwritten by the Mac copy of `og.png`. Pull again right after
+   uploading and, if `live-edits/` changed, rebuild and upload once more.
+   Upload the files in `docs/site/upload-list.txt` (this now includes `edit/`). Never upload `private/`,
    `edit/data/` or a `setup-code.php` left over from an earlier time.
 3. First time only: make a setup code, write `edit/setup-code.php` containing
    `<?php return 'SHA256-HEX-OF-THE-CODE';` (the code itself goes to Guy, not into the repo), upload it,

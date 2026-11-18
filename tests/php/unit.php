@@ -99,5 +99,23 @@ check(count(list_backups()) === 2, 'restore keeps the replaced version in histor
 $edits = json_decode(file_get_contents(edits_dir() . '/index.json'), true);
 check(strpos($edits['index-1'], 'New') === false, 'restore records the restored text so a rebuild keeps it');
 
+// --- "$0" and "\1" in a value stay plain text ---
+$h = '<a data-e="index-1" href="/x/">l</a><img data-e="index-2" src="/a.png" alt="x">';
+$out = apply_save('index', $h, ['links' => ['index-1' => '/pay?x=$1&y=\\0'], 'images' => ['index-2' => ['alt' => 'Only $5 a month, \\1 $0 ok']]]);
+check(strpos($out, 'href="/pay?x=$1&amp;y=\\0"') !== false, 'href keeps $1 and backslash-0 as typed: ' . $out);
+check(strpos($out, 'alt="Only $5 a month, \\1 $0 ok"') !== false, 'alt keeps $5, backslash-1 and $0: ' . $out);
+$two = apply_save('index', $out, ['images' => ['index-2' => ['alt' => '$0']]]);
+check(substr_count($two, 'alt=') === 1 && strpos($two, 'alt="$0"') !== false, 'a second save of $0 cannot copy the old attribute');
+
+// --- the edits copy remembers the original part ---
+@unlink(edits_dir() . '/index.json');
+$orig = '<p data-e="index-1">First</p><p data-e="index-2">Second</p>';
+record_edits('index', $orig, '<p data-e="index-1">Guy</p><p data-e="index-2">Second</p>');
+$e = json_decode(file_get_contents(edits_dir() . '/index.json'), true);
+check(($e['@base']['index-1'] ?? '') === sha1('p|First'), 'fingerprint of the original part stored: ' . json_encode($e));
+record_edits('index', '<p data-e="index-1">Guy</p>', '<p data-e="index-1">Guy again</p>');
+$e = json_decode(file_get_contents(edits_dir() . '/index.json'), true);
+check(($e['@base']['index-1'] ?? '') === sha1('p|First') && $e['index-1'] === 'Guy again', 'fingerprint keeps the first original');
+
 echo $fails ? "$fails failed\n" : "ok\n";
 exit($fails ? 1 : 0);
