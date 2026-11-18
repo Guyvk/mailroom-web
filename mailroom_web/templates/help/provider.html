@@ -8,6 +8,7 @@
   <p>Outlook, Hotmail and Microsoft 365 connect with <strong>Sign in with Microsoft</strong>. You do not make a password: press that button on the Add a mailbox page, sign in at Microsoft and allow Mailroom.</p>
   {% else %}
   <ol>{% for step in provider.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
   {% if provider.imap_host %}<p>Mailroom fills in the server settings for you: incoming {{ provider.imap_host }}, port {{ provider.imap_port }}.</p>{% endif %}
   {% endif %}
   <p class="hint">{{ note }}</p>

@@ -21,6 +21,7 @@ class Provider:
     steps: tuple = ()
     uses_app_password: bool = True
     microsoft: bool = False
+    links: tuple = ()          # (label, url) of the provider's own pages, shown as buttons
 
 
 PROVIDERS = {p.key: p for p in [
@@ -30,27 +31,36 @@ PROVIDERS = {p.key: p for p in [
         ("Turn on 2-Step Verification for your Google account (Google account, Security).",
          "Open myaccount.google.com/apppasswords, type Mailroom as the name and press Create.",
          "Google shows 16 letters. Copy them and paste them below as the password. "
-         "Spaces do not matter.")),
+         "Spaces do not matter."),
+        links=(("Turn on 2-Step Verification", "https://myaccount.google.com/signinoptions/twosv"),
+               ("Make a Google app password", "https://myaccount.google.com/apppasswords"),
+               ("Google's help page", "https://support.google.com/accounts/answer/185833"))),
     Provider(
         "icloud", "iCloud Mail", "imap.mail.me.com", 993, "smtp.mail.me.com", 587,
         "Your iCloud address, like name@icloud.com",
-        ("Go to appleid.apple.com and sign in.",
+        ("Go to account.apple.com and sign in.",
          "Open Sign-In and Security, then App-Specific Passwords.",
          "Press the plus button, type Mailroom as the name, and copy the password Apple "
-         "shows. Paste it below.")),
+         "shows. Paste it below."),
+        links=(("Open your Apple Account", "https://account.apple.com"),
+               ("Apple's help page", "https://support.apple.com/en-us/102654"))),
     Provider(
         "yahoo", "Yahoo Mail", "imap.mail.yahoo.com", 993, "smtp.mail.yahoo.com", 465,
         "Your full Yahoo address",
         ("Go to your Yahoo account, Security.",
          "Choose Generate app password (or Manage app passwords), type Mailroom as the "
          "name and press Generate.",
-         "Copy the password Yahoo shows and paste it below.")),
+         "Copy the password Yahoo shows and paste it below."),
+        links=(("Make a Yahoo app password", "https://login.yahoo.com/myaccount/security/app-password"),
+               ("Yahoo's help page", "https://help.yahoo.com/kb/SLN15241.html"))),
     Provider(
         "fastmail", "Fastmail", "imap.fastmail.com", 993, "smtp.fastmail.com", 465,
         "Your full Fastmail address",
         ("In Fastmail open Settings, then Privacy & Security, then Integrations.",
          "Press New app password. Name it Mailroom and allow Mail (IMAP/POP/SMTP).",
-         "Copy the password Fastmail shows and paste it below.")),
+         "Copy the password Fastmail shows and paste it below."),
+        links=(("Open Fastmail Privacy & Security", "https://app.fastmail.com/settings/security"),
+               ("Fastmail's help page", "https://www.fastmail.help/hc/en-us/articles/360058752854"))),
     Provider(
         "other", "Your own domain or another provider", "", 993, "", 587,
         "Usually your full email address",
