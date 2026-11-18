@@ -119,3 +119,27 @@ def test_login_required_everywhere(site):
         r = c.get(url)
         want = "/login" if url == "/" else "/login?next=" + url.replace("/", "%2F")
         assert r.status_code == 303 and r.headers["location"] == want, url
+
+
+class _BrokenMailer:
+    def send(self, *a, **kw):
+        raise ConnectionRefusedError("mail server unreachable")
+
+
+def test_login_shows_message_when_mail_cannot_be_sent(site):
+    site.mailer.send = _BrokenMailer().send
+    c = site.client()
+    r = site.post(c, "/login", {"email": "someone@example.com"})
+    assert r.status_code == 503
+    assert "could not send the sign-in email" in r.text
+    assert 'value="someone@example.com"' in r.text
+
+
+def test_smtp_mailer_without_host_says_so():
+    import pytest
+    from types import SimpleNamespace
+    from mailroom_web.mailer import SmtpMailer
+    s = SimpleNamespace(mail_from="Mailroom <hello@example.com>", mail_smtp_host="",
+                        mail_smtp_port=587, mail_smtp_user="", mail_smtp_password="")
+    with pytest.raises(RuntimeError, match="MAIL_SMTP_HOST"):
+        SmtpMailer(s).send("a@example.com", "s", "b")
