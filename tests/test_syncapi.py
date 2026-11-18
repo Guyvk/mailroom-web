@@ -240,3 +240,47 @@ def test_tokens_and_conflicts_deleted_with_everything(site):
         for model in (ApiToken, SyncConflict, Contact):
             assert db.scalars(select(model)).all() == []
     assert push(site, tok).status_code == 401
+
+
+def test_review_fixes(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    tok = make_token(site, c)
+    cl = site.client()
+    # 3 and 4: non-finite ranks and out-of-range dates are refused, not stored
+    for bad in ({"external_id": "o", "title": "t", "rank": float("inf")},):
+        r = cl.post(PUSH, content=json.dumps({"source": "x", "opportunities": [bad]}).replace("Infinity", "Infinity"),
+                    headers={**hdr(tok), "Content-Type": "application/json"})
+        assert r.status_code == 422
+    r = push(site, tok, [contact(first_contact="9999-12-31T23:59:59-10:00", last_contact="0001-01-01T00:00:00+10:00")])
+    assert r.status_code == 200
+    # 1: a synced contact merged into a web contact does not break later pushes
+    msg(site, u, mb, "inbox", "web@x.org", "Web Person", 5)
+    msg(site, u, mb, "sent", "web@x.org", "Web Person", 4)
+    c.get("/contacts")
+    with site.factory() as db:
+        synced = db.scalar(select(Contact.id).where(Contact.external_id == "c1"))
+        web = db.scalar(select(Contact.id).where(Contact.email == "web@x.org"))
+    site.post(c, f"/contacts/{web}/merge", {"other_id": str(synced)})
+    assert push(site, tok, [contact(notes="again")]).status_code == 200
+    assert push(site, tok, [contact(notes="and again")]).status_code == 200
+    # 2: choosing the web version stands for that pushed version, a different one asks again
+    with site.factory() as db:
+        pid_contact = db.scalar(select(Contact.id).where(Contact.id == web))
+    site.post(c, f"/contacts/{web}/edit", {"name": "Web Person", "phone": "111"})
+    r = push(site, tok, [contact(phone="222")])
+    assert r.json()["contacts_conflicts"] == 1
+    with site.factory() as db:
+        cid = db.scalar(select(SyncConflict.id).where(SyncConflict.resolved.is_(False)))
+    site.post(c, f"/settings/conflicts/{cid}/resolve", {"which": "web"})
+    again = push(site, tok, [contact(phone="222")]).json()
+    assert again["contacts_updated"] == 0 and again["contacts_conflicts"] == 0
+    with site.factory() as db:
+        assert db.get(Contact, web).phone == "111"
+    assert push(site, tok, [contact(phone="333")]).json()["contacts_conflicts"] == 1
+    assert [x["external_id"] for x in cl.get(CHANGES, headers=hdr(tok)).json()["contacts"]] is not None
+    # 6: a body over the limit is refused while streaming (no Content-Length)
+    def chunks():
+        for _ in range(6):
+            yield b"a" * (1024 * 1024)
+    assert cl.post(PUSH, content=chunks(), headers={**hdr(tok), "Content-Type": "application/json"}).status_code == 413

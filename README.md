@@ -388,4 +388,4 @@ opportunities, upserted by source + external id, contacts merge with auto-built 
 web after its last push is not overwritten: it is listed under Settings > Connected apps with both versions and a choice.
 `connectors/mac_mailroom/sync.py` (standard library only) reads the Mac database read-only and pushes changed rows; see its README
 (install steps for Claude on the Mac, launchd template). Migration 0009. Tests: `tests/test_syncapi.py`, `tests/test_mac_connector.py`.
-Nothing here was run against a real Mac database or the live server.
+The 60-a-minute limit is counted per worker process. Nothing here was run against a real Mac database or the live server.

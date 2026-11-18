@@ -17,9 +17,11 @@ State: ~/.config/mailroom-web-sync/state.json. Pulled changes: ~/.config/mailroo
 import argparse
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -48,6 +50,20 @@ def open_readonly(path):
     conn.execute("PRAGMA query_only = ON")
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def snapshot(path, into):
+    """A private copy of the Mac database (and its write-ahead files, if any) to read from, so that
+    reading never creates or touches a file next to the real database."""
+    src = Path(path).expanduser()
+    if not src.is_file():
+        raise SyncError("The Mac database was not found.")
+    dst = Path(into) / "mailroom.db"
+    for suffix in ("", "-wal", "-shm"):
+        part = Path(str(src) + suffix)
+        if part.is_file():
+            shutil.copyfile(part, str(dst) + suffix)
+    return dst
 
 
 def _list(text):
@@ -112,8 +128,9 @@ def save_json(path, data):
     p = Path(path).expanduser()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1))
-    os.chmod(tmp, 0o600)
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)     # private from the first byte
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(data, indent=1))
     tmp.replace(p)
 
 
@@ -163,21 +180,24 @@ def merge_changes(old, new):
 
 
 def run(args, env=os.environ):
-    conn = open_readonly(args.db)
-    try:
-        state_path = Path(args.state).expanduser()
-        state = load_json(state_path, {})
-        contacts, opps, marks = read_changed(conn, state)
-    finally:
-        conn.close()
+    state_path = Path(args.state).expanduser()
+    state = load_json(state_path, {})
+    with tempfile.TemporaryDirectory() as tmp:
+        os.chmod(tmp, 0o700)
+        conn = open_readonly(snapshot(args.db, tmp))
+        try:
+            contacts, opps, marks = read_changed(conn, state)
+        finally:
+            conn.close()
     if args.dry_run:
         print(f"dry run: {len(contacts)} contacts and {len(opps)} opportunities would be pushed; nothing sent or saved")
         return 0
     base, token = check_url(args.url), get_token(env)
     totals = {}
-    for i in range(0, max(len(contacts), len(opps)), BATCH):
-        res = call(base, token, "POST", "/api/v1/sync/push", {
-            "source": SOURCE, "contacts": contacts[i:i + BATCH], "opportunities": opps[i:i + BATCH]})
+    batches = ([{"contacts": contacts[i:i + BATCH], "opportunities": []} for i in range(0, len(contacts), BATCH)]
+               + [{"contacts": [], "opportunities": opps[i:i + BATCH]} for i in range(0, len(opps), BATCH)])
+    for part in batches:                               # every contact goes first, so projects find theirs
+        res = call(base, token, "POST", "/api/v1/sync/push", {"source": SOURCE, **part})
         for k, v in res.items():
             totals[k] = totals.get(k, 0) + v
     state.update(marks)

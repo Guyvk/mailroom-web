@@ -473,9 +473,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         declared = request.headers.get("content-length", "")
         if declared.isascii() and declared.isdecimal() and int(declared) > syncapi.MAX_BODY:
             return JSONResponse({"error": "too_large"}, status_code=413)
-        body = await request.body()
-        if len(body) > syncapi.MAX_BODY:
-            return JSONResponse({"error": "too_large"}, status_code=413)
+        chunks, size = [], 0
+        async for chunk in request.stream():          # stop reading at the limit, whatever the headers say
+            size += len(chunk)
+            if size > syncapi.MAX_BODY:
+                return JSONResponse({"error": "too_large"}, status_code=413)
+            chunks.append(chunk)
+        body = b"".join(chunks)
         try:
             data = syncapi.PushIn.model_validate_json(body)
         except Exception:

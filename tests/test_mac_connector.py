@@ -178,5 +178,46 @@ def test_round_trip_against_the_real_api(macdb, tmp_path, capsys):
 def test_connector_is_standard_library_only():
     src = (ROOT / "connectors/mac_mailroom/sync.py").read_text()
     imports = {l.split()[1].split(".")[0] for l in src.splitlines() if l.startswith(("import ", "from "))}
-    allowed = {"argparse", "json", "os", "sqlite3", "subprocess", "sys", "urllib", "pathlib", "__future__"}
+    allowed = {"argparse", "json", "os", "shutil", "tempfile", "sqlite3", "subprocess", "sys", "urllib", "pathlib", "__future__"}
     assert imports <= allowed, imports - allowed
+
+
+def test_reading_creates_no_files_next_to_the_mac_database(tmp_path, capsys):
+    import os
+    d = tmp_path / "macapp"
+    d.mkdir()
+    path = d / "m.db"
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript(SCHEMA)
+    conn.execute("INSERT INTO contacts (id, display_name, email, updated_at) VALUES ('c1','A','a@example.com','2025-01-01')")
+    conn.commit()
+    conn.close()
+    for extra in ("-wal", "-shm"):
+        if (d / ("m.db" + extra)).exists():
+            (d / ("m.db" + extra)).unlink()
+    before = sorted(os.listdir(d))
+    assert sync.run(args(tmp_path, path, dry=True)) == 0
+    assert sorted(os.listdir(d)) == before and "1 contacts" in capsys.readouterr().out
+
+
+def test_every_contact_batch_goes_before_any_opportunity_and_files_are_private(macdb, tmp_path, monkeypatch):
+    import os
+    conn = sqlite3.connect(macdb)
+    conn.executemany("INSERT INTO contacts (id, display_name, email, updated_at) VALUES (?,?,?,?)",
+                     [(f"x{i}", "N", f"n{i}@example.com", "2025-05-01") for i in range(sync.BATCH + 5)])
+    conn.commit()
+    conn.close()
+    sent = []
+
+    def fake_call(base, token, method, path, body=None):
+        if method == "POST":
+            sent.append((len(body["contacts"]), len(body["opportunities"])))
+            return {"contacts_created": len(body["contacts"])}
+        return {"cursor": "c", "contacts": [], "opportunities": []}
+    monkeypatch.setattr(sync, "call", fake_call)
+    assert sync.run(args(tmp_path, macdb, url="https://example.com"), {"MAILROOM_WEB_TOKEN": "mrw_t"}) == 0
+    contact_batches = [s for s in sent if s[0]]
+    assert sent.index(contact_batches[-1]) < sent.index((0, 1)) and len(contact_batches) == 2
+    assert oct(os.stat(tmp_path / "state.json").st_mode)[-3:] == "600"
+    assert oct(os.stat(tmp_path / "changes.json").st_mode)[-3:] == "600"

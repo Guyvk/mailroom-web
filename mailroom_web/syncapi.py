@@ -54,7 +54,7 @@ class OpportunityIn(BaseModel):
     due: str = Field(default="", max_length=10)
     stage: Literal["open", "talking", "waiting", "active", "closed"] = "open"
     outcome: Literal["", "won", "lost", "not_now"] = ""
-    rank: float | None = None
+    rank: float | None = Field(default=None, allow_inf_nan=False, ge=-1e12, le=1e12)
     archived: bool = False
     closed: str | None = Field(default=None, max_length=40)
 
@@ -72,9 +72,10 @@ def _when(text):
         return None
     try:
         d = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError:
+        d = (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
         return None
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    return d if 1971 <= d.year <= 2200 else None
 
 
 def _edited_on_web(rec):
@@ -124,9 +125,11 @@ def _apply_contact(scope, rec, c: dict, now):
 
 
 def _find_contact(scope, source, c):
+    """(contact, by_external_id). A contact matched by email may adopt the external id; one reached
+    through its external id (possibly after a merge) never has another id stamped on it."""
     rec = _contact_by_ext(scope, source, c["external_id"])
     if rec is not None:
-        return rec
+        return rec, True
     emails = [e.strip().lower() for e in [c["email"]] + list(c["other_emails"]) if e and "@" in e]
     for e in emails:
         row = scope.db.scalar(select(ContactEmail).where(ContactEmail.user_id == scope.user.id,
@@ -134,8 +137,19 @@ def _find_contact(scope, source, c):
         if row is not None:
             rec = _follow(scope, scope.db.get(Contact, row.contact_id))
             if rec is not None and rec.user_id == scope.user.id and rec.external_id is None:
-                return rec                           # an auto-built or web contact: no duplicate
-    return None
+                return rec, False                    # an auto-built or web contact: no duplicate
+    return None, False
+
+
+def _dump(incoming: dict) -> str:
+    return json.dumps(incoming, sort_keys=True)
+
+
+def _already_settled(scope, kind, rec, incoming: dict) -> bool:
+    """The user already chose the web version over exactly this pushed version: do not ask again."""
+    return scope.db.scalar(select(SyncConflict.id).where(
+        SyncConflict.user_id == scope.user.id, SyncConflict.kind == kind, SyncConflict.record_id == rec.id,
+        SyncConflict.resolved.is_(True), SyncConflict.incoming_json == _dump(incoming))) is not None
 
 
 def _conflict(scope, kind, rec, source, incoming: dict, now):
@@ -143,7 +157,7 @@ def _conflict(scope, kind, rec, source, incoming: dict, now):
         SyncConflict.user_id == scope.user.id, SyncConflict.kind == kind,
         SyncConflict.record_id == rec.id, SyncConflict.resolved.is_(False)))
     scope.db.add(SyncConflict(user_id=scope.user.id, kind=kind, record_id=rec.id, source=source,
-                              incoming_json=json.dumps(incoming), created_at=now))
+                              incoming_json=_dump(incoming), created_at=now))
 
 
 def _apply_project(scope, rec, o: dict, now):
@@ -174,7 +188,7 @@ def apply_push(scope, data: PushIn, now=None) -> dict:
     src = data.source
     for item in data.contacts:
         c = item.model_dump()
-        rec = _find_contact(scope, src, c)
+        rec, by_ext = _find_contact(scope, src, c)
         if rec is None:
             rec = Contact(user_id=scope.user.id, source=src, external_id=c["external_id"], email="",
                           created_at=now, updated_at=now)
@@ -183,9 +197,11 @@ def apply_push(scope, data: PushIn, now=None) -> dict:
             _apply_contact(scope, rec, c, now)
             n["contacts_created"] += 1
             continue
-        if rec.external_id is None:
+        if not by_ext and rec.external_id is None:
             rec.source, rec.external_id = src, c["external_id"]
         if _edited_on_web(rec):
+            if _already_settled(scope, "contact", rec, c):
+                continue
             _conflict(scope, "contact", rec, src, c, now)
             n["contacts_conflicts"] += 1
         else:
@@ -207,6 +223,8 @@ def apply_push(scope, data: PushIn, now=None) -> dict:
         elif rec.deleted or _edited_on_web(rec):
             if rec.deleted:
                 continue                             # deleted on the web: stays deleted
+            if _already_settled(scope, "project", rec, o):
+                continue
             _conflict(scope, "project", rec, src, o, now)
             n["opportunities_conflicts"] += 1
         else:
@@ -302,6 +320,6 @@ def resolve_conflict(scope, conflict_id: int, which: str, now=None):
             inc["_source"] = row.source
             _apply_project(scope, rec, inc, now)
     else:
-        rec.synced_at = rec.updated_at              # the web version stands; a later push applies again
+        pass                                        # the web version stands; this exact pushed version is not asked again
     row.resolved = True
     scope.db.commit()
