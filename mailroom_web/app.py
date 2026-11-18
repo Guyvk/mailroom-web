@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
+from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
 from .security import SecretBox, csrf_ok, csrf_token_for
@@ -69,6 +70,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return
         if request.url.path == payments.WEBHOOK_PATH:
             return          # the one exception: a server calls it; the HMAC signature is its authentication
+        if request.headers.get("content-type", "").startswith("multipart/"):
+            # An upload is only ever a small screenshot: refuse a big one before it is read at all.
+            declared = request.headers.get("content-length", "")
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > beta.MAX_REQUEST_BYTES:
+                raise HTTPException(413, "That upload is too large.")
         form = await request.form()
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
@@ -568,18 +574,22 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "invites.html", user=user, codes=codes)
 
     @app.post("/admin/beta-invite")
-    def admin_beta_invite(request: Request, email: str = Form(""), user=Depends(require_user),
+    async def admin_beta_invite(request: Request, email: str = Form(""), user=Depends(require_user),
                           db=Depends(get_db)):
         if user.email.lower() not in settings.admin_emails:
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         address = auth.clean_email(email)
         if not address:
             raise HTTPException(400, "Enter a valid email address.")
+        if isinstance(mailer, ConsoleMailer):          # the dev mailer would print the address and the code
+            raise HTTPException(503, "Mail is not set up on this server (MAIL_BACKEND), so no invitation was sent.")
         code = payments.new_invite_codes(db, 1)[0]
         subject, body = beta.invite_mail(settings, code)
         try:
-            mailer.send(address, subject, body, headers={"Reply-To": settings.support_email})
+            await run_in_threadpool(mailer.send, address, subject, body,
+                                    headers={"Reply-To": settings.support_email})
         except Exception as e:
+            payments.discard_invite_code(db, code)       # nobody got it, so it must not stay valid
             log.warning("beta invite failed error_type=%s", type(e).__name__)
             raise HTTPException(503, "The invitation could not be sent. Try again in a few minutes.")
         log.info("beta invite sent")
@@ -621,11 +631,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if row is None:
             return again("That is a lot of notes for one day. Please try again tomorrow.", 429)
         try:      # one mail to us, nothing back (no auto-reply); the note is the user's own words
-            mailer.send(settings.support_email, "Mailroom feedback",
-                        f"Feedback #{row.id} from account {scope.user.id} ({scope.user.email}), "
-                        f"screen {screen or 'unknown'}"
-                        f"{', with a screenshot (see the admin page)' if data else ''}.\n\n{text}\n",
-                        headers={"Reply-To": scope.user.email})
+            if not isinstance(mailer, ConsoleMailer):        # the dev mailer would print it
+                await run_in_threadpool(
+                    mailer.send, settings.support_email, "Mailroom feedback",
+                    f"Feedback #{row.id} from account {scope.user.id} ({scope.user.email}), "
+                    f"screen {screen or 'unknown'}"
+                    f"{', with a screenshot (see the admin page)' if data else ''}.\n\n{text}\n",
+                    headers={"Reply-To": scope.user.email})
         except Exception as e:
             log.warning("feedback mail failed error_type=%s", type(e).__name__)
         log.info("feedback saved id=%s user_id=%s", row.id, scope.user.id)

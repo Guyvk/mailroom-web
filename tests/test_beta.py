@@ -190,3 +190,65 @@ def test_no_feedback_text_or_screenshot_in_logs(caplog):
     with caplog.at_level("DEBUG"):
         s.post(c, "/feedback", {"text": "SECRET-FEEDBACK-WORDS"}, files={"shot": ("s.png", PNG, "image/png")})
     assert "SECRET-FEEDBACK-WORDS" not in caplog.text
+
+
+def test_feedback_cap_is_checked_after_insert_and_uses_the_constant(monkeypatch):
+    s = site_()
+    monkeypatch.setattr(beta, "FEEDBACK_PER_DAY", 2)
+    c = s.login("a@example.com")
+    assert [s.post(c, "/feedback", {"text": "n"}).status_code for _ in range(3)] == [200, 200, 429]
+    with s.factory() as db:
+        assert db.scalar(select(func.count()).select_from(Feedback)) == 2
+
+
+def test_a_huge_upload_is_refused_before_it_is_read():
+    s = site_()
+    c = s.login("a@example.com")
+    r = s.post(c, "/feedback", {"text": "x"}, files={"shot": ("s.png", PNG + b"0" * 1_400_000, "image/png")})
+    assert r.status_code == 413
+    with s.factory() as db:
+        assert db.scalar(select(func.count()).select_from(Feedback)) == 0
+
+
+def test_failed_invite_mail_leaves_no_live_code():
+    s = site_()
+    boss = s.login("boss@example.com")
+
+    def boom(*a, **k):
+        raise OSError("smtp down")
+    s.mailer.send = boom
+    assert s.post(boss, "/admin/beta-invite", {"email": "f@example.com"}).status_code == 503
+    with s.factory() as db:
+        assert db.scalar(select(func.count()).select_from(InviteCode)) == 0
+
+
+def test_dev_console_mailer_never_prints_feedback_or_invites(caplog):
+    from mailroom_web.mailer import ConsoleMailer
+    c2 = Site(admin_emails=("boss@example.com",), mail_backend="console")
+    from mailroom_web.app import create_app
+    app = create_app(c2.settings, mailer=ConsoleMailer())
+    from fastapi.testclient import TestClient
+    from mailroom_web.security import csrf_token_for
+    from .conftest import SECRET
+    cl = TestClient(app, base_url=c2.settings.base_url, follow_redirects=False)
+    cl.get("/login")
+    from mailroom_web import auth
+    with app.state.session_factory() as db:
+        u = auth.User(email="a@example.com")
+        db.add(u)
+        db.commit()
+        cl.cookies.set(auth.SESSION_COOKIE, auth.start_session(db, c2.settings, u))
+    tok = csrf_token_for(SECRET, cl.cookies.get("mr_csrf"))
+    with caplog.at_level("DEBUG"):
+        r = cl.post("/feedback", data={"text": "PRIVATE-WORDS", "csrf_token": tok})
+    assert r.status_code == 200 and "PRIVATE-WORDS" not in caplog.text
+
+
+def test_feedback_is_in_the_export_zip():
+    import io
+    import zipfile
+    s = site_()
+    c = s.login("a@example.com")
+    s.post(c, "/feedback", {"text": "EXPORT-ME", "screen": "/"})
+    z = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
+    assert "EXPORT-ME" in z.read("feedback.csv").decode()

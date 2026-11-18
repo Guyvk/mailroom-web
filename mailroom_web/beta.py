@@ -21,6 +21,7 @@ from .security import derive_key
 log = logging.getLogger("mailroom_web.beta")
 
 SCREENSHOT_MAX = 1_000_000
+MAX_REQUEST_BYTES = 1_300_000      # a multipart request above this is refused before it is read
 FEEDBACK_MAX_CHARS = 2000
 FEEDBACK_PER_DAY = 10
 
