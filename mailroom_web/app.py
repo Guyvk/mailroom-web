@@ -188,10 +188,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/auth/verify")
     def verify_submit(request: Request, token: str = Form(""), next: str = Form(""),
                       db=Depends(get_db)):
-        user = auth.consume_link(db, token)
+        user = auth.consume_link(db, token, allow_new=ending.load(settings) is None)
         if user is None:
+            closing = ending.load(settings) is not None
             return render(request, "verify.html", status=400, token="",
-                          error="This link has expired or was already used. Ask for a new one.")
+                          error=("Mailroom is closing and no longer accepts new accounts." if closing else
+                                 "This link has expired or was already used. Ask for a new one."))
         session_token = auth.start_session(db, settings, user)
         target = auth.safe_next(next)
         if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
@@ -519,10 +521,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         return render(request, "admin.html", user=user,
                       data=admin.collect(db, settings, secretbox, utcnow()),
-                      pay=payments.counts(db), ending=ending.load(settings),
+                      pay=payments.counts(db), ending=ending.load(settings), end_text=_end_text(),
                       ending_ok=bool(settings.state_dir), end_phrase=ending.PHRASE,
                       end_error="",
                       end_days=ending.NOTICE_DAYS)
+
+    def _end_text():
+        st = ending.load(settings)
+        return ending.date_text(st) if st else ""
 
     @app.post("/admin/end")
     def admin_end(request: Request, phrase: str = Form(""), user=Depends(require_user), db=Depends(get_db)):
@@ -533,7 +539,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except ending.EndingError as e:
             return render(request, "admin.html", user=user, status=400,
                           data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
-                          ending=ending.load(settings), ending_ok=bool(settings.state_dir),
+                          ending=ending.load(settings), end_text=_end_text(), ending_ok=bool(settings.state_dir),
                           end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
         return RedirectResponse("/admin", status_code=303)
 
@@ -542,11 +548,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user.email.lower() not in settings.admin_emails:
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         try:
-            ending.cancel(session_factory, settings, mailer, utcnow())
+            ending.cancel(settings, utcnow())
         except ending.EndingError as e:
             return render(request, "admin.html", user=user, status=400,
                           data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
-                          ending=ending.load(settings), ending_ok=bool(settings.state_dir),
+                          ending=ending.load(settings), end_text=_end_text(), ending_ok=bool(settings.state_dir),
                           end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
         return RedirectResponse("/admin", status_code=303)
 

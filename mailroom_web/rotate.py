@@ -25,8 +25,8 @@ log = logging.getLogger("mailroom_web.rotate")
 
 
 def rotate(database_url, old_key, new_key, check_only=False) -> dict:
-    if len(new_key) < 16 or "change-me" in new_key.lower():
-        raise ValueError("The new key must be at least 16 random characters.")
+    if len(new_key) < 32 or "change-me" in new_key.lower():
+        raise ValueError("The new key must be at least 32 random characters.")
     if old_key == new_key:
         raise ValueError("The new key is the same as the old one.")
     old, new = SecretBox(old_key), SecretBox(new_key)

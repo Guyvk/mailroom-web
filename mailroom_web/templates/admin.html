@@ -26,7 +26,8 @@
   <h2><span class="label">End the service</span></h2>
   {% if end_error %}<p class="error" role="alert">{{ end_error }}</p>{% endif %}
   {% if ending %}
-  <p><strong>Mailroom is ending on {{ ending.end }}.</strong>{% if ending.deleted %} Every account has been deleted.{% else %} {{ ending.notified|length }} people have been told. A final export link goes out 7 days before; on that date every account is deleted.{% endif %}</p>
+  <p><strong>Mailroom is ending on {{ end_text }} (after 12:00 UTC).</strong>{% if ending.deleted %} Every account has been deleted.{% else %} {{ ending.notified|length }} people have been told. A final export link goes out 7 days before; at the end every account is deleted. New accounts are refused meanwhile.{% endif %}</p>
+  {% if ending.gave_up %}<p class="error">{{ ending.gave_up|length }} people could not be reached by mail after several tries (ids: {{ ending.gave_up|join(', ') }}). Tell them yourself.</p>{% endif %}
   {% if not ending.deleted %}
   <form method="post" action="/admin/end/cancel" class="actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -34,7 +35,7 @@
   </form>
   {% endif %}
   {% elif ending_ok %}
-  <p class="hint">Mails every account {{ end_days }} days' notice, then a final export link, then deletes everything on the date. You can cancel until that date. To confirm, type <strong>{{ end_phrase }}</strong>.</p>
+  <p class="hint">Mails every paying account {{ end_days }}+ days' notice, then a final export link, then deletes everything at the end. New accounts are refused from now on. You can cancel until the end. Close the checkout at the payment provider first. To confirm, type <strong>{{ end_phrase }}</strong>.</p>
   <form method="post" action="/admin/end" class="actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="phrase">Confirmation</label>

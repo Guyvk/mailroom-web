@@ -1,7 +1,7 @@
 # Running Mailroom (operations)
 
 This file is for the person who runs the server. It assumes no programming. Commands are typed as
-`root` on the server (log in with SSH). Nothing here needs Claude, the builder, or any other project.
+`root` on the server (log in with SSH), from the folder `/opt/mailroom` (`cd /opt/mailroom` first). Nothing here needs Claude, the builder, or any other project.
 
 ## Your routine
 
@@ -81,22 +81,31 @@ end to end. Store the new passphrase offline too, and record the date you may di
 
 **4. Mail, payment and database passwords.** `MAIL_SMTP_PASSWORD`: change it at the mail provider, then in the file, then
 `systemctl restart mailroom-web mailroom-worker`. `LS_WEBHOOK_SECRET`: change it at the payment provider and in the file together.
-Database password: `runuser -u postgres -- psql -c "ALTER ROLE mailroom PASSWORD '<new>'"`, put the same in the `DATABASE_URL` line, restart both services.
+Database password (letters and digits only, so it fits inside the URL): `read -rs PW` (paste the new password, Enter), then
+`printf "ALTER ROLE mailroom PASSWORD '%s'\n" "$PW" | runuser -u postgres -- psql -f -`, put the same password in the `DATABASE_URL`
+line of `/etc/mailroom/env`, restart both services, then `unset PW`. (This way the password is never on a command line.)
 
 After any change run `deploy/check.sh`.
 
 ## End the service (kindly, and on a date)
 
-Use this only if Mailroom will stop for good. Sign in as an admin, open `/admin`, find **End the service**, type
+Use this only if Mailroom will stop for good. First **close the checkout** at the payment provider (nobody should
+buy something that is closing). Then sign in as an admin, open `/admin`, find **End the service**, type
 `END MAILROOM` and press the button. From that moment:
-1. Every paying (unlocked) account is mailed the end date, exactly 90 days away, and where to download their data (`/data`).
-2. Seven days before the date each of them gets a final export link (valid 7 days).
-3. On the date every account and everything in it is deleted (the same as each person's "Disconnect and delete everything"),
+1. New accounts are refused ("Mailroom is closing").
+2. Every paying (unlocked) account is mailed the end date: more than 90 days away, noon UTC on the day after day 90, so the whole
+   stated date has begun everywhere. The mail says where to download their data (`/data`). If a mail cannot be delivered it is
+   retried 3 times, an hour apart; people it could not reach are listed on the admin page by number: tell them yourself.
+3. Seven days before the end each of them gets a final export link (valid 7 days).
+4. At the end every account and everything in it is deleted (the same as each person's "Disconnect and delete everything"),
    including accounts that never paid (they get no mail, because unpaid accounts get no product mail). Backups follow within 30 days.
-Until the date you can press **Cancel the ending** on the same page: everyone is told Mailroom carries on, nothing is deleted.
-Also do by hand: stop charging (payment provider), cancel the server, the domain and the object storage after the 30-day backup window,
-and keep the accounting records the law asks for. Tell your accountant and lawyer before you start.
-It needs `STATE_DIR` set (setup does it). The deletion is real and cannot be undone.
+Until the end you can press **Cancel the ending** on the same page: the worker tells everyone who was notified that Mailroom carries
+on and nothing is deleted. After the end has passed it cannot be cancelled (deletion may already be under way).
+Also do by hand: stop charging (payment provider), and after the 30-day backup window cancel the server, the domain and the object
+storage; keep the accounting records the law asks for. Tell your accountant and lawyer before you start.
+It needs `STATE_DIR` set (setup does it) and working mail (`MAIL_BACKEND=smtp`). While it runs keep a copy of
+`/var/lib/mailroom/ending.json` with your other secrets: it is the countdown, and it is not in the database backup (after a rebuild,
+copy it back to `/var/lib/mailroom/` as the `mailroom` user, otherwise the countdown is gone). The deletion is real and cannot be undone.
 
 ## What protects your data
 

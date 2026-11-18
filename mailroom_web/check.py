@@ -25,7 +25,7 @@ REQUIRED = [
     ("BACKUP_PASSPHRASE", "the backup passphrase"),
     ("OPERATOR_EMAIL", "where alerts and the Monday mail go"),
     ("ADMIN_EMAILS", "who may open /admin"),
-    ("STATE_DIR", "where alerts and the worker heartbeat are kept"),
+    ("STATE_DIR", "where alerts and the worker heartbeat are kept (add STATE_DIR=/var/lib/mailroom)"),
 ]
 
 
@@ -68,12 +68,17 @@ def check(env, env_file=None):
     if get("UNDO_SECONDS") == "0":
         notes.append("UNDO_SECONDS is 0: no undo window after pressing Send")
     if _truthy(get("PAYMENT_REQUIRED")):
+        price = get("PRICE_CENTS")
+        if price and (not price.isdigit() or int(price) < 1):
+            unsafe.append("PRICE_CENTS: zero or not a number, so a free order would unlock an account")
         for k, what in (("LS_WEBHOOK_SECRET", "the payment provider's signing secret"),
                         ("CHECKOUT_URL", "the buy link")):
             if not get(k):
                 unset.append(f"{k}: {what} (PAYMENT_REQUIRED is on)")
     else:
         notes.append("PAYMENT_REQUIRED is off: everyone who signs in can use Mailroom without paying")
+    if _truthy(get("OFFSITE_ALLOW_HTTP")):
+        unsafe.append("OFFSITE_ALLOW_HTTP: on lets backups travel to the storage without TLS (tests only)")
     try:
         if offsite.from_env(env) is None:
             if any(get(k) for k in ("OFFSITE_ENDPOINT", "OFFSITE_BUCKET", "OFFSITE_ACCESS_KEY", "OFFSITE_SECRET_KEY")):

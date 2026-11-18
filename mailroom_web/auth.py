@@ -75,7 +75,7 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     return True
 
 
-def consume_link(db, token: str, now=None):
+def consume_link(db, token: str, now=None, allow_new: bool = True):
     """Spend a link. Returns the User, or None if unknown, used or expired."""
     now = now or utcnow()
     if not token:
@@ -91,6 +91,9 @@ def consume_link(db, token: str, now=None):
         return None
     email = db.scalar(select(LoginToken.email).where(LoginToken.token_hash == h))
     user = db.scalar(select(User).where(User.email == email))
+    if user is None and not allow_new:
+        db.rollback()                      # no new accounts while the service is closing
+        return None
     if user is None:
         user = User(email=email)
         db.add(user)
