@@ -282,7 +282,7 @@ against recorded fake payloads (`tests/payloads/`); to go live the owner follows
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
-- Contacts: built in slice 31. Projects (32) and the Mac connection (33) follow.
+- Contacts: built in slice 31. Projects: built in slice 32. The Mac connection (33) follows.
 - Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).
 - Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
 - Drop stored messages that were deleted on the server; skip very large messages; a message detail view.
@@ -369,3 +369,12 @@ run `docs/site/pull-edits.sh` on the Mac first. Guide for Guy: `docs/site/EDITIN
 Today rows and the message view link the sender's name to the card. The export zip has `address_book.csv/json/vcf`;
 delete-everything removes contacts. Tables: `contacts`, `contact_emails`, `contact_edits`, `contact_merges` (migration 0007).
 Tests: `tests/test_contacts.py`, browser journey `test_contacts_journey`.
+
+## Projects (slice 32)
+
+`/projects`: a board with a column per stage on a computer (drag a card to another column or in front of another card; `static/projects.js`),
+a list grouped by stage on a phone with a "Move to..." sheet (no drag needed). A card page (`/projects/<id>`) edits title, contact,
+organisation, notes, next step and its due date, and shows the linked conversations (headers only). "Track as project" on a message and on a
+Today row creates a project from the subject and sender and links the conversation. Due next steps show on Today under "Next steps due";
+Today only says "You are done" when none is due. Undo for every change, soft delete (cleaned up after a day). Tables: `projects`,
+`project_threads`, `project_edits` (migration 0008). Tests: `tests/test_projects.py`, browser journey `test_projects_journey`.

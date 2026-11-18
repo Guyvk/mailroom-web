@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -115,7 +115,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         path = request.url.path
         ok = path == "/" or any(path == a.rstrip("/") or path.startswith(a if a.endswith("/") else a + "/")
                                 for a in DEMO_ALLOWED if a != "/")
-        if path.endswith("/ai-draft") or path == "/help/contact":
+        if path.endswith("/ai-draft") or path.endswith("/track") or path == "/help/contact":
             ok = False
         if not ok:
             raise HTTPException(403, "This is the demo, so this part is switched off. "
@@ -344,7 +344,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         data = (today.build_today(scope, utcnow()) if boxes else
-                {"waiting": [], "back": [], "later": 0, "pile_rows": {}, "counts": {},
+                {"next_due": scope.next_steps_due(utcnow()), "waiting": [], "back": [], "later": 0,
+                 "pile_rows": {}, "counts": {},
                  "summary": ""})
         return render(request, "today.html", user=user, boxes=boxes,
                       contact_ids={} if user.is_demo else scope.contact_ids_by_email(),
@@ -1012,6 +1013,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "contact.html", user=scope.user, c=c, emails=scope.contact_emails(c.id),
                       waiting=waiting, recent=recent, org=org, kinds=contacts_mod.KINDS,
                       others=[o for o in scope.contacts_list(sort="name") if o.id != c.id],
+                      projects=scope.contact_projects(c.id), stage_names=projects_mod.STAGE_NAMES,
                       tag_list=contacts_mod.tag_list(c.tags), links=c.links.splitlines(),
                       note=_contact_note(request, scope))
 
@@ -1050,6 +1052,83 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def contact_merge_undo(merge_id: int, scope=Depends(scope_for)):
         c = scope.undo_merge(merge_id)
         return RedirectResponse(f"/contacts/{c.id}", status_code=303)
+
+    # --- projects (slice 32) -------------------------------------------------------
+    def _project_note(request, scope):
+        rid = _id_param(request, "edit")
+        e = scope.project_edit(rid) if rid is not None else None
+        if e and not e.undone:
+            text = {"moved": "Moved.", "archived": "Archived.", "deleted": "Deleted."}.get(
+                request.query_params.get("what", ""), "Saved.")
+            return {"text": text, "action": f"/projects/edits/{e.id}/undo"}
+        return None
+
+    def _contact_choices(scope):
+        scope.sync_contacts()
+        return scope.contacts_list(sort="name")
+
+    @app.get("/projects")
+    def projects_page(request: Request, archived: str = "", scope=Depends(scope_for)):
+        show_archived = archived == "1"
+        return render(request, "projects.html", user=scope.user, board=scope.projects_board(show_archived),
+                      stages=projects_mod.STAGES, names=scope.project_contact_names(),
+                      archived=show_archived, note=_project_note(request, scope))
+
+    @app.post("/projects")
+    def project_create(title: str = Form(""), contact_id: str = Form(""), scope=Depends(scope_for)):
+        p = scope.create_project({"title": title}, contact_id=contact_id or None)
+        return RedirectResponse(f"/projects/{p.id}", status_code=303)
+
+    @app.get("/projects/{project_id}")
+    def project_page(request: Request, project_id: int, scope=Depends(scope_for)):
+        p = scope.project(project_id)
+        return render(request, "project.html", user=scope.user, p=p, stages=projects_mod.STAGES,
+                      outcomes=projects_mod.OUTCOMES, contacts=_contact_choices(scope),
+                      contact=(scope.contact(p.contact_id, hidden_ok=True) if p.contact_id else None),
+                      convs=scope.project_conversations(p.id), note=_project_note(request, scope))
+
+    @app.post("/projects/{project_id}/edit")
+    def project_edit(project_id: int, title: str = Form(""), org_name: str = Form(""), notes: str = Form(""),
+                     next_step: str = Form(""), due: str = Form(""), contact_id: str = Form(""),
+                     scope=Depends(scope_for)):
+        e = scope.update_project(project_id, dict(title=title, org_name=org_name, notes=notes,
+                                                  next_step=next_step, due=due), contact_id=contact_id or None)
+        return RedirectResponse(f"/projects/{project_id}?edit={e.id}", status_code=303)
+
+    @app.post("/projects/{project_id}/move")
+    def project_move(request: Request, project_id: int, stage: str = Form(""), outcome: str | None = Form(None),
+                     outcome_set: str = Form(""),
+                     before_id: str = Form(""), back: str = Form(""), scope=Depends(scope_for)):
+        e = scope.move_project(project_id, stage, outcome or ("" if outcome_set else None),
+                               before_id or None)
+        dest = f"/projects/{project_id}" if back == "card" else "/projects"
+        return RedirectResponse(f"{dest}?edit={e.id}&what=moved", status_code=303)
+
+    @app.post("/projects/{project_id}/archive")
+    def project_archive(project_id: int, undo: str = Form(""), scope=Depends(scope_for)):
+        e = scope.set_project_archived(project_id, undo != "1")
+        return RedirectResponse(f"/projects?edit={e.id}&what=archived" if undo != "1"
+                                else f"/projects/{project_id}?edit={e.id}", status_code=303)
+
+    @app.post("/projects/{project_id}/delete")
+    def project_delete(project_id: int, scope=Depends(scope_for)):
+        e = scope.delete_project(project_id)
+        return RedirectResponse(f"/projects?edit={e.id}&what=deleted", status_code=303)
+
+    @app.post("/projects/edits/{edit_id}/undo")
+    def project_edit_undo(edit_id: int, scope=Depends(scope_for)):
+        p = scope.undo_project_edit(edit_id)
+        return RedirectResponse(f"/projects/{p.id}", status_code=303)
+
+    @app.post("/messages/{message_id}/track")
+    def message_track(message_id: int, scope=Depends(scope_for)):
+        p = scope.track_message(message_id)
+        return RedirectResponse(f"/projects/{p.id}", status_code=303)
+
+    @app.post("/projects/{project_id}/link")
+    def project_link(project_id: int, message_id: int = Form(...), scope=Depends(scope_for)):
+        scope.link_conversation(project_id, message_id)
+        return RedirectResponse(f"/projects/{project_id}", status_code=303)
 
     # --- replies -----------------------------------------------------------
     # The recipient is never read from the request: To comes from the stored

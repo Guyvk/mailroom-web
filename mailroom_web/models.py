@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import (Boolean, LargeBinary, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (Boolean, Float, LargeBinary, ForeignKey, Index, Integer, String, Text,
                         UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -371,3 +371,55 @@ class ContactMerge(Base):
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     kept_before_json: Mapped[str] = mapped_column(Text, default="{}")
     moved_emails_json: Mapped[str] = mapped_column(Text, default="[]")
+
+
+class Project(Base):
+    """A new opportunity the user tracks (slice 32): from first mail to won or lost.
+    Only what the user typed, plus links to conversations (by key, headers only)."""
+    __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("user_id", "source", "external_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    org_name: Mapped[str] = mapped_column(String(320), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    next_step: Mapped[str] = mapped_column(String(500), default="")
+    due: Mapped[str] = mapped_column(String(10), default="")          # YYYY-MM-DD or ""
+    stage: Mapped[str] = mapped_column(String(12), default="open")    # open|talking|waiting|active|closed
+    outcome: Mapped[str] = mapped_column(String(8), default="")       # won|lost|not_now, only when closed
+    rank: Mapped[float] = mapped_column(Float, default=0.0)                  # order within a stage
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    source: Mapped[str] = mapped_column(String(32), default="web", server_default="web")
+    external_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class ProjectThread(Base):
+    """A conversation linked to a project (headers are read from the stored messages)."""
+    __tablename__ = "project_threads"
+    __table_args__ = (UniqueConstraint("project_id", "thread_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    thread_key: Mapped[str] = mapped_column(String(998))
+    message_id: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ProjectEdit(Base):
+    """The project as it was before a change (stage, edit, archive, delete), for undo."""
+    __tablename__ = "project_edits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[int] = mapped_column(Integer)
+    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

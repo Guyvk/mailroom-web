@@ -75,5 +75,6 @@ def build_today(scope, now: datetime):
         r.pile = pile_of_row(r, rules)
         piles.setdefault(r.pile, []).append(r)
     counts = {p: len(v) for p, v in piles.items()}
-    return {"waiting": waiting, "back": back, "later": later, "pile_rows": piles,
+    return {"next_due": scope.next_steps_due(now), "waiting": waiting, "back": back, "later": later,
+            "pile_rows": piles,
             "counts": counts, "summary": summary_text(counts)}

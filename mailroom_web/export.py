@@ -87,6 +87,13 @@ def make_zip(data) -> bytes:
              "location", "tags", "notes", "follow_up", "first_contact", "last_contact",
              "messages_from_them", "messages_to_them"]))
         z.writestr("address_book.json", json.dumps(book, indent=1, ensure_ascii=False))
+        projects = data.get("project_book", [])
+        z.writestr("projects.csv", _csv(
+            [(r["title"], r["contact"], r["organisation"], r["stage"], r["outcome"], r["next_step"], r["due"],
+              r["notes"], "yes" if r["archived"] else "", r["created"], r["closed"]) for r in projects],
+            ["title", "contact", "organisation", "stage", "outcome", "next_step", "due", "notes", "archived",
+             "created", "closed"]))
+        z.writestr("projects.json", json.dumps(projects, indent=1, ensure_ascii=False))
         z.writestr("reminders.csv", _csv(
             [(r["conversation"], r["remind_on"], r["created"]) for r in data["reminders"]],
             ["conversation", "comes_back_on", "created"]))

@@ -531,3 +531,47 @@ def test_contacts_journey(chromium, live, size, tmp_path):
     assert page.locator(".row").count() == 1
     w.snap("contact-hidden")
     w.close()
+
+
+@pytest.mark.parametrize("size", ["phone", "desktop"])
+def test_projects_journey(chromium, live, size, tmp_path):
+    """Projects at 390 and 1280 px: add, move (sheet on a phone, drag on a computer), card, undo."""
+    from .helpers import make_mailbox
+    w = Walk(chromium, live, size, tmp_path)
+    page = w.page
+    w.n = 70
+    make_mailbox(live, email=ME, username=ME)
+    w.go("/login")
+    page.get_by_label("Your email address").fill(ME)
+    page.get_by_role("button", name="Email me a link").click()
+    page.get_by_role("heading", name="Check your email").wait_for()
+    page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
+    page.get_by_role("button", name="Sign in to Mailroom").click()
+    w.go("/projects")
+    w.snap("projects-empty")
+    for title in ("Website for Ana", "Catalogue for Tom"):
+        page.locator("summary", has_text="Add a project").click()
+        page.wait_for_timeout(450)
+        page.get_by_label("What is it?").fill(title)
+        page.get_by_role("button", name="Add", exact=True).click()
+        page.get_by_role("heading", name=title).wait_for()
+        page.get_by_label("Next step", exact=True).fill("Send the quote")
+        page.get_by_role("button", name="Save").click()
+        page.get_by_role("status").get_by_role("button", name="Undo").wait_for()
+        w.go("/projects")
+    w.snap("projects-board")
+    card = page.locator("[data-project]", has_text="Website for Ana")
+    if w.phone:
+        card.locator("summary").click()
+        page.wait_for_timeout(450)
+        card.get_by_role("button", name="Talking").click()
+    else:
+        card.drag_to(page.locator("[data-stage=talking] .cards"))
+    page.get_by_role("status").get_by_role("button", name="Undo").wait_for()
+    assert page.locator("[data-stage=talking] [data-project]", has_text="Website for Ana").count() == 1
+    w.snap("projects-moved")
+    page.get_by_role("status").get_by_role("button", name="Undo").click()
+    page.wait_for_url("**/projects/*")
+    w.go("/projects")
+    assert page.locator("[data-stage=open] [data-project]", has_text="Website for Ana").count() == 1
+    w.close()

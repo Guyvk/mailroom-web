@@ -14,6 +14,7 @@
   {% endif %}
   <div class="actions stick">
     {% if msg.direction == "inbox" %}<a class="button primary" href="/messages/{{ msg.id }}/reply">Reply</a>{% endif %}
+    {% if not user.is_demo %}<form method="post" action="/messages/{{ msg.id }}/track" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Track as project</button></form>{% endif %}
     <a class="button" href="/">Back</a>
   </div>
 </div>
