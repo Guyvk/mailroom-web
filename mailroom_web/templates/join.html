@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Create your account - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Create your account</h1>
+  {% if invite_mode %}<p>Mailroom is invite-only during the beta. Type your email address and the invite code from your invitation.</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="form" value="join">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <label for="email">Your email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" value="{{ email or '' }}" required autofocus>
+    {% if invite_mode %}<label for="invite_code">Invite code</label>
+    <input id="invite_code" name="invite_code" autocomplete="off" maxlength="100" value="{{ code or '' }}" required>
+    {% endif %}
+    <p class="hint">We email you a link. Tap it and your account is ready. No password needed.</p>
+    <button class="primary" type="submit">Email me a link</button>
+  </form>
+  <p class="hint">Already have an account? <a href="/login">Log in</a>.{% if invite_mode %} No invite yet? <a href="{{ waitlist_url }}">Join the waitlist</a>.{% endif %}</p>
+</div>
+{% endblock %}

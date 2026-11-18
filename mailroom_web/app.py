@@ -84,7 +84,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(403, "Your form expired. Go back, reload the page and try again.")
 
     # Until the account is paid (or has an invite code) only these pages work.
-    FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/auth/", "/privacy", "/terms",
+    FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/join", "/auth/", "/privacy", "/terms",
                      "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
                      "/feedback", "/checkin")
 
@@ -103,7 +103,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # delete, AI, contact form or admin.
     DEMO_ALLOWED = ("/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
-                    "/subprocessors", "/dpa", "/demo", "/login", "/auth/", "/unsubscribe")
+                    "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
 
     def demo_guard(request: Request, db=Depends(get_db)):
         if not request.cookies.get(auth.SESSION_COOKIE):
@@ -211,13 +211,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
         return render(request, "login.html", next=auth.safe_next(next))
 
+    @app.get("/join")
+    def join_page(request: Request, next: str = "", code: str = "", user=Depends(current_user)):
+        # "New here?": email + invite code. Posts to /login like the plain log-in form.
+        if user and not user.is_demo:
+            return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
+        return render(request, "join.html", next=auth.safe_next(next), code=code[:100],
+                      waitlist_url=settings.waitlist_url)
+
     @app.post("/login")
     def login_submit(request: Request, email: str = Form(""), next: str = Form(""),
-                     invite_code: str = Form(""), db=Depends(get_db)):
+                     invite_code: str = Form(""), form: str = Form(""), db=Depends(get_db)):
+        page = "join.html" if form == "join" else "login.html"
+        extra = {"waitlist_url": settings.waitlist_url, "code": invite_code[:100]} if form == "join" else {}
         clean = auth.clean_email(email)
         if clean is None:
-            return render(request, "login.html", status=400, next=auth.safe_next(next),
-                          error="That does not look like an email address.")
+            return render(request, page, status=400, next=auth.safe_next(next),
+                          error="That does not look like an email address.", **extra)
         try:
             auth.request_link(db, settings, mailer, clean, next_path=next,
                               invite_code=invite_code)
@@ -226,7 +236,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
             log.error("sign-in mail failed error_type=%s smtp_code=%s detail=%s",
                       type(e).__name__, getattr(e, "smtp_code", None), detail)
-            return render(request, "login.html", status=503, next=auth.safe_next(next), email=clean,
+            return render(request, page, status=503, next=auth.safe_next(next), email=clean, **extra,
                           error="We could not send the sign-in email just now. "
                                 "Please try again in a few minutes.")
         # Same answer whether or not the address is known, or rate limited.

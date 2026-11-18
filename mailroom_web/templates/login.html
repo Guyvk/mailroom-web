@@ -1,22 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Sign in - Mailroom{% endblock %}
+{% block title %}Log in - Mailroom{% endblock %}
 {% block content %}
 <div class="card narrow">
-  <p class="label">Follow-up desk</p>
-  <h1>Who do you owe a reply to?</h1>
-  <p>Mailroom reads your mailboxes (never changes them) and lists the people who wrote to you and are still waiting for an answer.</p>
+  <h1>Log in to Mailroom</h1>
   <form method="post" action="/login">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     <label for="email">Your email address</label>
     <input id="email" name="email" type="email" autocomplete="email" value="{{ email or '' }}" required autofocus>
-    {% if invite_mode %}<label for="invite_code">Invite code (new here only)</label>
-    <input id="invite_code" name="invite_code" autocomplete="off" maxlength="100" value="">
-    {% endif %}
-    <p class="hint">We email you a sign-in link. No password to remember. New here? The same link creates your account.</p>
+    <p class="hint">No password needed: we email you a link, you tap it and you are in.</p>
     <button class="primary" type="submit">Email me a link</button>
   </form>
+  <hr>
+  <p><strong>New here?</strong></p>
+  <p><a class="button" href="/join{% if next %}?next={{ next | urlencode }}{% endif %}">Create your account</a></p>
   {% if demo_enabled %}<p class="hint">Just looking? <a href="/demo">Try the demo</a> with made-up mail.</p>{% endif %}
 </div>
 {% endblock %}
