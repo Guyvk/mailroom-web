@@ -1,17 +1,21 @@
 # Notes for the next update mail to Guy
 
-(Delete this content once a mail has gone out.)
+(Delete this content once a mail has gone out. Last mail: 17 Nov 17:42. Next one due after 18 Nov 01:42.)
 
-## New since the last mail (17 Nov, 17:42)
-- Slice 4 Waiting on you: merged earlier (#6).
-- Slice 5 Today screen: merged (#7). One page with Waiting on you, Back today, a quiet summary line, six piles, Done / Later / Reply, keys.
-- Slice 6 Fresh mail: merged (#8). Syncs every ~3 minutes with backoff, "checked 3 minutes ago", "3 of 12 months read", a plain mail to the user after an hour of trouble, an operator alert.
-- Slice 7 Connect flow: merged (#9). Provider-by-provider steps for Gmail, iCloud, Yahoo, Fastmail, own domain, plain error messages.
-- Slice 8 Sign in with Microsoft: built against fakes (see PR); it only works for real after question 1.
+## New since the last mail
+- Slices 6-15 were merged earlier (see the git history); all of them are on main.
+- Slice 16 Self-serve (#21): a paid order mails the buyer a sign-in link; first sign-in lands on Add a mailbox, then Today. Public Help pages (per provider) and a contact form to SUPPORT_EMAIL (default hello@mailroom.studio).
+- Slice 17 Alerts (#23): one mail to OPERATOR_EMAIL when a problem starts and one when it clears (web down, worker stopped, backup failing, disk 80%, certificate expiring, payment webhook rejected), a Monday 08:00 Lisbon summary with the three measures as counts.
+- Slice 18 Setup and update (#24): deploy/setup.sh builds a server from scratch, deploy/update.sh <tag> updates and undoes itself when the health check fails. Not run on a real server (none available here).
+- Slice 19 Off-server backup (#25): encrypted backups copied to S3-compatible EU storage, monthly restore drill, "Rebuild on a new server" in docs/OPERATIONS.md.
+- Slice 20 Runnable without Claude (#26): docs/OPERATIONS.md manual, deploy/check.sh, secret key rotation tool, and an admin "End the service" button (90+ days notice per person, final export, dated delete, cancellable).
+- Remaining: 21 demo, 23 real-mailbox check, 24 beta kit, 25 nightly full-stack check (22 is the Fable routine's). Not built yet in this run.
 
-## Questions
-1. Microsoft sign-in needs an Azure app registration (ask at start of slice 8). Steps: portal.azure.com > App registrations > New registration; name Mailroom; "Accounts in any organizational directory and personal Microsoft accounts"; redirect URI (Web) https://app.mailroom.studio/mailboxes/microsoft/callback; add API permissions (Microsoft Graph delegated: openid, email, offline_access; Office 365 Exchange Online delegated: IMAP.AccessAsUser.All, SMTP.Send); create a client secret. Then put MS_CLIENT_ID and MS_CLIENT_SECRET (and MS_TENANT=common) into the routine's environment settings on claude.ai, never into a mail. Publisher verification can follow before the beta. Default if no answer: keep the button switched off ("Not set up yet").
-- Slice 6-9 merged (#8-#11). Slice 10 AI draft: built, with a strict "refuse when in doubt" rule (messages about passwords, codes, cards, keys never go to the AI); needs ANTHROPIC_API_KEY in the routine environment on claude.ai only when you want it live (not needed to build). The AI cleaner is pattern based and cannot be perfect; please keep it off for real customers until you are happy, or say "AI stays off for the beta".
-- Slice 11 Your data merged (#13); slice 12 legal pages (drafts) built. Question: please have the four legal pages reviewed by your accountant/lawyer before the beta, and send me (by reply) the details to fill in: contact address, company name/country, server host, mail service, payment provider. Default: placeholders stay.
-- Slice 13 admin merged (#15): set ADMIN_EMAILS to your address. Slice 14 ready to host built (health check, migrations, Docker/systemd files, encrypted 30-day backups with a restore test, tested on a real Postgres). To go live I need from you: (1) an EU server account (Hetzner or Infomaniak) and the server's address, (2) DNS: an A record for app.mailroom.studio to that address, (3) the SMTP details of a transactional mail service for the MAIL_* settings. Put secrets only in the routine environment on claude.ai or on the server, never by mail. Default: nothing goes live.
-- Slice 14 merged (#16). Slice 15 Payment built against fake payloads (a webhook that checks the payment provider's signature, unlocks paid accounts, invite codes for beta users; off until PAYMENT_REQUIRED=1). Needs from you: (1) which provider: Lemon Squeezy or Paddle (default: Lemon Squeezy); (2) after you open the account: register the webhook address https://app.mailroom.studio/webhooks/lemonsqueezy and put LS_WEBHOOK_SECRET and CHECKOUT_URL in the routine environment on claude.ai or on the server (never by mail). All 15 slices are now built; what is left is yours: server, DNS, mail account, payment account, Azure registration, legal review.
+## Questions (reply "1: yes" etc.)
+1. Off-server backup: I need an EU object storage account (e.g. Hetzner or Infomaniak): endpoint, bucket and a key pair go into the routine environment / the server's settings file, never by mail. Default: off.
+2. "End the service": unpaid accounts get no ending mail (rule: no product mail to unpaid accounts) and are deleted at the planned end. OK, or should they be told too? Default: as is. Please also have your lawyer read the notice wording before it is ever used.
+3. The rebuild and update scripts were tested against stand-ins only. Please do one practice run on a cheap throw-away server before launch. Default: nothing goes live.
+4. Still open from before: Azure registration (Sign in with Microsoft), merchant of record (Lemon Squeezy or Paddle), EU server, DNS, transactional mail account, legal review.
+
+## Building next
+Slice 21 (demo in the browser), then 23, 24, 25.
