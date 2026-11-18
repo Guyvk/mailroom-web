@@ -282,7 +282,7 @@ against recorded fake payloads (`tests/payloads/`); to go live the owner follows
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
-- Contacts / CRM.
+- Contacts: built in slice 31. Projects (32) and the Mac connection (33) follow.
 - Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).
 - Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
 - Drop stored messages that were deleted on the server; skip very large messages; a message detail view.
@@ -359,3 +359,13 @@ text on the home, four topic pages and privacy; share picture (1200 x 630, GD). 
 marks (`docs/site/siteedit.py`) and applies `docs/site/live-edits/*.json` over its text, so a rebuild never wipes an edit:
 run `docs/site/pull-edits.sh` on the Mac first. Guide for Guy: `docs/site/EDITING.md`. Tests: `tests/test_site_editor.py`
 (real `php -S` flow; needs `php-cli php-gd`), `tests/php/unit.php`. Nothing is uploaded from the cloud.
+
+## Contacts (slice 31)
+
+`/contacts` lists the people and organisations a user has a real two-way exchange with (built from synced headers by
+`TenantScope.sync_contacts`, rules in `contacts.py`: never newsletters, noreply, lists or automated senders). A card
+(`/contacts/<id>`) has editable details (undo), notes, "Waiting on you" conversations, the latest conversations
+(headers only) and merge (30-second undo, logged in `contact_merges`) and "Not a contact" (hidden, never re-added, undo).
+Today rows and the message view link the sender's name to the card. The export zip has `address_book.csv/json/vcf`;
+delete-everything removes contacts. Tables: `contacts`, `contact_emails`, `contact_edits`, `contact_merges` (migration 0007).
+Tests: `tests/test_contacts.py`, browser journey `test_contacts_journey`.

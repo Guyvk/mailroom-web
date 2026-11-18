@@ -138,6 +138,13 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     key->html copy in `private/edits`; a rebuild applies `docs/site/live-edits/` and never wipes it. The builder never uploads
     it and never touches a server. Tests: `tests/test_site_editor.py`, `tests/php/unit.php`.
 
+23. **Contacts are built narrowly and never cross accounts.** A person becomes a contact (`contacts.py`, `TenantScope.sync_contacts`)
+    only after a real two-way exchange (they wrote and you answered, or the reverse), never from newsletters, noreply, lists or
+    automated senders. A contact holds only what the user can see and edit (name, addresses, organisation, title, phone, https links,
+    place, tags, notes, follow-up) plus dates and counts; no message text. Every query filters by `user_id` (someone else's contact is
+    a 404); "Not a contact" hides it and stops auto-adding its addresses; edits and merges are undoable (merge: 30 seconds) and every
+    merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. Tests: `tests/test_contacts.py`.
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

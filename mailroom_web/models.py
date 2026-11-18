@@ -298,3 +298,76 @@ class Feedback(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     shot_type: Mapped[str] = mapped_column(String(16), default="")
     shot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+
+
+class Contact(Base):
+    """A person or organisation the user corresponds with (slice 31). Built from synced
+    headers after a real two-way exchange, edited by the user, or pushed by a connected
+    app (slice 33). Only what the user can see and edit is stored: no message text."""
+    __tablename__ = "contacts"
+    __table_args__ = (UniqueConstraint("user_id", "source", "external_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(320), default="")
+    kind: Mapped[str] = mapped_column(String(16), default="unknown")   # person | organisation | unknown
+    email: Mapped[str] = mapped_column(String(320), default="")        # primary address
+    org_name: Mapped[str] = mapped_column(String(320), default="")
+    org_contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    job_title: Mapped[str] = mapped_column(String(200), default="")
+    phone: Mapped[str] = mapped_column(String(100), default="")
+    links: Mapped[str] = mapped_column(Text, default="")               # one per line
+    location: Mapped[str] = mapped_column(String(200), default="")
+    tags: Mapped[str] = mapped_column(String(500), default="")         # comma separated
+    notes: Mapped[str] = mapped_column(Text, default="")
+    follow_up: Mapped[str] = mapped_column(Text, default="")
+    first_contact: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_contact: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    msg_in: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    msg_out: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    merged_into: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="mail", server_default="mail")
+    external_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ContactEmail(Base):
+    """An address that belongs to a contact. One address belongs to one contact per user;
+    an address of a hidden ("Not a contact") contact is never auto-added again."""
+    __tablename__ = "contact_emails"
+    __table_args__ = (UniqueConstraint("user_id", "email"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[int] = mapped_column(
+        ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
+    email: Mapped[str] = mapped_column(String(320))
+
+
+class ContactEdit(Base):
+    """What a contact's editable fields were before an edit, so the edit can be undone."""
+    __tablename__ = "contact_edits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[int] = mapped_column(Integer)
+    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class ContactMerge(Base):
+    """The merge log: which contact was folded into which, when, and what is needed to
+    undo it within 30 seconds. Ids, counts and field values the user typed; no mail."""
+    __tablename__ = "contact_merges"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kept_id: Mapped[int] = mapped_column(Integer)
+    merged_id: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    kept_before_json: Mapped[str] = mapped_column(Text, default="{}")
+    moved_emails_json: Mapped[str] = mapped_column(Text, default="[]")

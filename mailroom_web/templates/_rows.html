@@ -2,7 +2,7 @@
 <ul class="rows" data-keys="rows">
 {% for r in items %}
   <li class="row{% if r.unread %} unread{% endif %}" tabindex="-1" data-row>
-    <div class="who"><span class="dot" aria-hidden="true"></span><span class="sr">{{ 'Unread' if r.unread else 'Read' }}: </span><strong>{{ r.from_name or r.from_addr }}</strong>{% if r.from_name %} <span class="addr">{{ r.from_addr }}</span>{% endif %}</div>
+    <div class="who"><span class="dot" aria-hidden="true"></span><span class="sr">{{ 'Unread' if r.unread else 'Read' }}: </span>{% set cid = (contact_ids or {}).get((r.from_addr or "")|lower) %}{% if cid %}<a href="/contacts/{{ cid }}"><strong>{{ r.from_name or r.from_addr }}</strong></a>{% else %}<strong>{{ r.from_name or r.from_addr }}</strong>{% endif %}{% if r.from_name %} <span class="addr">{{ r.from_addr }}</span>{% endif %}</div>
     <div class="age label">{{ r.waiting }}</div>
     <a class="subj" href="/messages/{{ r.message_id }}"><span>{{ r.subject or "(no subject)" }}</span></a>
     <div class="box label">{{ r.mailbox_label }}</div>
