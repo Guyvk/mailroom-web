@@ -28,6 +28,14 @@ venv/bin/uvicorn mailroom_web.app:create_app --factory --reload
 venv/bin/python -m mailroom_web.worker          # loop; --once for one pass
 ```
 
+## Real-mailbox check (read-only)
+
+`scripts/real_check.py` runs the normal sync against real mailboxes given as
+`REAL_<NAME>_IMAP_HOST`, `_IMAP_PORT`, `_USER`, `_PASSWORD`, `_SMTP_HOST`, `_SMTP_PORT`, into a
+throwaway database, through a whitelist that refuses everything but LOGIN, CAPABILITY, LIST, EXAMINE,
+SEARCH, FETCH (BODY.PEEK) and LOGOUT. SMTP is login only. It prints counts and timings, never mail.
+Run it only in the separate routine that holds the credentials.
+
 ## Tests
 
 ```sh
@@ -78,6 +86,7 @@ mailroom_web/
   providers.py  Connect screen text per provider, host/port presets, plain error messages
   msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
+  realcheck.py  read-only real-mailbox check (scripts/real_check.py): whitelist of IMAP commands, counts only
   demo.py       the try-it demo: seeds a throw-away account with made-up mail, nightly purge
   ai.py         AI reply drafts (Anthropic Messages API, fake in tests)
   redact.py     strips secrets from text before it goes to the AI
