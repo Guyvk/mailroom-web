@@ -995,7 +995,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def contact_page(request: Request, contact_id: int, scope=Depends(scope_for)):
         c = scope.contact(contact_id)
         waiting, recent = scope.contact_conversations(contact_id)
-        org = scope.contact(c.org_contact_id) if c.org_contact_id else None
+        try:
+            org = scope.contact(c.org_contact_id) if c.org_contact_id else None
+        except HTTPException:
+            org = None                      # a hidden organisation is not linked
         return render(request, "contact.html", user=scope.user, c=c, emails=scope.contact_emails(c.id),
                       waiting=waiting, recent=recent, org=org, kinds=contacts_mod.KINDS,
                       others=[o for o in scope.contacts_list(sort="name") if o.id != c.id],

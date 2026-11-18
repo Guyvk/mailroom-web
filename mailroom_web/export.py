@@ -79,11 +79,11 @@ def make_zip(data) -> bytes:
                          f"EMAIL:{_vcard_escape(c['email'])}\r\nEND:VCARD\r\n")
         z.writestr("contacts.vcf", "".join(cards))
         z.writestr("address_book.csv", _csv(
-            [(c["name"], c["kind"], c["email"], "; ".join(c["other_emails"]), c["organisation"],
+            [("yes" if c.get("hidden") else "", c["name"], c["kind"], c["email"], "; ".join(c["other_emails"]), c["organisation"],
               c["job_title"], c["phone"], " ".join(c["links"]), c["location"], ", ".join(c["tags"]),
               c["notes"], c["follow_up"], c["first_contact"], c["last_contact"],
               c["messages_from_them"], c["messages_to_them"]) for c in book],
-            ["name", "kind", "email", "other_emails", "organisation", "job_title", "phone", "links",
+            ["hidden", "name", "kind", "email", "other_emails", "organisation", "job_title", "phone", "links",
              "location", "tags", "notes", "follow_up", "first_contact", "last_contact",
              "messages_from_them", "messages_to_them"]))
         z.writestr("address_book.json", json.dumps(book, indent=1, ensure_ascii=False))

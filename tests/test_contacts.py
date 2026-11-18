@@ -239,3 +239,34 @@ def test_demo_cannot_open_contacts(site):
     c = site.client()
     assert site.post(c, "/demo/start").status_code == 303
     assert c.get("/contacts").status_code == 403
+
+
+def test_review_fixes_hidden_org_order_of_undo_and_export(site):
+    c = site.login("owner@example.com")
+    u, mb = seed(site)
+    for e, n in (("ann@acme.com", "Acme"), ("bo@b.org", "Bo Bee"), ("cy@c.org", "Cy Cee")):
+        msg(site, u, mb, "inbox", e, n, 9)
+        msg(site, u, mb, "sent", e, n, 8)
+    c.get("/contacts")
+    with site.factory() as db:
+        ids = {x.email: x.id for x in db.scalars(select(Contact))}
+    org, pat, bo, cy = ids["ann@acme.com"], ids["pat@x.org"], ids["bo@b.org"], ids["cy@c.org"]
+    site.post(c, f"/contacts/{org}/edit", {"name": "Acme", "kind": "organisation"})
+    site.post(c, f"/contacts/{pat}/edit", {"name": "Pat Doe", "org_name": "Acme", "notes": "secret"})
+    site.post(c, f"/contacts/{org}/hide", {})
+    assert c.get(f"/contacts/{pat}").status_code == 200                # hidden org: no dead card
+    site.post(c, f"/contacts/{org}/show", {})
+    # merging the organisation into its member leaves no self-link
+    site.post(c, f"/contacts/{pat}/merge", {"other_id": str(org)})
+    with site.factory() as db:
+        assert db.get(Contact, pat).org_contact_id is None
+    # undoing an older merge while a newer one stands is refused
+    site.post(c, f"/contacts/{pat}/merge", {"other_id": str(bo)})
+    with site.factory() as db:
+        first = db.scalars(select(ContactMerge).order_by(ContactMerge.id)).all()[-1].id
+    site.post(c, f"/contacts/{pat}/merge", {"other_id": str(cy)})
+    assert site.post(c, f"/contacts/merges/{first}/undo", {}).status_code == 409
+    # hidden contacts are still in the export
+    site.post(c, f"/contacts/{pat}/hide", {})
+    book = json.loads(zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content)).read("address_book.json"))
+    assert any(b["email"] == "pat@x.org" and b["hidden"] for b in book)

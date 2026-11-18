@@ -11,6 +11,7 @@ import json
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import delete, func, select, update
 
 from .config import Settings
@@ -548,7 +549,10 @@ class TenantScope:
             c.msg_in, c.msg_out = sum(r["in"] for r in rows), sum(r["out"] for r in rows)
             c.first_contact, c.last_contact = (min(r["first"] for r in rows),
                                                max(r["last"] for r in rows))
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:               # a parallel request added the same people
+            self.db.rollback()
 
     def _visible_contacts(self):
         return select(Contact).where(Contact.user_id == self.user.id, Contact.hidden.is_(False),
@@ -612,6 +616,8 @@ class TenantScope:
     def update_contact(self, contact_id: int, form: dict) -> ContactEdit:
         c = self.contact(contact_id)
         new = contacts_mod.clean_fields(form)
+        self.db.execute(delete(ContactEdit).where(
+            ContactEdit.user_id == self.user.id, ContactEdit.created_at < utcnow() - timedelta(days=1)))
         edit = ContactEdit(user_id=self.user.id, contact_id=c.id,
                            before_json=json.dumps(contacts_mod.snapshot(c)))
         self.db.add(edit)
@@ -660,7 +666,10 @@ class TenantScope:
         moved = [e for e in self.db.scalars(select(ContactEmail).where(
             ContactEmail.user_id == self.user.id, ContactEmail.contact_id == other.id))]
         relinked = [c for c in self.db.scalars(select(Contact).where(
-            Contact.user_id == self.user.id, Contact.org_contact_id == other.id))]
+            Contact.user_id == self.user.id, Contact.org_contact_id == other.id,
+            Contact.id != keep.id))]
+        if keep.org_contact_id == other.id:
+            keep.org_contact_id = None
         log = ContactMerge(user_id=self.user.id, kept_id=keep.id, merged_id=other.id, created_at=now,
                            kept_before_json=json.dumps(before),
                            moved_emails_json=json.dumps({"emails": [e.id for e in moved],
@@ -703,6 +712,10 @@ class TenantScope:
         if log.undone or now - log.created_at > timedelta(seconds=contacts_mod.MERGE_UNDO_SECONDS):
             raise HTTPException(409, "That merge can no longer be undone.")
         keep = self.contact(log.kept_id)
+        if self.db.scalar(select(ContactMerge.id).where(
+                ContactMerge.user_id == self.user.id, ContactMerge.kept_id == log.kept_id,
+                ContactMerge.undone.is_(False), ContactMerge.id > log.id)) is not None:
+            raise HTTPException(409, "Undo the newer merge first.")
         other = self.db.scalar(select(Contact).where(Contact.id == log.merged_id,
                                                      Contact.user_id == self.user.id))
         before, moved = json.loads(log.kept_before_json), json.loads(log.moved_emails_json)
@@ -745,8 +758,10 @@ class TenantScope:
     def contact_book(self) -> list:
         """Every visible contact as plain values, for the export."""
         out = []
-        for c in self.contacts_list(sort="name"):
-            out.append({"name": c.name, "kind": c.kind, "email": c.email,
+        everyone = self.db.scalars(select(Contact).where(
+            Contact.user_id == self.user.id, Contact.merged_into.is_(None))).all()
+        for c in sorted(everyone, key=lambda c: ((c.name or c.email).lower(), c.id)):
+            out.append({"hidden": c.hidden, "name": c.name, "kind": c.kind, "email": c.email,
                         "other_emails": [e for e in self.contact_emails(c.id) if e != c.email],
                         "organisation": c.org_name, "job_title": c.job_title, "phone": c.phone,
                         "links": c.links.splitlines(), "location": c.location,
