@@ -389,3 +389,11 @@ web after its last push is not overwritten: it is listed under Settings > Connec
 `connectors/mac_mailroom/sync.py` (standard library only) reads the Mac database read-only and pushes changed rows; see its README
 (install steps for Claude on the Mac, launchd template). Migration 0009. Tests: `tests/test_syncapi.py`, `tests/test_mac_connector.py`.
 The 60-a-minute limit is counted per worker process. Nothing here was run against a real Mac database or the live server.
+
+## Sales site: mail, contacts and projects (slice 34)
+
+`docs/site/build.py` now presents three things (mail, contacts, projects) on the home page, with made-up illustrations, an updated FAQ and
+share text, and a new guide `/simple-crm-for-freelancers/` (nav, sitemap, upload list and the browser editor's page list). It claims only what
+slices 31-33 built; Microsoft sign-in is still "being set up". The editor marks (`data-e`) are rebuilt by `build.py`; a live edit whose part
+changed is skipped with a warning (fingerprint check), and `docs/site/live-edits/` does not exist yet in the repo, so no edit was dropped here.
+Screenshots at 390 and 1280 px: `docs/screens/site/`. Nothing was uploaded; Claude on the Mac pulls live edits, rebuilds and uploads.

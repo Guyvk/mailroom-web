@@ -19,5 +19,6 @@ og.png
 og.svg
 privacy/index.html
 robots.txt
+simple-crm-for-freelancers/index.html
 sitemap.xml
 who-have-i-not-replied-to/index.html

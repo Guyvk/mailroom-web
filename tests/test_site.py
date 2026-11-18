@@ -47,3 +47,31 @@ def test_the_upload_list_leaves_out_the_holding_page():
     listed = (ROOT / "docs/site/upload-list.txt").read_text().split()
     assert "index.html" in listed and "join.php" in listed
     assert not any(f.startswith("backup-coming-soon") for f in listed)
+
+
+def test_home_carries_mail_contacts_and_projects_and_claims_only_what_is_built():
+    home = (SITE / "index.html").read_text()
+    assert "Get through your mail easier, manage your contacts better, and track new project opportunities" in home
+    for section in ('id="mail"', 'id="contacts"', 'id="projects"'):
+        assert section in home
+    assert "Log in" in home and "/login" in home                        # the Log in link stays
+    low = home.lower()
+    for not_built in ("import your contacts from", "team sharing is", "invoicing is included", "sync with google"):
+        assert not_built not in low
+    assert "being set up" in low                                        # Microsoft sign-in is still not live
+
+
+def test_the_simple_crm_guide_exists_is_in_nav_sitemap_upload_list_and_editor():
+    page = SITE / "simple-crm-for-freelancers" / "index.html"
+    assert page.exists() and "A simple CRM for freelancers" in page.read_text()
+    assert "/simple-crm-for-freelancers/" in (SITE / "sitemap.xml").read_text()
+    assert "simple-crm-for-freelancers/index.html" in (ROOT / "docs/site/upload-list.txt").read_text().split()
+    assert "simple-crm-for-freelancers" in (SITE / "edit/lib.php").read_text()
+    home = (SITE / "index.html").read_text()
+    assert "/simple-crm-for-freelancers/" in home and "Log in" in page.read_text()
+
+
+def test_pages_no_longer_say_it_is_not_a_crm_or_tracks_no_contacts():
+    text = "\n".join(p.read_text() for p in pages()).lower()
+    assert "does not track deals or contacts" not in text
+    assert "or manage contacts" not in text
