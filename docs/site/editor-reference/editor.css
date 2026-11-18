@@ -1,0 +1,81 @@
+/* The editor's own look: the bar, panels and hints. Prefixed ed- so it never clashes with the site. */
+.ed-on { padding-top: 52px; }
+.ed-on .top { top: 52px; }
+.ed-bar, .ed-pop, .ed-tools, .ed-home {
+  font: 500 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #121512;
+  -webkit-font-smoothing: antialiased;
+}
+.ed-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: 52px;
+  display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  background: #121512; color: #f3f0e8; border-bottom: 2px solid #7cf68c;
+}
+.ed-bar a { color: #f3f0e8; text-decoration: none; white-space: nowrap; }
+.ed-bar select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid #444; background: #222; color: #f3f0e8; }
+.ed-status { flex: 1; color: #b9bcb5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-status.ed-s-warn { color: #ffd166; }
+.ed-status.ed-s-bad { color: #ff8a80; }
+.ed-status.ed-s-good { color: #7cf68c; }
+.ed-view { opacity: .8; }
+.ed-save, .ed-pop button, .ed-home button, .ed-btn {
+  font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 8px 18px;
+  background: #7cf68c; color: #0f3d1a; font-weight: 600; text-decoration: none; display: inline-block;
+}
+.ed-save[disabled] { background: #3a3d3a; color: #8a8d86; cursor: default; }
+button.ed-link { background: none; color: inherit; text-decoration: underline; padding: 8px 6px; font-weight: 500; }
+
+/* What can be edited */
+.ed-on [contenteditable="true"] { outline: 1px dashed transparent; outline-offset: 4px; border-radius: 2px; cursor: text; transition: outline-color .15s; }
+.ed-on [contenteditable="true"]:hover { outline-color: #7cf68c; }
+.ed-on [contenteditable="true"]:focus { outline: 2px solid #7cf68c; }
+.ed-on [data-list] { outline: 1px dotted transparent; outline-offset: 10px; }
+.ed-on [data-list]:hover { outline-color: rgba(124, 246, 140, .5); }
+
+/* Floating tools */
+.ed-tools { position: absolute; z-index: 1001; display: flex; gap: 4px; }
+.ed-tools[hidden] { display: none; }
+.ed-tools button {
+  font: inherit; font-size: 13px; cursor: pointer; border: 0; border-radius: 6px; padding: 5px 10px;
+  background: #121512; color: #f3f0e8; box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+.ed-tools button:hover { background: #7cf68c; color: #0f3d1a; }
+.ed-media { pointer-events: auto; }
+
+.ed-pop {
+  position: absolute; z-index: 1002; width: min(360px, calc(100vw - 16px)); padding: 16px;
+  background: #fff; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+  display: grid; gap: 10px;
+}
+.ed-pop[hidden] { display: none; }
+.ed-pop label, .ed-home label { display: grid; gap: 4px; font-weight: 500; color: #5d625c; }
+.ed-pop input, .ed-home input {
+  font: 400 15px/1.4 system-ui, sans-serif; padding: 9px 10px; border: 1px solid #ccc; border-radius: 6px; color: #121512; width: 100%; box-sizing: border-box;
+}
+.ed-pop-row { display: flex; gap: 8px; align-items: center; }
+
+/* The editor's start page */
+.ed-home { background: #f3f0e8; margin: 0; min-height: 100vh; display: grid; place-items: start center; padding: 8vh 16px; box-sizing: border-box; }
+.ed-card { width: min(560px, 100%); background: #fff; border-radius: 14px; padding: 32px; box-shadow: 0 2px 20px rgba(0, 0, 0, .06); }
+.ed-card h1 { margin: 0 0 20px; font-size: 26px; }
+.ed-card h2 { margin: 28px 0 10px; font-size: 17px; }
+.ed-card form { display: grid; gap: 14px; }
+.ed-card form button { justify-self: start; }
+.ed-msg { padding: 10px 14px; border-radius: 8px; }
+.ed-msg.ed-good { background: #e3fbe6; color: #0f3d1a; }
+.ed-msg.ed-bad { background: #ffe9e6; color: #7a1d12; }
+.ed-muted { color: #5d625c; font-size: 14px; }
+.ed-pages { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.ed-pages a:not(.ed-btn) { color: #5d625c; margin-left: 8px; }
+.ed-history { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ed-history td { padding: 6px 4px; border-bottom: 1px solid #eee; }
+.ed-history form { display: inline; }
+.ed-history button.ed-link { padding: 0; }
+.ed-card details { margin-top: 24px; }
+.ed-card summary { cursor: pointer; color: #5d625c; }
+.ed-card details form { margin-top: 14px; }
+.ed-logout { margin-top: 20px; }
+
+@media (max-width: 600px) {
+  .ed-view, .ed-home-link { display: none; }
+}
