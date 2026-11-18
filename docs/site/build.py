@@ -377,7 +377,7 @@ def upload_list():
     for dirpath, _dirs, files in os.walk(ROOT):
         for f in files:
             rel = os.path.relpath(os.path.join(dirpath, f), ROOT).replace(os.sep, "/")
-            if not rel.startswith(UPLOAD_EXCLUDE):
+            if not rel.startswith(UPLOAD_EXCLUDE) and f not in (".DS_Store", "Thumbs.db") and not f.endswith(("~", ".swp")):
                 out.append(rel)
     open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "upload-list.txt"), "w").write("\n".join(sorted(out)) + "\n")
 

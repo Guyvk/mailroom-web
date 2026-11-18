@@ -30,7 +30,7 @@ def test_demo_links_go_to_the_live_demo_and_the_opens_at_launch_note_is_gone():
 def test_payment_and_hosting_wording():
     text = "\n".join(p.read_text() for p in pages())
     assert "Stripe" in text and "merchant of record" in text
-    assert "Lemon Squeezy" not in text and "Paddle" not in text
+    assert "lemon" not in text.lower() and "paddle" not in text.lower()
     assert "hosted in switzerland (infomaniak), a country with an eu adequacy decision" in text.lower()
     assert "servers in the EU" not in text and "EU hosting" not in text
     assert "being set up" in text                                    # Microsoft sign-in is not live yet
