@@ -23,7 +23,7 @@ def test_privacy_matches_what_the_app_really_does(site):
 
 def test_subprocessors_lists_the_four_kinds_and_anthropic_terms(site):
     t = site.client().get("/subprocessors").text
-    for phrase in ("Server host (EU)", "Transactional mail service", "Stripe", "merchant of record", "Anthropic",
+    for phrase in ("Server host (Switzerland, Infomaniak)", "Transactional mail service", "Stripe", "merchant of record", "Anthropic",
                    "does not train", "30 days", "not limited to the EU"):
         assert phrase in t
 
