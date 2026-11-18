@@ -122,6 +122,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     (day 7 and day 21 after an invite code was used, `beta.py`) go only to people with a used invite code, never to demo or
     opted-out accounts, are marked sent before sending and never repeated, and carry a one-click opt-out (spent by POST).
     Tests: `tests/test_beta.py`.
+20. **The stack check touches nothing real.** `scripts/stack_check.sh` uses a private Postgres cluster, fake IMAP/SMTP
+    servers bound to 127.0.0.1 with a throwaway certificate (trusted only through `SSL_CERT_FILE`; the app's TLS checks are
+    never loosened), made-up mail, and a temp directory that is removed at the end. It fails with one line and a non-zero exit.
+    Tests: `tests/test_stack_check.py`.
 
 ## Working notes
 

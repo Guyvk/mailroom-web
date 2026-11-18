@@ -130,6 +130,13 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
 
 The whole `/etc/mailroom/env` file is the simplest thing to keep a copy of.
 
+## Nightly full-stack check
+
+`scripts/stack_check.sh` (run by a nightly routine, never on the live server) starts a private Postgres, runs the
+migrations, starts web and worker, walks the main journey against fake mail servers, then does a backup and restore
+test. It ends with `STACK CHECK OK`, or one line `STACK CHECK FAILED: <reason>`. A failure means something in the
+newest code does not work end to end: do not update the live server to that version until it passes again.
+
 ## Rebuild on a new server (aim: running again within an hour)
 
 Use this when the server is gone or broken beyond repair. Mail itself is not lost: it lives in your
