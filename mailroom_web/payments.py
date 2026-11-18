@@ -83,7 +83,7 @@ def _refund(db, intent: str) -> str:
     res = db.execute(update(Payment).where(Payment.payment_ref == intent).values(
         status="refunded", updated_at=now))
     if res.rowcount == 0:
-        db.add(Payment(order_id="refund:" + intent, email="", status="refunded", amount_cents=0,
+        db.add(Payment(order_id=("refund:" + intent)[:100], email="", status="refunded", amount_cents=0,
                        currency="", payment_ref=intent, created_at=now, updated_at=now))
     try:
         db.commit()
@@ -115,13 +115,13 @@ def apply_event_ex(db, settings, payload):
             if obj.get("refunded") is not True:          # a partial refund (e.g. VAT back) does not lock anyone
                 return "ignored", ""
             return _refund(db, intent), ""
-        if obj.get("status") not in ("succeeded", "pending"):
+        if obj.get("status") != "succeeded":          # a pending refund can still fail
             return "ignored", ""
         row = db.scalar(select(Payment).where(Payment.payment_ref == intent))
         if row is None or _int(obj.get("amount")) < row.amount_cents or row.amount_cents <= 0:
             return "ignored", ""                         # unknown order, or only part of the price
         return _refund(db, intent), ""
-    order_id = _clean(obj.get("id"), 64)
+    order_id = _clean(obj.get("id"), 100)
     if not order_id or obj.get("payment_status") != "paid":
         return "ignored", ""                             # e.g. a card still pending: its later event pays
     details = obj.get("customer_details") if isinstance(obj.get("customer_details"), dict) else {}
@@ -135,7 +135,7 @@ def apply_event_ex(db, settings, payload):
         amount = _int(obj.get("amount_subtotal") if obj.get("amount_subtotal") is not None else total)
     currency = _clean(obj.get("currency"), 8).upper()
     ref = _clean(obj.get("client_reference_id"), 20)
-    user_ref = int(ref) if ref.isdigit() and int(ref) < 10 ** 9 else None
+    user_ref = int(ref) if ref.isascii() and ref.isdecimal() and int(ref) < 10 ** 9 else None
     if obj.get("livemode") is not True and not settings.payment_accept_test:
         status = "test"
     elif currency != settings.payment_currency or amount < settings.price_cents:
@@ -161,6 +161,10 @@ def apply_event_ex(db, settings, payload):
                        created_at=now, updated_at=now))
         try:
             db.commit()
+            if status == "paid" and intent and db.scalar(select(Payment.id).where(
+                    Payment.order_id == "refund:" + intent[:90])) is not None:
+                _refund(db, intent)                           # the refund raced in between: it wins
+                return "refunded", ""
             return status, (_welcome_to(db, user_ref, email) if status == "paid" else "")
         except IntegrityError:                                # a simultaneous delivery of the same order
             db.rollback()

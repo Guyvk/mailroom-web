@@ -263,7 +263,7 @@ class Payment(Base):
     blanked and the order number, amount and status stay (accounting)."""
     __tablename__ = "payments"
     id: Mapped[int] = mapped_column(primary_key=True)
-    order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    order_id: Mapped[str] = mapped_column(String(100), unique=True)
     email: Mapped[str] = mapped_column(String(320), index=True, default="")
     status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low (order_id: Checkout Session id; old rows hold Lemon Squeezy order numbers)
     amount_cents: Mapped[int] = mapped_column(Integer, default=0)

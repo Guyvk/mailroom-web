@@ -540,3 +540,12 @@ def test_the_stripe_migration_keeps_old_orders(tmp_path):
     command.upgrade(alembic_cfg(url), "head")
     with eng.connect() as c:
         assert c.execute(text("select order_id, status, payment_ref from payments")).all() == [("2001", "paid", None)]
+
+
+def test_review_fixes_odd_reference_long_session_id_pending_refund():
+    site = paywalled()
+    long_id = "cs_live_" + "a" * 90
+    assert post(site, payload(PAID, id=long_id, client_reference_id="²")).json() == {"status": "paid"}
+    assert [p.order_id for p in rows(site)] == [long_id]                       # not cut short
+    assert post(site, payload("refund_created.json", status="pending")).json() == {"status": "ignored"}
+    assert rows(site)[0].status == "paid"
