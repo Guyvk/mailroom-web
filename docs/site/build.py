@@ -20,18 +20,24 @@ FAQ = [
   "Mailroom looks at the conversations in all your connected mailboxes. A conversation is \"waiting on you\" when the last message is from a real person (not a newsletter or an automatic message), you were a recipient, and you have not answered. The longest wait comes first. It clears by itself when you reply from any app, or you can mark it as needing no reply."),
  ("Can it handle several mailboxes at once?",
   "Yes, that is the point. You can connect up to 5 mailboxes and see them in one list. At launch Gmail, iCloud, Yahoo, Fastmail and mail on your own domain connect with an app password, a separate password you can revoke at any time. Sign-in for Outlook and Microsoft 365 is being set up and is not ready yet."),
+ ("Where do my contacts come from?",
+  "From your own mail. After you and someone have written to each other, that person appears in Contacts with their name and address. Newsletters, no-reply and automatic mail never do. You can add a job title, phone number, tags and notes, merge two cards that are the same person, or hide one that is not a contact. There is no import from other contact apps yet."),
+ ("Does it replace a CRM?",
+  "For many freelancers, a simple one is enough. Mailroom keeps your contacts with notes, and a list of projects with a stage, a next step and the date it is due. It does not send invoices or quotes, handle money, run mail campaigns or share with a team."),
+ ("Can I use it on my phone?",
+  "Yes. Mailroom is a web app made for the phone first, so Today, Contacts and Projects all work at phone width. Nothing to install."),
  ("Does it change anything in my mailbox?",
   "It reads your mail without marking anything as read, and it never deletes, moves, labels or archives. The only two things it ever writes are a reply that you wrote and confirmed (sent through your own mail provider) and a copy of that reply in your Sent folder."),
  ("Will it send mail by itself?",
   "No. A reply goes out only after you press Review, look at the whole message and every recipient, and confirm. You then get a few seconds to undo. There is no bulk sending and no scheduled sending."),
  ("What does Mailroom store, and where?",
-  "Headers (who, when, subject) and a short preview of at most 200 characters per message. The full text of a message is fetched from your mailbox when you open it and is not stored. Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision. The full privacy policy is still a draft and will be published before anyone connects a mailbox."),
+  "Headers (who, when, subject) and a short preview of at most 200 characters per message. Your contacts and projects: the names and addresses from those headers, plus whatever you type into them (notes, next steps). The full text of a message is fetched from your mailbox when you open it and is not stored. Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision. The full privacy policy is still a draft and will be published before anyone connects a mailbox."),
  ("What about the AI drafts?",
   "They are off until you switch them on in Settings, and they run only when you press the button. Only the newest message is used, and numbers, codes and similar private details are removed first. A message that looks private is not sent at all. When you press the button, the redacted text is sent to Anthropic's API to write the draft; Mailroom does not store it. The draft only fills the reply box: you edit it and you press send. Fair use is 100 drafts a month."),
  ("What does it cost, and what is fair use?",
   "EUR 50 once, excluding VAT. Fair use means up to 5 mailboxes, mail kept for 12 months, and 100 AI drafts a month. There is no monthly fee."),
  ("Can I take my data out, or delete it?",
-  "Yes. You can export your data in one download and delete everything from inside the app, whenever you like."),
+  "Yes. You can export your data in one download (contacts as vCard, CSV and JSON, and your projects) and delete everything from inside the app, whenever you like."),
  ("Will it remind me to chase people who have not answered me?",
   "Not at launch. Mailroom starts with the replies you owe. You can set Later on any conversation so it comes back on the day you pick. Reminders for people who owe you an answer are not part of the first version."),
  ("When can I use it?",
@@ -41,7 +47,8 @@ FAQ = [
 NAV = [("/who-have-i-not-replied-to/", "Who haven't I replied to?"),
        ("/email-follow-up-reminders/", "Follow-up reminders"),
        ("/multiple-inboxes-one-view/", "Several inboxes, one view"),
-       ("/email-for-freelancers/", "For freelancers")]
+       ("/email-for-freelancers/", "For freelancers"),
+       ("/simple-crm-for-freelancers/", "A simple CRM for freelancers")]
 
 def head(title, desc, path, robots="index,follow", jsonld=None):
     url = BASE + path
@@ -65,7 +72,7 @@ def head(title, desc, path, robots="index,follow", jsonld=None):
 <meta property="og:image" content="{BASE}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Mailroom: see who you owe a reply to, across all your mailboxes">
+<meta property="og:image:alt" content="Mailroom: get through your mail, manage your contacts and track new projects">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{E(title)}">
 <meta name="twitter:description" content="{E(desc)}">
@@ -99,7 +106,7 @@ ORG = {"@context": "https://schema.org", "@type": "Organization", "name": "Mailr
        "logo": BASE + "/favicon.svg", "email": "hello@mailroom.studio"}
 APPLD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mailroom",
          "url": BASE + "/", "applicationCategory": "BusinessApplication", "operatingSystem": "Web browser",
-         "description": "A follow-up desk for email. One screen each morning shows who you owe a reply to across all your mailboxes.",
+         "description": "A web app for freelancers: get through your mail easier, manage your contacts better and track new project opportunities.",
          "offers": {"@type": "Offer", "price": "50", "priceCurrency": "EUR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": "50", "priceCurrency": "EUR", "valueAddedTaxIncluded": False},
                     "url": BASE + "/#join", "description": "One payment, excluding VAT. Fair use: 5 mailboxes, 12 months of mail kept, 100 AI drafts a month."}}
 def faqld(items):
@@ -132,6 +139,29 @@ MOCK = '''<div class="app" role="img" aria-label="Illustration of the Today scre
 </div>
 <p class="example">Illustration, not a screenshot. Made-up people. Want the real thing? Try the demo.</p>'''
 
+CONTACT_MOCK = '''<div class="app" role="img" aria-label="Illustration of a contact card: details, notes and what is waiting on you from this person.">
+<div class="app-bar"><b>Ana Ribeiro</b><span class="pill">Client</span></div>
+<div class="row"><span class="who">Studio Norte</span><span class="when">Designer</span><span class="what">ana@studio-norte.example</span><span class="tags"><span class="pill">first mail 8 months ago</span></span></div>
+<div class="sec-h">Notes</div>
+<div class="row"><span class="what">Prefers short mails. Pays on time. Spring catalogue in March.</span></div>
+<div class="sec-h">Waiting on you</div>
+<div class="row"><span class="what">Re: dates for the March workshop</span><span class="when">2 days</span></div>
+<div class="sec-h">Projects</div>
+<div class="row"><span class="what">Spring catalogue</span><span class="tags"><span class="pill blue">Active</span></span></div>
+</div>
+<p class="example">Illustration, not a screenshot. Made-up people.</p>'''
+
+PROJECT_MOCK = '''<div class="app" role="img" aria-label="Illustration of the Projects screen: projects grouped by stage, each with a next step.">
+<div class="app-bar"><b>Projects</b><span class="pill blue">1 next step due today</span></div>
+<div class="sec-h">Talking</div>
+<div class="row"><span class="who">Website for a bakery</span><span class="when">due today</span><span class="what">Next: send the quote</span><span class="tags"><span class="pill warn">due</span></span></div>
+<div class="sec-h">Waiting on them</div>
+<div class="row"><span class="who">Catalogue for Studio Norte</span><span class="when">Fri</span><span class="what">Next: ask about the print date</span></div>
+<div class="sec-h">Closed</div>
+<div class="row"><span class="who">Logo for a cafe</span><span class="when">won</span><span class="what">Invoice sent</span><span class="tags"><span class="pill good">Won</span></span></div>
+</div>
+<p class="example">Illustration, not a screenshot. Made-up projects.</p>'''
+
 def waitlist_form():
     return '''<form class="join" id="joinForm" action="/join.php" method="post">
 <div class="field"><label for="email">Email address</label>
@@ -151,14 +181,14 @@ def waitlist_form():
 
 # ---------------- home ----------------
 def home():
-    title = "Mailroom: who do you owe a reply to?"
-    desc = "An email follow-up tracker for people with several inboxes. One list each morning of who is waiting on you. EUR 50 once, excl. VAT, no subscription. Waitlist open."
+    title = "Mailroom: your mail, contacts and projects in one place"
+    desc = "Get through your mail easier, manage your contacts better and track new project opportunities. A simple web app for freelancers. EUR 50 once, excl. VAT, no subscription. Waitlist open."
     faq_html = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
     body = head(title, desc, "/", jsonld=[ORG, APPLD, faqld(FAQ)]) + f'''<div class="hero"><div class="wrap">
 <div>
-<span class="label">Email follow-up for people with several inboxes</span>
-<h1>Who do you owe a reply to? One list, across all your mailboxes.</h1>
-<p class="lead">Mailroom is a follow-up desk for your email. Each morning it shows who is waiting on you in every mailbox you connect, longest wait first, so fewer replies slip through. You keep your mail app. Mailroom never acts on its own.</p>
+<span class="label">For freelancers and independents with several inboxes</span>
+<h1>Your mail, your contacts and your next projects, in one place.</h1>
+<p class="lead">Get through your mail easier, manage your contacts better, and track new project opportunities, to manage your life just a little better. Each morning Mailroom shows who is waiting on you across all your mailboxes, remembers the people you deal with, and keeps your next steps in front of you. You keep your mail app. Mailroom never acts on its own.</p>
 <div class="cta-row">
 <a class="btn" href="#join">Join the waitlist</a>
 <a class="btn ghost" href="{APP}/demo">Try the demo</a>
@@ -178,6 +208,36 @@ def home():
 <div class="card"><span class="k">03 · Clear it</span><h3>Reply, Done or Later</h3><p>Reply right there, mark it done, or set Later and it comes back on the day you choose. When the list is empty, you are finished.</p></div>
 </div></div></section>
 
+<section id="mail"><div class="wrap two">
+<div>
+<span class="label">Mail</span>
+<h2>Know who you owe a reply to</h2>
+<p class="sub">One list across all your mailboxes, longest wait first. Newsletters and automatic mail stay out of the way. Reply, mark it done, or set Later and it comes back on the day you choose.</p>
+<p><a href="/who-have-i-not-replied-to/">How the list works</a></p>
+</div>
+<div>{MOCK}</div>
+</div></section>
+
+<section id="contacts"><div class="wrap two">
+<div>
+<span class="label">Contacts</span>
+<h2>Everyone you deal with, built from your mail</h2>
+<p class="sub">After you and someone have written to each other, they appear in Contacts. Add a job title, a phone number, tags and notes. See what is waiting on you from them and your latest conversations on one card. Merge doubles, hide what is not a contact. Newsletters never show up.</p>
+<p><a href="/simple-crm-for-freelancers/">A simple CRM for freelancers</a></p>
+</div>
+<div>{CONTACT_MOCK}</div>
+</div></section>
+
+<section id="projects"><div class="wrap two">
+<div>
+<span class="label">Projects</span>
+<h2>Track new opportunities, from first mail to won</h2>
+<p class="sub">Press Track as project on a conversation and it becomes a project, with the person attached when they are already a contact. Move it from Open to Talking, Waiting on them, Active and Closed (won, lost or not now). Give it a next step and a date: when it is due, it shows on your Today screen.</p>
+<p>A board on a computer, a simple list on a phone.</p>
+</div>
+<div>{PROJECT_MOCK}</div>
+</div></section>
+
 <section id="why"><div class="wrap">
 <span class="label">Why a follow-up desk</span>
 <h2>A unified inbox shows you everything. This shows you what needs you.</h2>
@@ -193,7 +253,7 @@ def home():
 <section id="privacy"><div class="wrap">
 <span class="label">Your mail stays yours</span>
 <h2>Your mail stays in your mailbox</h2>
-<p class="sub">Mailroom keeps headers and a short preview (200 characters at most) so it can build your list. The full text of a message is fetched from your mailbox when you open it, and is not stored. You can export your data and delete everything from inside the app at any time. Details in the <a href="/privacy/">privacy note</a>; the full policy and <a href="{APP}/terms">terms</a> are drafts until launch.</p>
+<p class="sub">Mailroom keeps headers and a short preview (200 characters at most) so it can build your list, plus the contacts and projects you keep in it. The full text of a message is fetched from your mailbox when you open it, and is not stored. You can export your data and delete everything from inside the app at any time. Details in the <a href="/privacy/">privacy note</a>; the full policy and <a href="{APP}/terms">terms</a> are drafts until launch.</p>
 </div></section>
 
 <section id="price"><div class="wrap two">
@@ -291,7 +351,7 @@ PAGES = [
   desc="Freelancers and independents with 2 to 5 mailboxes: keep track of who is waiting on you without a heavy CRM. EUR 50 once, excl. VAT.",
   h1="Email follow-up for freelancers",
   lead="Clients write to your business address, your personal address and the one you set up for that side project. A late reply costs work.",
-  faq=[("Is Mailroom a CRM?", "No. It does not track deals or contacts. It is a follow-up desk that shows who is waiting on you."),
+  faq=[("Is Mailroom a CRM?", "A simple one. It keeps your contacts with notes and your projects with a stage and a next step. It does not send invoices or quotes, handle money or share with a team."),
        ("What does it cost?", "EUR 50 once, excluding VAT. Fair use: 5 mailboxes, 12 months of mail kept, 100 AI drafts a month.")],
   body='''<h2>The freelancer problem</h2>
 <p>A quote request lands in one mailbox while you are busy in another. By Friday it is five days old. Heavy CRMs are built for sales teams, so many freelancers keep a spreadsheet, or their memory.</p>
@@ -299,13 +359,38 @@ PAGES = [
 <ul>
 <li><b>One list across 2 to 5 mailboxes</b>, longest wait first.</li>
 <li><b>Later</b>: come back to a quote on the day you chose.</li>
+<li><b>Contacts</b> built from your mail, with notes, so you remember who is who.</li>
+<li><b>Projects</b> for new opportunities, with a next step and a date that shows on your Today screen.</li>
 <li><b>A morning email</b> (optional) with the few people waiting longest.</li>
 <li><b>Replies you stay in charge of.</b> An AI draft is optional and off by default; nothing is sent until you confirm.</li>
 </ul>
 <h2>What it is not</h2>
-<p>It does not track deals, send invoices or manage contacts. Mailroom does one job: who is waiting on you.</p>
+<p>It does not send invoices or quotes, handle money or share with a team. See <a href="/simple-crm-for-freelancers/">a simple CRM for freelancers</a> for what it does keep.</p>
 <h2>Price</h2>
 <p>EUR 50 once, excluding VAT, no subscription. Fair use means up to 5 mailboxes, 12 months of mail kept and 100 AI drafts a month.</p>'''),
+ dict(path="/simple-crm-for-freelancers/",
+  title="A simple CRM for freelancers | Mailroom",
+  desc="A simple CRM for freelancers and independents: contacts built from your mail, new project opportunities with a next step, on your phone. EUR 50 once, excl. VAT.",
+  h1="A simple CRM for freelancers",
+  lead="Most CRMs are built for sales teams. A freelancer needs less: who is this person, what did we agree, and what is my next step.",
+  faq=[("Can I import my contacts from another app?", "Not yet. Contacts come from your own mail: a person appears after you have written to each other. You can export everything, contacts as vCard, CSV and JSON and projects as CSV and JSON."),
+       ("Does it work on a phone?", "Yes. Mailroom is a web app made for the phone first. Projects are a list grouped by stage there, and a board with a column per stage on a computer."),
+       ("What does it cost?", "EUR 50 once, excluding VAT. Fair use: 5 mailboxes, 12 months of mail kept, 100 AI drafts a month.")],
+  body='''<h2>What a freelancer needs from a CRM</h2>
+<ul>
+<li>Contacts that fill themselves, so you do not type in everyone you write to.</li>
+<li>A place for notes: what you agreed, what they prefer, when to follow up.</li>
+<li>A short list of new opportunities, each with the one next step and the day it is due.</li>
+<li>Nothing that takes a day a month to keep tidy.</li>
+</ul>
+<h2>How Mailroom does it</h2>
+<p><b>Contacts.</b> Mailroom reads your mailboxes (without marking anything as read) and adds a person to Contacts after you and they have written to each other. Newsletters, no-reply and automatic mail never become contacts. A card holds their addresses, organisation, job title, phone, links, tags and your notes, what is waiting on you from them, and your latest conversations. You can merge two cards, and hide anyone who is not a contact.</p>
+<p><b>Projects.</b> Press Track as project on a conversation and it becomes a project with the title filled in, and the person too when they are already a contact. Stages are Open, Talking, Waiting on them, Active and Closed, with an outcome of Won, Lost or Not now when it closes. Each project has a next step and a due date; when one is due, it shows on your Today screen in its own section.</p>
+<p><b>Mail.</b> Today also lists who is waiting on you for a reply, across up to five mailboxes.</p>
+<h2>What it does not do</h2>
+<p>It does not send invoices or quotes, handle money or contracts, run mail campaigns or share with a team. Replies go out only when you write them and confirm them. If you need a full sales CRM, this is not one.</p>
+<h2>Your data</h2>
+<p>Contacts and projects live in your Mailroom account and go out in one export whenever you like. You can delete everything from inside the app; backups of deleted data are gone within 30 days. Mail text is not stored: only headers and a short preview.</p>'''),
 ]
 
 def support_pages():
@@ -373,9 +458,9 @@ OG = '''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBo
 <rect width="1200" height="630" fill="#f8f9ff"/>
 <g transform="translate(80 90) scale(2.2)"><rect x="1" y="1" width="24" height="24" rx="4" fill="none" stroke="#0f172a" stroke-width="1.5"/><path d="M5 9l8 5.5L21 9" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17h6" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/></g>
 <text x="160" y="140" font-family="Helvetica,Arial,sans-serif" font-size="44" font-weight="700" fill="#0f172a">Mailroom</text>
-<text x="80" y="300" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">Who do you owe</text>
-<text x="80" y="385" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">a reply to?</text>
-<text x="80" y="470" font-family="Helvetica,Arial,sans-serif" font-size="34" fill="#334155">One list across all your mailboxes.</text>
+<text x="80" y="300" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">Mail, contacts</text>
+<text x="80" y="385" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">and projects.</text>
+<text x="80" y="470" font-family="Helvetica,Arial,sans-serif" font-size="34" fill="#334155">Manage your life just a little better.</text>
 <rect x="80" y="520" width="500" height="56" rx="6" fill="#2563eb"/>
 <text x="110" y="558" font-family="Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">EUR 50 once · mailroom.studio</text>
 </svg>

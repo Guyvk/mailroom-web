@@ -11,6 +11,7 @@ const PAGE_DEFS = [
     'email-follow-up-reminders' => ['Follow-up reminders', 'email-follow-up-reminders/index.html', '/email-follow-up-reminders/'],
     'multiple-inboxes-one-view' => ['Several inboxes, one view', 'multiple-inboxes-one-view/index.html', '/multiple-inboxes-one-view/'],
     'email-for-freelancers' => ['For freelancers', 'email-for-freelancers/index.html', '/email-for-freelancers/'],
+    'simple-crm-for-freelancers' => ['A simple CRM for freelancers', 'simple-crm-for-freelancers/index.html', '/simple-crm-for-freelancers/'],
     'privacy' => ['Privacy', 'privacy/index.html', '/privacy/'],
 ];
 define('PAGES', array_map(fn($d) => $d[0], PAGE_DEFS));

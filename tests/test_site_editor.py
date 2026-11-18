@@ -31,7 +31,8 @@ PAGE_IDS = {"index": "index.html", "privacy": "privacy/index.html",
             "who-have-i-not-replied-to": "who-have-i-not-replied-to/index.html",
             "email-follow-up-reminders": "email-follow-up-reminders/index.html",
             "multiple-inboxes-one-view": "multiple-inboxes-one-view/index.html",
-            "email-for-freelancers": "email-for-freelancers/index.html"}
+            "email-for-freelancers": "email-for-freelancers/index.html",
+            "simple-crm-for-freelancers": "simple-crm-for-freelancers/index.html"}
 
 
 # ---------- the build keeps marks and applies live edits ----------
