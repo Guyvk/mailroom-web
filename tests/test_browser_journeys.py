@@ -273,13 +273,11 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     page.get_by_label(re.compile("^Username")).fill(ME)
     page.get_by_label("Password").fill("app-pass-for-tests")
     page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
-    page.get_by_role("button", name="Test connection").click()
-    page.get_by_text("Incoming mail works.").wait_for()
-    w.snap("mailbox-form-tested")
-    page.get_by_role("button", name="Save mailbox").click()
+    w.snap("mailbox-form")
+    page.get_by_role("button", name="Connect").click()
     # --- Today ---
     page.wait_for_url("**/?connected=1")
-    page.get_by_text("first sync is waiting").wait_for()
+    page.get_by_text("Reading your mail").wait_for()
     w.snap("today-first-sync", axe=False)                # the page reloads itself every 5 seconds
     live.work()
     w.go("/mailboxes")

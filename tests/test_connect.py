@@ -51,7 +51,7 @@ def test_each_provider_page_has_steps_and_filled_in_hosts(site, key, imap, smtp,
     page = c.get(f"/mailboxes/new/{key}").text
     assert f'value="{imap}"' in page and f'value="{smtp}"' in page
     assert f'name="smtp_port" inputmode="numeric" value="{port}"' in page
-    assert "<ol" in page and "Test connection" in page and 'name="password"' in page
+    assert "<ol" in page and "Test connection" not in page and "Advanced" in page and 'name="password"' in page
 
 
 def test_other_provider_leaves_hosts_empty_and_unknown_provider_is_404(site):
@@ -106,7 +106,7 @@ def test_saving_goes_straight_to_today_which_refreshes_until_the_first_sync(site
     r = site.add_mailbox(c)
     assert r.status_code == 303 and r.headers["location"] == "/?connected=1"
     page = c.get("/?connected=1").text
-    assert "first sync is waiting" in page and 'http-equiv="refresh"' in page
+    assert "Reading your mail" in page and 'http-equiv="refresh"' in page
     from sqlalchemy import select
     from mailroom_web.models import Mailbox
     with site.factory() as db:
@@ -136,3 +136,75 @@ def test_an_already_saved_microsoft_mailbox_can_still_be_edited_and_tested(site)
     assert site.post(c, "/mailboxes/test", dict(data, mailbox_id=str(mb_id))).json()["ok"] is True
     bad = dict(data, imap_port="abc")
     assert "opens your whole mailbox" in site.post(c, f"/mailboxes/{mb_id}", bad).text
+
+
+# --- slice 26: simplest start ------------------------------------------------
+
+def test_known_provider_shows_only_email_password_and_steps_with_the_rest_under_advanced(site):
+    c = site.login("a@example.com")
+    page = c.get("/mailboxes/new/gmail").text
+    before, _, advanced = page.partition('<details class="advanced"')
+    assert 'name="username"' in before and 'name="password"' in before
+    assert "App password" in before and "<ol" in before
+    for field in ('name="imap_host"', 'name="imap_port"', 'name="smtp_host"', 'name="smtp_port"'):
+        assert field not in before and field in advanced     # still there, still prefilled, closed
+    assert 'value="imap.gmail.com"' in advanced and "Test connection" not in page
+    other = c.get("/mailboxes/new/other").text
+    assert "<details" not in other.split('<form method="post" id="mailbox-form"')[-1]
+
+
+def test_connect_saves_only_when_incoming_mail_works(site):
+    c = site.login("a@example.com")
+    site.test_result = (False, "Incoming mail: the server rejected the login")
+    r = site.add_mailbox(c)
+    assert r.status_code == 400 and "did not accept that username and password" in r.text
+    assert "Reading your mail" not in c.get("/").text and "Add your first mailbox" in c.get("/").text
+    site.test_result = (True, "Incoming and outgoing mail both work.")
+    r = site.add_mailbox(c)
+    assert r.status_code == 303 and r.headers["location"] == "/?connected=1"
+
+
+def test_when_only_outgoing_fails_it_saves_and_says_replies_are_off(site):
+    c = site.login("a@example.com")
+    site.test_result = (False, "Incoming mail works, but the outgoing server rejected the login")
+    r = site.add_mailbox(c)
+    assert r.status_code == 303 and r.headers["location"] == "/?connected=1&replies=off"
+    page = c.get(r.headers["location"]).text
+    assert "Replies are off for now" in page
+    from sqlalchemy import select
+    from mailroom_web.models import Mailbox
+    with site.factory() as db:
+        assert db.scalars(select(Mailbox)).one().smtp_host == ""
+
+
+def test_editing_checks_the_login_too(site):
+    c = site.login("a@example.com")
+    site.add_mailbox(c)
+    from sqlalchemy import select
+    from mailroom_web.models import Mailbox
+    with site.factory() as db:
+        mid = db.scalars(select(Mailbox)).one().id
+    site.test_result = (False, "Incoming mail: the server rejected the login")
+    r = site.post(c, f"/mailboxes/{mid}", dict(label="x", imap_host="imap.example.com", imap_port="993",
+                                              username="me@example.com", password="", smtp_host="smtp.example.com",
+                                              smtp_port="587"))
+    assert r.status_code == 400
+
+
+def test_today_says_reading_with_progress_and_hides_empty_chips_until_history_is_in(site):
+    c = site.login("a@example.com")
+    site.add_mailbox(c)
+    from datetime import datetime, timezone
+    from sqlalchemy import update
+    from mailroom_web.models import Mailbox
+    with site.factory() as db:
+        db.execute(update(Mailbox).values(last_sync_at=datetime.now(timezone.utc), months_read=3))
+        db.commit()
+    page = c.get("/").text
+    assert "Reading your mail" in page and "Work: 3 of 12 months read" in page
+    assert "You are done" not in page and 'class="piles"' not in page
+    with site.factory() as db:
+        db.execute(update(Mailbox).values(months_read=12))
+        db.commit()
+    page = c.get("/").text
+    assert "You are done" in page and "Reading your mail" not in page and 'class="piles"' in page
