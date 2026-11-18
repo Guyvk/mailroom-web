@@ -30,6 +30,7 @@ def test_user_b_cannot_touch_user_a_mailboxes_by_guessing_ids(site):
     assert site.post(cb, f"/mailboxes/{a_id}", form).status_code == 404
     assert site.post(cb, f"/mailboxes/{a_id}/delete").status_code == 404
     assert site.post(cb, f"/mailboxes/{a_id}/sync").status_code == 404
+    site.tested.clear()
     r = site.post(cb, "/mailboxes/test", dict(mailbox_id=str(a_id), imap_host="evil.org",
                                                username="evil", password=""))
     assert r.status_code == 404 and site.tested == []     # never decrypted A's password

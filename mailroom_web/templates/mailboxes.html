@@ -10,6 +10,7 @@
 {% if not boxes %}
 <div class="card"><p>No mailboxes yet. Add one to start.</p></div>
 {% endif %}
+{% if replies_off %}<div class="card" role="status"><p>Saved. Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works.</p></div>{% endif %}
 {% for b in boxes %}
 <div class="card">
   <div class="head">

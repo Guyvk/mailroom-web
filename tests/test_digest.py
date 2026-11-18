@@ -213,8 +213,8 @@ def test_digest_page_empty_states(site):
     assert "Add your first mailbox" in page and "/mailboxes/new" in page
     site.add_mailbox(c)
     page = c.get("/").text
-    assert "Waiting on you" in page and "You are done" in page
-    assert "first sync is waiting" in page
+    assert "Waiting on you" in page and "You are done" not in page
+    assert "Reading your mail" in page
 
 
 def test_digest_page_shows_waiting_with_days(site):

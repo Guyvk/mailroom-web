@@ -82,6 +82,11 @@ def test_later_rejects_bad_dates(site):
 def test_empty_today_says_done(site):
     c = site.login("owner@example.com")
     site.add_mailbox(c)
+    from sqlalchemy import update
+    from mailroom_web.models import Mailbox
+    with site.factory() as db:
+        db.execute(update(Mailbox).values(months_read=12))
+        db.commit()
     page = c.get("/").text
     assert "You are done" in page and "Today" in page
 

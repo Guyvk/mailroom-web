@@ -185,11 +185,11 @@ body:not(.has-bar) .actions.stick { bottom: 0; }
 .piles .pill { min-height: var(--tap); padding: 0 var(--s3); text-decoration: none; color: var(--press); border-color: var(--field); background: var(--card); }
 .keys-hint, .help { display: none; }
 pre.quote, p.quote { white-space: pre-wrap; overflow-wrap: anywhere; font: var(--t-body)/1.5 var(--font); border-left: 3px solid var(--outline); padding: var(--s1) var(--s3); margin: var(--s3) 0; }
-details.fold > summary { cursor: pointer; color: var(--press); min-height: var(--tap); display: flex; align-items: center; font-weight: 500; }
+details.fold > summary, details.advanced > summary { cursor: pointer; color: var(--press); min-height: var(--tap); display: flex; align-items: center; font-weight: 500; }
 details.fold > summary::before { content: "+"; display: inline-block; width: 1.2em; font-family: var(--mono); }
 details.fold[open] > summary::before { content: "-"; }
 details.fold > summary::-webkit-details-marker { display: none; }
-details.fold > summary { list-style: none; }
+details.fold > summary, details.advanced > summary { list-style: none; }
 .to-line { margin-bottom: var(--s1); }
 
 /* ---- connect, help ---- */
