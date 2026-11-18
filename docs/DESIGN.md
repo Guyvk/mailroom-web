@@ -1,0 +1,239 @@
+# Mailroom web: design (slice 22, phone first)
+
+Mailroom is used in the browser, on a phone as much as on a computer. Every
+screen is designed at 390 px first and then allowed to grow. This file is the
+source for layout, type, colour and navigation; the tokens live in
+`mailroom_web/static/style.css` and `tests/test_design.py` checks the numbers
+below against that file.
+
+## Principles
+
+1. **The thumb does the work.** On a phone the things pressed most (Today,
+   Reply, Done, Later, Undo, Send) sit in the lower two thirds of the screen or
+   in the bottom bar. Nothing important needs a stretch to the top corner.
+2. **One column, no sideways scroll**, from 320 px up. Long addresses and
+   subjects wrap or are cut with an ellipsis; tables turn into stacked cards.
+3. **Three actions on a row, the rest under More.** Reply, Done, Later. The
+   rare ones (never needs a reply, wrong pile, theme, log out) open in a sheet.
+4. **Every press target is at least 44 x 44 px.** Buttons, bar items, sheet
+   openers, form fields, tick boxes. Links inside a sentence are the one exception.
+5. **Blue means "you can press this"** and nothing else. State is said in
+   words first, colour second (Unread, Waiting 3 days, Could not sync).
+6. **Plain words.** No hosts, file names or developer words on a normal screen.
+7. **Works without scripts.** Sheets are `<details>`, forms are real forms,
+   buttons are real `<button>`s with labels. Scripts only add keys and comfort
+   (Escape closes a sheet, one sheet open at a time).
+8. **Calm.** Motion is one 160 ms slide for a sheet, and none at all when the
+   device asks for reduced motion.
+9. **Nothing new to load.** No framework, no web fonts, no inline script or
+   inline style (the Content-Security-Policy forbids them).
+
+## Type scale
+
+System fonts only (`--font`, `--mono`). Sizes in px; body never goes under 16
+on a phone so iOS does not zoom into a field.
+
+| Token | Size / line | Used for |
+|---|---|---|
+| `--t-h1` | 22 / 1.25 (26 from 768 px) | page title |
+| `--t-h2` | 18 / 1.3 | section title |
+| `--t-body` | 16 / 1.5 | text, fields, buttons |
+| `--t-small` | 14 / 1.45 | hints, secondary lines |
+| `--t-label` | 12 / 1.4, mono, uppercase, +0.05em | counts, small labels |
+
+## Spacing scale
+
+`--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16, `--s5` 24, `--s6` 32, `--s7` 48 px.
+Page gutter is `--s4` (16) on a phone and `--s5` (24) from 768 px. Corners are
+4 px (sheets 12 px on top), outlines 1 px. `--tap` is 44 px.
+
+## Colours
+
+Contrast ratios are against the background named; text needs 4.5:1 (AA),
+field outlines and focus rings 3:1.
+
+| Token | Light | Dark | Contrast (light / dark) |
+|---|---|---|---|
+| `--surface` (page) | `#f8f9ff` | `#0b1220` | |
+| `--card` | `#ffffff` | `#131b2e` | |
+| `--ink` | `#0b1c30` | `#eaf1ff` | 16.3 / 16.5 on surface |
+| `--ink-soft` | `#45464d` | `#9aa6bd` | 8.9 / 7.6 on surface |
+| `--outline` (dividers, decoration only) | `#e2e8f0` | `#26334d` | |
+| `--field` (field and button outlines) | `#6b7686` | `#6f7f9c` | 4.4 / 4.6 on surface |
+| `--press` | `#1d4ed8` | `#7aa5f5` | 6.3 / 7.6 on surface |
+| `--on-press` | `#ffffff` | `#0b1220` | 6.7 / 7.6 on press |
+| `--error` | `#ba1a1a` | `#ffb4ab` | 5.0 / 9.2 on error-bg |
+| `--error-bg` | `#ffdad6` | `#3b1a1a` | |
+| `--ok` | `#15803d` | `#4ade80` | 5.0 / 9.9 on card |
+| `--row-hover` | `#eff4ff` | `#18223a` | |
+| `--waiting` (pill, draft note) | `#fcdeb5` | `#574425` | ink 13.3 / 8.2 |
+| `--note` (demo banner, undo bar) | `#e8edf7` | `#1b2740` | ink 14.6 / 13.1 |
+
+Dark follows the device; the Theme button (under More) overrides it and is
+remembered in the browser. `color-scheme` is set so date pickers and selects
+follow.
+
+## Breakpoints
+
+- **Phone: up to 767 px** (designed at 390, safe down to 320).
+- **Tablet: 768 px and up.** The bottom bar becomes links in the top bar;
+  narrow cards are centred; forms keep one column.
+- **Desktop: 1000 px and up.** A person row becomes one line (who, subject,
+  mailbox, age, actions). Content is at most 1040 px wide.
+
+## Navigation
+
+**Phone: a bottom bar.** Chosen over a top menu because Mailroom is opened
+one-handed in the morning and the thumb rests at the bottom; a top bar or a
+"hamburger" puts every move at the far corner. The bar is fixed, 56 px high
+plus the device's safe area, and has at most four places:
+
+`Today` · `Mailboxes` · `Feedback` · `More`
+
+- Feedback is in the bar itself during the beta: it must be on every screen
+  and one press away (slice 24). The floating Feedback button stays from 768 px.
+- **More** opens a sheet from the bottom: Settings, Your data, Help, Admin
+  (admins only), Theme, the address you are signed in as, Log out.
+- The current place is marked with `aria-current="page"`, bold ink and a bar on top.
+- Signed out there is no bar: only the brand and Theme at the top.
+- Demo: `Today` · `Help` · `More` (Theme, Leave the demo), with the Demo banner
+  and Buy button on top of every screen.
+
+**768 px and up:** the same links sit in the top bar (Today, Mailboxes,
+Settings, Your data, Help, Admin) with More as a small menu on the right
+(Theme, address, Log out).
+
+A "Skip to the content" link is the first thing a keyboard reaches.
+
+## Sheets
+
+One pattern for everything that hides behind a press (Later, More on a row,
+Wrong pile, the bar's More): a `<details class="sheet">`. On a phone the panel
+slides up from the bottom edge, over a dimmed page; pressing the dimmed page,
+the opener again or Escape closes it. From 768 px it is a small menu under its
+opener. Only one is open at a time.
+
+## Keys (desktop)
+
+Kept as they were: `j` / `k` next and previous person, `r` reply, `e` done,
+`l` later (opens the sheet and moves to its first button), `/` piles, `?`
+help. New: `Escape` closes an open sheet or the help. Keys never fire while
+typing in a field. The line that lists the keys is hidden on touch screens.
+
+## Screens
+
+For each: what the person does on a phone, what must be seen without
+scrolling at 390 x 844, what is under More, and how it grows.
+
+### Today (`/`)
+- **Does:** reads who is waiting, presses Reply, Done or Later per person.
+- **Without scrolling:** the title with the count, any "could not sync" or undo
+  message, and the first three people with their three buttons.
+- **390:** each person is a block: name and how long they wait on line one,
+  subject (two lines at most, the whole line opens the message) on line two,
+  mailbox on line three, then one row of buttons: Reply (blue), Done, Later,
+  More. The buttons share the width so the thumb finds them in the same place
+  on every row. Under the list: what is set for later, "Everything else", the
+  piles as pills (44 px high), and when each mailbox was last checked.
+- **Under More (on a row):** "Never needs a reply from this sender".
+- **768:** same blocks, buttons keep their natural width on the right.
+- **1280:** one line per person; keys shown.
+- Empty state says "You are done." First run shows one card: Add a mailbox.
+
+### Piles (`/piles/...`)
+- **Does:** skims what else came in; sometimes moves a sender to another pile.
+- **Without scrolling:** Back to Today, title, first six rows.
+- **390:** name, subject, mailbox, and a "Wrong pile?" sheet with one button per pile.
+- **Grows:** one line per row from 1000 px.
+
+### Message (`/messages/n`)
+- **Does:** reads, then replies or goes back.
+- **Without scrolling:** subject, who and when ("2 days ago"), start of the text.
+- **390:** text wraps, never scrolls sideways. Reply and Back are a bar that
+  sticks to the bottom of the screen above the tab bar, so Reply is always
+  under the thumb however long the mail is.
+- **Grows:** card at most 720 px, buttons at the end of the card.
+
+### Reply, review, undo (`/messages/n/reply`, `/outbox/n`)
+- **Does:** writes, checks, confirms, can undo.
+- **Without scrolling (compose):** who it goes to and the writing box.
+  From, Subject and the message being answered are folded under "Details".
+- **390:** the box is 8 lines; Review is a full-width blue button under it,
+  the AI draft button and Cancel below. Review page: recipients, the text, a
+  tick box with a 44 px target ("Yes, send this reply"), Send full width, Back
+  to edit under it. After Send: the seconds left and one big Undo button, full
+  width, in the middle of the screen. Final states are one sentence each.
+- **Grows:** card at most 720 px; buttons side by side.
+
+### Later
+- **Does:** picks Tomorrow, Next week or a day.
+- **390:** a sheet from the bottom with two big buttons, then "Or pick a day"
+  with a date field and its button. After choosing, Today shows the message
+  "Back on ..." with Undo right on it.
+
+### Mailboxes (`/mailboxes`)
+- **Does:** checks they sync, adds one, fixes one.
+- **Without scrolling:** "n of 5 used", Add a mailbox, the first two mailboxes.
+- **390:** one card per mailbox: name, address (wraps), status in words, any
+  problem in red, then Edit and Sync now side by side.
+- **Grows:** buttons move to the right of the title from 768 px.
+
+### Connect (`/mailboxes/new`, the form)
+- **Does:** types an address or picks a provider, follows the steps, pastes
+  the app password, tests, saves.
+- **Without scrolling:** the address field and Continue.
+- **390:** providers are full-width buttons. In the form the steps come first,
+  then fields one per line (server and port share a line), then Save (blue,
+  full width), Test connection, Cancel. The test result appears right under the
+  buttons and is announced to screen readers.
+- **Grows:** card at most 720 px.
+
+### Settings (`/settings`)
+- **Does:** sets the morning mail time, switches AI drafts.
+- **390:** two short forms, each with its own Save. Reached through More.
+
+### Your data (`/data`, `/data/changes`)
+- **Does:** downloads everything, or deletes everything.
+- **Without scrolling:** what is kept, and Download my data.
+- **390:** Download is a full-width blue button. Delete is at the very end,
+  red outline, behind typing the word "delete". The list of changes is stacked
+  (state, mailbox, when, counts), one line each from 768 px.
+
+### Admin (`/admin`)
+- Used by the owner, mostly on a computer, but must not break on a phone.
+- **390:** counts are two-column lines; the measures table becomes one small
+  card per user id with the column name before each value; forms stack.
+- **1280:** the table is a table.
+
+### Help and legal
+- Reading pages: one column, at most 720 px, 16 px text, links in the text.
+  Help's provider list is full-width buttons. The legal pages keep their
+  "Draft" note and a row of pills to move between them.
+
+### Demo (`/demo`)
+- **Does:** presses Start the demo, then uses Today like anyone else.
+- **390:** the Demo banner (not fixed, so it does not eat the screen) with Buy
+  Mailroom; a bar of Today, Help, More. A reply ends on "Your reply went nowhere".
+
+### Feedback (`/feedback`)
+- **Does:** types what happened, maybe adds a picture, presses Send.
+- **Without scrolling:** the box and Send.
+- **390:** one field, one optional file field, full-width Send.
+
+### Sign in, verify, link sent, unlock
+- **390:** one card, one field, one full-width blue button. No bar.
+  Verify is a single button ("Sign in to Mailroom").
+
+### Errors, deleted, unsubscribe, check-in stop
+- One card, one sentence, one way back.
+
+## Accessibility checks
+
+- Every field has a `<label for>`; every button has text; the unread dot has
+  hidden text; the document has `lang`, one `<h1>`, landmarks (`header`,
+  `nav` with names, `main`, `footer`).
+- Focus is always visible: a 3 px ring in `--press`, 2 px away from the control.
+- `prefers-reduced-motion: reduce` removes the sheet slide.
+- The browser journey tests run axe-core (WCAG 2 A and AA rules, bundled, no
+  network) on every page at both sizes, in light and in dark, and check that no
+  page scrolls sideways at 320, 390 and 1280 px.
