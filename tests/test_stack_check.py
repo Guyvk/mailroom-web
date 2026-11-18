@@ -33,7 +33,8 @@ def test_fakes_are_local_only():
 def test_the_whole_stack_check_passes_and_cleans_up():
     before = set(pathlib.Path("/tmp").glob("mrstack.*"))
     done = subprocess.run([str(SCRIPT)], capture_output=True, text=True, timeout=300,
-                          env={k: v for k, v in os.environ.items() if k not in ("DATABASE_URL",)})
+                          env=dict(os.environ, HEALTH_URL="http://example.invalid/health", PAYMENT_REQUIRED="1",
+                                   DATABASE_URL="postgresql+psycopg://real@prod.invalid/mailroom"))
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip().endswith("STACK CHECK OK")
     assert set(pathlib.Path("/tmp").glob("mrstack.*")) == before
