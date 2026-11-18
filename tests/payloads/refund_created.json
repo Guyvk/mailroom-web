@@ -1,0 +1,16 @@
+{
+ "id": "evt_1",
+ "object": "event",
+ "type": "refund.created",
+ "livemode": true,
+ "data": {
+  "object": {
+   "id": "re_1",
+   "object": "refund",
+   "payment_intent": "pi_3Abc",
+   "amount": 5000,
+   "currency": "eur",
+   "status": "succeeded"
+  }
+ }
+}

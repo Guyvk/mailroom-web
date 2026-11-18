@@ -75,7 +75,7 @@ def check(env, env_file=None):
         price = get("PRICE_CENTS")
         if price and (not price.isdigit() or int(price) < 1):
             unsafe.append("PRICE_CENTS: zero or not a number, so a free order would unlock an account")
-        for k, what in (("LS_WEBHOOK_SECRET", "the payment provider's signing secret"),
+        for k, what in (("STRIPE_WEBHOOK_SECRET", "Stripe's webhook signing secret"),
                         ("CHECKOUT_URL", "the buy link")):
             if not get(k):
                 unset.append(f"{k}: {what} (PAYMENT_REQUIRED is on)")

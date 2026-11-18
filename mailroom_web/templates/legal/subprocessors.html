@@ -7,7 +7,7 @@
   <li><strong>Server host (EU)</strong> [Owner: name to be added]. Runs the app and the database.</li>
   <li><strong>Backup storage (EU)</strong> [Owner: name to be added]. Holds a second copy of the nightly backup so your data survives the loss of the server. The backups are encrypted on our server before they leave it; this provider only ever holds unreadable files, and each is deleted after {{ limits.backup_days }} days.</li>
   <li><strong>Transactional mail service</strong> [Owner: name to be added]. Sends sign-in links, the morning mail and the monthly export link. It sees your email address and the mail it delivers, which can include names and subjects (morning mail).</li>
-  <li><strong>Payment provider</strong> [Owner: name to be added]. Takes the one-time payment. It sees your payment details; Mailroom never does.</li>
+  <li><strong>Stripe</strong> (Stripe Managed Payments). Stripe is the merchant of record: it sells Mailroom to you, takes the one-time payment, collects and pays the VAT and handles refunds. It sees your payment details and billing address; Mailroom never does. Mailroom receives only a signed message with the order number, amount, status and the email you paid with.</li>
   <li><strong>Anthropic</strong>, only when you press an AI draft button. It receives the subject and the newest message, with secrets removed (names and addresses stay). It does not train on API data and deletes it within 30 days [Owner: confirm]. Its processing is not limited to the EU.</li>
 </ul>
 <p>We will update this page, and tell you, before adding a sub-processor.</p>

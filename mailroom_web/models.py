@@ -263,12 +263,13 @@ class Payment(Base):
     blanked and the order number, amount and status stay (accounting)."""
     __tablename__ = "payments"
     id: Mapped[int] = mapped_column(primary_key=True)
-    order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    order_id: Mapped[str] = mapped_column(String(100), unique=True)
     email: Mapped[str] = mapped_column(String(320), index=True, default="")
-    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low
+    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low (order_id: Checkout Session id; old rows hold Lemon Squeezy order numbers)
     amount_cents: Mapped[int] = mapped_column(Integer, default=0)
     currency: Mapped[str] = mapped_column(String(8), default="")
-    user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from checkout custom data
+    user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from client_reference_id
+    payment_ref: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)   # Stripe payment intent (refunds)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
