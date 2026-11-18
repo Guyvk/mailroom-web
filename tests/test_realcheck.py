@@ -147,3 +147,42 @@ def test_script_exists_and_is_independent():
     src = (root / "scripts" / "real_check.py").read_text() + (root / "mailroom_web" / "realcheck.py").read_text()
     assert "~/Mailroom" not in src and "/Mailroom/" not in src
     assert "def main" in src
+
+
+@pytest.mark.parametrize("call", [
+    lambda c: c.uid("FETCH", "1", "(UID BODY.PEEK[HEADER\r\nX1 UID STORE 1:* +FLAGS (\\Deleted)\r\nX2 NOOP ])"),
+    lambda c: c.uid("FETCH", "1 (BODY[])\r\nX3 NOOP", "(UID)"),
+    lambda c: c.uid("SEARCH", None, "ALL\r\nX4 UID STORE 1 +FLAGS (\\Seen)"),
+    lambda c: c.select('"INBOX"\r\nX5 DELETE "INBOX"', readonly=True),
+    lambda c: c.uid("FETCH", "1", "()"),
+    lambda c: c.uid("FETCH", "1", "(BODY.PEEK[]"),
+    lambda c: c.list("x\r\nX6 DELETE y"),
+])
+def test_line_breaks_and_odd_arguments_never_reach_the_wire(call):
+    conn, rec, server = guarded(FakeServer())
+    server.commands.clear()
+    with pytest.raises(Forbidden):
+        call(conn)
+    assert server.commands == []
+
+
+def test_smtp_to_a_private_address_is_refused_before_connecting():
+    rec = Recorder()
+    assert realcheck.smtp_check("127.0.0.1", 587, "u", "p", rec) == "smtp host refused"
+
+
+def test_more_than_five_mailboxes_and_bad_ports_give_a_report_not_a_traceback(capsys):
+    s = basic_server()
+    boxes = [dict(BOX, name=f"B{i}") for i in range(6)]
+    report, ok = realcheck.run(boxes, connect_factory=s.connect, now=NOW)
+    assert ok and len(report["mailboxes"]) == 6
+    assert realcheck.main(env={"REAL_A_IMAP_HOST": "h", "REAL_A_IMAP_PORT": "me@private.example"}) == 2
+    assert "private.example" not in capsys.readouterr().out
+
+
+def test_no_database_file_is_written(tmp_path, monkeypatch):
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    import tempfile
+    tempfile.tempdir = None
+    realcheck.run([BOX], connect_factory=basic_server().connect, now=NOW)
+    assert list(tmp_path.iterdir()) == []
