@@ -20,6 +20,9 @@ a{color:var(--accent-ink)}
 .skip{position:absolute;left:-9999px}.skip:focus{left:8px;top:8px;background:var(--card);padding:8px 12px;z-index:9}
 header.top{border-bottom:1px solid var(--line);background:var(--card)}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
+header.top .top-actions{display:flex;align-items:center;gap:16px}
+header.top .login{font-weight:600;text-decoration:none;color:inherit;padding:10px 4px}
+header.top .login:hover{text-decoration:underline}
 .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;color:var(--ink);text-decoration:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font:600 15px var(--sans);text-decoration:none;cursor:pointer}
 .btn:hover{filter:brightness(1.07)}
