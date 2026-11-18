@@ -39,6 +39,7 @@
 <main>
 {% block content %}{% endblock %}
 </main>
+{% if user and not user.is_demo %}<a class="feedback-fab" href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>{% endif %}
 <footer class="foot"><a href="/help">Help</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/subprocessors">Sub-processors</a> &middot; <a href="/dpa">Data processing</a></footer>
 <script src="/static/app.js"></script>
 </body>

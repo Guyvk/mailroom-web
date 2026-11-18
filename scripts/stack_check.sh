@@ -18,7 +18,7 @@ PY="${PYTHON:-$ROOT/venv/bin/python}"
 BIN=""
 for v in 16 15 14; do [ -x "/usr/lib/postgresql/$v/bin/initdb" ] && BIN="/usr/lib/postgresql/$v/bin" && break; done
 
-TMP=$(mktemp -d /tmp/mrstack.XXXXXX)
+TMP=$(mktemp -d /tmp/mrstack.XXXXXX) && [ -d "$TMP" ] || { echo "STACK CHECK FAILED: could not make a temp directory" >&2; exit 1; }
 PIDS=()
 cleanup() {
   for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done
@@ -28,6 +28,7 @@ cleanup() {
   rm -rf "$TMP"
 }
 trap cleanup EXIT
+trap 'exit 143' INT TERM HUP
 fail() {
   echo "STACK CHECK FAILED: $1" >&2
   if [ -n "${STACK_DEBUG:-}" ]; then   # developers only: show the tail of every log (may hold made-up mail)
@@ -68,6 +69,11 @@ export STATE_DIR="$TMP/state"; mkdir -p "$STATE_DIR"
 export BACKUP_DIR="$TMP/backups"; mkdir -p "$BACKUP_DIR"
 export BACKUP_PASSPHRASE="stack-check-passphrase-not-secret"
 export DEMO_ENABLED=0
+# Nothing from the caller's environment may reach a real service or change the outcome.
+export HEALTH_URL= PAYMENT_REQUIRED=0 OPERATOR_EMAIL= ADMIN_EMAILS= ANTHROPIC_API_KEY= MS_CLIENT_ID= MS_CLIENT_SECRET=
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+unset PGSSLMODE PGSERVICE PGOPTIONS PGPASSWORD OFFSITE_BUCKET OFFSITE_ENDPOINT OFFSITE_KEY OFFSITE_SECRET MAIL_SMTP_HOST CHECKOUT_URL LS_WEBHOOK_SECRET
+for v in $(env | grep -E '^(OFFSITE_|REAL_|MAIL_SMTP_)' | cut -d= -f1); do unset "$v"; done
 
 # A certificate for the fake mail servers; trusted through SSL_CERT_FILE (the app verifies TLS as always).
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TMP/key.pem" -out "$TMP/cert.pem" -days 2 \
@@ -103,10 +109,14 @@ grep -qi "traceback" "$TMP/web.log" "$TMP/worker.log" && fail "a traceback appea
 
 # 6. Stop web and worker, then backup and restore test
 for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
-sleep 1
+for p in "${PIDS[@]}"; do
+  for _ in $(seq 1 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+  kill -9 "$p" 2>/dev/null
+done
 PIDS=()
 "$PY" -m mailroom_web.backup backup >"$TMP/backup.log" 2>&1 || fail "backup failed"
 ls "$BACKUP_DIR"/mailroom-*.bak >/dev/null 2>&1 || fail "backup wrote no file"
 "$PY" -m mailroom_web.backup verify >"$TMP/verify.log" 2>&1 || fail "restore test failed"
+grep -q "'users': 1" "$TMP/verify.log" || fail "the restore test did not find the journey's user in the backup"
 
 echo "STACK CHECK OK"

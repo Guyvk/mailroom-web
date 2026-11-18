@@ -87,10 +87,9 @@ class FakeImap(_Server):
             cmd = cmd.upper()
             if cmd == "UID":
                 sub, _, args = args.partition(" ")
-                self.record("UID " + sub.upper())
+                self.record("UID " + sub.upper(), args)
                 cmd = "UID " + sub.upper()
             else:
-                readonly_select = cmd == "EXAMINE"
                 self.record(cmd)
             if cmd == "CAPABILITY":
                 send("* CAPABILITY IMAP4rev1 STARTTLS\r\n" + f"{tag} OK done\r\n")

@@ -16,7 +16,7 @@ from sqlalchemy import delete, func, select, update
 from .config import Settings
 from . import sender
 from . import ai as ai_mod, classify, msauth
-from .models import (InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -524,7 +524,10 @@ class TenantScope:
         rules = [{"kind": "conversation", "what": k, "created": ""} for k in sorted(self.conversation_rule_keys())]
         rules += [{"kind": "sender", "what": a, "created": ""} for a in sorted(self.sender_rule_addresses())]
         return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
-                "corrections": corrections, "rules": rules, "conversations": conv}
+                "corrections": corrections, "rules": rules, "conversations": conv,
+                "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
+                             for f in self.db.scalars(select(Feedback).where(
+                                 Feedback.user_id == self.user.id).order_by(Feedback.id))]}
 
     def change_journal(self):
         """Every change Mailroom made to this user's mailboxes: replies sent
@@ -542,10 +545,28 @@ class TenantScope:
         self.db.merge(self.user)
         self.db.commit()
 
+    def add_feedback(self, text, screen, shot, shot_type, now):
+        """Save one feedback note for this user (at most FEEDBACK_PER_DAY a day)."""
+        from datetime import timedelta
+        from .beta import FEEDBACK_PER_DAY
+        row = Feedback(user_id=self.user.id, created_at=now, screen=screen, text=text,
+                       shot=shot or None, shot_type=shot_type if shot else "")
+        self.db.add(row)
+        self.db.commit()
+        # Insert first, then count: parallel requests cannot all slip under the cap.
+        n = self.db.scalar(select(func.count()).select_from(Feedback).where(
+            Feedback.user_id == self.user.id, Feedback.created_at >= now - timedelta(days=1),
+            Feedback.id <= row.id)) or 0
+        if n > FEEDBACK_PER_DAY:
+            self.db.delete(row)
+            self.db.commit()
+            return None
+        return row
+
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

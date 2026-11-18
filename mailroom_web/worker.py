@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import alerts, demo, ending, exports_mail, morning, msauth, notify, payments, sender, sync
+from . import alerts, beta, demo, ending, exports_mail, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -77,6 +77,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             exports_mail.send_monthly(session_factory, settings, mailer, now)
         except Exception as e:
             log.warning("monthly export pass failed error_type=%s", type(e).__name__)
+        try:
+            beta.send_checkins(session_factory, settings, mailer, now)
+        except Exception as e:
+            log.warning("check-in pass failed error_type=%s", type(e).__name__)
         try:
             morning.send_due(session_factory, settings, secretbox, mailer, now)
         except Exception as e:

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Stop check-in mails - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  {% if done %}
+  <h1>Done</h1><p role="status">You will not get these check-in mails any more.</p>
+  {% elif ok %}
+  <h1>Stop the check-in mails?</h1>
+  <form method="post" action="/checkin/stop">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="u" value="{{ u }}"><input type="hidden" name="t" value="{{ t }}">
+    <button class="primary" type="submit">Yes, stop them</button>
+  </form>
+  {% else %}
+  <h1>This link does not work</h1><p>It may be incomplete. Reply to the mail and we will stop them for you.</p>
+  {% endif %}
+</div>
+{% endblock %}

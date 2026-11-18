@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import (Boolean, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (Boolean, LargeBinary, ForeignKey, Index, Integer, String, Text,
                         UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,6 +34,10 @@ class User(Base):
     first_today_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # Try-it demo (slice 21): a throw-away account with made-up mail; see demo.py.
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Beta kit (slice 24): check-in mails on day 7 and day 21 after the invite code was used.
+    checkin7_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    checkin21_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    checkin_optout: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class LoginToken(Base):
@@ -276,3 +280,18 @@ class InviteCode(Base):
     used_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class Feedback(Base):
+    """A note from the Feedback button: what happened, which screen, optional
+    screenshot. The user wrote it for us, so (unlike mail) it may be shown on the
+    admin page and mailed to SUPPORT_EMAIL. Deleted with the account."""
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    screen: Mapped[str] = mapped_column(String(200), default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    shot_type: Mapped[str] = mapped_column(String(16), default="")
+    shot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)

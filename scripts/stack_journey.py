@@ -101,7 +101,7 @@ def journey():
         form = dict(label="Stack", imap_host="127.0.0.1", imap_port=str(imap.port), username=MAILBOX_USER,
                     password=MAILBOX_PASS, smtp_host="127.0.0.1", smtp_port=str(smtp.port))
         s, _h, out = post("/mailboxes/test", form, "/mailboxes/new")
-        expect(s == 200, f"connection test refused ({s})")
+        expect(s == 200 and '"ok":true' in out.replace(" ", ""), "Test connection did not report that it works")
         s, _h, _b = post("/mailboxes", form, "/mailboxes/new")
         expect(s == 303, f"saving the mailbox failed ({s})")
         # the worker syncs; Today shows who is waiting
@@ -115,10 +115,12 @@ def journey():
         # Later on the newsletter-free list: press it on the waiting message, then bring it back by undo
         s, h, _b = post(f"/messages/{mid}/later", {"choice": "tomorrow"}, "/")
         expect(s == 303, "Later failed")
-        m = re.search(r"/reminders/(\d+)/undo", call("/")[2])
-        if m:
-            s, _h, _b = post(f"/reminders/{m.group(1)}/undo", {}, "/")
-            expect(s == 303, "undo of Later failed")
+        s, _h, page = call(h["Location"])               # the undo sits on the message that reports the change
+        m = re.search(r"/reminders/(\d+)/undo", page)
+        expect(m is not None, "no undo was offered after Later")
+        s, _h, _b = post(f"/reminders/{m.group(1)}/undo", {}, h["Location"])
+        expect(s == 303, "undo of Later failed")
+        wait_for(lambda: SUBJECT in call("/")[2], "the message did not come back after undoing Later", 10)
         # reply
         text = "Yes, the 12th works.\n"
         s, _h, _b = post(f"/messages/{mid}/reply/review", {"body": text}, f"/messages/{mid}/reply")
@@ -126,7 +128,8 @@ def journey():
         s, h, _b = post(f"/messages/{mid}/reply/send", {"body": text, "confirm": "yes"}, f"/messages/{mid}/reply")
         expect(s == 303, "send was refused")
         outbox = h["Location"]
-        wait_for(lambda: "Sent." in call(outbox)[2], "the reply was not handed over after the undo window", 60)
+        wait_for(lambda: "A copy is in your Sent folder" in call(outbox)[2],
+                 "the reply was not handed over and filed after the undo window", 60)
         expect(len(smtp.delivered) == 1, f"expected one SMTP delivery, saw {len(smtp.delivered)}")
         expect(smtp.delivered[0][1] == ["ada@sender.example"], "the reply went to the wrong recipient")
         expect(len(imap.appended) == 1 and imap.appended[0][0] == "Sent", "expected exactly one APPEND into Sent")
@@ -139,6 +142,12 @@ def journey():
                       "LOGOUT", "APPEND", "NOOP"}
         expect(not bad, "forbidden or unknown IMAP commands seen: " + ",".join(sorted(bad)))
         expect(all(unseen for _r, unseen in imap.folders["INBOX"].values()), "a message was marked read")
+        fetches = [c[1] for c in imap.commands if c[0] == "UID FETCH"]
+        expect(fetches, "no FETCH was seen")
+        expect(all("BODY.PEEK[" in f and not re.search(r"(?<!PEEK)BODY\[|RFC822", f) for f in fetches),
+               "a FETCH was not BODY.PEEK only")
+        time.sleep(7)                                   # two more worker sweeps: still exactly one delivery
+        expect(len(smtp.delivered) == 1 and len(imap.appended) == 1, "a reply was sent or filed more than once")
         print("journey ok: sync, Today, open, Later, reply once with one Sent copy, export")
     finally:
         imap.close()
