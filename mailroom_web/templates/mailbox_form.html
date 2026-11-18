@@ -6,6 +6,7 @@
   {% if provider %}
   <p class="label">{{ provider.name }}</p>
   <ol class="steps">{% for s in provider.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+  {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
   {% endif %}
   {% if provider and provider.microsoft %}
   <p>Outlook, Hotmail and Microsoft 365 use a Microsoft sign-in instead of a password.</p>

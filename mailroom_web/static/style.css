@@ -268,3 +268,7 @@ table.plain td::before { content: attr(data-th); color: var(--ink-soft); font-si
   .help { display: block; position: fixed; left: var(--s4); bottom: var(--s4); max-width: 260px; z-index: 6; }
   .help[hidden] { display: none; }
 }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.setup-links { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
+.setup-links .button { flex: 1 1 14rem; }

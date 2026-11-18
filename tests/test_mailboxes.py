@@ -151,3 +151,15 @@ def test_last_error_is_shown(site):
         mb = db.scalar(select(Mailbox)); mb.last_error = "the server rejected the login"; db.commit()
     assert "the server rejected the login" in c.get("/mailboxes").text
     assert "the server rejected the login" in c.get("/").text
+
+
+def test_provider_pages_link_to_the_setup_pages(site):
+    c = site.login("links@example.com")
+    for path, url in [("/mailboxes/new/gmail", "https://myaccount.google.com/apppasswords"),
+                      ("/mailboxes/new/icloud", "https://account.apple.com"),
+                      ("/mailboxes/new/yahoo", "https://login.yahoo.com/myaccount/security/app-password"),
+                      ("/mailboxes/new/fastmail", "https://app.fastmail.com/settings/security"),
+                      ("/help/connect/gmail", "https://support.google.com/accounts/answer/185833")]:
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert f'href="{url}" target="_blank" rel="noopener noreferrer"' in r.text, path
