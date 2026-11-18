@@ -14,5 +14,6 @@
     <p class="hint">We email you a sign-in link. No password to remember. New here? The same link creates your account.</p>
     <button class="primary" type="submit">Email me a link</button>
   </form>
+  {% if demo_enabled %}<p class="hint">Just looking? <a href="/demo">Try the demo</a> with made-up mail.</p>{% endif %}
 </div>
 {% endblock %}

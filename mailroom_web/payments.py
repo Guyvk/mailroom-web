@@ -113,7 +113,7 @@ def apply_event_ex(db, settings, payload):
 
 
 def is_unlocked(db, settings, user) -> bool:
-    if not settings.payment_required:
+    if not settings.payment_required or user.is_demo:
         return True
     if user.email.lower() in settings.admin_emails:
         return True
@@ -125,10 +125,12 @@ def is_unlocked(db, settings, user) -> bool:
 
 
 def locked_user_ids(db, settings) -> set:
-    """Users whose account is not unlocked (empty while payment is off)."""
+    """Users the worker must leave alone: demo accounts always, and (payment on)
+    accounts that are not unlocked."""
+    demo = set(db.scalars(select(User.id).where(User.is_demo.is_(True))))
     if not settings.payment_required:
-        return set()
-    return {u.id for u in db.scalars(select(User)) if not is_unlocked(db, settings, u)}
+        return demo
+    return demo | {u.id for u in db.scalars(select(User)) if not is_unlocked(db, settings, u)}
 
 
 def new_invite_codes(db, n: int):
