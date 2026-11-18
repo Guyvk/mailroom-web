@@ -118,3 +118,19 @@ def test_default_is_invite_and_check_lists_the_mode():
     from mailroom_web import check
     assert any("SIGNUP_MODE is invite" in n for n in check.check({})[2])
     assert any("SIGNUP_MODE is open" in n for n in check.check({"SIGNUP_MODE": "open"})[2])
+
+
+def test_a_paying_buyer_is_not_blocked_by_invite_only():
+    from mailroom_web.models import Payment
+    from mailroom_web.models import utcnow
+    site = invite_site()
+    with site.factory() as db:
+        db.add(Payment(order_id="o1", email="buyer@example.com", status="paid", amount_cents=5000,
+                       currency="EUR", created_at=utcnow(), updated_at=utcnow()))
+        db.add(Payment(order_id="o2", email="refunded@example.com", status="refunded", amount_cents=5000,
+                       currency="EUR", created_at=utcnow(), updated_at=utcnow()))
+        db.commit()
+    c = site.client()
+    assert spend(site, c, ask_link(site, c, "buyer@example.com")).status_code == 303
+    c = site.client()
+    assert spend(site, c, ask_link(site, c, "refunded@example.com")).status_code == 403

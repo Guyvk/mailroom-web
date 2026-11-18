@@ -12,7 +12,7 @@ from sqlalchemy import func, select, update
 
 from .config import Settings
 from .mailer import Mailer
-from .models import InviteCode, LoginToken, Session, User, utcnow
+from .models import InviteCode, LoginToken, Payment, Session, User, utcnow
 from .security import hash_token, new_token
 
 EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
@@ -110,7 +110,9 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
     if user is None:
         user = User(email=email)
         db.add(user)
-        if invite_required and email.lower() not in exempt:
+        paid = db.scalar(select(Payment.id).where(Payment.status == "paid",
+                                                  Payment.email == email.lower())) is not None
+        if invite_required and email.lower() not in exempt and not paid:   # a buyer needs no code
             db.flush()
             # One guarded UPDATE spends the code for this user, or the account is never made.
             res = db.execute(update(InviteCode).where(
