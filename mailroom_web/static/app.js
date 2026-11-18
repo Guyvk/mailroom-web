@@ -26,6 +26,24 @@
     });
   });
 
+  // Sheets (Later, More, Wrong pile, the bar's More): one open at a time,
+  // Escape closes and gives the focus back to the opener.
+  var sheets = Array.prototype.slice.call(document.querySelectorAll("details.sheet"));
+  sheets.forEach(function (d) {
+    d.addEventListener("toggle", function () {
+      if (d.open) sheets.forEach(function (o) { if (o !== d) o.open = false; });
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    sheets.forEach(function (d) {
+      if (!d.open) return;
+      d.open = false;
+      var s = d.querySelector("summary"); if (s) s.focus();
+    });
+    var h = document.getElementById("help"); if (h) h.hidden = true;
+  });
+
   // Today: keyboard. j/k move, r reply, e done, l later, / piles, ? help.
   var rows = Array.prototype.slice.call(document.querySelectorAll("[data-row]"));
   var cur = -1;
@@ -46,8 +64,11 @@
     if (e.key === "j") focusRow(cur + 1);
     else if (e.key === "k") focusRow(cur < 0 ? 0 : cur - 1);
     else if (e.key === "r" && row) { var a = row.querySelector("[data-key-reply]"); if (a) a.click(); }
-    else if (e.key === "e" && row) { var f = row.querySelector("[data-key-done]"); if (f) f.submit(); }
-    else if (e.key === "l" && row) { var d = row.querySelector("[data-key-later]"); if (d) d.open = !d.open; }
+    else if (e.key === "e" && row) { var f = row.querySelector("[data-key-done]"); if (f) (f.requestSubmit ? f.requestSubmit() : f.submit()); }
+    else if (e.key === "l" && row) {
+      var d = row.querySelector("[data-key-later]");
+      if (d) { d.open = !d.open; var b = d.open && d.querySelector(".panel button"); if (b) b.focus(); }
+    }
     else if (e.key === "/") { e.preventDefault(); window.location.href = "/piles/newsletters"; }
     else if (e.key === "?") { var h = document.getElementById("help"); if (h) h.hidden = !h.hidden; }
   });

@@ -1,30 +1,31 @@
 {% macro person_rows(items, back=False) %}
 <ul class="rows" data-keys="rows">
 {% for r in items %}
-  <li class="row{% if r.unread %} unread{% endif %}" tabindex="0" data-row>
-    <span class="dot" title="{{ 'Unread' if r.unread else 'Read' }}"></span>
-    <div class="who">
-      <strong>{{ r.from_name or r.from_addr }}</strong>
-      {% if r.from_name %}<span class="label">{{ r.from_addr }}</span>{% endif %}
-    </div>
-    <div class="subj"><a href="/messages/{{ r.message_id }}">{{ r.subject }}</a></div>
-    <div class="meta">
-      <span class="label">{{ r.mailbox_label }}</span>
-      <span class="label">{{ r.waiting }}</span>
+  <li class="row{% if r.unread %} unread{% endif %}" tabindex="-1" data-row>
+    <div class="who"><span class="dot" aria-hidden="true"></span><span class="sr">{{ 'Unread' if r.unread else 'Read' }}: </span><strong>{{ r.from_name or r.from_addr }}</strong>{% if r.from_name %} <span class="addr">{{ r.from_addr }}</span>{% endif %}</div>
+    <div class="age label">{{ r.waiting }}</div>
+    <a class="subj" href="/messages/{{ r.message_id }}"><span>{{ r.subject or "(no subject)" }}</span></a>
+    <div class="box label">{{ r.mailbox_label }}</div>
+    <div class="acts">
       <a class="button primary" href="/messages/{{ r.message_id }}/reply" data-key-reply>Reply</a>
-      <form method="post" action="/messages/{{ r.message_id }}/no-reply" class="inline" data-key-done><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Done</button></form>
-      <details class="more" data-key-later><summary>Later</summary>
+      <form method="post" action="/messages/{{ r.message_id }}/no-reply" data-key-done><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Done</button></form>
+      <details class="sheet" data-key-later><summary class="button">Later</summary>
+        <div class="panel">
         <form method="post" action="/messages/{{ r.message_id }}/later" class="later">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <p><strong>Bring this back</strong></p>
           <button type="submit" name="choice" value="tomorrow">Tomorrow</button>
           <button type="submit" name="choice" value="nextweek">Next week</button>
           <label for="d{{ r.message_id }}">Or pick a day</label>
           <input id="d{{ r.message_id }}" type="date" name="date">
           <button type="submit" name="choice" value="date">Pick this day</button>
         </form>
+        </div>
       </details>
-      <details class="more"><summary>More</summary>
-        <form method="post" action="/messages/{{ r.message_id }}/never-reply" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="ghost" type="submit">Never needs a reply from this sender</button></form>
+      <details class="sheet"><summary class="button" aria-label="More for {{ r.from_name or r.from_addr }}">More</summary>
+        <div class="panel">
+        <form method="post" action="/messages/{{ r.message_id }}/never-reply"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Never needs a reply from this sender</button></form>
+        </div>
       </details>
     </div>
   </li>
@@ -36,17 +37,18 @@
 <ul class="rows">
 {% for r in items %}
   <li class="row{% if r.unread %} unread{% endif %}">
-    <span class="dot" title="{{ 'Unread' if r.unread else 'Read' }}"></span>
-    <div class="who"><strong>{{ r.from_name or r.from_addr }}</strong></div>
-    <div class="subj"><a href="/messages/{{ r.message_id }}">{{ r.subject }}</a></div>
-    <div class="meta">
-      <span class="label">{{ r.mailbox_label }}</span>
-      <details class="more"><summary>Wrong pile?</summary>
+    <div class="who"><span class="dot" aria-hidden="true"></span><span class="sr">{{ 'Unread' if r.unread else 'Read' }}: </span><strong>{{ r.from_name or r.from_addr }}</strong></div>
+    <a class="subj" href="/messages/{{ r.message_id }}"><span>{{ r.subject or "(no subject)" }}</span></a>
+    <div class="box label">{{ r.mailbox_label }}</div>
+    <div class="acts one">
+      <details class="sheet"><summary class="button ghost" aria-label="Wrong pile? {{ r.from_name or r.from_addr }}">Wrong pile?</summary>
+        <div class="panel">
         <form method="post" action="/messages/{{ r.message_id }}/pile" class="later">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <span class="hint">Mail from this sender goes in:</span>
+          <p>Mail from this sender goes in:</p>
           {% for key, name in piles.items() %}{% if key != r.pile %}<button type="submit" name="pile" value="{{ key }}">{{ name }}</button>{% endif %}{% endfor %}
         </form>
+        </div>
       </details>
     </div>
   </li>
@@ -56,8 +58,8 @@
 
 {% macro undo_bar(note) %}
 {% if note %}
-<div class="card" role="status">{{ note.text }}
-  <form method="post" action="{{ note.action }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Undo</button></form>
+<div class="card note" role="status"><span>{{ note.text }}</span>
+  <form method="post" action="{{ note.action }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Undo</button></form>
 </div>
 {% endif %}
 {% endmacro %}
