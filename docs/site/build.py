@@ -232,7 +232,7 @@ def home():
 <div>
 <span class="label">Projects</span>
 <h2>Track new opportunities, from first mail to won</h2>
-<p class="sub">Press Track as project on a conversation and it becomes a project with the person attached. Move it from Open to Talking, Waiting on them, Active and Closed (won, lost or not now). Give it a next step and a date: when it is due, it shows on your Today screen.</p>
+<p class="sub">Press Track as project on a conversation and it becomes a project, with the person attached when they are already a contact. Move it from Open to Talking, Waiting on them, Active and Closed (won, lost or not now). Give it a next step and a date: when it is due, it shows on your Today screen.</p>
 <p>A board on a computer, a simple list on a phone.</p>
 </div>
 <div>{PROJECT_MOCK}</div>
@@ -385,12 +385,12 @@ PAGES = [
 </ul>
 <h2>How Mailroom does it</h2>
 <p><b>Contacts.</b> Mailroom reads your mailboxes (without marking anything as read) and adds a person to Contacts after you and they have written to each other. Newsletters, no-reply and automatic mail never become contacts. A card holds their addresses, organisation, job title, phone, links, tags and your notes, what is waiting on you from them, and your latest conversations. You can merge two cards, and hide anyone who is not a contact.</p>
-<p><b>Projects.</b> Press Track as project on a conversation and it becomes a project with the title and the person filled in. Stages are Open, Talking, Waiting on them, Active and Closed, with an outcome of Won, Lost or Not now when it closes. Each project has a next step and a due date; when one is due, it shows on your Today screen above everything else.</p>
+<p><b>Projects.</b> Press Track as project on a conversation and it becomes a project with the title filled in, and the person too when they are already a contact. Stages are Open, Talking, Waiting on them, Active and Closed, with an outcome of Won, Lost or Not now when it closes. Each project has a next step and a due date; when one is due, it shows on your Today screen in its own section.</p>
 <p><b>Mail.</b> Today also lists who is waiting on you for a reply, across up to five mailboxes.</p>
 <h2>What it does not do</h2>
 <p>It does not send invoices or quotes, handle money or contracts, run mail campaigns or share with a team. Replies go out only when you write them and confirm them. If you need a full sales CRM, this is not one.</p>
 <h2>Your data</h2>
-<p>Contacts and projects live in your Mailroom account and go out in one export whenever you like. Delete everything from inside the app and it is gone. Mail text is not stored: only headers and a short preview.</p>'''),
+<p>Contacts and projects live in your Mailroom account and go out in one export whenever you like. You can delete everything from inside the app; backups of deleted data are gone within 30 days. Mail text is not stored: only headers and a short preview.</p>'''),
 ]
 
 def support_pages():
