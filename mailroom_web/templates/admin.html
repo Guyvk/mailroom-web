@@ -23,6 +23,30 @@
   </form>
 </section>
 <section>
+  <h2><span class="label">End the service</span></h2>
+  {% if end_error %}<p class="error" role="alert">{{ end_error }}</p>{% endif %}
+  {% if ending %}
+  <p><strong>Mailroom is ending on {{ end_text }} (after 12:00 UTC).</strong>{% if ending.deleted %} Every account has been deleted.{% else %} {{ ending.notified|length }} people have been told. A final export link goes out 7 days before; at the end every account is deleted. New accounts are refused meanwhile.{% endif %}</p>
+  {% if unreached %}<p class="error">{{ unreached|length }} people could not be reached by mail after several tries (ids: {{ unreached|join(', ') }}). Mailroom keeps trying once a day. Nobody is deleted before they were told; if a person stays unreachable for about a week of tries, they are deleted at the end date, so tell them some other way.</p>{% endif %}
+  {% if not ending.deleted %}
+  <form method="post" action="/admin/end/cancel" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Cancel the ending (everyone is told it is off)</button>
+  </form>
+  {% endif %}
+  {% elif ending_ok %}
+  <p class="hint">Mails every paying account {{ end_days }}+ days' notice, then a final export link, then deletes everything at the end. New accounts are refused from now on. You can cancel until the end. Close the checkout at the payment provider first. To confirm, type <strong>{{ end_phrase }}</strong>.</p>
+  <form method="post" action="/admin/end" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="phrase">Confirmation</label>
+    <input id="phrase" name="phrase" autocomplete="off">
+    <button type="submit">Start the {{ end_days }}-day countdown</button>
+  </form>
+  {% else %}
+  <p class="hint">Not available: STATE_DIR is not set on this server.</p>
+  {% endif %}
+</section>
+<section>
   <h2><span class="label">Replies by state</span></h2>
   <ul class="rows">{% for k, v in data.outbox.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>{{ k }}</span><strong>{{ v }}</strong></li>{% else %}<li class="row">none yet</li>{% endfor %}</ul>
 </section>

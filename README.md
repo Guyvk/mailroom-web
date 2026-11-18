@@ -295,3 +295,11 @@ Monthly restore drill (`mailroom-drill.timer`) with alerts when it or the copy f
 `docs/OPERATIONS.md` has "Rebuild on a new server". Tests: `tests/test_offsite.py` (a fake S3 that checks the
 AWS signature). Needs from Guy only to go live: an EU object storage account.
 
+## Runnable without Claude (slice 20)
+
+`docs/OPERATIONS.md` is the manual for a non-developer (routine, every alert and its steps, update, secret rotation,
+rebuild, ending the service). `deploy/check.sh` (`python -m mailroom_web.check`) lists anything unset or unsafe in the
+server's settings. `python -m mailroom_web.rotate` re-encrypts saved mailbox passwords under a new `MAILROOM_SECRET_KEY`.
+`/admin` has "End the service" (90 days' notice, final export link, dated delete, cancellable). A test checks that
+nothing the server runs refers to Guy's Mac, Hestia, PressDesk or the builder. Tests: `tests/test_runnable.py`.
+

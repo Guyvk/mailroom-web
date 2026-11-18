@@ -75,7 +75,11 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     return True
 
 
-def consume_link(db, token: str, now=None):
+class SignupClosed(Exception):
+    """A new address tried to sign in while the service is closing."""
+
+
+def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=()):
     """Spend a link. Returns the User, or None if unknown, used or expired."""
     now = now or utcnow()
     if not token:
@@ -91,6 +95,9 @@ def consume_link(db, token: str, now=None):
         return None
     email = db.scalar(select(LoginToken.email).where(LoginToken.token_hash == h))
     user = db.scalar(select(User).where(User.email == email))
+    if user is None and not allow_new and email.lower() not in exempt:
+        db.rollback()                      # no new accounts while the service is closing (admins excepted)
+        raise SignupClosed()
     if user is None:
         user = User(email=email)
         db.add(user)

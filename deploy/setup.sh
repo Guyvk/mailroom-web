@@ -103,6 +103,8 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "BACKUP_PASSPHRASE=$(openssl rand -hex 24)"
     echo "DATABASE_URL=postgresql+psycopg://$APP_USER:$DB_PASSWORD@127.0.0.1:5432/mailroom"
     echo "SCHEMA_MANAGED=alembic"
+    echo "STATE_DIR=/var/lib/mailroom"
+    echo "BACKUP_DIR=$BACKUP_DIR"
     echo "BASE_URL=https://$DOMAIN"
     echo "MAIL_BACKEND=smtp"
     echo "MAIL_FROM=Mailroom <hello@mailroom.studio>"
