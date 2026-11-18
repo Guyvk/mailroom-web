@@ -93,19 +93,23 @@ Use this only if Mailroom will stop for good. First **close the checkout** at th
 buy something that is closing). Then sign in as an admin, open `/admin`, find **End the service**, type
 `END MAILROOM` and press the button. From that moment:
 1. New accounts are refused ("Mailroom is closing").
-2. Every paying (unlocked) account is mailed the end date: more than 90 days away, noon UTC on the day after day 90, so the whole
-   stated date has begun everywhere. The mail says where to download their data (`/data`). If a mail cannot be delivered it is
-   retried 3 times, an hour apart; people it could not reach are listed on the admin page by number: tell them yourself.
-3. Seven days before the end each of them gets a final export link (valid 7 days).
-4. At the end every account and everything in it is deleted (the same as each person's "Disconnect and delete everything"),
-   including accounts that never paid (they get no mail, because unpaid accounts get no product mail). Backups follow within 30 days.
+2. Every paying (unlocked) account is mailed its end date: more than 90 days away, noon UTC on the day after day 90, so the whole
+   stated date has begun everywhere. The mail says where to download their data (`/data`). The 90 days are kept **per person**: someone
+   who could only be told later (the mail server or worker was down, or an account unlocked during the countdown) gets 90+ days from
+   the day they were told, and is not deleted before that.
+   A mail that fails is retried three times an hour apart, then once a day. People it could not reach are listed on the admin page by
+   number: tell them some other way. Someone who was never told is not deleted, except after ten failed tries over more than a week once
+   the planned end has passed.
+3. Seven days before each person's end they get a final export link (valid 7 days).
+4. At each person's end their account and everything in it is deleted (the same as "Disconnect and delete everything"). Accounts that
+   never paid get no mail (unpaid accounts get no product mail) and are deleted at the planned end. Backups follow within 30 days.
 Until the end you can press **Cancel the ending** on the same page: the worker tells everyone who was notified that Mailroom carries
 on and nothing is deleted. After the end has passed it cannot be cancelled (deletion may already be under way).
 Also do by hand: stop charging (payment provider), and after the 30-day backup window cancel the server, the domain and the object
 storage; keep the accounting records the law asks for. Tell your accountant and lawyer before you start.
 It needs `STATE_DIR` set (setup does it) and working mail (`MAIL_BACKEND=smtp`). While it runs keep a copy of
-`/var/lib/mailroom/ending.json` with your other secrets: it is the countdown, and it is not in the database backup (after a rebuild,
-copy it back to `/var/lib/mailroom/` as the `mailroom` user, otherwise the countdown is gone). The deletion is real and cannot be undone.
+`/var/lib/mailroom/ending.json` with your other secrets: it is the countdown, and it is not in the database backup. Refresh your copy after the notices have gone out, and delete it if you cancel.
+After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (otherwise the countdown is gone; an old copy mails some people again). The deletion is real and cannot be undone.
 
 ## What protects your data
 

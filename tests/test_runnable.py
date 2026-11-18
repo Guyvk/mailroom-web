@@ -191,6 +191,7 @@ def test_deletion_stops_if_the_countdown_disappears_between_accounts(tmp_path):
     site.login("b@example.com")
     ending.announce(site.settings, "END MAILROOM", NOW)
     end = ending.end_datetime(ending.load(site.settings))
+    run_process(site, NOW)                                                    # everyone is told
     from mailroom_web.tenant import TenantScope
     real = TenantScope.delete_everything
     def one_then_remove_file(self):
@@ -254,8 +255,137 @@ def test_a_failing_address_is_tried_three_times_an_hour_apart_then_reported(tmp_
         run_process(site, NOW + timedelta(minutes=minutes))
     assert attempts.count("bad@example.com") == 3 and attempts.count("good@example.com") == 1
     st = ending.load(site.settings)
-    assert len(st["gave_up"]) == 1 and len(st["notified"]) == 2        # good + boss (admins are unlocked too)
+    assert len(ending.unreached(st)) == 1 and len(st["notified"]) == 2        # good + boss (admins are unlocked too)
     assert "could not be reached" in c.get("/admin").text
+
+
+def _fail_for(site, until):
+    real = site.mailer.send
+    state = {"now": None}
+    def send(to, *a, **k):
+        if state["now"] < until:
+            raise OSError("smtp down")
+        real(to, *a, **k)
+    site.mailer.send = send
+    return state
+
+
+def test_a_long_mail_outage_does_not_get_anyone_deleted_untold(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("a@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    st = _fail_for(site, NOW + timedelta(hours=4))
+    for minutes in range(0, 300, 5):
+        st["now"] = NOW + timedelta(minutes=minutes)
+        run_process(site, st["now"])
+    assert ending.load(site.settings)["notified"] == {}
+    st["now"] = NOW + timedelta(days=1, hours=3)                          # mail is back; the daily retry gets through
+    assert run_process(site, st["now"])["notified"] == 1
+    told = ending.load(site.settings)["notified"]["1"]
+    # told on day 1: their own end is 90+ days after THAT, later than the planned end
+    assert ending.user_end(ending.load(site.settings), 1) > end
+    st["now"] = end + timedelta(minutes=1)
+    assert run_process(site, st["now"])["deleted"] == 0 and users(site) == ["a@example.com"]
+    st["now"] = ending.user_end(ending.load(site.settings), 1) + timedelta(minutes=1)
+    assert run_process(site, st["now"])["deleted"] == 1 and users(site) == []
+
+
+def test_if_the_worker_was_down_the_whole_time_nobody_is_deleted_on_the_day_they_are_told(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("a@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    out = run_process(site, end + timedelta(hours=1))                      # the first pass of all, after the end
+    assert out["notified"] == 1 and out["deleted"] == 0 and users(site) == ["a@example.com"]
+    st = ending.load(site.settings)
+    assert ending.user_end(st, 1) - (end + timedelta(hours=1)) > timedelta(days=90)
+    assert run_process(site, end + timedelta(days=30))["deleted"] == 0
+    assert run_process(site, ending.user_end(st, 1))["deleted"] == 1
+
+
+def test_an_account_that_unlocks_during_the_countdown_gets_its_own_90_days(tmp_path):
+    site = Site(state_dir=str(tmp_path / "st"), admin_emails=("boss@example.com",), payment_required=True,
+                ls_webhook_secret="whsec-test-0123456789abcdef", mail_backend="smtp")
+    c = site.login("late@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    day89 = end - timedelta(days=2)
+    run_process(site, day89)
+    assert users(site) == ["late@example.com"] and ending.load(site.settings)["notified"] == {}   # locked: no mail
+    from mailroom_web import payments
+    with site.factory() as db:
+        code = payments.new_invite_codes(db, 1)[0]
+        payments.redeem(db, db.scalar(select(User)), code)
+    assert run_process(site, day89)["notified"] == 1
+    assert run_process(site, end)["deleted"] == 0                          # the planned end passes, they are safe
+    assert run_process(site, ending.user_end(ending.load(site.settings), 1) + timedelta(minutes=1))["deleted"] == 1
+
+
+def test_someone_who_can_never_be_reached_is_deleted_only_after_ten_tries_over_a_week_and_the_end(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("bounce@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    end = ending.end_datetime(ending.load(site.settings))
+    def refuse(*a, **k):
+        raise OSError("mailbox does not exist")
+    site.mailer.send = refuse
+    t = NOW
+    while t < NOW + timedelta(days=12):
+        run_process(site, t)
+        t += timedelta(minutes=30)
+    st = ending.load(site.settings)
+    assert st["tries"]["notice:1"]["n"] >= ending.GIVE_UP_AFTER and ending.unreached(st) == [1]
+    assert run_process(site, NOW + timedelta(days=13))["deleted"] == 0     # not before the planned end, even if unreachable
+    assert run_process(site, end + timedelta(minutes=1))["deleted"] == 1
+
+
+def test_a_cancel_mail_from_an_old_countdown_never_reaches_people_during_a_new_one(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("a@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    run_process(site, NOW)
+    real = site.mailer.send
+    def refuse(*a, **k):
+        raise OSError("down")
+    site.mailer.send = refuse
+    ending.cancel(site.settings, NOW)
+    run_process(site, NOW + timedelta(minutes=2))                           # cancel mail fails
+    site.mailer.send = real
+    ending.announce(site.settings, "END MAILROOM", NOW + timedelta(minutes=3))
+    n = len(site.mailer.outbox)
+    run_process(site, NOW + timedelta(minutes=5))
+    assert [m["subject"] for m in site.mailer.outbox[n:]] == [m["subject"] for m in site.mailer.outbox[n:] if "is ending" in m["subject"]]
+    assert not any("not ending after all" in m["subject"] for m in site.mailer.outbox)
+
+
+def test_cancel_mails_are_tried_three_times_then_dropped(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("a@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    run_process(site, NOW)
+    attempts = []
+    def refuse(to, *a, **k):
+        attempts.append(to)
+        raise OSError("down")
+    site.mailer.send = refuse
+    ending.cancel(site.settings, NOW)
+    for minutes in range(1, 60):
+        run_process(site, NOW + timedelta(minutes=minutes))
+    assert len(attempts) == 3 and not (tmp_path / "st" / "ending-cancelled.json").exists()
+
+
+def test_during_the_countdown_expired_links_say_so_and_admins_can_still_come_in(tmp_path):
+    site = admin_site(tmp_path)
+    site.login("old@example.com")
+    ending.announce(site.settings, "END MAILROOM", NOW)
+    c = site.client()
+    site.post(c, "/login", {"email": "old@example.com"})
+    token = re.search(r"token=([\w-]+)", site.mailer.outbox[-1]["body"]).group(1)
+    assert site.post(c, "/auth/verify", {"token": token}).status_code == 303
+    r = site.post(site.client(), "/auth/verify", {"token": token})              # the same link again
+    assert r.status_code == 400 and "expired or was already used" in r.text and "closing" not in r.text
+    site.login("boss@example.com")                                              # an admin who never signed in before
 
 
 def test_the_pass_acts_at_most_once_a_minute(tmp_path):
@@ -299,6 +429,9 @@ def test_the_worker_runs_the_ending_pass(tmp_path):
     site.login("a@example.com")
     ending.announce(site.settings, "END MAILROOM", NOW)
     end = ending.end_datetime(ending.load(site.settings))
+    ending._last.clear()
+    sweep(site.factory, site.settings, site.box, None, now=NOW, mailer=site.mailer)     # told
+    assert users(site) == ["a@example.com"]
     ending._last.clear()
     sweep(site.factory, site.settings, site.box, None, now=end, mailer=site.mailer)
     assert users(site) == []

@@ -94,14 +94,16 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     at the same `backup_days` (30). Keys and backup content are never logged. Tests:
     `tests/test_offsite.py` (`test_new_backups_are_uploaded_once_and_rotation_matches_the_local_30_days`,
     `test_no_key_or_backup_content_in_the_logs`).
-16. **Ending the service is slow, announced and reversible until the end.** Only an admin, typing the phrase,
-    starts it (`ending.py`, `/admin/end`); the end is always more than 90 days after the announcement (a state
-    file that says less deletes nothing); new accounts are refused meanwhile; notices and the final export
-    link go to unlocked accounts only, are recorded as sent and never repeated; every state change is under
-    a file lock after re-reading the file, so a cancel cannot be undone by a running pass; cancel is refused
-    after the end; the worker (a system-level reader, like `admin.py`) does all mailing and deleting, the web
-    routes never read other people's rows. Key rotation (`rotate.py`) is all-or-nothing and takes keys from the
-    environment, never arguments. Tests: `tests/test_runnable.py`.
+16. **Ending the service is slow, announced, per person and reversible until the planned end.** Only an admin,
+    typing the phrase, starts it (`ending.py`, `/admin/end`); the planned end is more than 90 days after the
+    announcement, and nobody who was mailed is deleted before 90+ days after their own notice (a person who
+    could only be told later keeps the full time); an unlocked account that was never told is not deleted
+    (except after ten failed attempts over more than a week, past the planned end). New accounts are refused
+    meanwhile (admins excepted). Mails go to unlocked accounts only, are recorded as sent and never repeated; every
+    state change is under a file lock after re-reading the file, so a cancel cannot be undone by a running pass;
+    cancel is refused after the planned end; the worker (a system-level reader, like `admin.py`) does all
+    mailing and deleting, the web routes never read other people's rows. Key rotation (`rotate.py`) is
+    all-or-nothing and takes keys from the environment, never arguments. Tests: `tests/test_runnable.py`.
 
 ## Working notes
 

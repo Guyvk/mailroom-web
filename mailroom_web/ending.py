@@ -1,25 +1,30 @@
 """Ending the service, honestly: 90 days' notice, a final export link, then a dated delete.
 
 The operator presses one button on /admin (and types a confirmation phrase). That writes
-`STATE_DIR/ending.json`. The end is a fixed moment: noon UTC on the day after (announcement + 90 days),
-so every account gets MORE than 90 days and the whole stated date has started everywhere on earth. The worker then
-  1. mails every unlocked account the notice (the date, and where to download their data),
-  2. FINAL_EXPORT_DAYS before the end mails each of them a fresh export link (valid 7 days),
-  3. at the end deletes every account and everything in it (the same deletion as
-     "Disconnect and delete everything"); backups are gone after the usual 30 days.
-New accounts are refused while the countdown runs (nobody joins something that is closing).
-Until the end the operator can cancel; the worker then tells the people who were notified.
+`STATE_DIR/ending.json`. The planned end is noon UTC on the day after (announcement + 90 days), so every
+account gets MORE than 90 days and the whole stated date has begun everywhere on earth.
+
+The promise is kept PER PERSON, not just for the announcement:
+  * an unlocked account is mailed a notice naming its own end: the planned end, or, for someone who could not be
+    told until later (mail was down, the worker was down, an account unlocked during the countdown), 90+ days
+    after the day they were actually told. Nobody is deleted before their own end;
+  * an unlocked account that was never told is never deleted (unless ten delivery attempts, spread over more than
+    a week, all failed and the planned end has passed: the admin page lists those people so the operator tells them
+    some other way);
+  * FINAL_EXPORT_DAYS before a person's end they get a fresh export link (valid 7 days);
+  * at a person's end their account and everything in it is deleted (the same deletion as
+    "Disconnect and delete everything"); backups are gone after the usual 30 days.
+Locked (unpaid) accounts get no product mail (CLAUDE.md invariant 13); they are deleted at the planned end.
+New accounts are refused while the countdown runs (admins excepted, so a second admin can still cancel).
+Until the planned end the operator can cancel; the worker then tells the people who were notified.
 
 Safety design (this feature deletes accounts):
 * every change of the state file happens under a file lock and re-reads the file first, so a cancel
   can never be undone by a worker pass that started earlier, and two admins cannot both announce;
 * each mail is recorded the moment it is sent (a restart repeats nothing);
-* a mail that fails is retried at most MAX_TRIES times, an hour apart; people who could not be reached are
-  counted on the admin page so the operator can tell them by hand;
-* the end can never be earlier than NOTICE_DAYS after the announcement, whatever the file says;
-* cancelling is refused once the end has passed (deletion may be under way);
+* a failing address is retried an hour apart three times, then once a day; it is counted on the admin page;
+* cancelling is refused once the planned end has passed (deletion may be under way);
 * the web routes never read other people's rows: the worker does the mailing and deleting.
-Locked (unpaid) accounts get no product mail (CLAUDE.md invariant 13) but are deleted too.
 
 Logs carry counts and ids only. The mails carry a date, a link to the app and a signed export link:
 never mail content.
@@ -44,8 +49,10 @@ log = logging.getLogger("mailroom_web.ending")
 
 NOTICE_DAYS = 90
 FINAL_EXPORT_DAYS = 7
-MAX_TRIES = 3
-RETRY_AFTER = timedelta(hours=1)
+FAST_TRIES = 3                     # an hour apart; after that once a day
+GIVE_UP_AFTER = 10                 # tries (over more than a week) before an unreachable person may be deleted
+CANCEL_TRIES = 3
+RETRY_FAST, RETRY_SLOW = timedelta(hours=1), timedelta(hours=24)
 RUN_EVERY = timedelta(seconds=60)
 PHRASE = "END MAILROOM"
 _last = {}
@@ -68,36 +75,65 @@ def _locked(settings):
         yield
 
 
+def _atomic_write(path, data):
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    with os.fdopen(fd, "w") as h:
+        json.dump(data, h)
+    os.replace(tmp, path)
+
+
 def load(settings):
     if not settings.state_dir:
         return None
     try:
         data = json.loads((_dir(settings) / "ending.json").read_text())
-        return data if isinstance(data, dict) and data.get("end") else None
     except (OSError, ValueError):
         return None
+    if not isinstance(data, dict) or not data.get("end"):
+        return None
+    if isinstance(data.get("notified"), list):             # older format: a plain list of ids
+        data["notified"] = {str(u): data["announced"] for u in data["notified"]}
+    data.setdefault("notified", {})
+    data.setdefault("final", [])
+    data.setdefault("tries", {})
+    return data
 
 
 def _save(settings, data):
-    d = _dir(settings)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix="ending.", suffix=".tmp")
-    with os.fdopen(fd, "w") as h:
-        json.dump(data, h)
-    os.replace(tmp, d / "ending.json")
+    _atomic_write(_dir(settings) / "ending.json", data)
 
 
 def end_datetime(state):
     return datetime.fromisoformat(state["end"])
 
 
-def _end_for(now):
-    day = (now + timedelta(days=NOTICE_DAYS)).date() + timedelta(days=1)
+def _end_for(when):
+    day = (when + timedelta(days=NOTICE_DAYS)).date() + timedelta(days=1)
     return datetime(day.year, day.month, day.day, 12, 0, tzinfo=timezone.utc)
 
 
-def date_text(state):
-    """The stated date: the day the end falls on."""
-    return end_datetime(state).strftime("%d %B %Y")
+def user_end(state, uid):
+    """This person's own end: the planned end, or 90+ days after they were told, whichever is later."""
+    told = state["notified"].get(str(uid))
+    end = end_datetime(state)
+    return max(end, _end_for(datetime.fromisoformat(told))) if told else end
+
+
+def date_text(state, uid=None, now=None):
+    end = user_end(state, uid) if uid is not None and str(uid) in state["notified"] else end_datetime(state)
+    if now is not None and (uid is None or str(uid) not in state["notified"]):
+        end = max(end, _end_for(now))
+    return end.strftime("%d %B %Y")
+
+
+def unreached(state):
+    """Ids of people a mail has failed for at least FAST_TRIES times and who still have not received it."""
+    out = set()
+    for key, rec in state["tries"].items():
+        kind, _, uid = key.partition(":")
+        if rec["n"] >= FAST_TRIES and (uid not in state["notified"] if kind == "notice" else int(uid) not in state["final"]):
+            out.add(int(uid))
+    return sorted(out)
 
 
 def announce(settings, phrase, now) -> dict:
@@ -111,15 +147,16 @@ def announce(settings, phrase, now) -> dict:
     with _locked(settings):
         if load(settings):
             raise EndingError("The service is already ending. Cancel that first if it was a mistake.")
-        state = {"announced": now.isoformat(), "end": _end_for(now).isoformat(), "notified": [], "final": [],
-                 "tries": {}, "gave_up": [], "deleted": False}
+        (_dir(settings) / "ending-cancelled.json").unlink(missing_ok=True)       # no stale "cancelled" mails
+        state = {"announced": now.isoformat(), "end": _end_for(now).isoformat(), "notified": {}, "final": [],
+                 "tries": {}, "deleted": False}
         _save(settings, state)
     log.warning("service ending announced end=%s", state["end"][:10])
     return state
 
 
 def cancel(settings, now) -> int:
-    """Stop the countdown. Refused once the end has passed. The worker tells the notified people."""
+    """Stop the countdown. Refused once the planned end has passed. The worker tells the notified people."""
     if not settings.state_dir:
         raise EndingError("STATE_DIR is not set on this server.")
     with _locked(settings):
@@ -128,13 +165,13 @@ def cancel(settings, now) -> int:
             raise EndingError("The service is not ending.")
         if state.get("deleted") or now >= end_datetime(state):
             raise EndingError("The end date has passed and deletion is under way or done. It cannot be cancelled now.")
-        # Hand the list of people to tell to the worker, then remove the countdown: one step under the lock.
-        pending = {"notified": state.get("notified", []), "told": []}
         d = _dir(settings)
-        (d / "ending-cancelled.json").write_text(json.dumps(pending))
+        # Remove the countdown first: if the process dies in between, nobody is told "it is off" while it is on.
         (d / "ending.json").unlink(missing_ok=True)
-    log.warning("service ending cancelled to_tell=%d", len(pending["notified"]))
-    return len(pending["notified"])
+        _atomic_write(d / "ending-cancelled.json",
+                      {"notified": sorted(int(u) for u in state["notified"]), "told": [], "tries": {}})
+    log.warning("service ending cancelled to_tell=%d", len(state["notified"]))
+    return len(state["notified"])
 
 
 def _send(mailer, to, subject, body) -> bool:
@@ -155,47 +192,70 @@ def _beat(settings):
 
 
 def _tell_cancelled(session_factory, settings, mailer):
-    """The worker tells the people who were notified that the ending is off."""
+    """The worker tells the people who were notified that the ending is off (3 tries each, then dropped)."""
     f = _dir(settings) / "ending-cancelled.json"
-    try:
-        pending = json.loads(f.read_text())
-    except (OSError, ValueError):
-        return 0
-    told = set(pending.get("told", []))
+    with _locked(settings):
+        try:
+            pending = json.loads(f.read_text())
+        except (OSError, ValueError):
+            f.unlink(missing_ok=True)
+            return 0
     sent = 0
     for uid in pending.get("notified", []):
-        if uid in told:
-            continue
-        with session_factory() as db:
-            user = db.get(User, uid)
-            ok = user is not None and payments.is_unlocked(db, settings, user)
-            email = user.email if user else None
-        if ok and not _send(mailer, email, "Mailroom is not ending after all",
-                            "Good news: the end of Mailroom announced earlier is cancelled. Nothing will be "
-                            "deleted. Your account carries on as before.\n"):
-            continue                                       # tried again on a later pass
-        told.add(uid)
-        sent += 1
-        pending["told"] = sorted(told)
-        f.write_text(json.dumps(pending))
+        with _locked(settings):
+            try:
+                pending = json.loads(f.read_text())          # re-read: a newer list may have replaced it
+            except (OSError, ValueError):
+                return sent
+            if uid in pending["told"]:
+                continue
+            tries = pending["tries"].get(str(uid), 0)
+            if tries >= CANCEL_TRIES:
+                continue
+            with session_factory() as db:
+                user = db.get(User, uid)
+                ok = user is not None and payments.is_unlocked(db, settings, user)
+                email = user.email if user else None
+            delivered = (not ok) or _send(mailer, email, "Mailroom is not ending after all",
+                                          "Good news: the end of Mailroom announced earlier is cancelled. Nothing "
+                                          "will be deleted. Your account carries on as before.\n")
+            if delivered:
+                pending["told"].append(uid)
+                sent += ok
+            else:
+                pending["tries"][str(uid)] = tries + 1
+            _atomic_write(f, pending)
         _beat(settings)
-    if len(told) >= len(pending.get("notified", [])):
-        f.unlink(missing_ok=True)
+    with _locked(settings):
+        try:
+            pending = json.loads(f.read_text())
+        except (OSError, ValueError):
+            return sent
+        if all(u in pending["told"] or pending["tries"].get(str(u), 0) >= CANCEL_TRIES for u in pending["notified"]):
+            f.unlink(missing_ok=True)
     return sent
 
 
 def _try(state, uid, kind, now):
-    """May we try to mail this person about `kind` now? Counts attempts; gives up after MAX_TRIES."""
+    """May we try to mail this person about `kind` now? Counts the attempt. An hour apart three times, then daily."""
     key = f"{kind}:{uid}"
     rec = state["tries"].get(key, {"n": 0, "at": None})
-    if rec["n"] >= MAX_TRIES:
-        if uid not in state["gave_up"]:
-            state["gave_up"].append(uid)
-        return False
-    if rec["at"] and now - datetime.fromisoformat(rec["at"]) < RETRY_AFTER:
-        return False
+    if rec["at"]:
+        wait = RETRY_FAST if rec["n"] < FAST_TRIES else RETRY_SLOW
+        if now - datetime.fromisoformat(rec["at"]) < wait:
+            return False
     state["tries"][key] = {"n": rec["n"] + 1, "at": now.isoformat()}
     return True
+
+
+def _may_delete(state, uid, unlocked, now) -> bool:
+    if now < end_datetime(state):
+        return False
+    if not unlocked:
+        return True                                       # never told, never mailed: deleted at the planned end
+    if str(uid) in state["notified"]:
+        return now >= user_end(state, uid)                # their own 90+ days
+    return state["tries"].get(f"notice:{uid}", {"n": 0})["n"] >= GIVE_UP_AFTER   # unreachable after a week of trying
 
 
 def process(session_factory, settings, secretbox, mailer, now, force=False) -> dict:
@@ -211,70 +271,79 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
     state = load(settings)
     if not state or state.get("deleted"):
         return out
-    end = end_datetime(state)
-    # Never earlier than the promised notice, whatever the file says.
-    if end - datetime.fromisoformat(state["announced"]) < timedelta(days=NOTICE_DAYS):
+    if end_datetime(state) - datetime.fromisoformat(state["announced"]) < timedelta(days=NOTICE_DAYS):
         log.warning("ending file refused: notice period too short")
         return out
     with session_factory() as db:
         users = [(u.id, u.email, payments.is_unlocked(db, settings, u))
                  for u in db.scalars(select(User).order_by(User.id))]
-    if now < end:
-        for uid, email, unlocked in users:
-            if not unlocked:
-                continue
-            for kind in ("notice", "final"):
-                if kind == "final" and now < end - timedelta(days=FINAL_EXPORT_DAYS):
+    # 1. Notices and final export links, each recorded at once.
+    for uid, email, unlocked in users:
+        if not unlocked:
+            continue
+        for kind in ("notice", "final"):
+            with _locked(settings):
+                state = load(settings)                       # a cancel may have happened meanwhile
+                if not state or state.get("deleted"):
+                    return out
+                told = str(uid) in state["notified"]
+                if kind == "notice" and told:
                     continue
-                with _locked(settings):
-                    state = load(settings)                       # a cancel may have happened meanwhile
-                    if not state or state.get("deleted"):
-                        return out
-                    done = state["notified" if kind == "notice" else "final"]
-                    if uid in done or not _try(state, uid, kind, now):
-                        _save(settings, state)
+                if kind == "final":
+                    due = told and uid not in state["final"]
+                    if not due or not (user_end(state, uid) - timedelta(days=FINAL_EXPORT_DAYS) <= now < user_end(state, uid)):
                         continue
+                if not _try(state, uid, kind, now):
+                    continue
+                if kind == "notice":
+                    subject = f"Mailroom is ending on {date_text(state, uid, now)}"
+                    body = (f"Mailroom will stop on {date_text(state, uid, now)} (after 12:00 UTC), and everything it "
+                            "holds about you will be deleted then. Your mail itself stays in your own mailbox.\n\n"
+                            f"Until then you can download your data any time: {settings.base_url}/data\n"
+                            "A few days before the end we mail you a final download link.\n")
+                else:
+                    subject = "Your final Mailroom data export"
+                    body = (f"Mailroom ends for you on {date_text(state, uid)}. Here is your final export (contacts, "
+                            "reminders, rules and your conversation list). You will be asked to sign in.\n\n"
+                            f"{export.download_url(settings, uid, now)}\n\n"
+                            "The link works for 7 days. After the end everything is deleted.\n")
+                if _send(mailer, email, subject, body):
                     if kind == "notice":
-                        subject = f"Mailroom is ending on {date_text(state)}"
-                        body = (f"Mailroom will stop on {date_text(state)} (after 12:00 UTC), and everything it "
-                                "holds about you will be deleted then. Your mail itself stays in your own mailbox.\n\n"
-                                f"Until then you can download your data any time: {settings.base_url}/data\n"
-                                "A few days before the end we mail you a final download link.\n")
+                        state["notified"][str(uid)] = now.isoformat()
+                        out["notified"] += 1
                     else:
-                        subject = "Your final Mailroom data export"
-                        body = (f"Mailroom ends on {date_text(state)}. Here is your final export (contacts, reminders, "
-                                "rules and your conversation list). You will be asked to sign in.\n\n"
-                                f"{export.download_url(settings, uid, now)}\n\n"
-                                "The link works for 7 days. After the end everything is deleted.\n")
-                    if _send(mailer, email, subject, body):
-                        done.append(uid)
-                        out["notified" if kind == "notice" else "final"] += 1
-                    _save(settings, state)                        # recorded at once: a restart repeats nothing
-                _beat(settings)
-        return out
-    # The end has come: delete every account, one at a time, checking the countdown is still on.
-    for uid, _email, _unlocked in users:
+                        state["final"].append(uid)
+                        out["final"] += 1
+                _save(settings, state)                        # recorded at once: a restart repeats nothing
+            _beat(settings)
+    # 2. Deletion, one account at a time, only for people whose own end has come.
+    for uid, _email, unlocked in users:
         with _locked(settings):
             state = load(settings)
-            if not state or state.get("deleted"):
-                return out
+            if not state or state.get("deleted") or not _may_delete(state, uid, unlocked, now):
+                if not state or state.get("deleted"):
+                    return out
+                continue
             try:
                 from .tenant import TenantScope
                 with session_factory() as db:
                     user = db.get(User, uid)
-                    if user is not None:
+                    if user is not None and payments.is_unlocked(db, settings, user) == unlocked:
                         TenantScope(db, user, settings, secretbox).delete_everything()
                         out["deleted"] += 1
             except Exception as e:
                 log.warning("ending delete failed user=%s error_type=%s", uid, type(e).__name__)
         _beat(settings)
-    with _locked(settings):
-        state = load(settings)
-        if state:
-            with session_factory() as db:
-                left = db.scalar(select(User.id).limit(1))
-            state["deleted"] = left is None
-            state["deleted_at"] = now.isoformat()
-            _save(settings, state)
-    log.warning("service ended deleted=%d", out["deleted"])
+    if out["deleted"] or now >= end_datetime(state):
+        with _locked(settings):
+            state = load(settings)
+            if state:
+                with session_factory() as db:
+                    left = db.scalar(select(User.id).limit(1))
+                if left is None and not state.get("deleted"):
+                    state["deleted"] = True
+                    state["deleted_at"] = now.isoformat()
+                    _save(settings, state)
+    if out["deleted"]:
+        log.warning("service ending deleted=%d", out["deleted"])
     return out
