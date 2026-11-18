@@ -2,6 +2,7 @@
 
 import json
 import logging
+import smtplib
 import secrets
 from datetime import timedelta
 from fastapi.responses import Response
@@ -215,7 +216,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if clean is None:
             return render(request, "login.html", status=400, next=auth.safe_next(next),
                           error="That does not look like an email address.")
-        auth.request_link(db, settings, mailer, clean, next_path=next)
+        try:
+            auth.request_link(db, settings, mailer, clean, next_path=next)
+        except Exception as e:
+            # Never a bare 500: say what happened, keep the address typed in. No address in the log.
+            detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
+            log.error("sign-in mail failed error_type=%s smtp_code=%s detail=%s",
+                      type(e).__name__, getattr(e, "smtp_code", None), detail)
+            return render(request, "login.html", status=503, next=auth.safe_next(next), email=clean,
+                          error="We could not send the sign-in email just now. "
+                                "Please try again in a few minutes.")
         # Same answer whether or not the address is known, or rate limited.
         return render(request, "link_sent.html", minutes=settings.magic_link_minutes)
 

@@ -10,7 +10,7 @@
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     <label for="email">Your email address</label>
-    <input id="email" name="email" type="email" autocomplete="email" required autofocus>
+    <input id="email" name="email" type="email" autocomplete="email" value="{{ email or '' }}" required autofocus>
     <p class="hint">We email you a sign-in link. No password to remember. New here? The same link creates your account.</p>
     <button class="primary" type="submit">Email me a link</button>
   </form>
