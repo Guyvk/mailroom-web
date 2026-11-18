@@ -2,6 +2,13 @@
 404.html
 assets/join.js
 assets/style.css
+edit/.htaccess
+edit/api.php
+edit/editor.css
+edit/editor.js
+edit/index.php
+edit/lib.php
+edit/page.php
 email-follow-up-reminders/index.html
 email-for-freelancers/index.html
 favicon.svg

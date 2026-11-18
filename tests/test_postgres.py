@@ -1,5 +1,6 @@
 """The same app on a real Postgres (a throwaway local cluster; skipped if unavailable)."""
 
+import re
 import zipfile, io
 from datetime import timedelta
 
@@ -73,7 +74,7 @@ def test_the_whole_flow_runs_on_postgres(pg_url):
         m = db.get(Message, mid)
         assert m.date.tzinfo is not None and m.date == d(3)             # tz-aware round trip
     today = c.get("/").text
-    assert "Hello there" in today and "waiting 3 days" in today
+    assert "Hello there" in today and re.search(r"waiting [34] days", today)   # 3 days old: shows 4 late in the day
     assert c.get(f"/messages/{mid}").status_code == 200                  # live read
     # reply + undo + journal
     r = site.post(c, f"/messages/{mid}/reply/send", {"body": "Thanks", "confirm": "yes", "cc": []})

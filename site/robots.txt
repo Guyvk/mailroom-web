@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /join.php
+Disallow: /edit/
 
 Sitemap: https://mailroom.studio/sitemap.xml

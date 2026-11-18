@@ -1,0 +1,9 @@
+# The editor: never indexed, never listed. Private files live outside the site (or in data/, closed here).
+Options -Indexes
+<IfModule mod_headers.c>
+Header always set X-Robots-Tag "noindex, nofollow"
+Header always set Cache-Control "no-store"
+</IfModule>
+<FilesMatch "^(setup-code|config)\.php$">
+  Require all denied
+</FilesMatch>
