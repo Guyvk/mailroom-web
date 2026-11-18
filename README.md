@@ -282,7 +282,7 @@ against recorded fake payloads (`tests/payloads/`); to go live the owner follows
 
 - Replies: built in slice 2 (see `sender.py`). Still open: attachments, reply-all beyond the Cc ticks, quoting the original, an outbox/history page, and a real SMTP run-through (untested against a live server).
 - Schema change: `messages.reply_to_json` and the `outbox` table were added without migrations; an existing dev DB needs `ALTER TABLE messages ADD COLUMN reply_to_json TEXT DEFAULT '[]'` (the outbox table is created automatically). Messages synced before this slice have no Reply-To stored and reply to From until re-synced.
-- Contacts: built in slice 31. Projects: built in slice 32. The Mac connection (33) follows.
+- Contacts: built in slice 31. Projects: built in slice 32. The Mac connection was built in slice 33.
 - Key rotation for `MAILROOM_SECRET_KEY` (version prefix `v1:` is already in the ciphertext).
 - Rate limit on "Test connection"; per-IP limit on sign-in requests; periodic purge of expired tokens/sessions.
 - Drop stored messages that were deleted on the server; skip very large messages; a message detail view.
@@ -378,3 +378,14 @@ organisation, notes, next step and its due date, and shows the linked conversati
 Today row creates a project from the subject and sender and links the conversation. Due next steps show on Today under "Next steps due";
 Today only says "You are done" when none is due. Undo for every change, soft delete (cleaned up after a day). Tables: `projects`,
 `project_threads`, `project_edits` (migration 0008). Tests: `tests/test_projects.py`, browser journey `test_projects_journey`.
+
+## Connect the Mac app (slice 33)
+
+Settings > Connected apps makes personal access tokens (shown once, stored hashed, scope `sync`, max 5; operator CLI
+`python -m mailroom_web.tokens create --email <address> --name <label>`). The JSON API `POST /api/v1/sync/push` (contacts and
+opportunities, upserted by source + external id, contacts merge with auto-built ones by email) and `GET /api/v1/sync/changes?since=`
+(web-side edits for the source) take `Authorization: Bearer <token>`; 5 MB and 60 requests a minute per token. A record edited on the
+web after its last push is not overwritten: it is listed under Settings > Connected apps with both versions and a choice.
+`connectors/mac_mailroom/sync.py` (standard library only) reads the Mac database read-only and pushes changed rows; see its README
+(install steps for Claude on the Mac, launchd template). Migration 0009. Tests: `tests/test_syncapi.py`, `tests/test_mac_connector.py`.
+The 60-a-minute limit is counted per worker process. Nothing here was run against a real Mac database or the live server.

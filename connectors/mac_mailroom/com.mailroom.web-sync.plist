@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs the Mac -> Mailroom web sync every 15 minutes. Install steps: README.md.
+     Replace __HOME__ with the full path of your home folder (for example /Users/guy). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.mailroom.web-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__HOME__/mailroom-web/connectors/mac_mailroom/sync.py</string>
+  </array>
+  <key>StartInterval</key><integer>900</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/.config/mailroom-web-sync/sync.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/.config/mailroom-web-sync/sync.log</string>
+</dict>
+</plist>
