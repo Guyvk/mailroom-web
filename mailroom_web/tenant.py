@@ -17,14 +17,19 @@ from sqlalchemy import delete, func, select, update
 from .config import Settings
 from . import sender
 from . import ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
+from . import security
 from .security import SecretBox
 
 
 class MailboxLimitReached(Exception):
+    pass
+
+
+class TokenLimitReached(Exception):
     pass
 
 
@@ -1003,6 +1008,37 @@ class TenantScope:
                         "closed": p.closed_at.isoformat() if p.closed_at else ""})
         return out
 
+    # --- connected apps: personal access tokens (slice 33) ---------------------------
+    def tokens(self):
+        return list(self.db.scalars(select(ApiToken).where(
+            ApiToken.user_id == self.user.id, ApiToken.revoked_at.is_(None)).order_by(ApiToken.id)))
+
+    def create_token(self, name: str):
+        """(row, raw token). The raw token is returned once and never stored."""
+        from . import tokens as tokens_mod
+        if len(self.tokens()) >= tokens_mod.MAX_TOKENS:
+            raise TokenLimitReached()
+        raw = tokens_mod.make_token()
+        row = ApiToken(user_id=self.user.id, name=" ".join((name or "").split())[:100] or "App",
+                       token_hash=security.hash_token(raw), scope="sync")
+        self.db.add(row)
+        self.db.commit()
+        n = self.db.scalar(select(func.count()).select_from(ApiToken).where(
+            ApiToken.user_id == self.user.id, ApiToken.revoked_at.is_(None), ApiToken.id <= row.id)) or 0
+        if n > tokens_mod.MAX_TOKENS:                 # a parallel request got in first
+            self.db.delete(row)
+            self.db.commit()
+            raise TokenLimitReached()
+        return row, raw
+
+    def revoke_token(self, token_id: int):
+        row = self.db.scalar(select(ApiToken).where(
+            ApiToken.id == token_id, ApiToken.user_id == self.user.id, ApiToken.revoked_at.is_(None)))
+        if row is None:
+            raise HTTPException(404, "Not found")
+        row.revoked_at = utcnow()
+        self.db.commit()
+
     # --- your data ---------------------------------------------------------------
     def export_data(self) -> dict:
         """Everything kept about this user, as plain rows (headers only, no text)."""
@@ -1085,7 +1121,7 @@ class TenantScope:
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

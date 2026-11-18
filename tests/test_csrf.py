@@ -29,7 +29,7 @@ def test_every_post_route_requires_csrf(site):
     for r in routes:
         path = r.path.replace("{mailbox_id}", "1")
         resp = c.post(path, data={"email": "a@example.com"})   # no csrf_token
-        if path == "/webhooks/stripe":
+        if path in ("/webhooks/stripe", "/api/v1/sync/push"):
             # The one documented exception: a server calls it, the HMAC signature authenticates it.
             assert resp.status_code == 401, path
             continue

@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Mailroom (Mac) -> Mailroom web connector. Python standard library only; runs on the owner's Mac.
+
+Reads contacts and opportunities from the Mac app's database READ-ONLY, pushes the rows changed
+since the last run to the web app's sync API, and saves the web-side changes it pulls so the Mac
+app can apply them later. It never writes to the Mac database and never prints names, addresses or
+text: output is counts only.
+
+    python3 sync.py --dry-run        # counts only, no network, nothing saved
+    python3 sync.py                  # push, pull, save state
+
+Token: macOS Keychain (`security find-generic-password -s mailroom-web-sync -w`) or env
+MAILROOM_WEB_TOKEN. Base URL: env MAILROOM_WEB_URL (default https://app.mailroom.studio).
+State: ~/.config/mailroom-web-sync/state.json. Pulled changes: ~/.config/mailroom-web-sync/web-changes.json.
+"""
+
+import argparse
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+SOURCE = "mac_mailroom"
+DEFAULT_DB = "~/Mailroom/data/mailroom.db"
+DEFAULT_URL = "https://app.mailroom.studio"
+CONFIG_DIR = "~/.config/mailroom-web-sync"
+BATCH = 500
+KINDS = {"person", "organisation", "unknown"}
+STAGES = {"open", "talking", "waiting", "active", "closed"}
+OUTCOMES = {"won", "lost", "not_now"}
+
+
+class SyncError(Exception):
+    """A failure with a message that holds no mail data (safe to print)."""
+
+
+# --- reading the Mac database: read-only, always -------------------------------------------
+def open_readonly(path):
+    p = Path(path).expanduser()
+    if not p.is_file():
+        raise SyncError("The Mac database was not found.")
+    conn = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+    conn.execute("PRAGMA query_only = ON")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _list(text):
+    """A JSON-in-TEXT list column as a list of strings (empty on anything else)."""
+    try:
+        v = json.loads(text) if text else []
+    except (TypeError, ValueError):
+        return []
+    return [str(x) for x in v if isinstance(x, (str, int, float))] if isinstance(v, list) else []
+
+
+def _s(v, n):
+    return ("" if v is None else str(v)).strip()[:n]
+
+
+def map_contact(r):
+    kind = _s(r["kind"], 20)
+    return {"external_id": _s(r["id"], 100), "name": _s(r["display_name"], 320),
+            "kind": kind if kind in KINDS else "unknown", "email": _s(r["email"], 320),
+            "other_emails": [_s(e, 320) for e in _list(r["alternate_emails"])][:20],
+            "organisation": _s(r["company"], 320), "job_title": _s(r["job_title"], 200),
+            "phone": _s(r["phone"], 100), "links": [_s(x, 300) for x in _list(r["links"])][:20],
+            "location": _s(r["location"], 200), "tags": [_s(t, 40) for t in _list(r["email_tags"])][:30],
+            "notes": _s(r["notes"], 10000), "follow_up": _s(r["follow_up"], 2000),
+            "first_contact": _s(r["first_seen_iso"], 40) or None,
+            "last_contact": _s(r["last_seen_iso"], 40) or None}
+
+
+def map_opportunity(r):
+    stage, outcome = _s(r["stage"], 20), _s(r["outcome"], 20)
+    try:
+        rank = float(r["rank"]) if r["rank"] is not None else None
+    except (TypeError, ValueError):
+        rank = None
+    return {"external_id": _s(r["id"], 100), "contact_external_id": _s(r["contact_id"], 100) or None,
+            "title": _s(r["title"], 300) or "(untitled)", "organisation": _s(r["organisation"], 320),
+            "notes": _s(r["notes"], 10000), "next_step": _s(r["next_step"], 500),
+            "due": _s(r["due"], 10), "stage": stage if stage in STAGES else "open",
+            "outcome": outcome if (outcome in OUTCOMES and stage == "closed") else "",
+            "rank": rank, "archived": bool(r["archived_at"]), "closed": _s(r["closed_at"], 40) or None}
+
+
+def read_changed(conn, state):
+    """(contacts, opportunities, new marks): only rows changed since the last successful run."""
+    c_since, o_since = state.get("contacts_since", ""), state.get("opps_since", "")
+    crows = conn.execute("SELECT * FROM contacts WHERE updated_at > ? ORDER BY updated_at, id", (c_since,)).fetchall()
+    orows = conn.execute("SELECT * FROM opportunities WHERE updated_at > ? ORDER BY updated_at, id", (o_since,)).fetchall()
+    marks = {"contacts_since": max([c_since] + [r["updated_at"] for r in crows]),
+             "opps_since": max([o_since] + [r["updated_at"] for r in orows])}
+    return [map_contact(r) for r in crows], [map_opportunity(r) for r in orows], marks
+
+
+# --- state, token, network ------------------------------------------------------------------
+def load_json(path, default):
+    try:
+        return json.loads(Path(path).expanduser().read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(path, data):
+    p = Path(path).expanduser()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1))
+    os.chmod(tmp, 0o600)
+    tmp.replace(p)
+
+
+def get_token(env=os.environ):
+    tok = env.get("MAILROOM_WEB_TOKEN", "").strip()
+    if tok:
+        return tok
+    try:
+        out = subprocess.run(["security", "find-generic-password", "-s", "mailroom-web-sync", "-w"],
+                             capture_output=True, text=True, timeout=15)
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    raise SyncError("No token. Put it in the Keychain (service mailroom-web-sync) or in MAILROOM_WEB_TOKEN.")
+
+
+def check_url(url):
+    u = urllib.parse.urlparse(url)
+    if u.scheme == "https" or (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")):
+        return url.rstrip("/")
+    raise SyncError("The web address must start with https://.")
+
+
+def call(base, token, method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base + path, data=data, method=method, headers={
+        "Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        raise SyncError(f"The web app answered {e.code}.") from None
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise SyncError(f"Could not reach the web app ({type(e).__name__}).") from None
+
+
+def merge_changes(old, new):
+    """Keep every web change until the Mac app applies it; a newer change to the same record wins."""
+    out = {"cursor": new.get("cursor") or old.get("cursor", ""), "contacts": [], "opportunities": []}
+    for kind in ("contacts", "opportunities"):
+        seen = {}
+        for rec in list(old.get(kind, [])) + list(new.get(kind, [])):
+            seen[rec.get("id")] = rec
+        out[kind] = list(seen.values())
+    return out
+
+
+def run(args, env=os.environ):
+    conn = open_readonly(args.db)
+    try:
+        state_path = Path(args.state).expanduser()
+        state = load_json(state_path, {})
+        contacts, opps, marks = read_changed(conn, state)
+    finally:
+        conn.close()
+    if args.dry_run:
+        print(f"dry run: {len(contacts)} contacts and {len(opps)} opportunities would be pushed; nothing sent or saved")
+        return 0
+    base, token = check_url(args.url), get_token(env)
+    totals = {}
+    for i in range(0, max(len(contacts), len(opps)), BATCH):
+        res = call(base, token, "POST", "/api/v1/sync/push", {
+            "source": SOURCE, "contacts": contacts[i:i + BATCH], "opportunities": opps[i:i + BATCH]})
+        for k, v in res.items():
+            totals[k] = totals.get(k, 0) + v
+    state.update(marks)
+    save_json(state_path, state)                       # marks move only after every batch went through
+    pulled = call(base, token, "GET", "/api/v1/sync/changes?" + urllib.parse.urlencode(
+        {"source": SOURCE, "since": state.get("web_cursor", "")}))
+    changes_path = Path(args.changes).expanduser()
+    save_json(changes_path, merge_changes(load_json(changes_path, {}), pulled))
+    state["web_cursor"] = pulled.get("cursor", state.get("web_cursor", ""))
+    save_json(state_path, state)
+    print("pushed " + (", ".join(f"{k}={v}" for k, v in sorted(totals.items())) or "nothing")
+          + f"; pulled {len(pulled.get('contacts', []))} contacts and {len(pulled.get('opportunities', []))} opportunities")
+    return 0
+
+
+def main(argv=None, env=os.environ):
+    cfg = CONFIG_DIR
+    ap = argparse.ArgumentParser(description="Push Mailroom (Mac) contacts and opportunities to Mailroom web.")
+    ap.add_argument("--db", default=DEFAULT_DB)
+    ap.add_argument("--state", default=f"{cfg}/state.json")
+    ap.add_argument("--changes", default=f"{cfg}/web-changes.json")
+    ap.add_argument("--url", default=env.get("MAILROOM_WEB_URL", DEFAULT_URL))
+    ap.add_argument("--dry-run", action="store_true", help="print counts only; no network, nothing saved")
+    args = ap.parse_args(argv)
+    try:
+        return run(args, env)
+    except SyncError as e:
+        print(f"Stopped: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

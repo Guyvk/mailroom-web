@@ -282,3 +282,7 @@ table.plain td::before { content: attr(data-th); color: var(--ink-soft); font-si
   .board { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; }
   .board .card-row { cursor: grab; }
 }
+
+/* ---- Settings > Connected apps: both versions of a record side by side ---- */
+table.diff { width: 100%; border-collapse: collapse; margin: var(--s2) 0 var(--s3); font-size: var(--t-small); }
+table.diff th, table.diff td { text-align: left; vertical-align: top; padding: var(--s2); border-bottom: 1px solid var(--outline); overflow-wrap: anywhere; }

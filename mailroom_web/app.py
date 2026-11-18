@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -72,6 +72,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         token that matches the visitor's csrf cookie."""
         if request.method not in UNSAFE:
             return
+        if request.url.path.startswith("/api/v1/"):
+            return          # bearer-token API: no cookie is involved, the token is its authentication
         if request.url.path == payments.WEBHOOK_PATH:
             return          # the one exception: a server calls it; the HMAC signature is its authentication
         if request.headers.get("content-type", "").startswith("multipart/"):
@@ -443,6 +445,69 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return provider_form(request, scope, p)
 
     # --- Settings and morning mail ---------------------------------------------
+    # --- sync API for connected apps (slice 33) ------------------------------------
+    api_hits = {}
+
+    def api_scope(request: Request, db=Depends(get_db)) -> TenantScope:
+        """Bearer token -> its user -> TenantScope. Per-token rate limit; locked accounts refused."""
+        head = request.headers.get("authorization", "")
+        got = tokens_mod.authenticate(db, head[7:].strip()) if head[:7].lower() == "bearer " else None
+        if got is None:
+            raise HTTPException(401, "Unauthorized", headers={"WWW-Authenticate": "Bearer"})
+        user, tok = got
+        now = utcnow()
+        hits = [t for t in api_hits.get(tok.id, []) if now - t < timedelta(minutes=1)]
+        if len(hits) >= syncapi.RATE_PER_MINUTE:
+            api_hits[tok.id] = hits
+            raise HTTPException(429, "Too many requests. Wait a minute.", headers={"Retry-After": "60"})
+        hits.append(now)
+        api_hits[tok.id] = hits
+        if not payments.is_unlocked(db, settings, user):
+            raise HTTPException(403, "This account is locked.")
+        scope = TenantScope(db, user, settings, secretbox)
+        scope.ms = ms
+        return scope
+
+    @app.post("/api/v1/sync/push")
+    async def api_push(request: Request, scope=Depends(api_scope)):
+        declared = request.headers.get("content-length", "")
+        if declared.isascii() and declared.isdecimal() and int(declared) > syncapi.MAX_BODY:
+            return JSONResponse({"error": "too_large"}, status_code=413)
+        body = await request.body()
+        if len(body) > syncapi.MAX_BODY:
+            return JSONResponse({"error": "too_large"}, status_code=413)
+        try:
+            data = syncapi.PushIn.model_validate_json(body)
+        except Exception:
+            return JSONResponse({"error": "invalid"}, status_code=422)
+        return JSONResponse(syncapi.apply_push(scope, data))
+
+    @app.get("/api/v1/sync/changes")
+    def api_changes(since: str = "", source: str = "mac_mailroom", scope=Depends(api_scope)):
+        import re as _re
+        if not _re.fullmatch(syncapi.SOURCE_RE, source):
+            return JSONResponse({"error": "invalid"}, status_code=422)
+        return JSONResponse(syncapi.changes(scope, source, since or None))
+
+    @app.post("/settings/tokens")
+    def token_create(request: Request, name: str = Form(""), scope=Depends(scope_for)):
+        from .tenant import TokenLimitReached
+        try:
+            row, raw = scope.create_token(name)
+        except TokenLimitReached:
+            return RedirectResponse("/settings?tokens=full", status_code=303)
+        return render(request, "token_created.html", user=scope.user, token=raw, token_name=row.name)
+
+    @app.post("/settings/tokens/{token_id}/revoke")
+    def token_revoke(token_id: int, scope=Depends(scope_for)):
+        scope.revoke_token(token_id)
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
+    @app.post("/settings/conflicts/{conflict_id}/resolve")
+    def conflict_resolve(conflict_id: int, which: str = Form(""), scope=Depends(scope_for)):
+        syncapi.resolve_conflict(scope, conflict_id, which)
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):
         zones = list(morning.COMMON_ZONES)
@@ -450,7 +515,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             zones.insert(0, scope.user.timezone)
         used, limit = scope.ai_usage(utcnow())
         return render(request, "settings.html", user=scope.user, zones=zones,
-                      ai_used=used, ai_limit=limit,
+                      ai_used=used, ai_limit=limit, api_tokens=scope.tokens(),
+                      conflicts=syncapi.open_conflicts(scope), tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
     @app.post("/settings")

@@ -49,10 +49,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    the journal keeps status, times, ids, counts, a body hash and length, and
    error class names. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
-   against the visitor's cookie (`test_every_post_route_requires_csrf`). The one
-   exception is the payment provider's webhook (`/webhooks/stripe`, Stripe): a server
-   calls it, it has no cookie, and its HMAC signature over the raw body is its
-   authentication (that test asserts it answers 401 without a valid signature). New
+   against the visitor's cookie (`test_every_post_route_requires_csrf`). There are two
+   exceptions, both called by programs with no cookie: the payment provider's webhook (`/webhooks/stripe`, Stripe: its HMAC signature
+   over the raw body is its authentication) and the connected-app sync API (`/api/v1/`, invariant 25: a Bearer token is its authentication);
+   that test asserts both answer 401 without valid credentials. New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
 7. **Sign-in links:** random, stored hashed, single use, 15 minutes. Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https.
@@ -151,6 +151,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Closed. Every change (edit, move, archive, delete) is undoable and every query filters by `user_id` (someone else's project, edit or
     contact is a 404); no project field sends, schedules or changes mail. Projects are in the export and in delete-everything; demo
     accounts get 403. Tests: `tests/test_projects.py`.
+
+25. **Connected apps can only sync contacts and projects.** Personal access tokens (Settings > Connected apps, `tokens.py`) are random,
+    shown once, stored hashed, scope `sync` only, at most 5 per user, revocable; `tokens.authenticate` is the only system-level lookup
+    (token -> its user), after which everything goes through `TenantScope`. The API (`/api/v1/sync/push`, `/changes`, `syncapi.py`) takes a
+    Bearer token instead of a cookie (so it is the one other CSRF exception: no token, 401), is schema-validated, limited to 5 MB and 60
+    requests a minute per token, refuses locked accounts, and carries contacts and opportunities only: never mail, mailbox data or
+    passwords, and no token can reach a mailbox. A record edited on the web after its last push is never overwritten: it waits as a conflict
+    with both versions shown. The connector (`connectors/mac_mailroom/`) opens the Mac database read-only, uses the standard library only
+    and prints counts only. Tests: `tests/test_syncapi.py`, `tests/test_mac_connector.py`.
 
 ## Working notes
 
