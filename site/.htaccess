@@ -1,0 +1,48 @@
+# Mailroom sales site: Apache (Hestia). Static pages + join.php.
+Options -Indexes
+DirectoryIndex index.html index.php
+AddDefaultCharset UTF-8
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# https. Hestia puts nginx in front of Apache, so Apache never sees TLS itself:
+# trust the proxy header when there is one. Also switch on "Force SSL" in Hestia.
+RewriteCond %{HTTP:X-Forwarded-Proto} =http
+RewriteRule ^ https://mailroom.studio%{REQUEST_URI} [R=301,L]
+# no proxy header: Apache is facing the visitor directly
+RewriteCond %{HTTP:X-Forwarded-Proto} ^$
+RewriteCond %{HTTPS} off
+RewriteCond %{SERVER_PORT} =80
+RewriteRule ^ https://mailroom.studio%{REQUEST_URI} [R=301,L]
+# one host name
+RewriteCond %{HTTP_HOST} ^www\.mailroom\.studio$ [NC]
+RewriteRule ^ https://mailroom.studio%{REQUEST_URI} [R=301,L]
+# old URL (duplicate index.html URLs are covered by canonical tags)
+RewriteRule ^privacy\.html$ https://mailroom.studio/privacy/ [R=301,L]
+</IfModule>
+
+# Never serve dotfiles or server-side leftovers
+<FilesMatch "^\.|\.(csv|json|log|bak)$">
+  Require all denied
+</FilesMatch>
+<Files "join.php">
+  Require all granted
+</Files>
+
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+<FilesMatch "\.(html|xml|txt)$">
+  Header set Cache-Control "public, max-age=600"
+</FilesMatch>
+<FilesMatch "\.(css|js|svg|png)$">
+  Header set Cache-Control "public, max-age=604800"
+</FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/css application/javascript text/plain application/xml image/svg+xml application/json
+</IfModule>
