@@ -76,6 +76,7 @@ def init_db(engine, managed=None):
     _store_less_cleanup(engine)
     _add_freshness_columns(engine)
     _add_morning_columns(engine)
+    _add_login_token_columns(engine)
 
 
 def _store_less_cleanup(engine):
@@ -156,6 +157,19 @@ def _add_morning_columns(engine):
         except Exception:
             if name not in {c["name"] for c in inspect(engine).get_columns("users")}:
                 raise
+
+
+def _add_login_token_columns(engine):
+    """Databases made before slice 27: the invite code typed with a sign-in request."""
+    from sqlalchemy import inspect, text
+    if "invite_hash" in {c["name"] for c in inspect(engine).get_columns("login_tokens")}:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE login_tokens ADD COLUMN invite_hash VARCHAR(64)"))
+    except Exception:
+        if "invite_hash" not in {c["name"] for c in inspect(engine).get_columns("login_tokens")}:
+            raise
 
 
 def _check_at_head(engine):

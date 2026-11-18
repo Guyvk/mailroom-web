@@ -82,6 +82,7 @@ is ever issued.
 | `PAYMENT_REQUIRED`, `LS_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Lemon Squeezy style webhook). Off unless `PAYMENT_REQUIRED=1`. Webhook URL to register: `BASE_URL` + `/webhooks/lemonsqueezy`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
+| `SIGNUP_MODE`, `WAITLIST_URL` | `invite` (default): a new address needs an unused invite code (made in /admin) when it spends its sign-in link; `open` lets anyone sign up. Existing users, `ADMIN_EMAILS`, paid accounts and the demo are never blocked. `WAITLIST_URL` is where the invite-only page sends people. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
