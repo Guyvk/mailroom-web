@@ -9,6 +9,7 @@ from datetime import timedelta
 from urllib.parse import quote
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from .config import Settings
 from .mailer import Mailer
@@ -113,7 +114,11 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
         paid = db.scalar(select(Payment.id).where(Payment.status == "paid",
                                                   Payment.email == email.lower())) is not None
         if invite_required and email.lower() not in exempt and not paid:   # a buyer needs no code
-            db.flush()
+            try:
+                db.flush()
+            except IntegrityError:         # two links for one new address raced: the other one won
+                db.rollback()
+                return None
             # One guarded UPDATE spends the code for this user, or the account is never made.
             res = db.execute(update(InviteCode).where(
                 InviteCode.code_hash == (invite_hash or ""), InviteCode.used_at.is_(None))
