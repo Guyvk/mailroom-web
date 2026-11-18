@@ -6,3 +6,8 @@ Open questions already mailed (1-5: object storage, unpaid accounts at end of se
 
 - Slice 22 (phone first) merged: every screen redesigned for the phone (bottom bar, sheets from the bottom, bigger buttons), browser tests at phone and computer size, screenshots in `docs/screens/`. Design is in `docs/DESIGN.md`. No questions.
 - Slice 30 merged (PR #43): edit the sales site at mailroom.studio/edit. Nothing uploaded. To go live, Claude on the Mac must run `docs/site/pull-edits.sh`, build, upload (list includes `edit/`) and give Guy a setup code (see `docs/site/EDITING.md`). Also fixed a time-of-day flake in `test_postgres`. All plan slices are now built.
+
+- Slices 31-34 merged (19 Nov): Contacts (PR #48), Projects (PR #49), Mac sync API + connector (PR #50), sales site on mail/contacts/projects (PR #51). Nothing uploaded or deployed.
+  - To go live with the site: Claude on the Mac runs `docs/site/pull-edits.sh`, rebuilds, uploads and checks the warnings about edits whose part moved (home page keys shifted).
+  - To connect the Mac app: Guy says yes, then Claude on the Mac follows `connectors/mac_mailroom/README.md` (token from Settings > Connected apps, dry run first). The production server needs `alembic upgrade head` (migrations 0007-0009).
+  - No questions. All plan slices (1-34) are built.
