@@ -38,7 +38,7 @@
   </form>
   {% else %}
   <p class="hint">{{ note }}</p>
-  {% for e in errors or [] %}<p class="error">{{ e }}</p>{% endfor %}
+  {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
   <form method="post" id="mailbox-form" action="{{ '/mailboxes/' ~ box.id if box else '/mailboxes' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if box %}<input type="hidden" name="mailbox_id" value="{{ box.id }}">{% endif %}
@@ -64,8 +64,8 @@
     </div>
     <p class="hint">The outgoing server is used only to send replies you write and confirm. Uses the same username and password.</p>
     <div class="actions">
-      <button type="button" id="test-btn" data-url="/mailboxes/test">Test connection</button>
       <button class="primary" type="submit">{{ 'Save changes' if box else 'Save mailbox' }}</button>
+      <button type="button" id="test-btn" data-url="/mailboxes/test">Test connection</button>
       <a href="/mailboxes">Cancel</a>
     </div>
     <p id="test-result" class="hint" role="status" aria-live="polite"></p>

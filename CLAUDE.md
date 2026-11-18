@@ -133,7 +133,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 - Dates are timezone-aware UTC (`UTCDateTime` type refuses naive values).
 - Tests inject a fake IMAP (`tests/fakeimap.py`), a memory mailer and a stub
   connection tester; nothing touches the network.
-- Design: "Kinetic Utility", tokens in `static/style.css`; blue only for things
+- Design: phone first, see `docs/DESIGN.md` (`tests/test_design.py`; browser journeys: `pytest -m browser`). "Kinetic Utility", tokens in `static/style.css`; blue only for things
   you can press; plain words in the UI; no inline scripts (CSP).
 - Adapted from the single-user Mailroom: normalize, classify (owner-specific
   lists removed), imap_route (Sent detection). `redact.py` is written fresh here.

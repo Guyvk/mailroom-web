@@ -6,19 +6,19 @@
 <section>
   <h2><span class="label">Counts</span></h2>
   <ul class="rows">
-  {% for k, v in data.counts.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>{{ k|replace('_', ' ') }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  {% for k, v in data.counts.items() %}<li class="row kv"><span>{{ k|replace('_', ' ') }}</span><strong>{{ v }}</strong></li>{% endfor %}
   </ul>
 </section>
 <section>
   <h2><span class="label">Payment and invites</span></h2>
   <ul class="rows">
-  {% for k, v in pay.orders.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>orders {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
-  <li class="row" style="grid-template-columns: 2fr 1fr"><span>invite codes used / made</span><strong>{{ pay.invites_used }} / {{ pay.invites_total }}</strong></li>
+  {% for k, v in pay.orders.items() %}<li class="row kv"><span>orders {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  <li class="row kv"><span>invite codes used / made</span><strong>{{ pay.invites_used }} / {{ pay.invites_total }}</strong></li>
   </ul>
   <form method="post" action="/admin/invites" class="actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="count">New invite codes</label>
-    <input id="count" name="count" value="1" inputmode="numeric" style="width:80px">
+    <input id="count" name="count" value="1" inputmode="numeric" class="short">
     <button type="submit">Make codes</button>
   </form>
   <form method="post" action="/admin/beta-invite" class="actions">
@@ -33,7 +33,7 @@
   <h2><span class="label">Feedback</span></h2>
   <p class="hint">Notes people wrote with the Feedback button, newest first.</p>
   <ul class="rows">
-  {% for f in data.feedback %}<li class="row" style="grid-template-columns: 1fr"><span><strong>#{{ f.id }}</strong> user #{{ f.user_id }} &middot; {{ f.when|ago }} &middot; {{ f.screen or "unknown screen" }}{% if f.has_shot %} &middot; <a href="/admin/feedback/{{ f.id }}/screenshot">screenshot</a>{% endif %}<br>{{ f.text }}</span></li>{% else %}<li class="row">none yet</li>{% endfor %}
+  {% for f in data.feedback %}<li class="row plain"><span><strong>#{{ f.id }}</strong> user #{{ f.user_id }} &middot; {{ f.when|ago }} &middot; {{ f.screen or "unknown screen" }}{% if f.has_shot %} &middot; <a href="/admin/feedback/{{ f.id }}/screenshot">screenshot</a>{% endif %}<br>{{ f.text }}</span></li>{% else %}<li class="row plain">none yet</li>{% endfor %}
   </ul>
 </section>
 <section>
@@ -62,14 +62,14 @@
 </section>
 <section>
   <h2><span class="label">Replies by state</span></h2>
-  <ul class="rows">{% for k, v in data.outbox.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>{{ k }}</span><strong>{{ v }}</strong></li>{% else %}<li class="row">none yet</li>{% endfor %}</ul>
+  <ul class="rows">{% for k, v in data.outbox.items() %}<li class="row kv"><span>{{ k }}</span><strong>{{ v }}</strong></li>{% else %}<li class="row plain">none yet</li>{% endfor %}</ul>
 </section>
 <section>
   <h2><span class="label">Error classes</span></h2>
   <ul class="rows">
-  {% for k, v in data.sync_error_classes.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>sync: {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
-  {% for k, v in data.outbox_error_classes.items() %}<li class="row" style="grid-template-columns: 2fr 1fr"><span>send: {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
-  {% if not data.sync_error_classes and not data.outbox_error_classes %}<li class="row">none</li>{% endif %}
+  {% for k, v in data.sync_error_classes.items() %}<li class="row kv"><span>sync: {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  {% for k, v in data.outbox_error_classes.items() %}<li class="row kv"><span>send: {{ k }}</span><strong>{{ v }}</strong></li>{% endfor %}
+  {% if not data.sync_error_classes and not data.outbox_error_classes %}<li class="row plain">none</li>{% endif %}
   </ul>
 </section>
 <section>
@@ -77,7 +77,7 @@
   <table class="plain">
     <thead><tr><th>User</th><th>Beta</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Today</th></tr></thead>
     <tbody>
-    {% for u in data.users %}<tr><td>#{{ u.id }}</td><td>{{ "yes" if u.beta else "" }}</td><td>{{ u.mailboxes }}</td><td>{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td>{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td>{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
+    {% for u in data.users %}<tr><td data-th="User">#{{ u.id }}</td><td data-th="Beta">{{ "yes" if u.beta else "-" }}</td><td data-th="Mailboxes">{{ u.mailboxes }}</td><td data-th="Days opened, third week">{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td data-th="Oldest waiting (days)">{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td data-th="Minutes to first Today">{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>

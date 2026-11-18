@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
@@ -183,14 +184,22 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
-    @app.exception_handler(HTTPException)
+    # Starlette's own class, so an address that matches no route gets the same plain page.
+    @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
         if exc.status_code in (403, 404):
+            # Whoever is signed in keeps the navigation (on a phone the bar is the only way around).
             user = None
+            try:
+                with session_factory() as db:
+                    user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+            except Exception as e:
+                log.warning("error page user lookup failed error_type=%s", type(e).__name__)
             return render(request, "error.html", status=exc.status_code,
-                          user=user, title="Not found" if exc.status_code == 404 else "Not allowed",
+                          user=user, is_error=True, title="Not found" if exc.status_code == 404 else "Not allowed",
                           message=str(exc.detail))
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
+                            headers=getattr(exc, "headers", None))
 
     # --- auth pages --------------------------------------------------------
     @app.get("/login")
@@ -568,7 +577,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def admin_invites(request: Request, count: str = Form("1"), user=Depends(require_user),
                       db=Depends(get_db)):
         if user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         n = int(count) if count.isascii() and count.isdecimal() and len(count) <= 3 else 1
         codes = payments.new_invite_codes(db, n)
         return render(request, "invites.html", user=user, codes=codes)
@@ -577,7 +586,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     async def admin_beta_invite(request: Request, email: str = Form(""), user=Depends(require_user),
                           db=Depends(get_db)):
         if user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         address = auth.clean_email(email)
         if not address:
             raise HTTPException(400, "Enter a valid email address.")
@@ -598,10 +607,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/admin/feedback/{feedback_id}/screenshot")
     def admin_feedback_shot(feedback_id: int, user=Depends(current_user), db=Depends(get_db)):
         if user is None or user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         data, kind = admin.feedback_shot(db, feedback_id)
         if data is None:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         return Response(data, media_type=kind, headers={"Content-Disposition": "inline",
                                                         "X-Content-Type-Options": "nosniff"})
 
@@ -661,7 +670,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def admin_page(request: Request, user=Depends(current_user), db=Depends(get_db)):
         # Anyone who is not an admin (signed in or not) gets exactly what an unknown path gets.
         if user is None or user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         return render(request, "admin.html", user=user,
                       data=admin.collect(db, settings, secretbox, utcnow()), invited=request.query_params.get("invited") == "1",
                       pay=payments.counts(db), ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(),
@@ -680,7 +689,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/admin/end")
     def admin_end(request: Request, phrase: str = Form(""), user=Depends(require_user), db=Depends(get_db)):
         if user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         try:
             ending.announce(settings, phrase, utcnow())
         except ending.EndingError as e:
@@ -693,7 +702,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/admin/end/cancel")
     def admin_end_cancel(request: Request, user=Depends(require_user), db=Depends(get_db)):
         if user.email.lower() not in settings.admin_emails:
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
         try:
             ending.cancel(settings, utcnow())
         except ending.EndingError as e:
@@ -705,7 +714,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/admin/")
     def admin_slash():
-        return JSONResponse({"detail": "Not Found"}, status_code=404)
+        raise HTTPException(404, "Not Found")          # the same page as any unknown address
 
     # --- Legal pages (drafts, public) --------------------------------------------
     def legal_page(name):
