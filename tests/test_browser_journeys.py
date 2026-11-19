@@ -576,3 +576,47 @@ def test_projects_journey(chromium, live, size, tmp_path):
     w.go("/projects")
     assert page.locator("[data-stage=open] [data-project]", has_text="Website for Ana").count() == 1
     w.close()
+
+
+@pytest.mark.parametrize("size", ["phone", "desktop"])
+def test_import_journey(chromium, live, size, tmp_path):
+    """Import at 390 and 1280 px: upload a CSV, check the column mapping, preview, import, undo."""
+    from .helpers import make_mailbox
+    w = Walk(chromium, live, size, tmp_path)
+    page = w.page
+    w.n = 80
+    make_mailbox(live, email=ME, username=ME)
+    csv_file = tmp_path / "friends.csv"
+    csv_file.write_text("Naam,E-mail,Telefoon,Bedrijf\nAna Lopes,ana@studio-norte.example,+31 6 1111 2222,Studio Norte\n"
+                        "Tom Becker,tom@becker-bau.example,,Becker Bau\n,,,Nobody BV\n", encoding="utf-8")
+    w.go("/login")
+    page.get_by_label("Your email address").fill(ME)
+    page.get_by_role("button", name="Email me a link").click()
+    page.get_by_role("heading", name="Check your email").wait_for()
+    page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
+    page.get_by_role("button", name="Sign in to Mailroom").click()
+    w.go("/contacts")
+    w.snap("contacts-empty")
+    page.get_by_role("link", name="Import contacts").first.click()
+    page.get_by_role("heading", name="Bring your contacts in").wait_for()
+    w.snap("import-start")
+    page.locator("#file-in").set_input_files(str(csv_file))
+    page.get_by_role("button", name="Read the spreadsheet").click()
+    page.get_by_role("heading", name="Which column is which?").wait_for()
+    w.snap("import-map")
+    page.get_by_role("button", name="Continue to preview").click()
+    page.get_by_role("heading", name="Check before importing").wait_for()
+    assert page.get_by_text("Ana Lopes").count() >= 1
+    w.snap("import-preview")
+    page.get_by_role("button", name="Import", exact=True).click()
+    page.get_by_role("status").get_by_role("button", name="Undo").wait_for()
+    assert "Imported: 2 added" in page.get_by_role("status").inner_text()
+    assert page.locator(".clist .row").count() == 2
+    w.snap("import-done")
+    page.get_by_role("status").get_by_role("button", name="Undo").click()
+    page.get_by_text("Undone:").wait_for()
+    w.snap("import-undone")
+    w.go("/contacts")
+    assert page.locator(".clist .row").count() == 0
+    assert not w.blocked
+    w.close()
