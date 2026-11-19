@@ -14,7 +14,7 @@
 <body{% if user %} class="has-bar"{% endif %}>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="/" aria-label="The Mailroom, Today">The <span>Mailroom</span></a>
+  <a class="brand" href="/">The <span>Mailroom</span></a>
   {% if user %}
   <nav class="tabs" aria-label="Main">
     <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Today</a>
