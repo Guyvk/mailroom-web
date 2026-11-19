@@ -3,6 +3,7 @@
 import json
 import logging
 import smtplib
+import re
 import secrets
 from datetime import timedelta
 from fastapi.responses import Response
@@ -59,6 +60,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
+    templates.env.filters["initials"] = lambda name: "".join(
+        w[0] for w in re.findall(r"[^\W_]+", name or "")[:2]).upper() or "?"
+    templates.env.filters["stamp"] = lambda when: when.strftime("%Y-%m-%d %H:%M") if when else ""
     templates.env.filters["waiting_days"] = lambda days: conversations.waiting_text(days)
 
     # --- dependencies ------------------------------------------------------
@@ -193,6 +197,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             invite_mode=settings.signup_mode == "invite",
             demo_enabled=settings.demo_enabled, ai_available=ai is not None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
+        ctx["nav_counts"] = {}
+        if user is not None and not user.is_demo and not ctx.get("is_error"):
+            try:                                    # numbers on the tabs; a failure only hides them
+                with session_factory() as ndb:
+                    ctx["nav_counts"] = TenantScope(ndb, user, settings, secretbox).nav_counts()
+            except Exception as e:
+                log.warning("nav counts failed error_type=%s", type(e).__name__)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     # Starlette's own class, so an address that matches no route gets the same plain page.

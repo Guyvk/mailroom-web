@@ -19,8 +19,8 @@
   <nav class="tabs" aria-label="Main">
     <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Today</a>
     {% if not user.is_demo %}
-    <a class="tab" href="/contacts"{% if path.startswith('/contacts') %} aria-current="page"{% endif %}>Contacts</a>
-    <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects</a>
+    <a class="tab" href="/contacts"{% if path.startswith('/contacts') %} aria-current="page"{% endif %}>Contacts{% if nav_counts %} <b class="tc">{{ nav_counts.contacts }}</b>{% endif %}</a>
+    <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects{% if nav_counts %} <b class="tc">{{ nav_counts.projects }}</b>{% endif %}</a>
     <a class="tab narrow-only" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
     <a class="tab wide-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
     <a class="tab narrow-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
@@ -28,6 +28,10 @@
     <a class="tab" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
     {% endif %}
     <span class="grow wide-only" aria-hidden="true"></span>
+    {% if not user.is_demo and not path.startswith('/settings') %}
+    <form class="hsearch wide-only" method="get" action="/contacts" role="search"><label class="sr" for="hq">Search contacts</label><input id="hq" name="q" type="search" placeholder="Search..." value="{{ q or '' }}"></form>
+    <span class="haction wide-only">{% block header_action %}<a class="button hbtn" href="/mailboxes">Mailboxes</a>{% endblock %}</span>
+    {% endif %}
     <details class="sheet tab-more">
       <summary class="tab">More</summary>
       <div class="panel">
