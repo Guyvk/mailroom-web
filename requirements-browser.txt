@@ -2,3 +2,4 @@
 -r requirements-dev.txt
 playwright>=1.45
 axe-playwright-python>=0.1.4
+pillow>=10
