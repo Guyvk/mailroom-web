@@ -84,3 +84,22 @@ a.fixb{text-decoration:none}
 
 /* new-opportunity dialog hint (was an inline style; CSP blocks those) */
 .hint.dlghint { display: block; margin: 4px 0 0; }
+
+/* Settings (slice 41) */
+.hint.show{display:block}
+.secbody .cf{margin:0 0 12px;max-width:420px}
+.secbody form .btn,.secbody .srow form{margin:0}
+.secbody table.diff{width:100%;border-collapse:collapse;margin:8px 0}
+.secbody table.diff th,.secbody table.diff td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--border);font-size:13px}
+.secbody .card{margin:10px 0;padding:12px 14px}
+.secbody .chat-tag a{color:inherit;text-decoration:none}
+.srow .btn{font-size:12px;padding:6px 12px}
+@media (max-width:899px){
+  .setwrap{grid-template-columns:minmax(0,1fr)}
+  .setnav{position:static;flex-direction:row;flex-wrap:wrap}
+  .setnavh{flex:1 0 100%}
+  .setlink{width:auto;min-height:44px}
+  .sechead{min-height:44px}
+  .sdrop{min-width:44px;min-height:44px}
+}
+.secbody .cf select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--ink);max-width:100%}

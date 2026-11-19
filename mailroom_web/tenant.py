@@ -365,6 +365,41 @@ class TenantScope(ImportMixin):
         self.db.commit()
         return row
 
+    # --- lists for Settings (slice 41): this user's rows, headers only -----------
+    def handled_rows(self) -> list:
+        """[(ConversationRule, subject)] newest first; the subject comes from a stored message of that conversation."""
+        rules = list(self.db.scalars(select(ConversationRule).where(ConversationRule.user_id == self.user.id)
+                                     .order_by(ConversationRule.created_at.desc(), ConversationRule.id.desc())))
+        if not rules:
+            return []
+        pool = self.messages("inbox") + self.messages("sent")
+        own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
+        own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
+        from . import conversations
+        keys = conversations.thread_keys(pool, own)
+        subj = {}
+        for m in sorted(pool, key=lambda m: (m.date or m.fetched_at, m.id)):
+            subj[keys.get(m.id, m.thread_id or f"msg{m.id}")] = m.subject
+        return [(r, subj.get(r.thread_key, "")) for r in rules]
+
+    def sender_rule_rows(self) -> list:
+        return list(self.db.scalars(select(SenderRule).where(SenderRule.user_id == self.user.id)
+                                    .order_by(SenderRule.created_at.desc(), SenderRule.id.desc())))
+
+    def pile_rule_rows(self) -> list:
+        return list(self.db.scalars(select(PileRule).where(PileRule.user_id == self.user.id)
+                                    .order_by(PileRule.created_at.desc(), PileRule.id.desc())))
+
+    def outbox_journal(self, limit: int = 15) -> list:
+        """The journal of replies (status, times, counts; content is wiped once a row is final), newest first."""
+        return list(self.db.scalars(select(Outbox).where(Outbox.user_id == self.user.id)
+                                    .order_by(Outbox.created_at.desc(), Outbox.id.desc()).limit(limit)))
+
+    def follow_up_contacts(self) -> list:
+        """Visible contacts with a follow-up date, soonest first."""
+        rows = [c for c in self.db.scalars(self._visible_contacts()) if c.follow_up]
+        return sorted(rows, key=lambda c: (c.follow_up, c.id))
+
     def pile_rule(self, rule_id: int):
         return self.db.scalar(select(PileRule).where(
             PileRule.id == rule_id, PileRule.user_id == self.user.id))

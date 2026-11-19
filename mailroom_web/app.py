@@ -826,10 +826,17 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if scope.user.timezone not in zones:
             zones.insert(0, scope.user.timezone)
         used, limit = scope.ai_usage(utcnow())
-        return render(request, "settings.html", user=scope.user, zones=zones,
+        return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
                       ai_used=used, ai_limit=limit, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
+                      later=scope.later_reminders(), followups=scope.follow_up_contacts(),
+                      handled=scope.handled_rows(), never=scope.sender_rule_rows(),
+                      archived=scope.archived_projects(), tags=scope.contact_tags(),
+                      mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(),
+                      corrections=scope.pile_rule_rows(), pile_names=classify.PILES,
+                      open_section="apps" if request.query_params.get("tokens") == "full" else (
+                          "imports" if request.query_params.get("undone") else ""),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 

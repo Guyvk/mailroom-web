@@ -457,3 +457,13 @@ CRM panel's Pipeline lines and "+ New", Digest "+ Opp" and "Next steps due" open
 `CARBON_VIEWS` contains `pipeline` (default); the old pages and POST routes stay. Left out (no equivalent): files, Write from an opportunity,
 discipline list, "new contact" inside the dialog, Open in Mail.app. Compare: `venv/bin/python -m tests.visual.compare pipeline opp` ->
 `docs/screens/carbon/{pipeline,opp}/` (1.7 % / 3.1 % pixels differ at 1440x900; `web-390.png` web only). Tests: `tests/test_carbon_pipeline.py`.
+
+## Settings, carbon copy (slice 41)
+
+`/settings` is the Mac page's Settings: a sticky "All settings" card (All / None) and folded section cards, nothing open the
+first time, the open ones remembered in the browser (`static/m/settings.js`, key `mr-settings-open`). Sections: Reminders,
+Handled, Archived projects, Disciplines and tags, Display (light/dark/device), Morning mail, Mailboxes, AI drafts, Connected
+apps, Sent (the reply journal: counts and status only), Bucket corrections, Imports, Your data. Rows with a x post to the existing
+tenant-scoped undo routes (`/m/api/...`). Template `templates/m/settings.html`; the lists come from new `TenantScope` readers
+(`handled_rows`, `sender_rule_rows`, `pile_rule_rows`, `outbox_journal`, `follow_up_contacts`). Tests: `tests/test_carbon_settings.py`.
+Not done: login, join and connect pages still use the old card style.
