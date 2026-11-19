@@ -113,7 +113,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
     # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
     # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
 
@@ -374,6 +374,30 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       history_pending=any(b.months_read < settings.history_months for b in boxes),
                       replies_off=request.query_params.get("replies") == "off",
                       problems=[b for b in boxes if b.last_error])
+
+    # --- carbon copy of the Mac page (slices 38-41), behind /m/ until a view is whole ---
+    @app.get("/m/today")
+    def m_today(request: Request, user=Depends(require_user)):
+        return render(request, "m/today.html", user=user, view="today")
+
+    @app.get("/m/api/digest")
+    def m_api_digest(scope=Depends(scope_for)):
+        now = utcnow()
+        boxes = scope.mailboxes()
+        data = (today.build_today(scope, now) if boxes else
+                {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": ""})
+        def row(r):
+            return {"id": r.message_id, "from": r.from_name or r.from_addr, "mailbox": r.mailbox_label,
+                    "subject": r.subject, "preview": r.preview, "unread": bool(r.unread),
+                    "waiting": r.waiting, "date": r.date.isoformat() if r.date else ""}
+        return JSONResponse({
+            "mailboxes": len(boxes),
+            "waiting": [row(r) for r in data["waiting"]],
+            "back": [row(r) for r in data["back"]],
+            "later": data["later"],
+            "piles": [{"key": k, "name": n, "count": data["counts"].get(k, 0)}
+                      for k, n in classify.PILES.items()],
+            "summary": data["summary"]})
 
     @app.get("/piles/{pile}")
     def pile_page(request: Request, pile: str, scope=Depends(scope_for)):
