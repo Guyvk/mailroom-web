@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm
+from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -506,6 +506,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/m/api/messages/{message_id}/track")
     def m_api_track(message_id: int, scope=Depends(scope_for)):
         p = scope.track_message(message_id)
+        if "pipeline" in settings.carbon_views:
+            return JSONResponse({"url": f"/m/pipeline?opp={p.id}"})
         return JSONResponse({"url": f"/projects/{p.id}"})
 
     # --- carbon copy 2: the CRM and its contact panel (slice 39) ---
@@ -565,6 +567,97 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/m/api/contacts/merges/{merge_id}/undo")
     def m_api_contact_merge_undo(merge_id: int, scope=Depends(scope_for)):
         scope.undo_merge(merge_id)
+        return JSONResponse({"ok": True})
+
+    # --- carbon copy 3: the Pipeline board and the opportunity panel (slice 40) ---
+    @app.get("/m/pipeline")
+    def m_pipeline(request: Request, user=Depends(require_user)):
+        return render(request, "m/pipeline.html", user=user, view="pipeline")
+
+    @app.get("/m/api/pipeline")
+    def m_api_pipeline(scope=Depends(scope_for)):
+        return JSONResponse(carbon_pipeline.board_json(scope, utcnow()))
+
+    @app.get("/m/api/projects/{project_id}")
+    def m_api_project(project_id: int, scope=Depends(scope_for)):
+        return JSONResponse(carbon_pipeline.detail_json(scope, project_id))
+
+    def _project_answer(scope, project_id, edit=None, **extra):
+        out = {"project": carbon_pipeline.detail_json(scope, project_id)}
+        if edit is not None:
+            out["undo"] = f"/m/api/projects/edits/{edit.id}/undo"
+        out.update(extra)
+        return JSONResponse(out)
+
+    @app.post("/m/api/projects")
+    def m_api_project_create(title: str = Form(""), contact_id: str = Form(""), org_name: str = Form(""),
+                             next_step: str = Form(""), due: str = Form(""), notes: str = Form(""),
+                             stage: str = Form("open"), message_id: str = Form(""), scope=Depends(scope_for)):
+        """A new opportunity (the Mac's "+ New opportunity" dialog). It needs a title and a contact; it goes
+        into Open or another live stage; a message id links that conversation. Undo = the delete route."""
+        if not contact_id.strip().isdecimal():
+            raise HTTPException(400, "An opportunity is with a contact.")
+        if stage not in projects_mod.STAGE_KEYS or stage == "closed":
+            raise HTTPException(400, "A new opportunity goes into a live stage.")
+        if due.strip() and not projects_mod.clean_due(due):
+            raise HTTPException(400, "That date is not a date.")
+        mid = int(message_id) if message_id.strip().isdecimal() else None
+        if mid is not None:
+            scope.message(mid)                                  # someone else's message is a 404, before anything is made
+        p = scope.create_project(dict(title=title, org_name=org_name, next_step=next_step, due=due, notes=notes),
+                                 contact_id=contact_id.strip())
+        if stage != "open":
+            scope.move_project(p.id, stage)
+        if mid is not None:
+            scope.link_conversation(p.id, mid)
+        return _project_answer(scope, p.id, undo=f"/m/api/projects/{p.id}/delete")
+
+    @app.post("/m/api/projects/{project_id}/edit")
+    def m_api_project_edit(project_id: int, title: str | None = Form(None), org_name: str | None = Form(None),
+                           next_step: str | None = Form(None), due: str | None = Form(None),
+                           notes: str | None = Form(None), contact_id: str | None = Form(None),
+                           scope=Depends(scope_for)):
+        """Only the fields sent change. Undo restores the old values."""
+        form = {k: v for k, v in dict(title=title, org_name=org_name, next_step=next_step, due=due,
+                                      notes=notes).items() if v is not None}
+        if form.get("due", "").strip() and not projects_mod.clean_due(form["due"]):
+            raise HTTPException(400, "That date is not a date.")
+        if contact_id is not None and not contact_id.strip().isdecimal():
+            raise HTTPException(400, "An opportunity is with a contact.")
+        e = scope.update_project(project_id, form, contact_id=contact_id.strip() if contact_id is not None else "keep")
+        return _project_answer(scope, project_id, e)
+
+    @app.post("/m/api/projects/{project_id}/move")
+    def m_api_project_move(project_id: int, stage: str = Form(""), outcome: str | None = Form(None),
+                           before_id: str = Form(""), scope=Depends(scope_for)):
+        """Move between stages or reorder inside one. Into Closed an outcome is required; elsewhere there is none."""
+        if stage not in projects_mod.STAGE_KEYS:
+            raise HTTPException(400, "Unknown stage.")
+        if outcome and outcome not in projects_mod.OUTCOME_NAMES:
+            raise HTTPException(400, "Unknown outcome.")
+        was = scope.project(project_id)
+        if stage == "closed" and not outcome and was.stage != "closed":
+            raise HTTPException(400, "Closing needs an outcome: Won, Lost or Not now.")
+        e = scope.move_project(project_id, stage, outcome or None, before_id or None)
+        return _project_answer(scope, project_id, e)
+
+    @app.post("/m/api/projects/{project_id}/archive")
+    def m_api_project_archive(project_id: int, scope=Depends(scope_for)):
+        return _project_answer(scope, project_id, scope.set_project_archived(project_id, True))
+
+    @app.post("/m/api/projects/{project_id}/unarchive")
+    def m_api_project_unarchive(project_id: int, scope=Depends(scope_for)):
+        return _project_answer(scope, project_id, scope.set_project_archived(project_id, False))
+
+    @app.post("/m/api/projects/{project_id}/delete")
+    def m_api_project_delete(project_id: int, scope=Depends(scope_for)):
+        """Only the Undo on "On the board" uses this (an opportunity that existed for seconds). Itself undoable."""
+        e = scope.delete_project(project_id)
+        return JSONResponse({"undo": f"/m/api/projects/edits/{e.id}/undo"})
+
+    @app.post("/m/api/projects/edits/{edit_id}/undo")
+    def m_api_project_undo(edit_id: int, scope=Depends(scope_for)):
+        scope.undo_project_edit(edit_id)
         return JSONResponse({"ok": True})
 
     @app.get("/piles/{pile}")
@@ -1387,6 +1480,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/projects")
     def projects_page(request: Request, archived: str = "", scope=Depends(scope_for)):
+        if "pipeline" in settings.carbon_views:        # CARBON_VIEWS=pipeline: the carbon-copy board replaces this page
+            return RedirectResponse("/m/pipeline", status_code=303)
         show_archived = archived == "1"
         return render(request, "projects.html", user=scope.user, board=scope.projects_board(show_archived),
                       stages=projects_mod.STAGES, names=scope.project_contact_names(),
@@ -1400,6 +1495,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/projects/{project_id}")
     def project_page(request: Request, project_id: int, scope=Depends(scope_for)):
         p = scope.project(project_id)
+        if "pipeline" in settings.carbon_views:
+            return RedirectResponse(f"/m/pipeline?opp={p.id}", status_code=303)
         return render(request, "project.html", user=scope.user, p=p, stages=projects_mod.STAGES,
                       outcomes=projects_mod.OUTCOMES, contacts=_contact_choices(scope),
                       contact=(scope.contact(p.contact_id, hidden_ok=True) if p.contact_id else None),

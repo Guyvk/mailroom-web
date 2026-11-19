@@ -21,7 +21,7 @@ def mdraft(site, c, mid):
 def test_today_is_on_by_default_and_can_be_switched_off():
     from mailroom_web.config import load_settings
     base = {"MAILROOM_SECRET_KEY": "k" * 32}
-    assert load_settings(base).carbon_views == ("today", "crm")
+    assert load_settings(base).carbon_views == ("today", "crm", "pipeline")
     assert load_settings({**base, "CARBON_VIEWS": ""}).carbon_views == ()
 
 

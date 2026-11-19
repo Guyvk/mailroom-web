@@ -466,14 +466,14 @@
     var where = closed ? "Closed" + (o.outcome_name ? " · " + o.outcome_name : "") : o.stage_name;
     var cls = ["oppline"];
     if (o.archived) cls.push("gone"); else if (!closed && o.due && o.due <= todayIso()) cls.push("due");
-    return '<a class="' + cls.join(" ") + '" href="/projects/' + o.id + '" title="Open this opportunity">' +
+    return '<a class="' + cls.join(" ") + '" href="/m/pipeline?opp=' + o.id + '" title="Open this opportunity">' +
       '<span class="olt">' + esc(o.title || "(unnamed)") + "</span>" +
       '<span class="olm">' + esc(where) + (when ? " · " + esc(when) : "") +
       (o.next_step && !o.archived && !closed ? " — " + esc(o.next_step) : "") + "</span>" +
       '<span class="olo">Open</span></a>';
   }
   function oppsBlock(c) {
-    var h = '<div class="fsec row">Pipeline <button type="button" class="fixb" data-act="new-opp" title="A new opportunity with them">+ New</button></div>';
+    var h = '<div class="fsec row">Pipeline <a class="fixb" href="/m/pipeline?new=' + c.id + '" title="A new opportunity with them">+ New</a></div>';
     if (!c.projects.length) h += '<div class="vempty">No opportunity with them' + (c.archived_projects.length ? " on the board" : " yet") + ".</div>";
     h += c.projects.map(oppLine).join("");
     if (c.archived_projects.length) h += '<div class="fsec">Archived · ' + c.archived_projects.length + "</div>" + c.archived_projects.map(oppLine).join("");
@@ -644,21 +644,6 @@
       return load().then(function () { return openContact(id, true); });
     }).catch(failed);
   }
-  function newOpp() {
-    var c = detail;
-    askModal("New opportunity with " + contactLabel(c),
-      'A piece of work that might happen. It goes into Open on the Pipeline.<input id="mTyped" class="typed" autocomplete="off" ' +
-      'maxlength="300" placeholder="Title" aria-label="Title" value="' + esc((c.company || contactLabel(c)) + ": ") + '">',
-      [{ label: "Create", cls: "primary", fn: function (title) {
-        fetch("/projects", { method: "POST", credentials: "same-origin",
-          body: new URLSearchParams({ title: (title || "").trim(), contact_id: String(c.id), csrf_token: csrf }) })
-          .then(function (r) { if (!r.ok) throw new Error("http"); window.location.href = r.url; }).catch(failed);
-      } }, { label: "Cancel", safe: true }]);
-    var input = $("mTyped");
-    input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); modalPick(0); } });
-    input.focus();
-  }
-
   /* ---- events ---- */
   document.addEventListener("click", function (e) {
     var t = e.target;
@@ -674,7 +659,7 @@
     if (a) {
       var act = a.getAttribute("data-act");
       ({ "bulk-tag": bulkTag, "bulk-merge": bulkMerge, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
-        "bulk-clear": clearPick, "hide-one": hideOne, "show-one": showOne, "new-opp": newOpp,
+        "bulk-clear": clearPick, "hide-one": hideOne, "show-one": showOne,
         "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
       return;
     }

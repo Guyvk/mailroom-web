@@ -73,6 +73,7 @@ def load_into(factory, settings, box, email="visual@example.com", fx=None):
             db.add(Project(user_id=user.id, title=o["title"], contact_id=cids.get(o["contact_id"]), org_name=o["organisation"],
                            notes=o["notes"], next_step=o["next_step"], due=o["due"], stage=o["stage"], outcome=o["outcome"],
                            rank=o["rank"], source="visual", external_id=o["id"],
-                           created_at=_dt(o["created_at"][:10]), updated_at=_dt(o["updated_at"][:10])))
+                           created_at=_dt(o["created_at"][:10]), updated_at=_dt(o["updated_at"][:10]),
+                           closed_at=_dt(o["closed_at"][:10]) if o["closed_at"] else None))
         db.commit()
         return user.id

@@ -149,3 +149,11 @@ def test_carbon_crm_panel_markup_has_no_inline_style_or_handlers(site):
     assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
     for needle in ('class="drawer"', 'class="dhead"', 'class="dbody"', 'class="dfoot"', 'class="modal"', 'id="mscrim"'):
         assert needle in html
+
+
+def test_carbon_pipeline_markup_has_no_inline_style_or_handlers(site):
+    c = site.login("owner@example.com")
+    html = c.get("/m/pipeline").text
+    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
+    for needle in ('class="drawer"', 'id="board"', 'class="modal"', 'id="dBack"', 'class="lede">Pipeline'):
+        assert needle in html

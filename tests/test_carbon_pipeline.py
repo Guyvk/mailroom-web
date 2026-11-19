@@ -1,0 +1,234 @@
+"""Carbon copy 3 (slice 40): the Pipeline board and opportunity panel, /m/pipeline and /m/api/projects."""
+import re
+from pathlib import Path
+
+from sqlalchemy import select
+
+from mailroom_web.models import Message, Reminder, utcnow
+from .conftest import Site
+from .test_contacts import seed
+from .test_demo import start_demo
+from datetime import timedelta
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def setup(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    d = c.get("/m/api/contacts").json()
+    cid = d["contacts"][0]["id"]
+    return c, cid, site.csrf(c)
+
+
+def make(site, c, tok, cid, title="Redesign", **extra):
+    r = c.post("/m/api/projects", data={"csrf_token": tok, "title": title, "contact_id": str(cid), **extra})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def board(c):
+    return c.get("/m/api/pipeline").json()
+
+
+def test_page_and_json_need_sign_in_and_shell_is_csp_clean(site):
+    assert site.client().get("/m/pipeline", follow_redirects=False).status_code == 303
+    assert site.client().get("/m/api/pipeline", follow_redirects=False).status_code == 303
+    c = site.login("owner@example.com")
+    html = c.get("/m/pipeline").text
+    for needle in ('id="board"', 'id="pdisc"', 'id="pq"', 'id="newOpp"', 'id="panel"', 'id="dBack"', "/static/m/pipeline.js"):
+        assert needle in html
+    assert not re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html)
+    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
+
+
+def test_old_pages_redirect_only_when_the_view_is_on(site):
+    c, cid, tok = setup(site)
+    p = make(site, c, tok, cid)["project"]
+    assert c.get("/projects").status_code == 200 and c.get(f"/projects/{p['id']}").status_code == 200
+    on = Site(carbon_views=("today", "crm", "pipeline"))
+    c2 = on.login("owner@example.com")
+    r = c2.get("/projects", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/m/pipeline"
+    r = c2.get("/projects/1", follow_redirects=False)
+    assert r.status_code in (303, 404)
+    assert "/m/pipeline" in c2.get("/m/pipeline").text and 'href="/m/pipeline"' in c2.get("/m/crm").text
+
+
+def test_create_move_outcome_only_on_closed_and_undo(site):
+    c, cid, tok = setup(site)
+    a = make(site, c, tok, cid, "A")["project"]
+    b = make(site, c, tok, cid, "B", stage="talking")["project"]
+    assert (a["stage"], b["stage"]) == ("open", "talking")
+    assert [x["id"] for x in board(c)["projects"]] == [a["id"], b["id"]]
+    # closing needs an outcome; an outcome exists only on Closed
+    assert c.post(f"/m/api/projects/{a['id']}/move", data={"csrf_token": tok, "stage": "closed"}).status_code == 400
+    assert c.post(f"/m/api/projects/{a['id']}/move", data={"csrf_token": tok, "stage": "closed", "outcome": "x"}).status_code == 400
+    r = c.post(f"/m/api/projects/{a['id']}/move", data={"csrf_token": tok, "stage": "closed", "outcome": "won"})
+    j = r.json()
+    assert j["project"]["stage"] == "closed" and j["project"]["outcome"] == "won" and j["project"]["closed"]
+    r2 = c.post(f"/m/api/projects/{a['id']}/move", data={"csrf_token": tok, "stage": "active", "outcome": "won"})
+    assert r2.json()["project"]["outcome"] == ""
+    assert c.post(r2.json()["undo"], data={"csrf_token": tok}).status_code == 200      # undo: back to closed / won
+    back = c.get(f"/m/api/projects/{a['id']}").json()
+    assert back["stage"] == "closed" and back["outcome"] == "won"
+    assert c.post(f"/m/api/projects/{a['id']}/move", data={"csrf_token": tok, "stage": "nonsense"}).status_code == 400
+    assert c.post("/m/api/projects", data={"csrf_token": tok, "title": "x", "contact_id": str(cid), "stage": "closed"}).status_code == 400
+    assert c.post("/m/api/projects", data={"csrf_token": tok, "title": "", "contact_id": str(cid)}).status_code == 400
+    assert c.post("/m/api/projects", data={"csrf_token": tok, "title": "x"}).status_code == 400
+
+
+def test_drag_reorder_inside_a_stage_and_undo(site):
+    c, cid, tok = setup(site)
+    a, b, d = (make(site, c, tok, cid, t)["project"]["id"] for t in "ABD")
+    r = c.post(f"/m/api/projects/{d}/move", data={"csrf_token": tok, "stage": "open", "before_id": str(a)})
+    assert [x["id"] for x in board(c)["projects"]] == [d, a, b]
+    c.post(r.json()["undo"], data={"csrf_token": tok})
+    assert [x["id"] for x in board(c)["projects"]] == [a, b, d]
+
+
+def test_edit_sends_only_touched_fields_validates_and_undoes(site):
+    c, cid, tok = setup(site)
+    p = make(site, c, tok, cid, "Keep", notes="my notes")["project"]
+    r = c.post(f"/m/api/projects/{p['id']}/edit", data={"csrf_token": tok, "next_step": "Call", "due": "2026-12-01"})
+    j = r.json()
+    assert j["project"]["notes"] == "my notes" and j["project"]["next_step"] == "Call" and j["project"]["due"] == "2026-12-01"
+    assert c.post(f"/m/api/projects/{p['id']}/edit", data={"csrf_token": tok, "due": "tomorrow"}).status_code == 400
+    assert c.post(f"/m/api/projects/{p['id']}/edit", data={"csrf_token": tok, "title": "  "}).status_code == 400
+    assert c.post(f"/m/api/projects/{p['id']}/edit", data={"csrf_token": tok, "contact_id": "abc"}).status_code == 400
+    c.post(j["undo"], data={"csrf_token": tok})
+    after = c.get(f"/m/api/projects/{p['id']}").json()
+    assert after["next_step"] == "" and after["due"] == "" and after["notes"] == "my notes"
+
+
+def test_archive_and_unarchive_with_undo_and_creation_undo(site):
+    c, cid, tok = setup(site)
+    made = make(site, c, tok, cid, "Old")
+    pid = made["project"]["id"]
+    r = c.post(f"/m/api/projects/{pid}/archive", data={"csrf_token": tok})
+    d = board(c)
+    assert d["projects"] == [] and [x["id"] for x in d["archived"]] == [pid]
+    assert c.get(f"/m/api/projects/{pid}").json()["archived"] is True              # still readable for the panel
+    c.post(r.json()["undo"], data={"csrf_token": tok})
+    assert [x["id"] for x in board(c)["projects"]] == [pid]
+    r = c.post(made["undo"], data={"csrf_token": tok})                              # "On the board" Undo
+    assert board(c)["projects"] == [] and board(c)["archived"] == []
+    c.post(r.json()["undo"], data={"csrf_token": tok})
+    assert [x["id"] for x in board(c)["projects"]] == [pid]
+
+
+def test_projects_are_tenant_scoped_404_for_others(site):
+    c, cid, tok = setup(site)
+    pid = make(site, c, tok, cid)["project"]["id"]
+    other = site.login("other@example.com")
+    t = site.csrf(other)
+    j = board(other)
+    assert j["projects"] == [] and j["contacts"] == [] and j["archived"] == []
+    assert other.get(f"/m/api/projects/{pid}").status_code == 404
+    for url, data in ((f"/m/api/projects/{pid}/edit", {"notes": "x"}), (f"/m/api/projects/{pid}/move", {"stage": "talking"}),
+                      (f"/m/api/projects/{pid}/archive", {}), (f"/m/api/projects/{pid}/unarchive", {}),
+                      (f"/m/api/projects/{pid}/delete", {})):
+        assert other.post(url, data={**data, "csrf_token": t}).status_code == 404, url
+    assert other.post("/m/api/projects", data={"csrf_token": t, "title": "x", "contact_id": str(cid)}).status_code == 404
+    mine = other.post("/m/api/projects/edits/1/undo", data={"csrf_token": t})
+    assert mine.status_code == 404
+    # a project of mine cannot be pointed at someone else's contact, and a foreign message cannot be linked
+    assert c.post(f"/m/api/projects/{pid}/edit", data={"csrf_token": tok, "contact_id": "99999"}).status_code == 404
+    assert c.post("/m/api/projects", data={"csrf_token": tok, "title": "x", "contact_id": str(cid), "message_id": "99999"}).status_code == 404
+    assert board(c)["projects"][0]["id"] == pid and len(board(c)["projects"]) == 1
+
+
+def test_posts_need_csrf(site):
+    c, cid, tok = setup(site)
+    pid = make(site, c, tok, cid)["project"]["id"]
+    for url in ("/m/api/projects", f"/m/api/projects/{pid}/edit", f"/m/api/projects/{pid}/move",
+                f"/m/api/projects/{pid}/archive", f"/m/api/projects/{pid}/unarchive", f"/m/api/projects/{pid}/delete",
+                "/m/api/projects/edits/1/undo"):
+        assert c.post(url, data={"title": "x"}).status_code == 403, url
+
+
+def test_reminders_column_holds_follow_ups_and_put_off_mail_and_a_message_links(site):
+    c, cid, tok = setup(site)
+    c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "follow_up": "2026-12-01 call"})
+    with site.factory() as db:
+        m = db.scalar(select(Message).where(Message.direction == "inbox"))
+        db.add(Reminder(user_id=m.user_id, thread_key="k", message_id=m.id, remind_on=utcnow() + timedelta(days=2)))
+        db.commit()
+        mid = m.id
+    r = board(c)["reminders"]
+    assert r["contacts"] == [cid] and [x["message_id"] for x in r["mails"]] == [mid]
+    assert r["mails"][0]["contact_id"] == cid and r["mails"][0]["subject"] == "Quote"
+    p = make(site, c, tok, cid, "From mail", message_id=str(mid))["project"]
+    assert p["mail_id"] == mid
+    conv = c.get(f"/m/api/projects/{p['id']}").json()["conversations"]
+    assert len(conv) == 1 and conv[0]["count"] == 2 and "Quote" in conv[0]["subject"]
+
+
+def test_demo_gets_403_on_pipeline_routes(site):
+    c = start_demo(site)
+    for url in ("/m/pipeline", "/m/api/pipeline", "/m/api/projects/1"):
+        assert c.get(url).status_code == 403, url
+    for url in ("/m/api/projects", "/m/api/projects/1/edit", "/m/api/projects/1/move", "/m/api/projects/1/archive"):
+        assert c.post(url, data={"csrf_token": site.csrf(c)}).status_code == 403, url
+
+
+def test_nothing_in_the_pipeline_json_holds_mail_text_or_secrets(site):
+    c, cid, tok = setup(site)
+    pid = make(site, c, tok, cid, notes="typed by me")["project"]["id"]
+    keys = set()
+    for p in board(c)["projects"] + [c.get(f"/m/api/projects/{pid}").json()]:
+        keys |= set(p)
+    assert not keys & {"body", "body_text", "text", "preview", "password"}
+    assert not {k for m in board(c)["reminders"]["mails"] for k in m} & {"body", "body_text", "preview"}
+
+
+def test_no_content_in_logs_when_projects_change(site, caplog):
+    import logging
+    caplog.set_level(logging.DEBUG)
+    c, cid, tok = setup(site)
+    make(site, c, tok, cid, "Secret title zebra", notes="private notes zebra", next_step="step zebra")
+    board(c)
+    assert "zebra" not in caplog.text
+
+
+def test_track_goes_to_the_board_panel_when_on(site):
+    on = Site(carbon_views=("today", "crm", "pipeline"))
+    c = on.login("owner@example.com")
+    u, mb = seed(on)
+    with on.factory() as db:
+        mid = db.scalar(select(Message.id).where(Message.direction == "inbox"))
+    r = c.post(f"/m/api/messages/{mid}/track", data={"csrf_token": on.csrf(c)})
+    assert re.fullmatch(r"/m/pipeline\?opp=\d+", r.json()["url"])
+    r = c.get("/m/pipeline?opp=1")
+    assert r.status_code == 200
+
+
+def _js():
+    return (ROOT / "mailroom_web/static/m/pipeline.js").read_text()
+
+
+def test_pipeline_js_has_no_inline_handlers_or_style_attributes():
+    js = _js()
+    assert not re.search(r"\son[a-z]+=", js) and not re.search(r"\sstyle=", js.replace('style="display:block;margin:4px 0 0"', ""))
+
+
+def test_pipeline_js_failed_saves_keep_text_dialog_and_panel():
+    js = _js()
+    save = js.split("function saveField(")[1].split("\n  function changeStage")[0]
+    assert "FAILED[key] = true" in save and "Your text is still in the box" in save and "drawOpp()" not in save.split(".catch")[1]
+    assert "Your text is still in the dialog" in js and "oppDialog(seed);                                    // keep the draft" in js
+    assert "Close without saving?" in js and "Object.keys(FAILED).length" in js
+    mv = js.split("function moveOpp(")[1].split("\n  function askClosing")[0]
+    assert "failed(err); return refresh()" in mv                  # a refused move redraws from the server
+
+
+def test_pipeline_js_creation_undo_keeps_both_undos_when_the_date_clear_fails():
+    js = _js()
+    body = js.split("function addOppFromDialog(")[1].split("\n  function promoteContact")[0]
+    assert "the opportunity stands" in body and "undo.push(e.undo)" in body and "undo[1] ? post(undo[1])" in body
+
+
+def test_drag_into_closed_asks_the_outcome_first():
+    js = _js()
+    assert 'stage === "closed" && o.stage !== "closed") { askClosing' in js
+    assert 'data-act="close-as"' in js and "Closed as" in js

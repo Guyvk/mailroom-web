@@ -1,0 +1,60 @@
+"""JSON behind the carbon-copy Pipeline (/m/pipeline). Reads through TenantScope only; it carries what the
+user typed (titles, next steps, notes) plus mail headers of linked and put-off conversations, never mail
+text, and nothing is logged."""
+
+from . import contacts as contacts_mod, projects as projects_mod
+from .carbon import initials
+
+
+def _contact(c, hidden=False):
+    return {"id": c.id, "name": c.name or "", "email": c.email or "", "company": c.org_name or "",
+            "tags": contacts_mod.tag_list(c.tags), "follow_up": c.follow_up or "", "hidden": hidden,
+            "initials": initials(c.name or c.email)}
+
+
+def project_json(p, mail_ids=None):
+    return {"id": p.id, "title": p.title, "contact_id": p.contact_id, "org": p.org_name or "",
+            "notes": p.notes or "", "next_step": p.next_step or "", "due": p.due or "",
+            "stage": p.stage if p.stage in projects_mod.STAGE_NAMES else "open",
+            "stage_name": projects_mod.STAGE_NAMES.get(p.stage, "Open"),
+            "outcome": p.outcome or "", "outcome_name": projects_mod.OUTCOME_NAMES.get(p.outcome, ""),
+            "archived": bool(p.archived),
+            "created": p.created_at.date().isoformat() if p.created_at else "",
+            "closed": p.closed_at.date().isoformat() if p.closed_at else "",
+            "closed_at": p.closed_at.isoformat() if p.closed_at else "",
+            "mail_id": (mail_ids or {}).get(p.id)}
+
+
+def board_json(scope, now):
+    """Everything the board draws: live and archived opportunities, the contacts they are with, the
+    Reminders column (contacts' follow-up dates and conversations put off with Later)."""
+    contacts = [_contact(c) for c in scope.contacts_list(sort="name")]
+    seen = {c["id"] for c in contacts}
+    for c in scope.hidden_contacts():                       # a project can still be with a removed contact
+        if c.id not in seen:
+            contacts.append(_contact(c, hidden=True))
+    board = scope.projects_board()
+    mail_ids = scope.project_mail_ids()
+    live = [project_json(p, mail_ids) for stage in projects_mod.STAGE_KEYS for p in board.get(stage, [])]
+    archived = [project_json(p, mail_ids) for p in scope.archived_projects()]
+    cids = scope.contact_ids_by_email()
+    later = []
+    for r, m in scope.later_reminders():
+        addr = (m.from_addr or "").lower()
+        later.append({"message_id": m.id, "subject": m.subject or "", "sender": m.from_name or m.from_addr or "",
+                      "addr": addr, "contact_id": cids.get(addr), "date": r.remind_on.date().isoformat()})
+    return {"demo": bool(scope.user.is_demo), "stages": [list(s) for s in projects_mod.STAGES],
+            "outcomes": [list(o) for o in projects_mod.OUTCOMES],
+            "projects": live, "archived": archived, "contacts": contacts,
+            "reminders": {"contacts": [c["id"] for c in contacts if c["follow_up"] and not c["hidden"]],
+                          "mails": later}}
+
+
+def detail_json(scope, project_id):
+    """One opportunity for the panel, with linked conversations as headers. Someone else's id is a 404."""
+    p = scope.project(project_id)
+    out = project_json(p, scope.project_mail_ids())
+    out["conversations"] = [{"id": c["message"].id, "subject": c["message"].subject or "", "count": c["count"],
+                             "date": (c["message"].date or c["message"].fetched_at).isoformat()}
+                            for c in scope.project_conversations(p.id)]
+    return out

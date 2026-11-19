@@ -441,3 +441,19 @@ redirect here while `CARBON_VIEWS` contains `crm` (default); the old pages and t
 Left out (no equivalent here): the Mac's confirmed tick, candidate addresses, meetings, chat export, profile, "+ New contact" (contacts come
 from mail or Import). Screenshots and the visual compare: `venv/bin/python -m tests.visual.compare crm contact` ->
 `docs/screens/carbon/{crm,contact}/`. Tests: `tests/test_carbon_crm.py`.
+
+## Carbon copy of the Mac page: Pipeline and opportunity panel (slice 40)
+
+`/m/pipeline` is the Mac Pipeline view: Reminders column first (contacts' follow-up dates and conversations put off with Later, dashed cards,
+"Make it an opportunity"), then Open, Talking, Waiting on them, Active, Closed; fixed-width columns, the board scrolls sideways; drag a card to
+move or reorder it (into Closed the card asks Won / Lost / Not now first; a select "Move to..." on every card is the keyboard and phone way);
+header slot with a tag filter (the Mac's discipline select; the web filters by the contact's tags), search and "+ New opportunity" (the Mac
+dialog: title, contact picked from your contacts, organisation, next step, date, notes). The opportunity panel docks on the right (view, Edit
+with every field saving as you go, back link to the contact, Archive, "Back on the board" for archived ones). JS is `static/m/pipeline.js`; data
+from `GET /m/api/pipeline` and `/m/api/projects/{id}` through `TenantScope`; every write (`create`, `edit`, `move`, `archive`, `unarchive`,
+`delete`, each with an undo route) is a CSRF POST that gives the toast an Undo. An outcome exists only on Closed; nothing here sends, schedules or
+changes mail; demo accounts get 403. A failed save keeps what was typed (field, dialog or panel) and redraws the board from the server. The
+CRM panel's Pipeline lines and "+ New", Digest "+ Opp" and "Next steps due" open this panel. `/projects` and `/projects/{id}` redirect here while
+`CARBON_VIEWS` contains `pipeline` (default); the old pages and POST routes stay. Left out (no equivalent): files, Write from an opportunity,
+discipline list, "new contact" inside the dialog, Open in Mail.app. Compare: `venv/bin/python -m tests.visual.compare pipeline opp` ->
+`docs/screens/carbon/{pipeline,opp}/` (1.7 % / 3.1 % pixels differ at 1440x900; `web-390.png` web only). Tests: `tests/test_carbon_pipeline.py`.
