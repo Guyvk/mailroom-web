@@ -35,3 +35,32 @@ def test_digest_json_is_tenant_scoped(site):
 def test_carbon_views_setting_parses():
     from mailroom_web.config import load_settings
     assert load_settings({"MAILROOM_SECRET_KEY": "k" * 32, "CARBON_VIEWS": "Today, contacts"}).carbon_views == ("today", "contacts")
+
+
+def test_digest_json_has_buckets_with_threads_and_pile_rows(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    add(site, u, mb, "a@x.org", 3, "ALPHA")
+    d = c.get("/m/api/digest").json()
+    assert [b["id"] for b in d["buckets"]][:2] == ["needsyou", "people"]
+    row = d["buckets"][0]["items"][0]
+    assert row["subject"] == "ALPHA" and row["thread"] and row["initials"]
+    assert c.get("/m/api/digest").json()["buckets"][0]["items"][0]["id"] == row["id"]
+
+
+def test_m_actions_are_csrf_tenant_scoped_and_undoable(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "a@x.org", 3, "ALPHA")
+    assert c.post(f"/m/api/messages/{mid}/done", data={}).status_code == 403   # no csrf token
+    tok = site.csrf(c)
+    r = c.post(f"/m/api/messages/{mid}/done", data={"csrf_token": tok})
+    assert r.status_code == 200 and "/undo" in r.json()["undo"]
+    assert c.get("/m/api/digest").json()["waiting"] == []
+    assert c.post(r.json()["undo"], data={"csrf_token": tok}).status_code == 200
+    assert len(c.get("/m/api/digest").json()["waiting"]) == 1
+    other = site.login("other@example.com")
+    t2 = site.csrf(other)
+    assert other.post(f"/m/api/messages/{mid}/done", data={"csrf_token": t2}).status_code == 404
+    assert other.post(f"/m/api/messages/{mid}/later", data={"csrf_token": t2, "choice": "tomorrow"}).status_code == 404
+    assert other.get(f"/m/api/messages/{mid}").status_code == 404
