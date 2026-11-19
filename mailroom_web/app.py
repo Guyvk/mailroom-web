@@ -1488,7 +1488,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/projects")
     def projects_page(request: Request, archived: str = "", scope=Depends(scope_for)):
         if "pipeline" in settings.carbon_views:        # CARBON_VIEWS=pipeline: the carbon-copy board replaces this page
-            return RedirectResponse("/m/pipeline", status_code=303)
+            return RedirectResponse("/m/pipeline?archived=1" if archived == "1" else "/m/pipeline", status_code=303)
         show_archived = archived == "1"
         return render(request, "projects.html", user=scope.user, board=scope.projects_board(show_archived),
                       stages=projects_mod.STAGES, names=scope.project_contact_names(),

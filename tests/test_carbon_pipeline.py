@@ -209,7 +209,7 @@ def _js():
 
 def test_pipeline_js_has_no_inline_handlers_or_style_attributes():
     js = _js()
-    assert not re.search(r"\son[a-z]+=", js) and not re.search(r"\sstyle=", js.replace('style="display:block;margin:4px 0 0"', ""))
+    assert not re.search(r"\son[a-z]+=", js) and not re.search(r"\sstyle=", js)
 
 
 def test_pipeline_js_failed_saves_keep_text_dialog_and_panel():
@@ -225,10 +225,89 @@ def test_pipeline_js_failed_saves_keep_text_dialog_and_panel():
 def test_pipeline_js_creation_undo_keeps_both_undos_when_the_date_clear_fails():
     js = _js()
     body = js.split("function addOppFromDialog(")[1].split("\n  function promoteContact")[0]
-    assert "the opportunity stands" in body and "undo.push(e.undo)" in body and "undo[1] ? post(undo[1])" in body
+    assert "the opportunity stands" in body and "undo.push(e.undo)" in body and "post(undo[1])" in body
+    # the date is cleared only on the contact the reminder card belonged to, and only while With is unchanged
+    assert "seed.fromContact === seed.contact_id" in body and 'fromContact: id' in js
+    # a half-done undo says so and offers the delete's own undo
+    assert "Only half undone" in body and "gone.undo" in body
+
+
+def test_pipeline_js_panel_waits_for_saves_and_keeps_failed_text():
+    js = _js()
+    assert "function settle(" in js and "SAVING[key] = run" in js
+    done = js.split('t.closest("#dSave")')[1].split('t.closest("#dBack")')[0]
+    assert "settle().then" in done and "Object.keys(FAILED)" in done and "EDIT = false" in done.split("settle().then")[1]
+    close = js.split("function closeOpp(")[1].split("function flushActive")[0]
+    assert "settle().then" in close and "Close without saving?" in close
+    draw = js.split("function drawOpp(")[1].split("/* One field")[0]
+    assert "FAILED[k] || SAVING[k]" in draw and "f.value = kept[k]" in draw       # stage change, redraws keep typed text
+    assert "Not archived yet" in js.split("function archive(")[1]
+
+
+def test_pipeline_js_pick_is_keyed_by_contact_id_and_dialog_asks_before_discarding():
+    js = _js()
+    assert "PICK[c.id] = pickLabel(c)" in js and "PICK[l] = c.id" not in js and "PICK[who]" not in js
+    assert "function pickId(" in js
+    dm = js.split("function dismissModal(")[1].split("function addOppFromDialog")[0]
+    assert "Discard this draft?" in dm and "oppDialog(d)" in dm
+    assert 'dismissModal(); return; }' in js and 'if ($("modal").classList.contains("on")) dismissModal();' in js
+
+
+def test_undo_restores_only_the_fields_that_action_changed(site):
+    c, cid, tok = setup(site)
+    p = make(site, c, tok, cid, "Old title")["project"]
+    post = lambda u, **d: c.post(u, data={"csrf_token": tok, **d}).json()
+    first = post(f"/m/api/projects/{p['id']}/edit", title="New title")
+    post(f"/m/api/projects/{p['id']}/edit", next_step="Call them")
+    post(f"/m/api/projects/{p['id']}/move", stage="talking")
+    assert c.post(first["undo"], data={"csrf_token": tok}).status_code == 200
+    d = c.get(f"/m/api/projects/{p['id']}").json()
+    assert d["title"] == "Old title" and d["next_step"] == "Call them" and d["stage"] == "talking"
+    mv = post(f"/m/api/projects/{p['id']}/move", stage="active")
+    post(f"/m/api/projects/{p['id']}/edit", notes="later note")
+    c.post(mv["undo"], data={"csrf_token": tok})
+    d = c.get(f"/m/api/projects/{p['id']}").json()
+    assert d["stage"] == "talking" and d["notes"] == "later note"
+    ar = post(f"/m/api/projects/{p['id']}/archive")
+    post(f"/m/api/projects/{p['id']}/unarchive")
+    post(f"/m/api/projects/{p['id']}/edit", title="Final title")
+    post(f"/m/api/projects/{p['id']}/archive")
+    c.post(ar["undo"], data={"csrf_token": tok})        # undoing the older archive only touches `archived`
+    d = c.get(f"/m/api/projects/{p['id']}").json()
+    assert d["archived"] is False and d["title"] == "Final title" and d["stage"] == "talking"
+
+
+def test_archived_list_is_reachable_for_contactless_projects_and_links_from_old_page(site):
+    c, cid, tok = setup(site)
+    p = make(site, c, tok, cid, "Gone contact")["project"]
+    c.post(f"/m/api/projects/{p['id']}/archive", data={"csrf_token": tok})
+    assert [o["id"] for o in board(c)["archived"]] == [p["id"]]
+    other = site.login("other@example.com")
+    assert board(other)["archived"] == []
+    assert 'id="pArch"' in c.get("/m/pipeline").text
+    js = _js()
+    assert "function renderArchived(" in js and 'q.get("archived") === "1"' in js and 'data-act="unarchive"' in js
+    on = Site(carbon_views=("today", "crm", "pipeline"))
+    c2 = on.login("owner@example.com")
+    r = c2.get("/projects?archived=1", follow_redirects=False)
+    assert r.headers["location"] == "/m/pipeline?archived=1"
 
 
 def test_drag_into_closed_asks_the_outcome_first():
     js = _js()
     assert 'stage === "closed" && o.stage !== "closed") { askClosing' in js
     assert 'data-act="close-as"' in js and "Closed as" in js
+
+
+def test_pipeline_js_second_escape_on_discard_confirm_keeps_editing():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/pipeline.js").read_text()
+    body = js.split("function dismissModal()")[1].split("function addOppFromDialog")[0]
+    assert "!DIALOG && modalActions.length" in body and "modalPick(safe)" in body
+
+
+def test_classic_edit_undo_records_only_changed_fields(tmp_path):
+    import inspect
+    from mailroom_web import tenant
+    src = inspect.getsource(tenant.TenantScope.update_project)
+    assert "changed = {k for k, v in vals.items() if getattr(p, k) != v}" in src
