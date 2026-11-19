@@ -263,6 +263,9 @@ class TenantScope(ImportMixin):
                 if m.direction == "sent" and m.from_addr}
         return conversations.thread_keys(pool, own).get(msg.id, msg.thread_id or f"msg{msg.id}")
 
+    def thread_key(self, msg):
+        return self._thread_key_of(msg)
+
     def no_reply_conversation(self, message_id: int) -> ConversationRule:
         """Mark the conversation of this message as needing no reply."""
         msg = self.message(message_id)

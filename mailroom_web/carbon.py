@@ -34,12 +34,12 @@ def digest_json(scope, data, boxes):
     keys = conversations.thread_keys(pool, own) if pool else {}
     cids = scope.contact_ids_by_email() if boxes and not scope.user.is_demo else {}
 
-    def row(r, back=False):
+    def row(r, back=False, needs=False):
         name = r.from_name or r.from_addr
         return {"id": r.message_id, "thread": keys.get(r.message_id, f"msg{r.message_id}"),
                 "from": name, "initials": initials(name), "mailbox": r.mailbox_label,
                 "subject": r.subject, "preview": r.preview, "unread": bool(r.unread),
-                "waiting": r.waiting, "back": back,
+                "waiting": r.waiting, "back": back, "needs": needs,
                 "contact_id": cids.get((r.from_addr or "").lower()),
                 "date": r.date.isoformat() if r.date else "",
                 "day": _stamp(r.date)[0], "time": _stamp(r.date)[1],
@@ -49,7 +49,7 @@ def digest_json(scope, data, boxes):
         return sorted(rows, key=lambda x: x["date"], reverse=True)       # the Mac lists newest first
 
     need_rows = [(r, False) for r in data["waiting"]] + [(r, True) for r in data["back"]]
-    need = [row(r, back) for r, back in need_rows]
+    need = [row(r, back, True) for r, back in need_rows]
     # A thread folds on the Mac: bring the other stored messages of each waiting conversation along.
     have = {r["id"] for r in need}
     labels = {m.id: m.label for m in boxes}
@@ -58,7 +58,7 @@ def digest_json(scope, data, boxes):
         for m in pool:
             if m.direction == "inbox" and m.id not in have and keys.get(m.id) == key and key:
                 have.add(m.id)
-                need.append(row(digest._row(m, labels, "people", ""), back))
+                need.append(row(digest._row(m, labels, "people", ""), back, True))
     need = newest(need)
     buckets = [dict(NEEDS, items=need)]
     for key in PILE_ORDER:

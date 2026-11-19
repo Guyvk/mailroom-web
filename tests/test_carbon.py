@@ -77,12 +77,68 @@ def test_carbon_today_switch_redirects_home_only_when_on(site):
 
 
 def test_fetch_new_mail_only_flags_mailboxes_and_is_tenant_scoped(site):
+    from sqlalchemy import select
+    from mailroom_web.models import Mailbox
     c = site.login("owner@example.com")
-    site.add_mailbox(c, username="me@example.com")
-    other = site.client()
-    other.get("/login")
+    u, mb = make_mailbox(site)
+    u2, mb2 = make_mailbox(site, email="other@example.com", username="o@example.com")
+    with site.factory() as db:
+        for m in db.scalars(select(Mailbox)):
+            m.sync_requested = False
+        db.commit()
+    assert c.post("/m/api/fetch", data={}).status_code == 403              # no csrf token
     r = c.post("/m/api/fetch", data={"csrf_token": site.csrf(c)})
     assert r.status_code == 200 and r.json() == {"mailboxes": 1}
+    with site.factory() as db:
+        flags = {m.id: m.sync_requested for m in db.scalars(select(Mailbox))}
+    assert flags == {mb: True, mb2: False}
+
+
+def test_handled_and_remind_me_only_work_on_mail_that_needs_you(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    news = add(site, u, mb, "news@x.org", 3, "Weekly", bulk=True)
+    tok = site.csrf(c)
+    assert c.post(f"/m/api/messages/{news}/done", data={"csrf_token": tok}).status_code == 409
+    assert c.post(f"/m/api/messages/{news}/later", data={"csrf_token": tok, "choice": "tomorrow"}).status_code == 409
+    from sqlalchemy import select
+    from mailroom_web.models import ConversationRule, Reminder
+    with site.factory() as db:
+        assert db.scalar(select(ConversationRule)) is None and db.scalar(select(Reminder)) is None
+    rows = [r for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"]]
+    assert [r["needs"] for r in rows if r["id"] == news] == [False]
+
+
+def test_remind_me_on_an_older_message_acts_on_the_threads_waiting_message(site):
+    from sqlalchemy import select
+    from mailroom_web.models import Message, Reminder
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    old = add(site, u, mb, "a@x.org", 5, "Re: plan")
+    new = add(site, u, mb, "a@x.org", 2, "Re: plan")
+    with site.factory() as db:                                          # same conversation
+        for i in (old, new):
+            db.get(Message, i).thread_id = "tt"
+        db.commit()
+    tok = site.csrf(c)
+    r = c.post(f"/m/api/messages/{old}/later", data={"csrf_token": tok, "choice": "tomorrow"})
+    assert r.status_code == 200
+    with site.factory() as db:
+        assert [x.message_id for x in db.scalars(select(Reminder))] == [new]
+    assert c.get("/m/api/digest").json()["later"] == 1
+
+
+def test_switch_keeps_query_string_and_counts_the_open():
+    from .conftest import Site
+    from sqlalchemy import select
+    from mailroom_web.models import UserDay
+    on = Site(carbon_views=("today",))
+    c = on.login("owner@example.com")
+    r = c.get("/?rule=conversation&id=1")
+    assert r.status_code == 303 and r.headers["location"] == "/m/today?rule=conversation&id=1"
+    assert c.get("/m/today").status_code == 200
+    with on.factory() as db:
+        assert len(list(db.scalars(select(UserDay)))) == 1
 
 
 def test_message_json_carries_reply_box_data_and_pile_move_is_scoped(site):
@@ -95,7 +151,7 @@ def test_message_json_carries_reply_box_data_and_pile_move_is_scoped(site):
     assert d["reply"] is None or set(d["reply"]) == {"to", "from", "cc", "can_send"}
     csrf = site.csrf(c)
     r = c.post(f"/m/api/messages/{mid}/pile", data={"pile": "money", "csrf_token": csrf})
-    assert r.status_code == 200 and r.json()["name"] == "Money & admin" or r.json()["pile"] == "money"
+    assert r.status_code == 200 and r.json()["pile"] == "money" and r.json()["name"] == "Money"
     undo = r.json()["undo"]
     other = site.login("other@example.com")
     assert other.post(undo, data={"csrf_token": site.csrf(other)}).status_code == 404

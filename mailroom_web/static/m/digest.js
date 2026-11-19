@@ -27,7 +27,14 @@
       return r.json();
     });
   }
-  function when(r) { return r.day ? r.day + " " + r.time : ""; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  /* The Mac's date format, in the browser's own time zone (the server sends UTC). */
+  function when(r) {
+    if (!r.date) return "";
+    var d = new Date(r.date);
+    if (isNaN(d.getTime())) return r.day ? r.day + " " + r.time : "";
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
 
   /* ---- toasts (left column, like the Mac) ---- */
   function toast(kind, title, text, actions) {
@@ -283,12 +290,12 @@
     acts.appendChild(crmButton(r));
     var mail = el("a", "act mail", "Mail"); mail.href = "/messages/" + r.id;
     mail.title = "Open this message on its own page"; acts.appendChild(mail);
-    acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
+    if (r.needs) acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
       function () { laterMenu(r, mid); }));
     if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
     acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
       function () { fixMenu(r, mb); }));
-    acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
+    if (r.needs) acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
       function () { markDone([r.id], r.id); }));
     row.appendChild(acts);
     m.appendChild(row);
