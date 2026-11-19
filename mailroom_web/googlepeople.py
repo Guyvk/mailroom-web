@@ -15,7 +15,7 @@ SCOPE = "https://www.googleapis.com/auth/contacts.readonly"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 PEOPLE_URL = "https://people.googleapis.com/v1/people/me/connections"
-FIELDS = "names,emailAddresses,phoneNumbers,organizations,urls,addresses,biographies,memberships"
+FIELDS = "names,emailAddresses,phoneNumbers,organizations,urls,addresses,biographies"
 
 
 class GoogleError(Exception):
@@ -94,9 +94,6 @@ def records(people):
         emails = [e.get("value", "") for e in p.get("emailAddresses") or []]
         org = (p.get("organizations") or [{}])[0]
         adr = (p.get("addresses") or [{}])[0]
-        tags = [m["contactGroupMembership"]["contactGroupId"] for m in p.get("memberships") or []
-                if "contactGroupMembership" in m and m["contactGroupMembership"].get("contactGroupId")
-                not in (None, "myContacts")]
         recs.append(importer.clean_record({
             "name": _first(names, "displayName"),
             "emails": importer.emails_in(" ".join(emails)),
@@ -104,7 +101,7 @@ def records(people):
             "org_name": org.get("name", ""), "job_title": org.get("title", ""),
             "links": "\n".join(x.get("value", "") for x in p.get("urls") or []),
             "location": ", ".join(x for x in (adr.get("city", ""), adr.get("country", "")) if x),
-            "tags": ", ".join(t for t in tags if not t.startswith("contactGroups/")),
+            "tags": "",                      # labels come as opaque ids: not imported
             "notes": _first(p.get("biographies"), "value"), "row": n}))
     if not recs:
         raise importer.ImportProblem("Your Google account has no contacts to import.")

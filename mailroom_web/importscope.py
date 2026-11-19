@@ -10,16 +10,24 @@ import json
 from datetime import timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from . import contacts as contacts_mod, importer, security
 from .models import (Contact, ContactAccount, ContactEdit, ContactEmail, ContactMerge, ImportDraft,
-                     ImportRun, Project, ProjectEdit, ProjectThread, utcnow)
+                     ImportRun, Project, ProjectEdit, ProjectThread, User, utcnow)
 
 DRAFT_HOURS = 1
 MAX_DRAFTS = 5
 FILL_FIELDS = ("name", "org_name", "job_title", "phone", "links", "location", "tags", "notes")
 MAX_ACCOUNTS = 5
+
+
+def _note(entry, field, old, new):
+    """Remember the value from before the import (the first one, if two rows fill the same field)."""
+    if field in entry["fields"]:
+        entry["fields"][field][1] = new
+    else:
+        entry["fields"][field] = [old, new]
 
 
 class ImportLimitReached(Exception):
@@ -144,14 +152,14 @@ class ImportMixin:
             ImportRun.user_id == self.user.id, ImportRun.created_at >= utcnow() - timedelta(days=1),
             ImportRun.id <= upto_id)) or 0
 
-    def _fill_contact(self, c, rec, replace, entry, owners):
+    def _fill_contact(self, c, rec, replace, entry, owners, now):
         changed = False
         for f in FILL_FIELDS:
             new, cur = rec.get(f, ""), getattr(c, f)
             if not new or new == cur:
                 continue
             if not cur or f in replace:
-                entry["fields"][f] = [cur, new]
+                _note(entry, f, cur, new)
                 setattr(c, f, new)
                 changed = True
         for e in rec.get("emails", []):
@@ -161,17 +169,17 @@ class ImportMixin:
                 entry["emails"].append(e)
                 changed = True
         if not c.email and rec.get("emails"):
-            entry["fields"]["email"] = [c.email, rec["emails"][0]]
+            _note(entry, "email", c.email, rec["emails"][0])
             c.email = rec["emails"][0]
             changed = True
         if changed:
             if c.kind == "unknown" and c.name:
                 guess = contacts_mod.guess_kind(c.name)
                 if guess != "unknown":
-                    entry["fields"]["kind"] = ["unknown", guess]
+                    _note(entry, "kind", "unknown", guess)
                     c.kind = guess
             self._link_org(c)
-            c.updated_at = utcnow()
+            c.updated_at = now
         return changed
 
     def apply_import(self, d: ImportDraft, keep, decisions=None, replace=()):
@@ -182,6 +190,8 @@ class ImportMixin:
         decisions = decisions or {}
         replace = set(replace) & set(FILL_FIELDS) if not d.no_replace else set()
         now = utcnow()
+        # Take this user's row lock first, so parallel confirms are counted one after the other.
+        self.db.execute(update(User).where(User.id == self.user.id).values(id=self.user.id))
         run = ImportRun(user_id=self.user.id, source_label=d.source_label, kind=d.kind, created_at=now)
         self.db.add(run)
         self.db.flush()
@@ -237,7 +247,7 @@ class ImportMixin:
                         continue
                     by_id[target] = c
                     entry = fills.setdefault(str(c.id), {"fields": {}, "emails": []})
-                    if self._fill_contact(c, rec, replace, entry, owners):
+                    if self._fill_contact(c, rec, replace, entry, owners, now):
                         n_fill += 1
                     else:
                         n_skip += 1

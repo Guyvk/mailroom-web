@@ -811,3 +811,49 @@ def test_claude_md_has_the_import_invariant_and_the_plan_row_is_done():
     text = (root / "CLAUDE.md").read_text()
     assert "26. **Imports are previewed, matched by email only and undoable.**" in text
     assert "mailroom_web/importer.py" in (root / "README.md").read_text()
+
+
+# --- review fixes -----------------------------------------------------------------------------------
+def test_undo_removes_a_contact_a_later_row_filled_in_the_same_run(site):
+    c = site.login("owner@example.com")
+    import_csv(site, c, "Name,Email,Email 2\nAnn Lee,a@x.org,b@x.org\nAnn L,b@x.org,c@x.org\n")
+    assert len(contacts(site)) == 1
+    site.post(c, f"/import/runs/{run_id(site)}/undo")
+    assert contacts(site) == []
+
+
+def test_undo_restores_the_value_from_before_when_two_rows_replace_the_same_field(site):
+    c = site.login("owner@example.com")
+    cid = add_contact(site, c, "Ann Lee", "a@x.org", phone="000")
+    with site.factory() as db:
+        db.add(ContactEmail(user_id=db.get(Contact, cid).user_id, contact_id=cid, email="b@x.org"))
+        db.commit()
+    t = token_of(upload(site, c, "/import/file", b"Name,Email,Phone\nAnn,a@x.org,111\nAnn,b@x.org,222\n", "p.csv"))
+    map_and_preview(site, c, t)
+    confirm(site, c, t, {"replace": ["phone"]})
+    assert contacts(site)[0].phone == "222"
+    site.post(c, f"/import/runs/{run_id(site)}/undo")
+    assert contacts(site)[0].phone == "000"
+
+
+def test_a_workbook_with_an_empty_sheet_still_imports(site):
+    c = site.login("owner@example.com")
+    data = xlsx_bytes({"Empty": [], "People": [["Name", "Email"], ["Xan Xu", "xan@x.org"]]})
+    t = token_of(upload(site, c, "/import/file", data, "w.xlsx", kind="contacts"))
+    map_and_preview(site, c, t)
+    confirm(site, c, t)
+    assert [x.name for x in contacts(site)] == ["Xan Xu"]
+
+
+def test_xml_with_a_doctype_is_refused_however_it_is_hidden():
+    for doc in (b"<!--" + b"x" * 3000 + b'--><!DOCTYPE a [<!ENTITY e "boom">]><a>&e;</a>',
+                '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE a [<!ENTITY e "boom">]><a>&e;</a>'.encode("utf-16")):
+        with pytest.raises(carddav.DavError):
+            carddav._xml(doc)
+    assert carddav._xml(b"<a><b/></a>").tag == "a"
+
+
+def test_a_bad_port_in_the_server_address_is_a_plain_error():
+    send = carddav.default_transport("u", "p", allow_private=True)
+    with pytest.raises(carddav.DavError):
+        send("PROPFIND", "https://host:abc/", {}, b"")

@@ -19,6 +19,7 @@ from .imap_client import ImapError, check_host
 ALLOWED_METHODS = ("PROPFIND", "REPORT", "GET")
 MAX_BODY = 25 * 1024 * 1024
 MAX_HOPS = 4
+MAX_BOOKS = 20
 TIMEOUT = 30
 
 PRESETS = {
@@ -51,7 +52,11 @@ def default_transport(username, password, allow_private=False):
 
     def send(method, url, headers, body):
         for _ in range(MAX_HOPS):
-            u = urllib.parse.urlsplit(url)
+            try:
+                u = urllib.parse.urlsplit(url)
+                port = u.port
+            except ValueError:
+                raise DavError("That server address does not look right.")
             if u.scheme != "https" and not (allow_private and u.scheme == "http"):
                 raise DavError("The server address must start with https://")
             if not u.hostname:
@@ -60,7 +65,7 @@ def default_transport(username, password, allow_private=False):
                 check_host(u.hostname, allow_private)
             except ImapError as e:
                 raise DavError(str(e))
-            port = u.port or (443 if u.scheme == "https" else 80)
+            port = port or (443 if u.scheme == "https" else 80)
             if u.scheme == "https":
                 conn = http.client.HTTPSConnection(u.hostname, port, timeout=TIMEOUT,
                                                    context=ssl.create_default_context())
@@ -86,13 +91,20 @@ def default_transport(username, password, allow_private=False):
     return send
 
 
+def _no_doctype(*_args):
+    raise DavError("That contacts server sent something Mailroom will not read.")
+
+
 def _xml(data: bytes):
-    low = data[:2000].lower()
-    if b"<!doctype" in low or b"<!entity" in low:
-        raise DavError("That contacts server sent something Mailroom will not read.")
+    """Parse a reply. A document type or entity declaration anywhere (any encoding) is refused."""
+    from xml.parsers import expat
+    scan = expat.ParserCreate()
+    scan.StartDoctypeDeclHandler = _no_doctype
+    scan.EntityDeclHandler = _no_doctype
     try:
+        scan.Parse(data, True)                   # first pass: only looks for declarations
         return ET.fromstring(data)
-    except ET.ParseError:
+    except (expat.ExpatError, ET.ParseError):
         raise DavError("That contacts server did not answer the way CardDAV does.")
 
 
@@ -140,7 +152,7 @@ def fetch_vcards(dav: GuardedDav, base_url, limit=importer.MAX_ROWS):
     if not books:
         raise DavError("No address book was found in that account.")
     cards = []
-    for book in books:
+    for book in books[:MAX_BOOKS]:
         status, data = dav.request("REPORT", book, {"Depth": "1", "Content-Type": "application/xml"},
                                    _QUERY.encode())
         if status >= 400:

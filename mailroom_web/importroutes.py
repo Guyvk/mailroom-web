@@ -56,15 +56,22 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
         kind = "projects" if kind == "projects" else "contacts"
         try:
             name, data = await read_upload(file)
-            first = importer.read_table(name, data)
-            sheets = [{"name": first.label, "headers": first.headers, "rows": first.rows,
-                       "preset": first.preset}]
-            if first.sheets:
-                sheets = []
-                for i, sname in enumerate(first.sheets[:10]):
-                    t = first if i == first.sheet else importer.read_xlsx(data, name, i)
+            if name.lower().endswith(".xlsx") or data[:2] == b"PK":
+                sheets, problem = [], None
+                for i, sname in enumerate(importer.xlsx_sheets(data)[:10]):
+                    try:                              # an empty sheet is skipped, not fatal
+                        t = importer.read_xlsx(data, name, i)
+                    except importer.ImportProblem as e:
+                        problem = e
+                        continue
                     sheets.append({"name": sname, "headers": t.headers, "rows": t.rows,
                                    "preset": t.preset})
+                if not sheets:
+                    raise problem or importer.ImportProblem("That spreadsheet has no rows to import.")
+            else:
+                first = importer.read_table(name, data)
+                sheets = [{"name": first.label, "headers": first.headers, "rows": first.rows,
+                           "preset": first.preset}]
         except importer.ImportProblem as e:
             return landing(request, scope, error=str(e))
         except Exception:
