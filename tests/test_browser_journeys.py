@@ -551,7 +551,7 @@ def test_projects_journey(chromium, live, size, tmp_path):
     w.go("/projects")
     w.snap("projects-empty")
     for title in ("Website for Ana", "Catalogue for Tom"):
-        page.locator("summary", has_text="Add a project").click()
+        page.locator("summary:visible", has_text=re.compile("Add a project|New opportunity")).click()
         page.wait_for_timeout(450)
         page.get_by_label("What is it?").fill(title)
         page.get_by_role("button", name="Add", exact=True).click()

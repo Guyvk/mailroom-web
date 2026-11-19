@@ -72,6 +72,14 @@
     });
   });
 
+  // Settings: All and None open or fold every section.
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sec-all]"), function (b) {
+    b.addEventListener("click", function () {
+      var open = b.getAttribute("data-sec-all") === "open";
+      secs.forEach(function (d) { d.open = open; });
+    });
+  });
+
   if (!document.querySelector("[data-keys], #help")) return;
   document.addEventListener("keydown", function (e) {
     var t = e.target, tag = t && t.tagName;

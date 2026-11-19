@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-head">
 <div>
-<h1 class="lede">{% if contacts %}<b>{{ contacts|length }}</b> {{ 'contact' if contacts|length == 1 else 'contacts' }}{% else %}Contacts{% endif %}</h1>
+<h1 class="lede">{% if contacts %}<b>{{ contacts|length }} {{ 'contact' if contacts|length == 1 else 'contacts' }}.</b> <span class="lede-rest">{{ contacts|selectattr('kind', 'equalto', 'person')|list|length }} {{ 'person' if contacts|selectattr('kind', 'equalto', 'person')|list|length == 1 else 'people' }}, {{ contacts|selectattr('kind', 'equalto', 'organisation')|list|length }} {{ 'organisation' if contacts|selectattr('kind', 'equalto', 'organisation')|list|length == 1 else 'organisations' }}.</span>{% else %}Contacts{% endif %}</h1>
 <p class="sub">People and organisations you have written to and heard back from. Newsletters and automated mail never show here.</p>
 </div>
 <form method="get" action="/contacts" class="toolbar" role="search">
@@ -30,17 +30,19 @@
     <option value="name" {% if sort == 'name' %}selected{% endif %}>Name</option>
   </select>
   <div class="actions"><button class="primary" type="submit">Show</button></div>
+  {% if contacts %}<span class="count">{{ contacts|length }} shown</span>{% endif %}
 </form>
 </div>
 {{ undo_bar(note) }}
 {% if contacts %}
-<div class="clist-head" aria-hidden="true"><span>Name</span><span>Organisation</span><span>Last contact</span></div>
+<div class="clist-head" aria-hidden="true"><span>Name</span><span>Company</span><span>Address</span><span>Last contact</span></div>
 <ul class="rows clist">
 {% for c in contacts %}
   <li class="row">
-    <div class="who"><a href="/contacts/{{ c.id }}"><strong>{{ c.name or c.email }}</strong></a>{% if c.name %} <span class="addr">{{ c.email }}</span>{% endif %}</div>
-    <div class="age label">{% if c.last_contact %}{{ c.last_contact|ago }}{% endif %}</div>
-    <div class="box label">{{ c.org_name }}{% if c.org_name and c.job_title %} &middot; {% endif %}{{ c.job_title }}{% if c.kind == 'organisation' %} Organisation{% endif %}</div>
+    <div class="who"><a href="/contacts/{{ c.id }}"><strong>{{ c.name or c.email }}</strong></a></div>
+    <div class="co">{{ c.org_name }}{% if c.org_name and c.job_title %} &middot; {% endif %}{{ c.job_title }}{% if c.kind == 'organisation' %}{% if c.org_name or c.job_title %} &middot; {% endif %}Organisation{% endif %}</div>
+    <div class="ad">{{ c.email }}</div>
+    <div class="st">{% if c.last_contact %}<span class="tag">{{ c.last_contact|ago }}</span>{% endif %}</div>
   </li>
 {% endfor %}
 </ul>

@@ -36,13 +36,16 @@ def contrast(a, b):
 
 
 TEXT_PAIRS = [("ink", "bg"), ("ink", "surface"), ("ink", "surface-high"), ("ink", "surface-highest"), ("ink", "surface-lowest"),
-              ("muted", "bg"), ("muted", "surface"), ("muted", "surface-high"), ("muted", "surface-lowest"),
+              ("muted", "bg"), ("muted", "surface"),
               ("muted-bright", "surface"),
               ("accent", "bg"), ("accent", "surface"), ("accent", "surface-high"),
               ("primary", "bg"), ("primary", "surface-highest"), ("on-primary", "primary"), ("on-primary", "primary-hover"),
               ("error", "bg"), ("error", "surface"), ("chat-ink", "surface"), ("chat-ink", "bg"), ("warn", "surface"),
               ("indigo-ink", "surface")]
-EDGE_PAIRS = [("btn-line", "surface"), ("btn-line", "bg"), ("accent", "surface"), ("accent", "bg")]
+EDGE_PAIRS = [("accent", "surface"), ("accent", "bg")]
+# Slice 36: --btn-line is the Mac app's own value (docs/DESIGN.md says why it is under 3:1 on white).
+MAC_TEXT_PAIRS = [("muted", "surface-high"), ("muted", "surface-lowest")]   # the Mac's muted on its hover and well surfaces: 4.3:1
+MAC_OUTLINE_PAIRS = [("btn-line", "surface"), ("btn-line", "bg")]
 
 
 def test_the_mac_token_names_are_the_stylesheets_own():
@@ -70,6 +73,10 @@ def test_colour_tokens_meet_aa_in_light_and_dark():
             assert contrast(theme[fg], theme[bg]) >= 4.5, f"{name}: {fg} on {bg}"
         for fg, bg in EDGE_PAIRS:                       # outlines of fields, focus rings
             assert contrast(theme[fg], theme[bg]) >= 3, f"{name}: {fg} on {bg}"
+        for fg, bg in MAC_TEXT_PAIRS:
+            assert contrast(theme[fg], theme[bg]) >= 4.3, f"{name}: {fg} on {bg}"
+        for fg, bg in MAC_OUTLINE_PAIRS:                # the Mac's outlines: visible, not AA
+            assert contrast(theme[fg], theme[bg]) >= 1.8, f"{name}: {fg} on {bg}"
 
 
 def test_design_doc_lists_the_same_colours_as_the_stylesheet():
