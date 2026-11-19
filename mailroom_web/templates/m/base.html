@@ -15,7 +15,7 @@
   <nav class="tabs" id="tabs" aria-label="Main">
     <a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">Digest</a>
     {% if not user.is_demo %}
-    <a class="tab{% if view == 'contacts' %} on{% endif %}" href="/contacts">CRM <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b></a>
+    <a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">CRM <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b></a>
     <a class="tab{% if view == 'projects' %} on{% endif %}" href="/projects">Pipeline <b class="tc">{{ nav_counts.projects if nav_counts else 0 }}</b></a>
     <a class="tab{% if view == 'settings' %} on{% endif %}" href="/settings">Settings</a>
     {% else %}
@@ -30,7 +30,25 @@
 <footer id="foot"><a href="/help">Help</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></footer>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="scrim" id="scrim"></div>
-<aside class="panel" id="panel" aria-label="Details" hidden></aside>
+<div class="mscrim" id="mscrim"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <h3 id="mTitle"></h3>
+  <div id="mBody"></div>
+  <div class="mfoot" id="mFoot"></div>
+</div>
+<aside class="drawer" id="panel" aria-label="Details">
+  <div class="dhead">
+    <h3 id="dTitle"></h3>
+    <button class="dedit" id="dEdit" type="button" hidden>Edit</button>
+    <button class="x" id="dClose" type="button" title="Close" aria-label="Close">&times;</button>
+  </div>
+  <div class="dbody" id="dBody"></div>
+  <div class="dfoot" id="dFoot" hidden>
+    <button class="btn primary" id="dSave" type="button">Save</button>
+    <button class="btn" id="dRevert" type="button">Revert</button>
+    <span class="dstate" id="dState"></span>
+  </div>
+</aside>
 {% block scripts %}{% endblock %}
 </body>
 </html>

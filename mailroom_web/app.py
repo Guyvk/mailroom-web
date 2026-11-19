@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon
+from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -195,7 +195,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             limit=settings.mailbox_limit, months_target=settings.history_months,
             ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
             invite_mode=settings.signup_mode == "invite",
-            demo_enabled=settings.demo_enabled, ai_available=ai is not None,
+            demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         ctx["nav_counts"] = {}
         if user is not None and not user.is_demo and not ctx.get("is_error"):
@@ -507,6 +507,65 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_track(message_id: int, scope=Depends(scope_for)):
         p = scope.track_message(message_id)
         return JSONResponse({"url": f"/projects/{p.id}"})
+
+    # --- carbon copy 2: the CRM and its contact panel (slice 39) ---
+    @app.get("/m/crm")
+    def m_crm(request: Request, user=Depends(require_user)):
+        return render(request, "m/crm.html", user=user, view="crm")
+
+    @app.get("/m/api/contacts")
+    def m_api_contacts(request: Request, scope=Depends(scope_for)):
+        scope.sync_contacts()
+        out = carbon_crm.list_json(scope, utcnow())
+        note = _contact_note(request, scope)      # the old pages' undo bar (?edit= / ?merge= / ?hidden= / ?imported=)
+        if note and note["action"].startswith("/contacts/"):
+            note = dict(note, action="/m/api" + note["action"])
+        out["note"] = note
+        return JSONResponse(out)
+
+    @app.get("/m/api/contacts/{contact_id}")
+    def m_api_contact(contact_id: int, scope=Depends(scope_for)):
+        return JSONResponse(carbon_crm.detail_json(scope, contact_id, utcnow()))
+
+    @app.post("/m/api/contacts/{contact_id}/edit")
+    def m_api_contact_edit(contact_id: int, name: str | None = Form(None), kind: str | None = Form(None),
+                           org_name: str | None = Form(None), job_title: str | None = Form(None),
+                           phone: str | None = Form(None), links: str | None = Form(None),
+                           location: str | None = Form(None), tags: str | None = Form(None),
+                           notes: str | None = Form(None), follow_up: str | None = Form(None),
+                           scope=Depends(scope_for)):
+        """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
+        form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
+                                      links=links, location=location, tags=tags, notes=notes,
+                                      follow_up=follow_up).items() if v is not None}
+        e = scope.update_contact(contact_id, form)
+        return JSONResponse({"undo": f"/m/api/contacts/edits/{e.id}/undo",
+                             "contact": carbon_crm.detail_json(scope, contact_id, utcnow())})
+
+    @app.post("/m/api/contacts/edits/{edit_id}/undo")
+    def m_api_contact_edit_undo(edit_id: int, scope=Depends(scope_for)):
+        scope.undo_contact_edit(edit_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/contacts/{contact_id}/hide")
+    def m_api_contact_hide(contact_id: int, scope=Depends(scope_for)):
+        scope.set_contact_hidden(contact_id, True)
+        return JSONResponse({"undo": f"/m/api/contacts/{contact_id}/show"})
+
+    @app.post("/m/api/contacts/{contact_id}/show")
+    def m_api_contact_show(contact_id: int, scope=Depends(scope_for)):
+        scope.set_contact_hidden(contact_id, False)
+        return JSONResponse({"undo": f"/m/api/contacts/{contact_id}/hide"})
+
+    @app.post("/m/api/contacts/{contact_id}/merge")
+    def m_api_contact_merge(contact_id: int, other_id: int = Form(...), scope=Depends(scope_for)):
+        log = scope.merge_contacts(contact_id, other_id)
+        return JSONResponse({"undo": f"/m/api/contacts/merges/{log.id}/undo", "seconds": contacts_mod.MERGE_UNDO_SECONDS})
+
+    @app.post("/m/api/contacts/merges/{merge_id}/undo")
+    def m_api_contact_merge_undo(merge_id: int, scope=Depends(scope_for)):
+        scope.undo_merge(merge_id)
+        return JSONResponse({"ok": True})
 
     @app.get("/piles/{pile}")
     def pile_page(request: Request, pile: str, scope=Depends(scope_for)):
@@ -1246,6 +1305,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/contacts")
     def contacts_page(request: Request, q: str = "", kind: str = "", tag: str = "", sort: str = "last",
                       scope=Depends(scope_for)):
+        if "crm" in settings.carbon_views:             # CARBON_VIEWS=crm: the carbon-copy CRM replaces this page
+            qs = request.url.query
+            return RedirectResponse("/m/crm" + ("?" + qs if qs else ""), status_code=303)
         scope.sync_contacts()
         rows = scope.contacts_list(q=q[:100], kind=kind, tag=tag[:40], sort=sort)
         return render(request, "contacts.html", user=scope.user, contacts=rows, q=q[:100], kind=kind,
@@ -1255,6 +1317,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/contacts/{contact_id}")
     def contact_page(request: Request, contact_id: int, scope=Depends(scope_for)):
         c = scope.contact(contact_id)
+        if "crm" in settings.carbon_views:
+            qs = request.url.query
+            return RedirectResponse(f"/m/crm?open={c.id}" + ("&" + qs if qs else ""), status_code=303)
         waiting, recent = scope.contact_conversations(contact_id)
         try:
             org = scope.contact(c.org_contact_id) if c.org_contact_id else None

@@ -84,7 +84,7 @@ is ever issued.
 | `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Contacts import (read-only). Hidden until both are set. Needs a Google Cloud project with the People API and OAuth verification for the sensitive `contacts.readonly` scope. Redirect URI: `BASE_URL` + `/import/google/callback`. |
 | `SIGNUP_MODE`, `WAITLIST_URL` | `invite` (default): a new address needs an unused invite code (made in /admin) when it spends its sign-in link; `open` lets anyone sign up. Existing users, `ADMIN_EMAILS`, paid accounts and the demo are never blocked. `WAITLIST_URL` is where the invite-only page sends people. |
-| `CARBON_VIEWS` | Comma list of finished carbon-copy views that replace the old pages. Default `today` (the Digest at `/m/today`); set it empty (`CARBON_VIEWS=`) to get the old Today page back. |
+| `CARBON_VIEWS` | Comma list of finished carbon-copy views that replace the old pages. Default `today,crm` (the Digest at `/m/today`, the CRM at `/m/crm`); set it empty (`CARBON_VIEWS=`) to get the old Today and Contacts pages back. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
@@ -428,3 +428,16 @@ undo bar left by the old pages' actions, Back today, Next steps due and mailboxe
 "other" pile. Phone: only media-query changes in `static/m/web.css` (pills scroll sideways, rows wrap, toasts at the bottom). Compare with
 `venv/bin/python -m tests.visual.compare digest` (needs `requirements-browser.txt`): 1.24 % of pixels differ at 1440x900; pictures in
 `docs/screens/carbon/digest/` (`web-reply.png`, `web-390.png` are web only). Tests: `tests/test_carbon.py`, `tests/test_carbon_digest_finish.py`.
+
+## Carbon copy of the Mac page: CRM and contact panel (slice 39)
+
+`/m/crm` is the Mac CRM view: lede, filter select, tag select (the Mac's discipline select), Shuffle, count line, the sticky `.clist`
+table with tick boxes and sortable headers, the bulk bar (Tag, Merge, Not a contact, Restore, Clear) and the contact panel on the right
+(view mode, Edit mode, reminder row that writes through, Pipeline lines, conversation headers, Not a contact). JS is `static/m/crm.js`
+(no inline script, delegated clicks), data comes from `GET /m/api/contacts` and `/m/api/contacts/{id}` through `TenantScope`; every write
+(`edit`, `hide`, `show`, `merge`, with their undo routes) is a CSRF POST that returns an Undo for the toast. Merges stay undoable for 30
+seconds and logged; "Not a contact" rows are listed under the filter of that name; demo accounts get 403. `/contacts` and `/contacts/{id}`
+redirect here while `CARBON_VIEWS` contains `crm` (default); the old pages and their POST routes stay for the tests and old links.
+Left out (no equivalent here): the Mac's confirmed tick, candidate addresses, meetings, chat export, profile, "+ New contact" (contacts come
+from mail or Import). Screenshots and the visual compare: `venv/bin/python -m tests.visual.compare crm contact` ->
+`docs/screens/carbon/{crm,contact}/`. Tests: `tests/test_carbon_crm.py`.

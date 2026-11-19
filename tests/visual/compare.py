@@ -39,10 +39,10 @@ EMAIL = "visual@example.com"
 # view -> (Mac JS that switches to it, web path or None while that slice is not built)
 VIEWS = {
     "digest": ("show('digest')", "/m/today"),
-    "crm": ("show('crm')", None),
+    "crm": ("show('crm'); sortBy('name')", "/m/crm?sort=name"),
     "pipeline": ("show('pipeline')", None),
     "settings": ("show('settings')", None),
-    "contact": ("show('crm'); openContact('c001')", None),
+    "contact": ("show('crm'); sortBy('name'); openContact('c001')", "/m/crm?sort=name&open=1"),
     "opp": ("show('pipeline'); openOpp('o001')", None),
 }
 
@@ -60,7 +60,7 @@ class Web:
         sock.bind(("127.0.0.1", 0))
         self.url = f"http://127.0.0.1:{sock.getsockname()[1]}"
         self.settings = make_settings(database_url=f"sqlite:///{tmp / 'visual.db'}", base_url=self.url,
-                                      carbon_views=("today",))
+                                      carbon_views=("today", "crm"))
         self.mailer = MemoryMailer()
         self.app = create_app(self.settings, mailer=self.mailer)
         load_into(self.app.state.session_factory, self.settings, SecretBox(SECRET), EMAIL)
