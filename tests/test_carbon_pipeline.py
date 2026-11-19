@@ -297,3 +297,17 @@ def test_drag_into_closed_asks_the_outcome_first():
     js = _js()
     assert 'stage === "closed" && o.stage !== "closed") { askClosing' in js
     assert 'data-act="close-as"' in js and "Closed as" in js
+
+
+def test_pipeline_js_second_escape_on_discard_confirm_keeps_editing():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/pipeline.js").read_text()
+    body = js.split("function dismissModal()")[1].split("function addOppFromDialog")[0]
+    assert "!DIALOG && modalActions.length" in body and "modalPick(safe)" in body
+
+
+def test_classic_edit_undo_records_only_changed_fields(tmp_path):
+    import inspect
+    from mailroom_web import tenant
+    src = inspect.getsource(tenant.TenantScope.update_project)
+    assert "changed = {k for k, v in vals.items() if getattr(p, k) != v}" in src

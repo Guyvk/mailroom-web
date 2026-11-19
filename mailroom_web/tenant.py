@@ -891,7 +891,10 @@ class TenantScope(ImportMixin):
         vals = projects_mod.clean(form)
         if "title" in vals and not vals["title"]:
             raise HTTPException(400, "A project needs a title.")
-        e = self._record_project(p, set(vals) | ({"contact_id"} if contact_id != "keep" else set()))
+        changed = {k for k, v in vals.items() if getattr(p, k) != v}
+        if contact_id != "keep" and p.contact_id != self._valid_contact_id(contact_id):
+            changed.add("contact_id")
+        e = self._record_project(p, changed)
         for k, v in vals.items():
             setattr(p, k, v)
         if contact_id != "keep":

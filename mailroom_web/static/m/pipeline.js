@@ -449,6 +449,10 @@
   }
   /* Scrim click or Escape on the new-opportunity dialog: a typed draft is never dropped without asking. */
   function dismissModal() {
+    if (!DIALOG && modalActions.length) {                 // a confirm is open: Escape or the scrim means its safe choice
+      var safe = modalActions.findIndex(function (a) { return a.safe; });
+      if (safe > -1) { modalPick(safe); return; }
+    }
     if (DIALOG && $("opp_title")) {
       var d = readDialog();
       if (dialogState(d, d.who) !== d.base) {
