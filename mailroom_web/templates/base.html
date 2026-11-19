@@ -23,6 +23,7 @@
     <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects</a>
     <a class="tab narrow-only" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
     <a class="tab wide-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
+    <a class="tab narrow-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
     {% else %}
     <a class="tab" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
     {% endif %}
@@ -37,7 +38,7 @@
         <a href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>
         <a href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
         {% if is_admin %}<a href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a>{% endif %}
-        <a href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
+        <a class="wide-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
         {% endif %}
         <button type="button" class="ghost" id="theme-toggle">Switch light or dark</button>
         <p class="label account">{% if user.is_demo %}Demo account{% else %}Signed in as {{ user.email }}{% endif %}</p>

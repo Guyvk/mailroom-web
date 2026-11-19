@@ -365,8 +365,11 @@ h1, h2 { font-family: var(--font-display); }
 .label, .count { color: var(--muted); font-weight: 600; letter-spacing: 0.1em; font-size: 11px; }
 
 /* header: the glass bar with the wordmark */
-.top { position: sticky; top: 0; z-index: 25; min-height: var(--hdr); background: var(--header-bg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.brand { font: 700 22px/1 var(--font-display); letter-spacing: -0.04em; }
+/* The glass is a pseudo-element: a backdrop-filter on the bar itself would make it the containing
+   block of the fixed bottom bar and sheets. */
+.top { position: sticky; top: 0; z-index: 25; min-height: var(--hdr); background: none; border-bottom: 0; }
+.top::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--header-bg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.brand { gap: .25em; font: 700 22px/1 var(--font-display); letter-spacing: -0.04em; }
 .brand span { color: var(--accent); }
 .tab { color: var(--muted); }
 .tab[aria-current="page"] { color: var(--primary); }
@@ -376,6 +379,7 @@ h1, h2 { font-family: var(--font-display); }
 .lede b { color: var(--accent); font-weight: 600; }
 .sub { color: var(--muted); margin: 0 0 var(--s5); max-width: 72ch; font-size: 15px; }
 .sub a { font-weight: 500; }
+@media (max-width: 767px) { .tabs .tab { padding: 0 2px; font-size: 13px; } .top { min-height: 48px; } .sub { font-size: 14px; margin-bottom: var(--s3); } .today-sub { display: none; } main { padding-top: var(--s3); } }
 
 /* cards: outlines, no shadows */
 .card, .rows, .row, fieldset { border-color: var(--border); }
@@ -385,8 +389,15 @@ h1, h2 { font-family: var(--font-display); }
 .row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .row:last-child { border-bottom: 1px solid var(--border); }
 .row .age, .row .box { color: var(--muted); }
+.row .subj { color: var(--ink); text-decoration: none; }
+.row .subj:hover > span { text-decoration: underline; }
+.dock .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "subj age"; }
 .row .age { font: 500 12px/1.4 var(--font-mono); letter-spacing: 0; text-transform: none; }
 .row.on { background: var(--accent-fill); }
+.clist .who a { color: var(--ink); text-decoration: none; }
+.clist .who a:hover { color: var(--accent); }
+/* phone: the people come first, the pills under them */
+@media (max-width: 899px) { main:has(> nav.piles) { display: flex; flex-direction: column; } main:has(> nav.piles) > nav.piles { order: 5; margin-top: var(--s4); } }
 
 /* buttons: slate fill for the main action, 1px outline for the rest */
 button, .button { background: var(--btn-fill); border-color: var(--btn-line); border-radius: var(--r); }
@@ -394,7 +405,7 @@ button:hover, .button:hover { border-color: var(--btn-line-hover); background: v
 button.primary, .button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 button.primary:hover, .button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 button.ghost, .button.ghost { background: transparent; border-color: transparent; color: var(--accent); }
-button.ghost:hover, .button.ghost:hover { background: var(--accent-fill); border-color: transparent; }
+button.ghost:hover, .button.ghost:hover { background: var(--surface-high); border-color: transparent; }
 button.danger { color: var(--error); border-color: var(--error); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
 
@@ -438,7 +449,8 @@ details.sec[open] { padding-bottom: var(--s4); }
 .board .st-active .card-row { border-top-color: var(--stage-active); }
 .board .st-closed .card-row { border-top-color: var(--stage-closed); }
 .board .card-row .box { font: 400 13px/1.4 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
-.board .card-row .subj { min-height: 0; font-size: 13px; }
+.board .card-row .subj { font-size: 13px; }
+.board .card-row { row-gap: 2px; }
 .board .card-row .age:empty { display: none; }
 .board .column h2 { display: flex; gap: var(--s2); align-items: baseline; }
 

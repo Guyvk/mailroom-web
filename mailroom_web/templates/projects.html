@@ -18,7 +18,7 @@
   </div>
 </details>
 {% endif %}
-<div class="board" data-board data-csrf="{{ csrf_token }}">
+<div class="board" tabindex="0" role="region" aria-label="Pipeline board" data-board data-csrf="{{ csrf_token }}">
 {% for key, label in stages %}
   <section class="column st-{{ key }}" data-stage="{{ key }}" aria-label="{{ label }}">
     <h2><span class="label">{{ label }}</span> <span class="count">{{ board[key]|length }}</span></h2>
