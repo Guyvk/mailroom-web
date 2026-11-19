@@ -140,3 +140,30 @@ def test_digest_js_has_the_mac_reply_controls_and_stays_safe():
 def test_phone_css_has_no_sideways_scroll_rules_missing():
     css = (pathlib.Path(__file__).resolve().parents[1] / "mailroom_web/static/m/web.css").read_text()
     assert "@media (max-width:899px)" in css and ".pill{flex:none}" in css and "flex-wrap:wrap" in css
+
+
+def test_digest_json_says_replies_are_off_and_stays_content_free(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    assert c.get("/m/api/digest").json()["replies_off"] is False
+    assert c.get("/m/api/digest?connected=1&replies=off").json()["replies_off"] is True
+    assert "Replies are off for now" in JS and "d.replies_off" in JS
+
+
+def test_first_sync_is_reported_until_the_mailbox_has_synced(site):
+    from sqlalchemy import update
+    from mailroom_web.models import Mailbox
+    from mailroom_web.models import utcnow
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    d = c.get("/m/api/digest").json()
+    assert [b["label"] for b in d["first_sync"]] == ["Main"] and d["months_target"] == 12
+    with site.factory() as db:
+        db.execute(update(Mailbox).values(last_sync_at=utcnow()))
+        db.commit()
+    assert c.get("/m/api/digest").json()["first_sync"] == []
+
+
+def test_digest_js_reads_first_sync_polls_every_5s_and_gates_the_drafter_on_reply_ai():
+    assert "Reading your mail" in JS and "d.first_sync" in JS and "}, 5000)" in JS
+    assert "info && info.ai" in JS and "if (drafter) sc.appendChild(drafter)" in JS

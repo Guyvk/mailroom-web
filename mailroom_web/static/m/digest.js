@@ -63,7 +63,7 @@
   function failed() { toast("bad", "That did not work", "Nothing was changed. Try again."); }
 
   /* ---- data ---- */
-  var first = true;
+  var first = true, pollTimer = null;
   function load() {
     /* The old pages' undo bar (?rule= / ?later= / ?pile=) comes back from the server as a toast. */
     var qs = first ? window.location.search : "";
@@ -72,6 +72,9 @@
       .then(function (d) {
         D = d; render();
         if (first) { first = false; startToasts(d); }
+        /* First sync still running: look again every 5 seconds until it is done. */
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; load(); }, 5000);
       })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
   }
@@ -80,6 +83,9 @@
      could not be read. Nothing here is about mail content except what is already on the page. */
   function startToasts(d) {
     if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/today");
+    if (d.replies_off) {
+      toast("warn", "Connected", "Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. Fix it under Settings, Mailboxes.");
+    }
     if (d.note) {
       toast("ok", "Done", d.note.text, [["Undo", function () {
         post(d.note.action).then(function () { load(); }).catch(failed);
@@ -120,6 +126,11 @@
     }
     var all = [];
     D.buckets.forEach(function (b) { all = all.concat(b.items); });
+    if (D.first_sync && D.first_sync.length && !all.length && !query) {
+      bold(lede, "Reading your mail.");
+      sub.textContent = "Your first mailbox is being read. This page refreshes by itself.";
+      return;
+    }
     var pool = all.filter(matches), lv = live(all);
     var need = live(D.buckets[0].items).length;
     var unread = 0;
@@ -310,7 +321,7 @@
         ta.value = t; ta.setAttribute("data-scaf", t.trim()); ta.setAttribute("data-scafid", x[0]); grow(ta); ta.focus();
       }));
     });
-    var drafter = btn("act drafter", "Draft a reply", "Read this message and write a reply to edit. Sends the message, redacted, to the Anthropic API. Off until switched on in Settings.",
+    var drafter = !(info && info.ai) ? null : btn("act drafter", "Draft a reply", "Read this message and write a reply to edit. Sends the message, redacted, to the Anthropic API. Off until switched on in Settings.",
       function () {
         drafter.disabled = true; drafter.textContent = "Drafting…";
         note.className = "rnote on"; note.textContent = "Reading the message and writing a reply. A few seconds.";
@@ -324,7 +335,7 @@
           note.className = "rnote bad"; note.textContent = "Could not write a draft right now."; toast("bad", "No draft", "Could not write a draft right now.");
         }).then(function () { drafter.disabled = false; drafter.textContent = "Draft a reply"; });
       });
-    sc.appendChild(drafter);
+    if (drafter) sc.appendChild(drafter);
     var side = el("span", "rside");
     side.appendChild(btn("act rcopy", "Copy text", "Put the text of this reply on the clipboard", function () {
       if (!ta.value.trim()) return;
@@ -491,7 +502,11 @@
       groups(items).forEach(function (g) { s.appendChild(thread(g)); });
       list.appendChild(s);
     });
-    if (!any) list.appendChild(el("p", "empty", D.mailboxes ? "Everything is handled. Nothing is waiting on you." : ""));
+    if (!any && D.first_sync && D.first_sync.length) {
+      var rd = el("p", "empty", "Reading your mail: starting now. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.");
+      rd.setAttribute("role", "status");
+      list.appendChild(rd);
+    } else if (!any) list.appendChild(el("p", "empty", D.mailboxes ? "Everything is handled. Nothing is waiting on you." : ""));
   }
 
   function openIds() {

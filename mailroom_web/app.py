@@ -410,6 +410,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 if note["action"].startswith(old):
                     note = dict(note, action="/m/api" + note["action"])
         out["note"] = note
+        out["replies_off"] = request.query_params.get("replies") == "off"
+        # Mailboxes still on their first sync: the Digest says "Reading your mail" and polls.
+        out["first_sync"] = [{"label": b.label, "months_read": b.months_read}
+                             for b in boxes if not b.last_sync_at and not b.last_error]
+        out["months_target"] = settings.history_months
         return JSONResponse(out)
 
     @app.get("/m/api/messages/{message_id}")
