@@ -14,29 +14,31 @@
 <body{% if user %} class="has-bar"{% endif %}>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="brand" href="/">Mailroom</a>
+  <a class="brand" href="/">The <span>Mailroom</span></a>
   {% if user %}
   <nav class="tabs" aria-label="Main">
     <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Today</a>
     {% if not user.is_demo %}
     <a class="tab" href="/contacts"{% if path.startswith('/contacts') %} aria-current="page"{% endif %}>Contacts</a>
     <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects</a>
-    <a class="tab" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
+    <a class="tab narrow-only" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
     <a class="tab wide-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
-    <a class="tab wide-only" href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>
+    <a class="tab narrow-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
+    {% else %}
+    <a class="tab" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
     {% endif %}
-    <a class="tab{% if not user.is_demo %} wide-only{% endif %}" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
-    {% if is_admin %}<a class="tab wide-only" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a>{% endif %}
-    {% if not user.is_demo %}<a class="tab narrow-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>{% endif %}
+    <span class="grow wide-only" aria-hidden="true"></span>
     <details class="sheet tab-more">
       <summary class="tab">More</summary>
       <div class="panel">
         {% if not user.is_demo %}
         <a class="narrow-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects</a>
         <a class="narrow-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
-        <a class="narrow-only" href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>
-        <a class="narrow-only" href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
-        {% if is_admin %}<a class="narrow-only" href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a>{% endif %}
+        <a class="wide-only" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
+        <a href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>
+        <a href="/help"{% if path.startswith('/help') %} aria-current="page"{% endif %}>Help</a>
+        {% if is_admin %}<a href="/admin"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a>{% endif %}
+        <a class="wide-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
         {% endif %}
         <button type="button" class="ghost" id="theme-toggle">Switch light or dark</button>
         <p class="label account">{% if user.is_demo %}Demo account{% else %}Signed in as {{ user.email }}{% endif %}</p>

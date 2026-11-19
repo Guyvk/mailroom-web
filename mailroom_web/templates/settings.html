@@ -1,10 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Settings - Mailroom{% endblock %}
 {% block content %}
-<div class="card narrow wide">
-  <h1>Settings</h1>
-  {% if saved %}<p class="hint ok" role="status">Saved.</p>{% endif %}
-  <h2>Morning mail</h2>
+<h1 class="lede">Settings</h1>
+<p class="sub">Your morning mail, AI drafts and connected apps. Practical things first.</p>
+{% if saved %}<p class="hint ok" role="status">Saved.</p>{% endif %}
+<div class="settings">
+<nav class="sec-list" aria-label="Sections">
+  <a href="#sec-morning">Morning mail</a>
+  <a href="#sec-ai">AI drafts</a>
+  <a href="#sec-apps">Connected apps</a>
+</nav>
+<div class="sec-cards">
+<details class="sec card" id="sec-morning" open>
+  <summary><h2>Morning mail</h2></summary>
   <p>On weekdays Mailroom can email you the people who have been waiting on you longest, with a link to each. Nothing is sent when nobody is waiting.</p>
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -21,8 +29,9 @@
     </select>
     <div class="actions"><button class="primary" type="submit">Save</button></div>
   </form>
-  <hr>
-  <h2>AI drafts</h2>
+</details>
+<details class="sec card" id="sec-ai" open>
+  <summary><h2>AI drafts</h2></summary>
   {% if not ai_available %}
   <p>AI drafts are not available yet.</p>
   {% else %}
@@ -37,8 +46,9 @@
     <div class="actions"><button class="primary" type="submit">Save</button></div>
   </form>
   {% endif %}
-  <hr>
-  <h2>Connected apps</h2>
+</details>
+<details class="sec card" id="sec-apps" open>
+  <summary><h2>Connected apps</h2></summary>
   <p>Another app, like Mailroom on your Mac, can send your contacts and projects here and read back what you change here. It gets a token that works for that and nothing else (it cannot read or send your mail). You can have up to 5. The token is shown once.</p>
   {% if tokens_full %}<p class="error" role="alert">You already have 5 tokens. Revoke one first.</p>{% endif %}
   {% if api_tokens %}
@@ -73,5 +83,7 @@
   </div>
   {% endfor %}
   {% endif %}
+</details>
+</div>
 </div>
 {% endblock %}

@@ -225,9 +225,10 @@ class Walk:
         assert not self.blocked, f"the browser blocked or broke something on {where}: {self.blocked}"
 
     def more(self, name):
-        """Open a place that sits under More on the phone and in the top bar on a desktop."""
+        """Open a place that sits under More. On a desktop the top bar holds only Today, Contacts, Projects
+        and Settings (the Mac shell, slice 35); Settings and Projects are tabs there, the rest is under More."""
         page = self.page
-        if self.phone:
+        if self.phone or name not in ("Projects", "Settings"):
             page.locator(".tabs summary").click()
             page.wait_for_timeout(450)                   # presses right after a sheet opens are ignored
             page.locator(".tabs .panel").get_by_role("link", name=name, exact=True).click()

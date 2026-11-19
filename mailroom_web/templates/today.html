@@ -25,8 +25,12 @@
 </div>
 {{ next_steps(next_due) }}
 {% else %}
-<h1>Today</h1>
+<h1 class="lede"><span class="sr">Today: </span>{% if waiting %}<b>{{ waiting|length }}</b> {{ 'person is' if waiting|length == 1 else 'people are' }} waiting on you{% elif history_pending %}Getting started{% else %}All clear{% endif %}</h1>
+<p class="sub today-sub">{% if waiting %}Longest wait first. Reply, mark it done, or bring it back later.{% elif history_pending %}Your mail is still being read.{% else %}Nobody is waiting on you. The rest is below.{% endif %}</p>
 {{ undo_bar(note) }}
+{% if not (history_pending and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">
+  {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}"><span class="dot pile-{{ key }}" aria-hidden="true"></span>{{ name }} <b class="n">{{ counts.get(key, 0) }}</b></a>{% endfor %}
+</nav>{% endif %}
 {% for b in problems %}
 <div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
 {% endfor %}
@@ -56,9 +60,6 @@
 {% if summary %}
 <p class="quiet">Everything else: {{ summary }}.</p>
 {% endif %}
-{% if not (history_pending and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">
-  {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}">{{ name }} {{ counts.get(key, 0) }}</a>{% endfor %}
-</nav>{% endif %}
 <p class="hint freshness">{% for b in boxes %}{{ b.label }}: {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% else %}not checked yet{% endif %}{% if b.last_sync_at and b.months_read < months_target %}, {{ b.months_read }} of {{ months_target }} months read{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
 <p class="hint keys-hint">Keys: j and k move, r replies, e is done, l is later, / opens the piles, ? shows help, Escape closes.</p>
 <div id="help" class="card help" hidden role="dialog" aria-label="Keyboard help">

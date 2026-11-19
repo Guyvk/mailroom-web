@@ -2,10 +2,10 @@
   var toggle = document.getElementById("theme-toggle");
   if (toggle) toggle.addEventListener("click", function () {
     var root = document.documentElement;
-    var cur = root.getAttribute("data-theme") ||
+    var cur = root.getAttribute("data-appearance") ||
       (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     var next = cur === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
+    root.setAttribute("data-appearance", next);
     try { localStorage.setItem("mr-theme", next); } catch (e) {}
   });
 
@@ -60,6 +60,18 @@
     rows[cur].classList.add("current");
     rows[cur].focus();
   }
+  // Settings: a line in the list opens its section and folds the others.
+  var secs = Array.prototype.slice.call(document.querySelectorAll("details.sec"));
+  Array.prototype.forEach.call(document.querySelectorAll(".sec-list a"), function (a) {
+    a.addEventListener("click", function (e) {
+      var target = document.querySelector(a.getAttribute("href"));
+      if (!target) return;
+      e.preventDefault();
+      secs.forEach(function (d) { d.open = d === target; });
+      target.scrollIntoView();
+    });
+  });
+
   if (!document.querySelector("[data-keys], #help")) return;
   document.addEventListener("keydown", function (e) {
     var t = e.target, tag = t && t.tagName;

@@ -16,10 +16,10 @@ def _tokens(block):
 
 
 def _themes():
-    light = _tokens(CSS.split("@media (prefers-color-scheme: dark)")[0])
-    dark_auto = _tokens(CSS.split("@media (prefers-color-scheme: dark)")[1].split(':root[data-theme="dark"]')[0])
-    dark_set = _tokens(CSS.split(':root[data-theme="dark"]')[1].split("}")[0])
-    return light, dark_auto, dark_set
+    """Light = the first :root block; dark = the one block of overrides on data-appearance="dark"."""
+    light = _tokens(CSS.split(":root {", 1)[1].split("}")[0])
+    dark = _tokens(CSS.split(':root[data-appearance="dark"]')[1].split("}")[0])
+    return light, dark
 
 
 def _lum(hex_):
@@ -35,18 +35,37 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-TEXT_PAIRS = [("ink", "surface"), ("ink", "card"), ("ink", "note"), ("ink", "waiting"), ("ink", "row-hover"),
-              ("ink-soft", "surface"), ("ink-soft", "card"), ("ink-soft", "note"), ("ink-soft", "row-hover"),
-              ("press", "surface"), ("press", "card"), ("press", "note"), ("press", "row-hover"),
-              ("on-press", "press"), ("error", "error-bg"), ("error", "card"), ("error", "surface"),
-              ("ok", "card"), ("ok", "surface")]
-EDGE_PAIRS = [("field", "card"), ("field", "surface"), ("press", "card"), ("press", "surface")]
+TEXT_PAIRS = [("ink", "bg"), ("ink", "surface"), ("ink", "surface-high"), ("ink", "surface-highest"), ("ink", "surface-lowest"),
+              ("muted", "bg"), ("muted", "surface"), ("muted", "surface-high"), ("muted", "surface-lowest"),
+              ("muted-bright", "surface"),
+              ("accent", "bg"), ("accent", "surface"), ("accent", "surface-high"),
+              ("primary", "bg"), ("primary", "surface-highest"), ("on-primary", "primary"), ("on-primary", "primary-hover"),
+              ("error", "bg"), ("error", "surface"), ("chat-ink", "surface"), ("chat-ink", "bg"), ("warn", "surface"),
+              ("indigo-ink", "surface")]
+EDGE_PAIRS = [("btn-line", "surface"), ("btn-line", "bg"), ("accent", "surface"), ("accent", "bg")]
+
+
+def test_the_mac_token_names_are_the_stylesheets_own():
+    light, dark = _themes()
+    for name in ("bg", "surface-lowest", "surface", "surface-high", "surface-highest", "border", "border-strong", "ink", "muted",
+                 "primary", "on-primary", "accent", "error", "btn-line", "btn-fill"):
+        assert name in light and name in dark, name
+    for name in ("--accent-fill", "--warn-rgb", "--good-rgb", "--chat-rgb", "--error-rgb", "--r-sm: 2px", "--r: 4px",
+                 "--r-md: 6px", "--r-lg: 8px", "--font-display", "--font-body", "--font-mono", "--hdr"):
+        assert name in CSS, name
+    assert 'data-theme' not in CSS and CSS.count(':root[data-appearance="dark"]') == 1
+    assert "prefers-color-scheme" not in CSS               # system is resolved by theme.js, the CSS has one dark block
+
+
+def test_no_rule_hardcodes_a_colour():
+    rules = CSS.split(':root[data-appearance="dark"]')[1].split("}", 1)[1]        # everything after the token blocks
+    rules = re.sub(r"/\*.*?\*/", "", rules, flags=re.S)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d|hsla?\(", rules), "a colour outside the token blocks"
 
 
 def test_colour_tokens_meet_aa_in_light_and_dark():
-    light, dark_auto, dark_set = _themes()
-    assert dark_auto == dark_set, "the two dark blocks (device setting and Theme button) must match"
-    for name, theme in (("light", light), ("dark", {**light, **dark_set})):
+    light, dark = _themes()
+    for name, theme in (("light", light), ("dark", {**light, **dark})):
         for fg, bg in TEXT_PAIRS:
             assert contrast(theme[fg], theme[bg]) >= 4.5, f"{name}: {fg} on {bg}"
         for fg, bg in EDGE_PAIRS:                       # outlines of fields, focus rings
@@ -55,11 +74,13 @@ def test_colour_tokens_meet_aa_in_light_and_dark():
 
 def test_design_doc_lists_the_same_colours_as_the_stylesheet():
     doc = (ROOT / "docs/DESIGN.md").read_text()
-    light, _, dark = _themes()
+    light, dark = _themes()
     for token, value in light.items():
+        if token.startswith("pile-"):
+            continue
         row = re.search(rf"\| `--{token}`[^|]*\| `(#\w+)` \| `(#\w+)` \|", doc)
         assert row, f"--{token} is missing from docs/DESIGN.md"
-        assert (row.group(1), row.group(2)) == (value, dark[token]), token
+        assert (row.group(1), row.group(2)) == (value, dark.get(token, value)), token
 
 
 def test_press_targets_and_text_sizes_in_the_stylesheet():
@@ -71,7 +92,7 @@ def test_press_targets_and_text_sizes_in_the_stylesheet():
         assert re.search(rule, CSS), rule
     assert "prefers-reduced-motion: no-preference" in CSS          # motion only when it is welcome
     assert "transition:" not in CSS
-    assert ":focus-visible { outline: 3px solid var(--press)" in CSS
+    assert ":focus-visible { outline: 3px solid var(--accent)" in CSS
 
 
 def test_templates_have_no_inline_style_or_script_and_fields_have_labels():

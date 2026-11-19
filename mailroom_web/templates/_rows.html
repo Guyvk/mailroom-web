@@ -62,7 +62,7 @@
 
 {% macro undo_bar(note) %}
 {% if note %}
-<div class="card note" role="status"><span>{{ note.text }}</span>
+<div class="card note toast" role="status"><span>{{ note.text }}</span>
   <form method="post" action="{{ note.action }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Undo</button></form>
 </div>
 {% endif %}

@@ -49,29 +49,77 @@ Page gutter is `--s4` (16) on a phone and `--s5` (24) from 768 px. Corners are
 
 ## Colours
 
+**The source is Guy's Mac app** (`docs/mac-mailroom/design/`: `README.md`, `DESIGN.md` = Kinetic
+Utility, `mac-app.css`, two mockups). The web app uses the Mac app's token names and values, in
+`mailroom_web/static/style.css`: a pale ground, white cards, 4px corners (`--r`, with `--r-sm` 2px,
+`--r-md` 6px, `--r-lg` 8px), 1px outlines instead of shadows, one action blue (`--accent`) spent only
+on things you can press, a slate main button (`--primary`). Fonts `--font-display`, `--font-body`
+(Geist, then Inter, then the system sans) and `--font-mono` (JetBrains Mono) for small labels, counts
+and dates; local fonts only. **No rule hardcodes a colour**: every colour is a token, several alphas
+are an RGB triple (`--warn-rgb`, `--good-rgb`, `--chat-rgb`, `--error-rgb`).
+
+Two values differ from the Mac file so the web app keeps its AA rule (slice 22): `--btn-line` is
+`#75849a` (the Mac `#94a3b8` is under 3:1 on white) and `--muted` is `#5b687c` (Mac `#64748b`, which
+falls under 4.5:1 on the selected-tab and hover surfaces). Dark matches the Mac values except
+`--btn-line` (`#5d7396`, for the same reason).
+
 Contrast ratios are against the background named; text needs 4.5:1 (AA),
 field outlines and focus rings 3:1.
 
 | Token | Light | Dark | Contrast (light / dark) |
 |---|---|---|---|
-| `--surface` (page) | `#f8f9ff` | `#0b1220` | |
-| `--card` | `#ffffff` | `#131b2e` | |
-| `--ink` | `#0b1c30` | `#eaf1ff` | 16.3 / 16.5 on surface |
-| `--ink-soft` | `#45464d` | `#9aa6bd` | 8.9 / 7.6 on surface |
-| `--outline` (dividers, decoration only) | `#e2e8f0` | `#26334d` | |
-| `--field` (field and button outlines) | `#6b7686` | `#6f7f9c` | 4.4 / 4.6 on surface |
-| `--press` | `#1d4ed8` | `#7aa5f5` | 6.3 / 7.6 on surface |
-| `--on-press` | `#ffffff` | `#0b1220` | 6.7 / 7.6 on press |
-| `--error` | `#ba1a1a` | `#ffb4ab` | 5.0 / 9.2 on error-bg |
-| `--error-bg` | `#ffdad6` | `#3b1a1a` | |
-| `--ok` | `#15803d` | `#4ade80` | 5.0 / 9.9 on card |
-| `--row-hover` | `#eff4ff` | `#18223a` | |
-| `--waiting` (pill, draft note) | `#fcdeb5` | `#574425` | ink 13.3 / 8.2 |
-| `--note` (demo banner, undo bar) | `#e8edf7` | `#1b2740` | ink 14.6 / 13.1 |
+| `--bg` (the page ground) | `#f8f9ff` | `#0d1420` |  |
+| `--surface-lowest` (wells, column header) | `#eff4ff` | `#0a1019` |  |
+| `--surface` (cards, header, bar) | `#ffffff` | `#131c2b` |  |
+| `--surface-high` (hover) | `#f4f7ff` | `#1a2537` |  |
+| `--surface-highest` (selected tab, toast, section list hover) | `#e5eeff` | `#223146` |  |
+| `--border` (dividers, decoration only) | `#e2e8f0` | `#243247` |  |
+| `--border-strong` (stronger divider) | `#c6c6cd` | `#33455f` |  |
+| `--btn-line` (field and button outlines) | `#75849a` | `#5d7396` | 3.6 / 3.8 on bg |
+| `--btn-line-hover` (outline on hover) | `#475569` | `#6b83a6` |  |
+| `--btn-fill` (button fill) | `#ffffff` | `#16202f` |  |
+| `--ink` (text) | `#0f172a` | `#eaf1ff` | 17.0 / 16.3 on bg |
+| `--muted` (quiet text) | `#5b687c` | `#8fa3bd` | 5.4 / 7.2 on bg |
+| `--muted-bright` (secondary text) | `#334155` | `#c3d2e6` | 10.4 / 11.1 on surface |
+| `--primary` (main button fill, selected tab text) | `#0f172a` | `#ffffff` |  |
+| `--on-primary` (text on primary) | `#ffffff` | `#0d1420` | 17.9 / 18.5 on primary |
+| `--accent` (links, things you can press, focus) | `#2563eb` | `#5b8dff` | 4.9 / 5.9 on bg |
+| `--accent-bright` (accent on hover) | `#1d4ed8` | `#8ab0ff` |  |
+| `--indigo` (same as accent) | `#2563eb` | `#5b8dff` |  |
+| `--error` (errors) | `#ba1a1a` | `#ffb4ab` | 6.5 / 10.1 on surface |
+| `--warn` (amber text) | `#92400e` | `#f5c563` | 7.1 / 10.6 on surface |
+| `--chat-ink` (done, ok) | `#15803d` | `#5ee08d` | 5.0 / 10.2 on surface |
+| `--indigo-ink` (indigo text) | `#4338ca` | `#a9c1ff` | 7.9 / 9.6 on surface |
+| `--indigo-ink-dim` (indigo, quiet) | `#6366f1` | `#7d9ce0` |  |
+| `--primary-hover` (main button on hover) | `#1e293b` | `#e2e2e2` |  |
+| `--tick-off` (switched-off tick) | `#cbd5e1` | `#31435c` |  |
+| `--muted-dim` (disabled hints) | `#94a3b8` | `#5f7593` |  |
 
-Dark follows the device; the Theme button (under More) overrides it and is
-remembered in the browser. `color-scheme` is set so date pickers and selects
-follow.
+Pile dots (`--pile-*`) and the 2px stage line on a project card (`--stage-*`) are decoration beside a
+word, never the only sign.
+
+Light is the default. Night mode is light, dark or match the system, kept in the browser and applied
+before first paint by `theme.js` (no inline script). Dark is **one block of colour overrides** on
+`:root[data-appearance="dark"]`; the system choice is resolved to light or dark by the script, so the
+CSS has one dark block. The attribute is `data-appearance`, not `data-theme` (extensions set that).
+The Theme button is under More. `color-scheme` is set so date pickers and selects follow.
+
+## The Mac shell (slice 35)
+
+From 768 px the header is the Mac glass bar: wordmark "The Mailroom" ("Mailroom" in the accent),
+tabs Today / Contacts / Projects / Settings, and More on the right (Mailboxes, Your data, Help,
+Admin, Feedback, theme, log out). Every page opens with a `lede` (one large line, the count in the
+accent) and a `sub` (one quiet line). From 900 px the contact card and project card dock on the
+right (their header lines up with the page header, `--hdr`); toasts after an action carry Undo.
+Today is the Digest look (pills row with a colour dot and count, message cards), Contacts the CRM
+look (toolbar right, dense list, sticky column header), Projects the Pipeline look (fixed-width
+columns that scroll sideways themselves, 2px stage line on each card), Settings the Mac Settings
+look (sticky list of section names, folded section cards). On a phone (390 px) the same tokens, type,
+cards, outlines and pills, but slice 22's rules stay: bottom bar, 44 px targets, one column, no
+sideways page scroll, and the board is the grouped list.
+
+Not done yet, by design (no behaviour or route changes in this slice): a message opening in place on
+Today, tab counts, and the page's own search and "+ New" in the header slot.
 
 ## Breakpoints
 
@@ -241,7 +289,7 @@ scrolling at 390 x 844, what is under More, and how it grows.
 - Every field has a `<label for>`; every button has text; the unread dot has
   hidden text; the document has `lang`, one `<h1>`, landmarks (`header`,
   `nav` with names, `main`, `footer`).
-- Focus is always visible: a 3 px ring in `--press`, 2 px away from the control.
+- Focus is always visible: a 3 px ring in `--accent`, 2 px away from the control.
 - `prefers-reduced-motion: reduce` removes the sheet slide.
 - The browser journey tests run axe-core (WCAG 2 A and AA rules, bundled, no
   network) on every page at both sizes, in light and in dark, and check that no
