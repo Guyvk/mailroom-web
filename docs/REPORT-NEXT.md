@@ -21,3 +21,4 @@ Open questions already mailed (1-5: object storage, unpaid accounts at end of se
 
 - Slice 38 step a (19 Nov): the carbon-copy shell is in at `/m/today` (Mac header and tabs, header slot, toast column, right panel frame, `static/m/mac.css` copied whole, JSON `GET /m/api/digest`, `CARBON_VIEWS` setting). Not linked from the app yet; old pages unchanged. Next: 38b (digest threads and cards), 38c (reply in place, toasts, switch Today on). No questions.
 - Baseline: `test_postgres` fails on main (time-of-day check), unrelated.
+- 19 Nov 17:50 run: 38b merged (PR #61). Next run: 38c (reply box in place, reminder toasts, switch Today on via CARBON_VIEWS), then 39-41. No questions.
