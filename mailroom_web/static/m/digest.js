@@ -97,7 +97,7 @@
       var t = el("div", "tx");
       d.next_due.slice(0, 3).forEach(function (p, i) {
         if (i) t.appendChild(document.createElement("br"));
-        var a = el("a", "", p.title + " \u2014 " + p.next_step + " (" + p.due + ")"); a.href = "/projects/" + p.id;
+        var a = el("a", "", p.title + " \u2014 " + p.next_step + " (" + p.due + ")"); a.href = "/m/pipeline?opp=" + p.id;
         t.appendChild(a);
       });
       toast("warn", "Next steps due", "", null, t);

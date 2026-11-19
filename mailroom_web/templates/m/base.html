@@ -16,7 +16,7 @@
     <a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">Digest</a>
     {% if not user.is_demo %}
     <a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">CRM <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b></a>
-    <a class="tab{% if view == 'projects' %} on{% endif %}" href="/projects">Pipeline <b class="tc">{{ nav_counts.projects if nav_counts else 0 }}</b></a>
+    <a class="tab{% if view == 'pipeline' %} on{% endif %}" href="{{ '/m/pipeline' if 'pipeline' in carbon_views else '/projects' }}">Pipeline <b class="tc">{{ nav_counts.projects if nav_counts else 0 }}</b></a>
     <a class="tab{% if view == 'settings' %} on{% endif %}" href="/settings">Settings</a>
     {% else %}
     <a class="tab" href="/help">Help</a>
@@ -38,6 +38,7 @@
 </div>
 <aside class="drawer" id="panel" aria-label="Details">
   <div class="dhead">
+    <button class="dback" id="dBack" type="button" title="Back to the contact this is with" hidden></button>
     <h3 id="dTitle"></h3>
     <button class="dedit" id="dEdit" type="button" hidden>Edit</button>
     <button class="x" id="dClose" type="button" title="Close" aria-label="Close">&times;</button>

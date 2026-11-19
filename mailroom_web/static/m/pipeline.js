@@ -1,0 +1,713 @@
+/* Pipeline view (carbon copy of the Mac page, slice 40): the board (Reminders, Open, Talking, Waiting on them,
+   Active, Closed), drag to move, the opportunity panel (renderPipeline, pipeColumn, oppCard, remContactCard,
+   remMailCard, oppView, oppEditor, oppDialog on the Mac). Differences: data comes from /m/api/pipeline
+   (tenant-scoped JSON), every change writes through with an Undo toast, clicks and drags are delegated (CSP:
+   no inline handlers), and what this app has no equivalent for (files, Write, discipline list, new contact
+   from the dialog, Mail.app) is left out. A failed write never throws away what was typed: the field, the
+   dialog or the panel stays as it was and the board is redrawn from the server. Every dynamic value goes
+   through esc() before it is put into markup. */
+(function () {
+  "use strict";
+  var csrf = document.body.getAttribute("data-csrf") || "";
+  var D = null;                                   // board json
+  var P = {};                                     // id -> project (live and archived)
+  var C = {};                                     // id -> contact
+  var CLOSING = null;                             // card whose outcome is being chosen on the board
+  var DRAG = null;
+  var OPP = null, detail = null, EDIT = false, PENDING = false;
+  var FAILED = {};                                // panel fields whose save failed (kept, not lost)
+  var modalActions = [];
+  var SEED = null, PICK = {};
+  var first = true;
+
+  function esc(t) {
+    return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function fail(r) {
+    return r.text().then(function (t) {
+      var msg = "";
+      try { var j = JSON.parse(t); if (typeof j.detail === "string" && r.status === 400) msg = j.detail; } catch (e) { /* not json */ }
+      var err = new Error("http " + r.status); err.detail = msg; throw err;
+    });
+  }
+  function post(url, data) {
+    var body = new URLSearchParams(data || {});
+    body.set("csrf_token", csrf);
+    return fetch(url, { method: "POST", credentials: "same-origin", body: body, headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? ((r.headers.get("content-type") || "").indexOf("json") > -1 ? r.json() : {}) : fail(r); });
+  }
+  function getJson(url) {
+    return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : fail(r); });
+  }
+
+  /* ---- toasts (left column, like the Mac) ---- */
+  function toast(kind, title, text, actions, ms, pid) {
+    var host = $("toasts");
+    var t = el("div", "toast " + kind);
+    if (pid && actions && actions.length) {
+      /* an older Undo restores a whole snapshot and would silently revert later changes: only the newest stays */
+      Array.prototype.slice.call(host.querySelectorAll('.toast[data-pid="' + pid + '"]')).forEach(function (old) { if (old.parentNode) old.parentNode.removeChild(old); });
+      t.setAttribute("data-pid", String(pid));
+    }
+    var tt = el("div", "tt", title);
+    var x = el("button", "tclose", "×");
+    x.type = "button"; x.title = "Dismiss"; x.setAttribute("aria-label", "Dismiss");
+    x.addEventListener("click", drop);
+    tt.appendChild(x);
+    t.appendChild(tt);
+    if (text) t.appendChild(el("div", "tx", text));
+    if (actions && actions.length) {
+      var a = el("div", "tact");
+      actions.forEach(function (ac) {
+        var b = el("button", "tbtn", ac[0]);
+        b.type = "button";
+        b.addEventListener("click", function () { ac[1](); drop(); });
+        a.appendChild(b);
+      });
+      t.appendChild(a);
+    }
+    function drop() {
+      t.classList.add("out");
+      setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
+    }
+    host.appendChild(t);
+    setTimeout(drop, ms || (kind.indexOf("bad") > -1 ? 12000 : 8000));
+  }
+  function failed(err) {
+    toast("bad", "That did not work", (err && err.detail ? err.detail + " " : "") + "Nothing was changed. Try again.");
+  }
+
+  /* ---- modal (the Mac's askModal) ---- */
+  function askModal(title, body, actions, opts) {
+    modalActions = actions;
+    $("modal").classList.toggle("roomy", !!(opts && opts.roomy));
+    $("mTitle").textContent = title;
+    $("mBody").innerHTML = body;
+    $("mFoot").innerHTML = actions.map(function (a, i) {
+      return '<button type="button" class="btn ' + (a.cls || "") + '" data-modal="' + i + '">' + esc(a.label) + "</button>";
+    }).join("");
+    $("mscrim").classList.add("on");
+    $("modal").classList.add("on");
+    var safe = actions.findIndex(function (a) { return a.safe; });
+    var b = $("mFoot").children[safe > -1 ? safe : actions.length - 1];
+    if (b) b.focus();
+  }
+  function closeModal() { $("mscrim").classList.remove("on"); $("modal").classList.remove("on"); modalActions = []; }
+  function modalPick(i) {
+    var action = modalActions[i];
+    closeModal();
+    if (action && action.fn) action.fn();
+  }
+
+  /* ---- plain helpers ---- */
+  function contactLabel(c) { return c ? (c.name || c.company || c.email || "(unnamed contact)") : ""; }
+  function todayIso() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function dueDate(text) { var m = /^(\d{4}-\d{2}-\d{2})/.exec(text || ""); return m ? m[1] : ""; }
+  function isDue(date) { var d = dueDate(date); return !!d && d <= todayIso(); }
+  function daysUntil(date) {
+    var p = date.split("-").map(Number);
+    var then = new Date(p[0], p[1] - 1, p[2]), now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return Math.round((then - now) / 86400000);
+  }
+  function whenText(text) {
+    var d = dueDate(text);
+    if (!d) return "";
+    var n = daysUntil(d);
+    if (n === 0) return "today";
+    if (n === 1) return "tomorrow";
+    if (n === -1) return "1 day overdue";
+    return n < 0 ? (-n) + " days overdue" : "in " + n + " days";
+  }
+  function whenTag(date) {
+    var d = dueDate(date);
+    if (!d) return "";
+    return '<span class="wtag' + (isDue(d) ? " due" : "") + '" title="' + esc(d) + '">' + esc(whenText(d)) + "</span>";
+  }
+  function fmtDay(v) {
+    var d = new Date(String(v).slice(0, 10) + "T12:00:00");
+    return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString(undefined,
+      { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  }
+  function linkifyNotes(text) {
+    return esc(text).replace(/\b(?:https?:\/\/|www\.)[^\s<>"'()]+[^\s<>"'().,;:!?]/gi, function (u) {
+      return '<a href="' + (/^www\./i.test(u) ? "https://" + u : u) + '" target="_blank" rel="noopener">' + u + "</a>";
+    }).replace(/\n/g, "<br>");
+  }
+  function stageLabel(s) { var f = D.stages.filter(function (x) { return x[0] === s; })[0]; return f ? f[1] : s; }
+  function outcomeLabel(o) { var f = D.outcomes.filter(function (x) { return x[0] === o; })[0]; return f ? f[1] : o; }
+  function hueOf(tag) {
+    var h = 0;
+    for (var i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) % 360;
+    return h;
+  }
+
+  /* ---- data ---- */
+  function index() {
+    P = {}; C = {};
+    D.projects.concat(D.archived).forEach(function (p) { P[p.id] = p; });
+    D.contacts.forEach(function (c) { C[c.id] = c; });
+  }
+  function load() {
+    return getJson("/m/api/pipeline").then(function (d) {
+      D = d; index();
+      fillTags();
+      renderPipeline();
+      if (first) {
+        first = false;
+        var q = new URLSearchParams(window.location.search);
+        if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/pipeline");
+        if (q.get("opp")) openOpp(parseInt(q.get("opp"), 10));
+        else if (q.get("new")) oppDialog({ contact_id: parseInt(q.get("new"), 10) });
+      } else if (OPP && !EDIT) {
+        return reloadDetail();
+      }
+    }).catch(function (err) {
+      if (!D) $("board").innerHTML = '<div class="pempty">The board could not be loaded. Reload the page to try again.</div>';
+      else failed(err);
+    });
+  }
+  function reloadDetail() {
+    if (!OPP) return Promise.resolve();
+    return getJson("/m/api/projects/" + OPP).then(function (d) { detail = d; drawOpp(); }).catch(function () { /* panel keeps what it shows */ });
+  }
+  function refresh() { return load(); }
+
+  /* The Mac filters by discipline; the web has no discipline list, so the same control filters by the contact's tags. */
+  function fillTags() {
+    var sel = $("pdisc"), keep = sel.value, seen = {};
+    D.contacts.forEach(function (c) { (c.tags || []).forEach(function (t) { seen[t.toLowerCase()] = t; }); });
+    var names = Object.keys(seen).sort();
+    sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
+      names.map(function (k) { return '<option value="' + esc(k) + '">' + esc(seen[k]) + "</option>"; }).join("");
+    sel.value = keep;
+    if (sel.value !== keep) sel.value = "";
+  }
+  function tagOf(contactId) { var c = C[contactId]; return c && c.tags && c.tags.length ? c.tags[0].toLowerCase() : ""; }
+  function tagOk(contactId, dq) {
+    if (!dq) return true;
+    var c = C[contactId], tags = c ? (c.tags || []).map(function (t) { return t.toLowerCase(); }) : [];
+    return dq === "none" ? !tags.length : tags.indexOf(dq) > -1;
+  }
+
+  /* ---- the board ---- */
+  function oppMatches(o, q) {
+    if (!q) return true;
+    var c = C[o.contact_id] || {};
+    return [o.title, o.next_step, o.notes, contactLabel(c), c.company, c.email].filter(Boolean).join(" ").toLowerCase().indexOf(q) > -1;
+  }
+  function pipeColumn(id, title, n, body) {
+    var target = id !== "reminders";
+    return '<div class="pcol" data-stage="' + esc(id) + '"' + (target ? ' data-drop="1"' : "") + "><h3>" + esc(title) + "<b>" + (n || "") + "</b></h3>" + body + "</div>";
+  }
+  function moveSelect(o) {
+    return '<select class="moveto" data-moveto="' + o.id + '" aria-label="Move ' + esc(o.title) + ' to a stage"><option value="">Move to…</option>' +
+      D.stages.filter(function (s) { return s[0] !== o.stage; }).map(function (s) {
+        return '<option value="' + esc(s[0]) + '">' + esc(s[1]) + "</option>";
+      }).join("") + "</select>";
+  }
+  function oppCard(o) {
+    var c = C[o.contact_id], known = !!c, closed = o.stage === "closed";
+    var acts;
+    if (CLOSING === o.id) {
+      acts = '<span class="at">Closed as</span>' + D.outcomes.map(function (x) {
+        return '<button type="button" class="btn" data-act="close-as" data-id="' + o.id + '" data-outcome="' + esc(x[0]) + '">' + esc(x[1]) + "</button>";
+      }).join("") + '<button type="button" class="btn" data-act="close-cancel">Cancel</button>';
+    } else if (closed) {
+      acts = '<button type="button" class="btn" data-act="reopen" data-id="' + o.id + '" title="Back to Open">Reopen</button><span class="sp"></span>' + mailButton(o) + moveSelect(o);
+    } else {
+      acts = '<span class="sp"></span>' + mailButton(o) + moveSelect(o);
+    }
+    var org = o.org || (c && c.company) || "";
+    var hue = known && tagOf(o.contact_id) ? hueOf(tagOf(o.contact_id)) : -1;
+    return '<div class="pcard' + (hue > -1 ? " disc" : "") + '" data-opp="' + o.id + '" draggable="true" tabindex="0"' + (hue > -1 ? ' data-hue="' + hue + '"' : "") +
+      ' title="Open this beside the board">' +
+      '<div class="ptop"><div class="ptitle">' + esc(o.title) + "</div></div>" +
+      '<div class="pwho pwith"><span class="pname">' + (known
+        ? '<a href="/m/crm?open=' + o.contact_id + '" data-contact="' + o.contact_id + '" title="Open the contact card">' + esc(contactLabel(c)) + "</a>"
+        : '<span title="This contact is no longer in the CRM">(contact gone)</span>') + "</span>" + (closed ? "" : whenTag(o.due)) + "</div>" +
+      (org ? '<div class="porg" title="' + esc(org) + '">' + esc(org) + "</div>" : "") +
+      (o.next_step && !closed ? '<div class="pnext"><b>Next</b>' + esc(o.next_step) + "</div>" : "") +
+      (closed ? '<span class="otag' + (o.outcome === "won" ? " won" : "") + '">' + esc(outcomeLabel(o.outcome)) + " · " + esc(o.closed) + "</span>" : "") +
+      '<div class="pact">' + acts + "</div></div>";
+  }
+  function mailButton(o) {
+    return o.mail_id
+      ? '<a class="btn" href="/messages/' + o.mail_id + '" title="Open the mail this is about">Open mail</a>'
+      : '<button type="button" class="btn" disabled title="No mail on record">Open mail</button>';
+  }
+  function remContactCard(c) {
+    return '<div class="pcard rem" draggable="true" data-rem-contact="' + c.id + '">' +
+      '<div class="pwho"><a href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="Open this contact">' + esc(contactLabel(c)) + "</a>" + whenTag(c.follow_up) + "</div>" +
+      (c.follow_up && !dueDate(c.follow_up) ? '<div class="pnext">' + esc(c.follow_up) + "</div>" : "") +
+      (c.company ? '<div class="pnext">' + esc(c.company) + "</div>" : "") +
+      '<div class="pact"><button type="button" class="btn" data-act="promote-contact" data-id="' + c.id + '" title="Write down what this is about and the next step. The date moves onto the opportunity.">Make it an opportunity</button>' +
+      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">Contact</a></div></div>';
+  }
+  function remMailCard(r) {
+    var c = r.contact_id ? C[r.contact_id] : null;
+    return '<div class="pcard rem" draggable="true" data-rem-mail="' + r.message_id + '">' +
+      '<div class="pwho">' + (c ? '<a href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="Open this contact">' + esc(contactLabel(c)) + "</a>"
+        : '<span title="' + esc(r.addr) + '">' + esc(r.sender || "(unknown sender)") + "</span>") + whenTag(r.date) + "</div>" +
+      '<div class="ptitle" title="' + esc(r.subject) + '">' + esc(r.subject || "(no subject)") + "</div>" +
+      '<div class="pnext">Put off until ' + esc(fmtDay(r.date)) + "</div>" +
+      '<div class="pact"><button type="button" class="btn" data-act="promote-mail" data-id="' + r.message_id + '" title="Write down what this is about and the next step">Make it an opportunity</button>' +
+      '<span class="sp"></span><a class="btn" href="/messages/' + r.message_id + '" title="Open this message">Open mail</a></div></div>';
+  }
+
+  function renderPipeline() {
+    var box = $("board");
+    if (!D || !box) return;
+    var q = $("pq").value.trim().toLowerCase(), dq = $("pdisc").value;
+    var remC = D.reminders.contacts.map(function (id) { return C[id]; }).filter(function (c) {
+      return c && (!q || [contactLabel(c), c.company, c.email].filter(Boolean).join(" ").toLowerCase().indexOf(q) > -1) && tagOk(c.id, dq);
+    }).sort(function (a, b) { return (dueDate(a.follow_up) || "9999").localeCompare(dueDate(b.follow_up) || "9999"); });
+    var remM = D.reminders.mails.filter(function (r) {
+      return (!q || [r.subject, r.sender].filter(Boolean).join(" ").toLowerCase().indexOf(q) > -1) && (!dq || tagOk(r.contact_id, dq));
+    });
+    var cards = remC.map(remContactCard).concat(remM.map(remMailCard));
+    var cols = [pipeColumn("reminders", "Reminders", cards.length, cards.join("") || '<div class="pempty">' + (q ? "Nothing matches." :
+      "Nothing waiting. A date on a contact, or a message put off with <b>Remind me</b>, starts here.") + "</div>")];
+    D.stages.forEach(function (s) {
+      var key = s[0];
+      var list = D.projects.filter(function (o) { return o.stage === key && oppMatches(o, q) && tagOk(o.contact_id, dq); });
+      if (key === "closed") list.sort(function (a, b) { return String(b.closed_at || "").localeCompare(String(a.closed_at || "")); });
+      cols.push(pipeColumn(key, s[1], list.length, list.map(oppCard).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches."
+        : key === "open" ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or drag a reminder in."
+        : key === "closed" ? "Nothing closed yet." : "Drag a card here.") + "</div>"));
+    });
+    box.innerHTML = cols.join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".pcard[data-hue]"), function (card) {
+      card.style.setProperty("border-top-color", "hsl(" + card.getAttribute("data-hue") + " 55% 55%)");
+    });
+    var live = D.projects.filter(function (o) { return o.stage !== "closed"; }).length, closed = D.projects.length - live;
+    $("pipeSub").textContent = cards.length + " " + (cards.length === 1 ? "reminder" : "reminders") + ", " + live + " " +
+      (live === 1 ? "opportunity" : "opportunities") + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. Drag to move, sideways or up and down.";
+  }
+
+  /* ---- moves (drag, Move to..., Reopen, Closed as) ---- */
+  function moved(r, o, text) {
+    toast("ok", "Moved", o.title + "\n" + text, [["Undo", function () {
+      post(r.undo).then(refresh).then(function () { if (OPP) return reloadDetail(); }).catch(function (e) { failed(e); refresh(); });
+    }]], 0, o.id);
+  }
+  function moveOpp(id, stage, outcome, before) {
+    var o = P[id];
+    if (!o) return;
+    var data = { stage: stage };
+    if (outcome) data.outcome = outcome;
+    if (before) data.before_id = String(before);
+    return post("/m/api/projects/" + id + "/move", data).then(function (r) {
+      var done = r.project || {};
+      moved(r, o, "In " + stageLabel(done.stage || stage) + (done.outcome ? " · " + outcomeLabel(done.outcome) : "") + ".");
+      if (OPP === id) { detail = r.project; PENDING = false; if (!Object.keys(FAILED).length) drawOpp(); }
+      return refresh();
+    }).catch(function (err) { failed(err); return refresh(); });     // redraw from what the server holds
+  }
+  function askClosing(id) { CLOSING = id; renderPipeline(); }
+
+  /* ---- drag and drop: what is dragged is an id and a kind, nothing else ---- */
+  function clearOver() {
+    Array.prototype.forEach.call(document.querySelectorAll(".pcol.over,.pcard.before"), function (n) { n.classList.remove("over", "before"); });
+  }
+  document.addEventListener("dragstart", function (e) {
+    var card = e.target.closest && e.target.closest(".pcard[draggable]");
+    if (!card) return;
+    if (card.hasAttribute("data-opp")) DRAG = { kind: "opp", id: parseInt(card.getAttribute("data-opp"), 10) };
+    else if (card.hasAttribute("data-rem-contact")) DRAG = { kind: "contact", id: parseInt(card.getAttribute("data-rem-contact"), 10) };
+    else if (card.hasAttribute("data-rem-mail")) DRAG = { kind: "mail", id: parseInt(card.getAttribute("data-rem-mail"), 10) };
+    else return;
+    e.dataTransfer.effectAllowed = "move";
+    try { e.dataTransfer.setData("text/plain", DRAG.kind + ":" + DRAG.id); } catch (x) { /* some browsers refuse */ }
+    card.classList.add("dragging");
+  });
+  document.addEventListener("dragend", function (e) {
+    var card = e.target.closest && e.target.closest(".pcard");
+    if (card) card.classList.remove("dragging");
+    clearOver();
+    DRAG = null;
+  });
+  document.addEventListener("dragover", function (e) {
+    if (!DRAG) return;
+    var col = e.target.closest && e.target.closest(".pcol[data-drop]");
+    if (!col) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    clearOver();
+    col.classList.add("over");
+    var card = DRAG.kind === "opp" && e.target.closest(".pcard[data-opp]");
+    if (card) card.classList.add("before");
+  });
+  document.addEventListener("dragleave", function (e) {
+    var col = e.target.closest && e.target.closest(".pcol[data-drop]");
+    if (col && !col.contains(e.relatedTarget)) col.classList.remove("over");
+  });
+  document.addEventListener("drop", function (e) {
+    var col = e.target.closest && e.target.closest(".pcol[data-drop]");
+    if (!col || !DRAG) return;
+    e.preventDefault();
+    var d = DRAG, stage = col.getAttribute("data-stage");
+    var card = e.target.closest(".pcard[data-opp]");
+    var beforeId = card ? parseInt(card.getAttribute("data-opp"), 10) : 0;
+    clearOver();
+    DRAG = null;
+    if (d.kind === "opp") {
+      var o = P[d.id];
+      if (!o || d.id === beforeId) return;
+      if (stage === "closed" && o.stage !== "closed") { askClosing(d.id); return; }   // into Closed is a question, not a position
+      moveOpp(d.id, stage, o.stage === "closed" && stage === "closed" ? o.outcome : "", beforeId);
+    } else if (d.kind === "contact") promoteContact(d.id, stage);
+    else promoteMail(d.id, stage);
+  });
+
+  /* ---- the new-opportunity dialog (the Mac's oppDialog) ---- */
+  function pickLabel(c) {
+    var bits = [contactLabel(c)];
+    if (c.company && c.company !== contactLabel(c)) bits.push(c.company); else if (c.email) bits.push(c.email);
+    return bits.join(" — ");
+  }
+  function pickLabels() {
+    PICK = {};
+    var keep = SEED && SEED.contact_id;
+    return D.contacts.filter(function (c) { return !c.hidden || c.id === keep; }).map(function (c) {
+      var l = pickLabel(c);
+      if (PICK[l] && PICK[l] !== c.id) l += " (#" + c.id + ")";      // two people with the same label stay apart
+      PICK[l] = c.id; return l;
+    }).sort(function (a, b) { return a.localeCompare(b); });
+  }
+  function field(id, label, value, placeholder) {
+    return '<div class="cf"><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" class="mlink" type="text" autocomplete="off" spellcheck="false" value="' +
+      esc(value || "") + '" placeholder="' + esc(placeholder || "") + '"></div>';
+  }
+  function oppDialog(seed) {
+    SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "open", org: "", who: "", clearFollowUp: false }, seed || {});
+    if (SEED.stage === "closed") SEED.stage = "open";
+    var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
+    var who = SEED.who || "";
+    if (sc) Object.keys(PICK).forEach(function (l) { if (PICK[l] === sc.id) who = l; });
+    askModal("New opportunity",
+      field("opp_title", "Title", SEED.title, "What it is, in one line") +
+      '<div class="cf"><label for="opp_who">With</label><input id="opp_who" class="mlink" type="text" autocomplete="off" spellcheck="false" list="oppContacts" value="' + esc(who) +
+      '" placeholder="Start typing a contact\'s name"><datalist id="oppContacts">' + opts.map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join("") +
+      '</datalist><div class="cd">Someone in the CRM, a person you have written to and heard back from.</div></div>' +
+      field("opp_org", "Organisation", SEED.org, sc && sc.company ? sc.company : "Empty means the contact's company") +
+      field("opp_next", "Next step", SEED.next_step, "The one thing to do next") +
+      '<div class="cf"><label for="opp_due">When</label><input id="opp_due" class="mlink" type="date" value="' + esc(SEED.due) + '">' +
+      (SEED.clearFollowUp ? '<div class="cd">The reminder date on the contact moves onto this.</div>' : '<div class="cd">Optional. A due date shows up on the left as a reminder.</div>') + "</div>" +
+      '<div class="cf"><label for="opp_notes">Notes</label><textarea id="opp_notes" class="mlink calnotes" spellcheck="false">' + esc(SEED.notes) + "</textarea></div>" +
+      '<p class="hint dlghint">Goes into <b>' + esc(stageLabel(SEED.stage)) + "</b>" +
+      (SEED.message_id ? ", with <b>Open mail</b> pointing at the message it came from" : "") + ".</p>",
+      [{ label: "Cancel", safe: true }, { label: "Add", cls: "primary", fn: addOppFromDialog }], { roomy: true });
+    var f = $(who ? "opp_title" : "opp_who");
+    if (f) f.focus();
+  }
+  function readDialog() {
+    var v = function (id) { var e = $(id); return e ? e.value : ""; };
+    var who = v("opp_who").trim();
+    return Object.assign({}, SEED, { title: v("opp_title").trim(), org: v("opp_org").trim(), next_step: v("opp_next").trim(), due: v("opp_due"),
+      notes: v("opp_notes"), who: who, contact_id: PICK[who] || 0 });
+  }
+  function addOppFromDialog() {
+    var seed = readDialog();
+    var complain = function (title, text, focus) {
+      toast("bad", title, text);
+      oppDialog(seed);                                    // the dialog comes back with everything typed still in it
+      var e = $(focus); if (e) e.focus();
+    };
+    if (!seed.title) return complain("Say what it is", "An opportunity needs a title before it goes on the board.", "opp_title");
+    if (!seed.contact_id) return complain("Who is it with?", seed.who ? seed.who + "\nis not a contact in the CRM. Pick one from the list." : "Pick a contact from the list.", "opp_who");
+    var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || "open" };
+    if (seed.message_id) data.message_id = String(seed.message_id);
+    post("/m/api/projects", data).then(function (r) {
+      var p = r.project, undo = [r.undo], hadFollow = seed.clearFollowUp;
+      var clear = hadFollow ? post("/m/api/contacts/" + seed.contact_id + "/edit", { follow_up: "" }).then(function (e) { undo.push(e.undo); }).catch(function () { /* the opportunity stands; the date stays on the contact */ })
+        : Promise.resolve();
+      return clear.then(refresh).then(function () {
+        toast("ok", "On the board", p.title + "\nIn " + stageLabel(p.stage) + ".", [["Undo", function () {
+          post(undo[0]).then(function () { return undo[1] ? post(undo[1]) : null; }).then(function () { if (OPP === p.id) closeOpp(true); return refresh(); })
+            .catch(function (e) { toast("bad", "Not undone", "Try again from the board."); refresh(); });
+        }]]);
+      });
+    }).catch(function (err) {
+      toast("bad", "Not saved", (err.detail ? err.detail + " " : "") + "The opportunity was not added. Your text is still in the dialog.");
+      oppDialog(seed);                                    // keep the draft
+    });
+  }
+  function promoteContact(id, stage) {
+    var c = C[id];
+    if (!c) return;
+    oppDialog({ contact_id: id, due: dueDate(c.follow_up), notes: c.follow_up && !dueDate(c.follow_up) ? c.follow_up : "", clearFollowUp: !!c.follow_up, stage: stage || "open" });
+  }
+  function promoteMail(mid, stage) {
+    var r = D.reminders.mails.filter(function (x) { return x.message_id === mid; })[0];
+    if (!r) return;
+    if (!r.contact_id) {
+      toast("bad", "No contact for this sender", (r.sender || "This address") + "\nYou have not written to each other yet, so they are not in the CRM.");
+      return;
+    }
+    oppDialog({ contact_id: r.contact_id, title: r.subject, due: r.date, message_id: mid, stage: stage || "open" });
+  }
+
+  /* ---- the opportunity panel ---- */
+  function openDrawer() { $("panel").classList.add("on"); document.body.classList.add("docked"); }
+  function closeDrawer() { $("panel").classList.remove("on"); document.body.classList.remove("docked"); }
+  function openOpp(id) {
+    return getJson("/m/api/projects/" + id).then(function (d) {
+      OPP = id; detail = d; EDIT = false; PENDING = false; FAILED = {};
+      drawOpp();
+      openDrawer();
+    }).catch(function (err) { toast("bad", "Not found", "That opportunity is not on your board."); });
+  }
+  function closeOpp(force) {
+    var go = function () { OPP = null; detail = null; EDIT = false; PENDING = false; FAILED = {}; closeDrawer(); };
+    if (!force && Object.keys(FAILED).length) {
+      askModal("Close without saving?", "Some changes in this panel did not save. They are still in the fields. Close now and they are lost.",
+        [{ label: "Keep editing", safe: true }, { label: "Close anyway", cls: "danger", fn: go }]);
+      return;
+    }
+    go();
+  }
+  function row(label, value, cls) { return '<div class="vrow' + (cls ? " " + cls : "") + '"><dt>' + label + "</dt><dd>" + value + "</dd></div>"; }
+  function convLines(o) {
+    return (o.conversations || []).map(function (m) {
+      return '<a class="oppline" href="/messages/' + m.id + '" title="Open this message"><span class="olt">' + esc(m.subject || "(no subject)") +
+        '</span><span class="olm">' + esc(fmtDay(m.date)) + (m.count > 1 ? " · " + m.count + " messages" : "") + '</span><span class="olo">Open</span></a>';
+    }).join("");
+  }
+  function mailLink(o) {
+    return o.mail_id ? '<a class="btn" href="/messages/' + o.mail_id + '" title="Open the mail this is about">Open mail</a>'
+      : '<span class="btn" aria-disabled="true" title="No mail on record for this">Open mail</span>';
+  }
+  function oppView(o, c) {
+    var closed = o.stage === "closed", rows = [];
+    rows.push(row("With", c ? '<a href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">' + esc(contactLabel(c)) + "</a>" : "(contact gone)"));
+    var org = o.org || (c && c.company) || "";
+    if (org) rows.push(row("Organisation", esc(org)));
+    var tags = ['<span class="vtag">' + esc(stageLabel(o.stage)) + "</span>"];
+    if (closed && o.outcome) tags.push('<span class="vtag' + (o.outcome === "won" ? " on" : "") + '">' + esc(outcomeLabel(o.outcome)) + "</span>");
+    if (c && c.tags && c.tags.length) tags.push('<span class="vtag">' + esc(c.tags[0]) + "</span>");
+    rows.push(row("Where it is", tags.join("")));
+    if (o.next_step) rows.push(row("Next step", esc(o.next_step)));
+    if (o.due) rows.push(row("When", esc(fmtDay(o.due)) + " " + (closed ? "" : whenTag(o.due))));
+    if (o.notes) rows.push(row("Notes", linkifyNotes(o.notes), "multi"));
+    return '<div class="opp" id="opp-' + o.id + '"><dl class="vdl">' + rows.join("") + "</dl>" +
+      (!o.next_step && !o.notes ? '<div class="vempty">No next step or notes yet. Press Edit to fill them in.</div>' : "") +
+      (o.conversations && o.conversations.length ? '<div class="fsec">Conversations</div>' + convLines(o) : "") +
+      '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(o.closed) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(o.created)) +
+      '</span><span class="sp"></span>' + mailLink(o) + "</div>" +
+      '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button></div>';
+  }
+  function inp(key, value, attrs) {
+    return '<input data-ofield="' + key + '" value="' + esc(value) + '" ' + (attrs || "") + (FAILED[key] ? ' class="bad"' : "") + ">";
+  }
+  function oppEditor(o, c) {
+    var closed = o.stage === "closed", stageNow = PENDING ? "closed" : o.stage;
+    var h = '<div class="opp' + (!closed && isDue(o.due) ? " due" : "") + '" id="opp-' + o.id + '">';
+    h += '<label class="ol">Title</label>' + inp("title", o.title, 'maxlength="300"');
+    h += '<label class="ol">With</label><div class="oppwho"><input data-owho value="' + esc(contactLabel(c)) + '" autocomplete="off" spellcheck="false" data-name="' + esc(contactLabel(c)) +
+      '" list="oppContacts-' + o.id + '" title="Who this is with. Start typing another name to move it to them."><datalist id="oppContacts-' + o.id + '"></datalist>' +
+      (c ? '<a class="btn" href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">Contact</a>' : "") + "</div>";
+    h += '<div class="orow"><div><label class="ol">Organisation</label>' + inp("org_name", o.org, 'maxlength="320" placeholder="' + esc(c && c.company ? c.company : "None on the contact") +
+      '" title="Empty means the contact\'s company. Set it here and it stays with this opportunity."') + "</div></div>";
+    h += '<label class="ol">Next step</label>' + inp("next_step", o.next_step, 'maxlength="500" placeholder="The one thing to do next"');
+    h += '<div class="orow"><div><label class="ol">When</label><input type="date" data-ofield="due" value="' + esc(o.due) + '"></div>' +
+      '<div><label class="ol">Where it is</label><select data-ostage>' + D.stages.map(function (s) {
+        return '<option value="' + esc(s[0]) + '"' + (s[0] === stageNow ? " selected" : "") + ">" + esc(s[1]) + "</option>";
+      }).join("") + "</select></div>";
+    if (closed || PENDING) {
+      h += '<div><label class="ol">Outcome</label><select data-ooutcome>' + (o.outcome ? "" : '<option value="" selected>Choose…</option>') + D.outcomes.map(function (x) {
+        return '<option value="' + esc(x[0]) + '"' + (x[0] === o.outcome ? " selected" : "") + ">" + esc(x[1]) + "</option>";
+      }).join("") + "</select></div>";
+    }
+    h += "</div>" + (PENDING ? '<div class="pwarn">Pick an outcome to close it.</div>' : "");
+    h += '<label class="ol">Notes</label><textarea data-ofield="notes" maxlength="10000"' + (FAILED.notes ? ' class="bad"' : "") + ">" + esc(o.notes) + "</textarea>";
+    if (o.conversations && o.conversations.length) h += '<label class="ol">Conversations</label>' + convLines(o);
+    h += '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(o.closed) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(o.created)) +
+      '</span><span class="sp"></span>' + mailLink(o) + "</div>";
+    h += '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button></div>';
+    return h;
+  }
+  function oppArchivedView(o, c) {
+    var rr = function (k, v) { return v ? '<label class="ol">' + k + '</label><div class="oro">' + esc(v) + "</div>" : ""; };
+    return '<div class="opp gone" id="opp-' + o.id + '"><div class="oarch">Archived. Off the board; everything on it is kept.</div>' +
+      rr("Title", o.title || "(unnamed)") + rr("With", contactLabel(c)) + rr("Organisation", o.org || (c && c.company) || "") +
+      rr("Where it got to", o.stage === "closed" ? "Closed" + (o.outcome ? " · " + outcomeLabel(o.outcome) : "") : stageLabel(o.stage)) +
+      rr("Next step", o.next_step) + rr("When", o.due) +
+      (o.notes ? '<label class="ol">Notes</label><div class="oro onotes">' + esc(o.notes) + "</div>" : "") +
+      '<div class="oact"><span class="at">Since ' + esc(o.created) + '</span><span class="sp"></span>' + mailLink(o) +
+      '<button type="button" class="btn primary" data-act="unarchive" title="Back on the board, at the bottom of ' + esc(stageLabel(o.stage)) + '">Back on the board</button></div></div>';
+  }
+  function drawOpp() {
+    var o = detail;
+    if (!o) return;
+    var c = C[o.contact_id], editing = EDIT && !o.archived;
+    $("dTitle").textContent = o.title || "(unnamed)";
+    var back = $("dBack");
+    if (c) { back.textContent = "‹ " + contactLabel(c); back.hidden = false; back.setAttribute("data-contact", c.id); } else back.hidden = true;
+    $("dBody").innerHTML = '<div class="fsec">Opportunity</div>' + (o.archived ? oppArchivedView(o, c) : editing ? oppEditor(o, c) : oppView(o, c));
+    $("dEdit").hidden = editing || o.archived;
+    $("dFoot").hidden = !editing;
+    $("dSave").disabled = false; $("dSave").textContent = "Done";
+    $("dRevert").hidden = true;
+    $("dState").textContent = "opportunity · " + (o.archived ? "archived" : stageLabel(o.stage).toLowerCase()) + (editing ? " · saves as you go" : "");
+  }
+
+  /* One field, one write; the typed text stays in the box whether it saved or not. */
+  function saveField(input) {
+    var key = input.getAttribute("data-ofield"), id = OPP;
+    var data = {}; data[key] = input.value;
+    if (key === "title" && !input.value.trim()) { toast("bad", "Say what it is", "An opportunity needs a title."); FAILED[key] = true; input.classList.add("bad"); return; }
+    var was = detail[key === "org_name" ? "org" : key];
+    if (input.value.replace(/\r\n/g, "\n").trim() === String(was || "").trim()) { delete FAILED[key]; input.classList.remove("bad"); return; }
+    post("/m/api/projects/" + id + "/edit", data).then(function (r) {
+      delete FAILED[key]; input.classList.remove("bad");
+      if (OPP === id) { detail = r.project; $("dTitle").textContent = detail.title; }
+      toast("ok", "Saved", r.project.title + "\n" + ({ title: "Title", org_name: "Organisation", next_step: "Next step", due: "When", notes: "Notes" }[key]) + " saved.", [["Undo", function () {
+        post(r.undo).then(function () { return refresh(); }).then(function () { return reloadDetail(); }).catch(function (e) { failed(e); });
+      }]], 0, id);
+      return refresh();
+    }).catch(function (err) {
+      FAILED[key] = true; input.classList.add("bad");     // the text stays; the panel stays open
+      toast("bad", "Not saved", (err.detail ? err.detail + " " : "") + "Your text is still in the box. Try again.");
+    });
+  }
+  function changeStage(select) {
+    var id = OPP, to = select.value;
+    if (to === "closed") {
+      if (!detail.outcome) { PENDING = true; drawOpp(); var s = document.querySelector("[data-ooutcome]"); if (s) s.focus(); return; }
+      return moveOpp(id, "closed", detail.outcome);
+    }
+    PENDING = false;
+    moveOpp(id, to, "");
+  }
+  function changeOutcome(select) {
+    if (!select.value) return;
+    moveOpp(OPP, "closed", select.value);
+  }
+  function changeWho(input) {
+    var who = input.value.trim(), id = OPP;
+    if (!who || who === input.getAttribute("data-name")) { input.value = input.getAttribute("data-name"); return; }
+    var cid = PICK[who];
+    if (!cid) {
+      toast("bad", "Who is that?", who + "\nis not a contact in the CRM. Pick one from the list.");
+      input.value = input.getAttribute("data-name");
+      return;
+    }
+    var from = detail.contact_id;
+    post("/m/api/projects/" + id + "/edit", { contact_id: String(cid) }).then(function (r) {
+      detail = r.project;
+      toast("ok", "Moved", r.project.title + "\nNow with " + who + ".", [["Undo", function () {
+        post(r.undo).then(refresh).then(reloadDetail).catch(failed);
+      }]], 0, id);
+      drawOpp();
+      return refresh();
+    }).catch(function (err) { failed(err); input.value = input.getAttribute("data-name"); });
+  }
+  function fillWho(input) {
+    var list = $("oppContacts-" + OPP);
+    if (list) list.innerHTML = pickLabels().map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join("");
+    input.select();
+  }
+
+  function archive(on) {
+    var id = OPP, o = detail;
+    post("/m/api/projects/" + id + (on ? "/archive" : "/unarchive")).then(function (r) {
+      toast("ok", on ? "Archived" : "Back on the board", (o.title || "(unnamed)") + (on ? "\nOff the board; on the contact card under Archived." : "\nIn " + stageLabel(o.stage) + "."),
+        [["Undo", function () {
+          post(r.undo).then(refresh).then(function () { if (!on) return null; return openOpp(id); }).catch(function (e) { failed(e); refresh(); });
+        }]], 0, id);
+      if (on) closeOpp(true); else { detail = r.project; drawOpp(); }
+      return refresh();
+    }).catch(failed);
+  }
+
+  /* ---- events ---- */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    var m = t.closest("[data-modal]");
+    if (m) { modalPick(parseInt(m.getAttribute("data-modal"), 10)); return; }
+    if (t.id === "mscrim") { closeModal(); return; }
+    if (t.closest("#newOpp")) { oppDialog({}); return; }
+    if (t.closest("#dClose")) { closeOpp(); return; }
+    if (t.closest("#dEdit")) { EDIT = true; drawOpp(); var f = document.querySelector("[data-ofield=title]"); if (f) f.focus(); return; }
+    if (t.closest("#dSave")) {
+      var a = document.activeElement;
+      if (a && a.matches && a.matches("[data-ofield]")) saveField(a);
+      if (Object.keys(FAILED).length) { toast("bad", "Not saved yet", "Some changes did not save. They are still in the fields. Fix them or try again."); return; }
+      EDIT = false; PENDING = false; drawOpp(); return;
+    }
+    if (t.closest("#dBack")) { window.location.href = "/m/crm?open=" + $("dBack").getAttribute("data-contact"); return; }
+    var link = t.closest("a");
+    if (link && link.closest(".pcard") && !link.hasAttribute("data-contact")) return;   // Open mail / Open contact: plain links
+    if (link && link.hasAttribute("data-contact")) { return; }                          // the contact card is a page of its own
+    var a2 = t.closest("[data-act]");
+    if (a2) {
+      var act = a2.getAttribute("data-act"), id = parseInt(a2.getAttribute("data-id"), 10);
+      if (act === "close-as") { CLOSING = null; moveOpp(id, "closed", a2.getAttribute("data-outcome")); }
+      else if (act === "close-cancel") { CLOSING = null; renderPipeline(); }
+      else if (act === "reopen") moveOpp(id, "open", "");
+      else if (act === "promote-contact") promoteContact(id);
+      else if (act === "promote-mail") promoteMail(id);
+      else if (act === "archive") archive(true);
+      else if (act === "unarchive") archive(false);
+      return;
+    }
+    if (t.closest(".pact") || t.closest(".moveto")) return;
+    var card = t.closest(".pcard[data-opp]");
+    if (card) openOpp(parseInt(card.getAttribute("data-opp"), 10));
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.id === "pdisc") { renderPipeline(); return; }
+    if (t.matches("[data-moveto]")) {
+      var id = parseInt(t.getAttribute("data-moveto"), 10), to = t.value;
+      t.value = "";
+      if (!to) return;
+      if (to === "closed") askClosing(id); else moveOpp(id, to, "");
+      return;
+    }
+    if (!detail) return;
+    if (t.matches("[data-ofield]")) saveField(t);
+    else if (t.matches("[data-ostage]")) changeStage(t);
+    else if (t.matches("[data-ooutcome]")) changeOutcome(t);
+    else if (t.matches("[data-owho]")) changeWho(t);
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "pq") renderPipeline();
+    else if (e.target.matches && e.target.matches("[data-ofield]")) e.target.classList.remove("bad");
+  });
+  document.addEventListener("focusin", function (e) { if (e.target.matches && e.target.matches("[data-owho]")) fillWho(e.target); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      if ($("modal").classList.contains("on")) closeModal();
+      else if (CLOSING) { CLOSING = null; renderPipeline(); }
+      else if ($("panel").classList.contains("on")) closeOpp();
+    } else if (e.key === "Enter" && e.target.matches && e.target.matches(".pcard[data-opp]")) {
+      openOpp(parseInt(e.target.getAttribute("data-opp"), 10));
+    }
+  });
+
+  function syncHeaderOffset() {
+    var h = document.querySelector("header");
+    if (h) document.documentElement.style.setProperty("--hdr", h.getBoundingClientRect().height + "px");
+  }
+  window.addEventListener("resize", syncHeaderOffset);
+  window.addEventListener("load", syncHeaderOffset);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncHeaderOffset);
+  syncHeaderOffset();
+  document.body.classList.add("boardwide");
+  load();
+})();

@@ -40,10 +40,10 @@ EMAIL = "visual@example.com"
 VIEWS = {
     "digest": ("show('digest')", "/m/today"),
     "crm": ("show('crm'); sortBy('name')", "/m/crm?sort=name"),
-    "pipeline": ("show('pipeline')", None),
+    "pipeline": ("show('pipeline')", "/m/pipeline"),
     "settings": ("show('settings')", None),
     "contact": ("show('crm'); sortBy('name'); openContact('c001')", "/m/crm?sort=name&open=1"),
-    "opp": ("show('pipeline'); openOpp('o001')", None),
+    "opp": ("show('pipeline'); openOpp('o001')", "/m/pipeline?opp=1"),
 }
 
 
@@ -60,7 +60,7 @@ class Web:
         sock.bind(("127.0.0.1", 0))
         self.url = f"http://127.0.0.1:{sock.getsockname()[1]}"
         self.settings = make_settings(database_url=f"sqlite:///{tmp / 'visual.db'}", base_url=self.url,
-                                      carbon_views=("today", "crm"))
+                                      carbon_views=("today", "crm", "pipeline"))
         self.mailer = MemoryMailer()
         self.app = create_app(self.settings, mailer=self.mailer)
         load_into(self.app.state.session_factory, self.settings, SecretBox(SECRET), EMAIL)
@@ -150,6 +150,21 @@ def extra_digest_shots(browser, web, out):
     ctx.close()
 
 
+def extra_pipeline_shots(browser, web, out):
+    """Web only: the Pipeline at 390 px (phone): grouped list with Move to... on each card."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
+    page = ctx.new_page()
+    web.sign_in(page)
+    page.goto(web.url + "/m/pipeline")
+    page.wait_for_selector(".pcard")
+    page.evaluate("() => { const t=document.getElementById('toasts'); if(t) t.innerHTML=''; }")
+    page.wait_for_timeout(300)
+    wide = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    shot(page, out / "web-390.png")
+    print("pipeline at 390 px: page scrolls sideways" if wide else "pipeline at 390 px: no sideways scroll")
+    ctx.close()
+
+
 def _main(names, fx, shots):
     tmp_obj = tempfile.TemporaryDirectory()
     tmp = pathlib.Path(tmp_obj.name)
@@ -196,6 +211,8 @@ def _main(names, fx, shots):
             print(f"{name}: {results[name]:.2f}% of pixels differ -> {out}/side.png")
         if "digest" in names:
             extra_digest_shots(browser, web, shots / "digest")
+        if "pipeline" in names:
+            extra_pipeline_shots(browser, web, shots / "pipeline")
         browser.close()
     web.server.should_exit = True
     tmp_obj.cleanup()

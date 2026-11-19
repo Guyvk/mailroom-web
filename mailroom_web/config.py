@@ -57,7 +57,7 @@ class Settings:
     payment_required: bool = False
     stripe_webhook_secret: str = ""
     checkout_url: str = ""
-    carbon_views: tuple = ()               # CARBON_VIEWS (default "today,crm" when the env var is absent; "" turns all off): finished /m/ views that replace the old pages (today, contacts, projects, settings)
+    carbon_views: tuple = ()               # CARBON_VIEWS (default "today,crm,pipeline" when the env var is absent; "" turns all off): finished /m/ views that replace the old pages (today, contacts, projects, settings)
     signup_mode: str = "invite"            # SIGNUP_MODE: "invite" (a new address needs an invite code) or "open"
     waitlist_url: str = "https://mailroom.studio/#join"   # WAITLIST_URL: where "invite-only" sends people
     demo_enabled: bool = True              # "Try the demo": throw-away accounts with made-up mail
@@ -130,7 +130,7 @@ def load_settings(env=None) -> Settings:
         price_cents=int(env.get("PRICE_CENTS", "5000")),
         payment_accept_test=_bool(env.get("PAYMENT_ACCEPT_TEST")),
         checkout_url=env.get("CHECKOUT_URL", "").strip(),
-        carbon_views=tuple(v for v in (x.strip().lower() for x in env.get("CARBON_VIEWS", "today,crm").split(",")) if v),
+        carbon_views=tuple(v for v in (x.strip().lower() for x in env.get("CARBON_VIEWS", "today,crm,pipeline").split(",")) if v),
         signup_mode="open" if env.get("SIGNUP_MODE", "").strip().lower() == "open" else "invite",
         waitlist_url=env.get("WAITLIST_URL", "").strip() or Settings.waitlist_url,
         demo_enabled=env.get("DEMO_ENABLED", "1").strip() != "0",

@@ -1010,6 +1010,27 @@ class TenantScope(ImportMixin):
         return list(self.db.scalars(self._projects_q(archived).where(Project.contact_id == contact_id)
                                     .order_by(Project.id.desc())))
 
+    def archived_projects(self):
+        """Archived projects, newest change first (the CRM panel and the board's way back)."""
+        self._prune_projects()
+        return list(self.db.scalars(self._projects_q(True).order_by(Project.updated_at.desc(), Project.id.desc())))
+
+    def project_mail_ids(self) -> dict:
+        """{project id: id of a stored message of its newest linked conversation} (only messages still stored)."""
+        links = list(self.db.scalars(select(ProjectThread).where(ProjectThread.user_id == self.user.id)
+                                     .order_by(ProjectThread.id)))
+        have = {i for i in self.db.scalars(select(Message.id).where(
+            Message.user_id == self.user.id, Message.id.in_([l.message_id for l in links] or [0])))}
+        return {l.project_id: l.message_id for l in links if l.message_id in have}
+
+    def later_reminders(self) -> list:
+        """[(Reminder, Message)] for conversations put off with Later (headers only; gone messages skipped)."""
+        rems = list(self.db.scalars(select(Reminder).where(Reminder.user_id == self.user.id)
+                                    .order_by(Reminder.remind_on, Reminder.id)))
+        msgs = {m.id: m for m in self.db.scalars(select(Message).where(
+            Message.user_id == self.user.id, Message.id.in_([r.message_id for r in rems] or [0])))}
+        return [(r, msgs[r.message_id]) for r in rems if r.message_id in msgs]
+
     def project_contact_names(self) -> dict:
         names = {c.id: (c.name or c.email) for c in self.db.scalars(select(Contact).where(
             Contact.user_id == self.user.id))}

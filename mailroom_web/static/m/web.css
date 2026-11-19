@@ -46,3 +46,41 @@ a.oppline{text-decoration:none}
 .vrow.plain dd{margin:0}
 .ro dl.rodl{margin-top:8px}
 .emptybox{padding:18px}
+
+/* Pipeline (slice 40): the Mac board and opportunity panel are copied as they are. Only what the web needs on top. */
+.board{min-height:60vh}
+.pcard{outline:0}
+.pcard:focus-visible{box-shadow:0 0 0 3px var(--accent-ring)}
+a.btn{text-decoration:none;display:inline-block}
+.pcard .pact a.btn{font-size:12px;padding:5px 10px}
+.pcard .pact .moveto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pcard .pact .moveto:focus{position:static;width:auto;height:auto;clip:auto;font:inherit;font-size:12px;
+  background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-radius:var(--r);padding:5px 8px}
+.pcard .pact .at{color:var(--muted);font-size:12px}
+.dback[hidden]{display:none!important}
+.opp .vrow a{color:var(--accent);text-decoration:none}
+.opp .oact a.btn{white-space:nowrap}
+.opp .oact .btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+.opp .vdl{margin:0}
+.opp a.oppline{margin-top:8px}
+.opp .pwarn{margin-top:6px;font-size:12px;color:var(--warn)}
+.opp .orow select{width:100%}
+@media (max-width:899px){
+  /* the board is a grouped list on the phone: one column per stage, stacked, with Move to... on every card */
+  .board{grid-template-columns:1fr;overflow-x:visible}
+  body.boardwide.docked .board{padding-right:0}
+  .pcard .pact .moveto,.pcard .pact .moveto:focus{position:static;width:auto;height:auto;clip:auto;min-height:44px;
+    font:inherit;font-size:13px;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);
+    border-radius:var(--r);padding:5px 8px}
+  .pcard .pact .btn{min-height:44px}
+  .pcard[draggable=true]{cursor:pointer}
+  body[data-view=pipeline] header .hslot{display:flex;flex:1 1 100%;margin:8px 0 0;flex-wrap:wrap}   /* + New opportunity stays reachable */
+  body[data-view=pipeline] .hslot .hsearch{flex:1 1 140px;min-width:0}
+  .pcard .pact a.btn{display:inline-flex;align-items:center;min-height:44px}
+  header .hslot .hsel,header .hslot .btn{min-height:44px}
+  .opp input,.opp select,.opp textarea{font-size:16px}
+}
+a.fixb{text-decoration:none}
+
+/* new-opportunity dialog hint (was an inline style; CSP blocks those) */
+.hint.dlghint { display: block; margin: 4px 0 0; }
