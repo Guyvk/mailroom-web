@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -113,7 +113,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
     # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
     # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
 
@@ -382,22 +382,54 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/m/api/digest")
     def m_api_digest(scope=Depends(scope_for)):
-        now = utcnow()
         boxes = scope.mailboxes()
-        data = (today.build_today(scope, now) if boxes else
-                {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": ""})
-        def row(r):
-            return {"id": r.message_id, "from": r.from_name or r.from_addr, "mailbox": r.mailbox_label,
-                    "subject": r.subject, "preview": r.preview, "unread": bool(r.unread),
-                    "waiting": r.waiting, "date": r.date.isoformat() if r.date else ""}
-        return JSONResponse({
-            "mailboxes": len(boxes),
-            "waiting": [row(r) for r in data["waiting"]],
-            "back": [row(r) for r in data["back"]],
-            "later": data["later"],
-            "piles": [{"key": k, "name": n, "count": data["counts"].get(k, 0)}
-                      for k, n in classify.PILES.items()],
-            "summary": data["summary"]})
+        data = (today.build_today(scope, utcnow()) if boxes else
+                {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {}})
+        return JSONResponse(carbon.digest_json(scope, data, boxes))
+
+    @app.get("/m/api/messages/{message_id}")
+    def m_api_message(message_id: int, scope=Depends(scope_for)):
+        scope.message(message_id)
+        text, error = "", ""
+        try:
+            text = scope.read_full_message(message_id, imap_connect)["text"]
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("message fetch failed error_type=%s", type(e).__name__)
+            error = (str(e) if isinstance(e, imap_client.ImapError)
+                     else "Could not read this message right now. Try again in a moment.")
+        return JSONResponse({"text": text, "error": error})
+
+    @app.post("/m/api/messages/{message_id}/done")
+    def m_api_done(message_id: int, scope=Depends(scope_for)):
+        rule = scope.no_reply_conversation(message_id)
+        return JSONResponse({"undo": f"/m/api/rules/conversation/{rule.id}/undo"})
+
+    @app.post("/m/api/rules/{kind}/{rule_id}/undo")
+    def m_api_rule_undo(kind: str, rule_id: int, scope=Depends(scope_for)):
+        scope.undo_rule(kind, rule_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/messages/{message_id}/later")
+    def m_api_later(message_id: int, choice: str = Form(""), date: str = Form(""),
+                    scope=Depends(scope_for)):
+        scope.message(message_id)
+        when = today.parse_later(choice, date, utcnow())
+        if when is None:
+            raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
+        rem = scope.set_reminder(message_id, when)
+        return JSONResponse({"undo": f"/m/api/reminders/{rem.id}/undo", "date": when.date().isoformat()})
+
+    @app.post("/m/api/reminders/{reminder_id}/undo")
+    def m_api_reminder_undo(reminder_id: int, scope=Depends(scope_for)):
+        scope.undo_reminder(reminder_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/messages/{message_id}/track")
+    def m_api_track(message_id: int, scope=Depends(scope_for)):
+        p = scope.track_message(message_id)
+        return JSONResponse({"url": f"/projects/{p.id}"})
 
     @app.get("/piles/{pile}")
     def pile_page(request: Request, pile: str, scope=Depends(scope_for)):
