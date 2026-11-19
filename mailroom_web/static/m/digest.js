@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var csrf = document.body.getAttribute("data-csrf") || "";
-  var D = null, off = {}, doneIds = {}, toastN = 0;
+  var D = null, off = {}, doneIds = {}, toastN = 0, query = "";
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -27,13 +27,7 @@
       return r.json();
     });
   }
-  function when(iso) {
-    if (!iso) return "";
-    var d = new Date(iso);
-    if (isNaN(d)) return "";
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " +
-      d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  }
+  function when(r) { return r.day ? r.day + " " + r.time : ""; }
 
   /* ---- toasts (left column, like the Mac) ---- */
   function toast(kind, title, text, actions) {
@@ -67,35 +61,59 @@
       .then(function (d) { D = d; render(); })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
   }
-  function live(items) { return items.filter(function (r) { return !doneIds[r.id]; }); }
+  function matches(r) {
+    if (!query) return true;
+    return [r.from, r.subject, r.preview, r.mailbox].some(function (v) {
+      return String(v || "").toLowerCase().indexOf(query) > -1;
+    });
+  }
+  function live(items) { return items.filter(function (r) { return !doneIds[r.id] && matches(r); }); }
 
   /* ---- lede, sub, pills ---- */
+  function bold(parent, text) { parent.appendChild(el("b", "", text)); }
   function header() {
-    var need = live(D.buckets[0].items).filter(function (r) { return !r.back; }).length;
-    var all = 0, unread = 0;
-    D.buckets.forEach(function (b) {
-      live(b.items).forEach(function (r) { all++; if (r.unread) unread++; });
-    });
     var lede = document.getElementById("lede"), sub = document.getElementById("sub");
     lede.textContent = ""; sub.textContent = "";
     if (!D.mailboxes) {
-      lede.appendChild(el("b", "", "Add your first mailbox."));
+      bold(lede, "Add your first mailbox.");
       sub.textContent = "Mailroom reads your mail and changes nothing in it.";
       return;
     }
-    if (all) {
-      lede.appendChild(el("b", "", need + (need === 1 ? " thread needs" : " threads need") + " you."));
-      lede.appendChild(document.createTextNode(" " + unread + " unread in what you are showing."));
-    } else {
-      lede.appendChild(el("b", "", "Nothing left."));
-      lede.appendChild(document.createTextNode(" Everything is handled."));
+    var all = [];
+    D.buckets.forEach(function (b) { all = all.concat(b.items); });
+    var pool = all.filter(matches), lv = live(all);
+    var need = live(D.buckets[0].items).length;
+    var unread = 0;
+    D.buckets.forEach(function (b) { if (!off[b.id]) live(b.items).forEach(function (r) { if (r.unread) unread++; }); });
+    if (query) {
+      if (pool.length) {
+        bold(lede, pool.length + (pool.length === 1 ? " message matches" : " messages match"));
+        lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
+      } else {
+        bold(lede, "Nothing matches");
+        lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
+      }
+      sub.textContent = "Searching " + D.total + " archived messages. " +
+        (pool.length - lv.length) + " of the matches " + (pool.length - lv.length === 1 ? "is" : "are") + " handled.";
+      return;
     }
-    sub.textContent = D.summary ? D.summary + "." : "";
+    if (lv.length) {
+      bold(lede, need + (need === 1 ? " thread needs" : " threads need") + " you.");
+      lede.appendChild(document.createTextNode(" " + unread + " unread in what you are showing."));
+    } else if (D.later) {
+      bold(lede, "Nothing waiting.");
+      lede.appendChild(document.createTextNode(" " + (D.total) + " handled, " + D.later + " put off until later."));
+    } else {
+      bold(lede, "Nothing left.");
+      lede.appendChild(document.createTextNode(" All " + D.total + " messages are handled."));
+    }
+    sub.appendChild(document.createTextNode(D.total + " inbox messages across " + (D.accounts || "all") + " accounts. "));
+    bold(sub, D.human + " written by a person");
+    sub.appendChild(document.createTextNode(", " + (D.total - D.human) + " declare themselves as list mail."));
     if (D.later) {
-      var l = el("b", "", D.later + " put off");
       sub.appendChild(document.createTextNode(" "));
-      sub.appendChild(l);
-      sub.appendChild(document.createTextNode(" until a morning you picked."));
+      bold(sub, D.later + " put off");
+      sub.appendChild(document.createTextNode(" until a morning you picked, listed under Settings \u2192 Reminders."));
     }
   }
   function pills() {
@@ -114,7 +132,7 @@
       var lbl = el("button", "lbl");
       lbl.type = "button";
       lbl.title = "Jump to " + b.name;
-      lbl.appendChild(el("span", "nm", b.name));
+      lbl.appendChild(el("span", "nm", b.short || b.name));
       lbl.appendChild(document.createTextNode(" "));
       lbl.appendChild(el("b", "", String(n)));
       lbl.addEventListener("click", function () {
@@ -160,6 +178,89 @@
     q.appendChild(btn("tbtn", "Next week", "", function () { later(row, "nextweek"); }));
     host.appendChild(q);
   }
+  function crmButton(r) {
+    if (r.contact_id) {
+      var a = el("a", "act crm", "CRM"); a.href = "/contacts/" + r.contact_id;
+      a.title = "Open this contact in the CRM";
+      return a;
+    }
+    /* A contact appears only after a real two-way exchange (invariant 23); it is never made from one message. */
+    return btn("act crm", "+ CRM", "Add this sender to the CRM", function () {
+      toast("ok", "Not a contact yet", "People are added to the CRM after you have written to each other. Nothing is added from one message.");
+    });
+  }
+  function fixMenu(r, host) {
+    var old = host.querySelector(".fix");
+    if (old) { old.parentNode.removeChild(old); return; }
+    var f = el("div", "fix on");
+    f.appendChild(el("div", "fl", "Move this sender to another bucket."));
+    var fb = el("div", "fb");
+    D.buckets.slice(1).forEach(function (b) {
+      var x = btn("", "", "", function () { moveTo(r, b); });
+      var d = el("span", "dot"); d.style.setProperty("background", b.color);
+      x.appendChild(d); x.appendChild(el("span", "nm", b.short || b.name));
+      fb.appendChild(x);
+    });
+    f.appendChild(fb);
+    host.insertBefore(f, host.firstChild);
+  }
+  function moveTo(r, b) {
+    post("/m/api/messages/" + r.id + "/pile", { pile: b.id }).then(function (x) {
+      toast("ok", "Moved to " + x.name, "Mail from this sender goes there from now on.",
+        [["Undo", function () { post(x.undo).then(load).catch(failed); }]]);
+      load();
+    }).catch(failed);
+  }
+  var SCAF = [
+    ["Acknowledge", "Thanks for this — received and noted."],
+    ["Yes, will do", "Yes, will do. I'll come back to you on this."],
+    ["Need more", "Could you send me a bit more detail before I pick this up?"],
+    ["Not now", "Thanks for thinking of me. Not something I can take on right now."]
+  ];
+  /* The reply box is a plain form: Review posts to the existing review page (then confirm=yes and the undo window). */
+  function replyBox(r, host, info) {
+    host.textContent = "";
+    if (!info) return;
+    var f = el("form", "reply");
+    f.method = "post"; f.action = "/messages/" + r.id + "/reply/review";
+    f.addEventListener("click", function (e) { e.stopPropagation(); });
+    var tok = el("input"); tok.type = "hidden"; tok.name = "csrf_token"; tok.value = csrf; f.appendChild(tok);
+    f.appendChild(el("div", "rlbl", "Your reply"));
+    var ta = el("textarea", "rtext");
+    ta.name = "body"; ta.rows = 4; ta.setAttribute("spellcheck", "true");
+    ta.placeholder = "Write a reply, or pick an opening above.";
+    var sc = el("div", "rscaf");
+    SCAF.forEach(function (x) {
+      sc.appendChild(btn("act", x[0], "", function () {
+        if (ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf")) return;
+        ta.value = x[1]; ta.setAttribute("data-scaf", x[1]); ta.focus();
+      }));
+    });
+    f.appendChild(sc);
+    if (info.cc && info.cc.length) {
+      var cc = el("div", "rcc");
+      cc.appendChild(el("span", "rcclbl", "Cc"));
+      info.cc.forEach(function (a) {
+        var l = el("label", "rccp keep");
+        var cb = el("input"); cb.type = "checkbox"; cb.name = "cc"; cb.value = a; cb.checked = true;
+        cb.addEventListener("change", function () { l.classList.toggle("keep", cb.checked); });
+        l.appendChild(cb); l.appendChild(el("span", "", a));
+        cc.appendChild(l);
+      });
+      f.appendChild(cc);
+    }
+    f.appendChild(ta);
+    var ra = el("div", "ractions");
+    var send = el("button", "act send", "Review"); send.type = "submit";
+    send.title = "Read it through once more. Nothing is sent until you confirm.";
+    if (!info.can_send) { send.disabled = true; send.title = "This mailbox has no outgoing (SMTP) server set up."; }
+    ra.appendChild(send);
+    var rto = el("span", "rto"); rto.appendChild(document.createTextNode("from " + info.from));
+    rto.appendChild(el("br")); rto.appendChild(document.createTextNode("to " + (info.to || []).join(", ")));
+    ra.appendChild(rto);
+    f.appendChild(ra);
+    host.appendChild(f);
+  }
   function card(r) {
     var m = el("div", "msg" + (r.waiting || r.back ? " hot" : ""));
     m.id = "m" + r.id;
@@ -169,28 +270,25 @@
     var top = el("div", "top");
     top.appendChild(el("span", "who", r.from));
     if (r.unread) top.appendChild(tag("unread", "unread"));
-    if (r.waiting) top.appendChild(tag("", r.waiting));
     top.appendChild(tag("acct", r.mailbox));
     if (r.back) top.appendChild(tag("back", "back"));
-    top.appendChild(el("span", "when", when(r.date)));
+    top.appendChild(el("span", "when", when(r)));
     mid.appendChild(top);
     mid.appendChild(el("div", "subj", r.subject));
-    if (r.preview) mid.appendChild(el("div", "snip", r.preview));
+    mid.appendChild(el("div", "snip", r.preview));
     row.appendChild(mid);
 
     var acts = el("div", "acts");
     acts.addEventListener("click", function (e) { e.stopPropagation(); });
-    if (r.contact_id) {
-      var crm = el("a", "act crm", "CRM"); crm.href = "/contacts/" + r.contact_id;
-      crm.title = "Open this contact in the CRM"; acts.appendChild(crm);
-    }
+    acts.appendChild(crmButton(r));
     var mail = el("a", "act mail", "Mail"); mail.href = "/messages/" + r.id;
     mail.title = "Open this message on its own page"; acts.appendChild(mail);
-    var needs = !!(r.waiting || r.back);   /* Done / Remind me only act on conversations that wait on you */
-    if (needs) acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
+    acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
       function () { laterMenu(r, mid); }));
-    if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Track this as a project on the Pipeline board", function () { track(r); }));
-    if (needs) acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
+    if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
+    acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
+      function () { fixMenu(r, mb); }));
+    acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
       function () { markDone([r.id], r.id); }));
     row.appendChild(acts);
     m.appendChild(row);
@@ -199,15 +297,15 @@
     var mb = el("div", "mbody");
     var pre = el("pre", "txt", "");
     mb.appendChild(pre);
-    var rl = el("a", "act", "Reply"); rl.href = "/messages/" + r.id + "/reply";
-    mb.appendChild(rl);
     body.appendChild(mb);
+    var rep = el("div", "");
+    body.appendChild(rep);
     m.appendChild(body);
 
-    row.addEventListener("click", function () { toggle(m, r, pre); });
+    row.addEventListener("click", function () { toggle(m, r, pre, rep); });
     return m;
   }
-  function toggle(m, r, pre) {
+  function toggle(m, r, pre, rep) {
     var open = m.classList.toggle("expanded");
     if (open && !pre.getAttribute("data-loaded")) {
       pre.textContent = "Loading…";
@@ -216,6 +314,7 @@
         .then(function (d) {
           pre.textContent = d.error || d.text || "No plain-text body.";
           pre.setAttribute("data-loaded", "1");
+          if (!D.demo) replyBox(r, rep, d.reply);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });
     }
@@ -240,21 +339,25 @@
     var top = el("div", "top");
     top.appendChild(el("span", "who", head.from));
     top.appendChild(tag("count", g.length + " messages"));
+    var senders = {}; g.forEach(function (r) { senders[(r.from || "").toLowerCase()] = 1; });
+    var n = Object.keys(senders).length;
+    if (n > 1) top.appendChild(tag("", "+" + (n - 1) + " other" + (n === 2 ? "" : "s")));
     var unread = g.filter(function (r) { return r.unread; }).length;
     if (unread) top.appendChild(tag("unread", unread + " unread"));
-    top.appendChild(el("span", "when", when(head.date)));
+    top.appendChild(el("span", "when", when(head)));
     mid.appendChild(top);
     mid.appendChild(el("div", "subj", head.subject));
-    if (head.preview) mid.appendChild(el("div", "snip", head.preview));
+    mid.appendChild(el("div", "snip", head.preview));
     th.appendChild(mid);
     var acts = el("div", "acts");
-    if (g.some(function (r) { return r.waiting || r.back; }))
-      acts.appendChild(btn("act tick", "All handled", "Mark the whole thread done",
-        function () { markDone(g.map(function (r) { return r.id; }), head.id); }));
+    acts.addEventListener("click", function (e) { e.stopPropagation(); });
+    if (n <= 1) acts.appendChild(crmButton(head));
+    acts.appendChild(btn("act tick", "All handled", "Mark the whole thread handled. Your mailbox is not changed.",
+      function () { markDone(g.map(function (r) { return r.id; }), head.id); }));
     th.appendChild(acts);
     th.addEventListener("click", function () { t.classList.toggle("unfolded"); });
     t.appendChild(th);
-    var tm = el("div", "tmsgs");
+    var tm = el("div", "tmsgs" + (n <= 1 ? " onesender" : ""));
     g.forEach(function (r) { tm.appendChild(card(r)); });
     t.appendChild(tm);
     return t;
@@ -299,5 +402,14 @@
       if (m && was[m.id]) t.classList.add("unfolded");
     });
   }
+  var mq = document.getElementById("mq");
+  if (mq) mq.addEventListener("input", function () { query = mq.value.trim().toLowerCase(); render(); });
+  var fb = document.getElementById("fetchBtn");
+  if (fb) fb.addEventListener("click", function () {
+    fb.disabled = true; fb.textContent = "Checking\u2026";
+    post("/m/api/fetch").then(function (r) {
+      toast("ok", "Checking your mail", r.mailboxes + (r.mailboxes === 1 ? " mailbox is" : " mailboxes are") + " being checked now. Reload in a minute.");
+    }).catch(failed).then(function () { fb.disabled = false; fb.textContent = "Fetch new mail"; });
+  });
   load();
 })();

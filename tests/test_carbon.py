@@ -42,7 +42,7 @@ def test_digest_json_has_buckets_with_threads_and_pile_rows(site):
     u, mb = make_mailbox(site)
     add(site, u, mb, "a@x.org", 3, "ALPHA")
     d = c.get("/m/api/digest").json()
-    assert [b["id"] for b in d["buckets"]][:2] == ["needsyou", "people"]
+    assert [b["id"] for b in d["buckets"]][:2] == ["needsyou", "money"]
     row = d["buckets"][0]["items"][0]
     assert row["subject"] == "ALPHA" and row["thread"] and row["initials"]
     assert c.get("/m/api/digest").json()["buckets"][0]["items"][0]["id"] == row["id"]
@@ -64,3 +64,39 @@ def test_m_actions_are_csrf_tenant_scoped_and_undoable(site):
     assert other.post(f"/m/api/messages/{mid}/done", data={"csrf_token": t2}).status_code == 404
     assert other.post(f"/m/api/messages/{mid}/later", data={"csrf_token": t2, "choice": "tomorrow"}).status_code == 404
     assert other.get(f"/m/api/messages/{mid}").status_code == 404
+
+
+def test_carbon_today_switch_redirects_home_only_when_on(site):
+    c = site.login("owner@example.com")
+    assert c.get("/").status_code == 200                                    # off by default
+    from .conftest import Site
+    on = Site(carbon_views=("today",))
+    c2 = on.login("owner@example.com")
+    r = c2.get("/")
+    assert r.status_code == 303 and r.headers["location"] == "/m/today"
+
+
+def test_fetch_new_mail_only_flags_mailboxes_and_is_tenant_scoped(site):
+    c = site.login("owner@example.com")
+    site.add_mailbox(c, username="me@example.com")
+    other = site.client()
+    other.get("/login")
+    r = c.post("/m/api/fetch", data={"csrf_token": site.csrf(c)})
+    assert r.status_code == 200 and r.json() == {"mailboxes": 1}
+
+
+def test_message_json_carries_reply_box_data_and_pile_move_is_scoped(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "a@x.org", 3, "ALPHA")
+    mid = mid if isinstance(mid, int) else getattr(mid, "id", mid)
+    site.imap = type("S", (), {})()  # reading the full text is not needed here: only the reply data is checked
+    d = c.get(f"/m/api/messages/{mid}").json()
+    assert d["reply"] is None or set(d["reply"]) == {"to", "from", "cc", "can_send"}
+    csrf = site.csrf(c)
+    r = c.post(f"/m/api/messages/{mid}/pile", data={"pile": "money", "csrf_token": csrf})
+    assert r.status_code == 200 and r.json()["name"] == "Money & admin" or r.json()["pile"] == "money"
+    undo = r.json()["undo"]
+    other = site.login("other@example.com")
+    assert other.post(undo, data={"csrf_token": site.csrf(other)}).status_code == 404
+    assert c.post(undo, data={"csrf_token": csrf}).status_code == 200

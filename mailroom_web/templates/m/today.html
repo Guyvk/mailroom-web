@@ -1,5 +1,6 @@
 {% extends "m/base.html" %}
 {% block title %}Digest - Mailroom{% endblock %}
+{% block hslot %}{% if not user.is_demo %}<input type="search" id="mq" class="hsearch" placeholder="Search…" aria-label="Search"><button class="btn" id="fetchBtn" type="button">Fetch new mail</button>{% else %}<input type="search" id="mq" class="hsearch" placeholder="Search…" aria-label="Search">{% endif %}{% endblock %}
 {% block content %}
 <section class="view on" id="view-digest">
   <p class="lede" id="lede"></p>

@@ -1,87 +1,21 @@
 {
  "rows": [
   {
-   "id": "m001",
+   "id": "m009",
    "bucket": "needsyou",
    "reason": "",
    "thread": null,
-   "from": "Ana Lopes",
-   "email": "ana.lopes@studio-norte.example",
-   "initials": "AL",
+   "from": "Mia Jansen",
+   "email": "mia.jansen@jansen-audio.example",
+   "initials": "MJ",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-03",
-   "time": "09:07",
-   "unread": false,
-   "subject": "Quote for the spring catalogue",
-   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nAna",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "studio-norte.example",
-   "thread_id": "t-folded",
-   "mail_id": "<m001@x.example>"
-  },
-  {
-   "id": "m002",
-   "bucket": "needsyou",
-   "reason": "",
-   "thread": null,
-   "from": "Ana Lopes",
-   "email": "ana.lopes@studio-norte.example",
-   "initials": "AL",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-05",
-   "time": "10:14",
-   "unread": false,
-   "subject": "Quote for the spring catalogue",
-   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nAna",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "studio-norte.example",
-   "thread_id": "t-folded",
-   "mail_id": "<m002@x.example>"
-  },
-  {
-   "id": "m003",
-   "bucket": "needsyou",
-   "reason": "",
-   "thread": null,
-   "from": "Ana Lopes",
-   "email": "ana.lopes@studio-norte.example",
-   "initials": "AL",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-07",
-   "time": "11:21",
+   "date": "2026-11-19",
+   "time": "17:03",
    "unread": true,
-   "subject": "Quote for the spring catalogue",
-   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nAna",
+   "subject": "Question about the schedule",
+   "snippet": "Question about the schedule. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nQuestion about the schedule. This is made-up text for the picture comparison.\n\nBest,\nMia",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -95,141 +29,9 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "studio-norte.example",
-   "thread_id": "t-folded",
-   "mail_id": "<m003@x.example>"
-  },
-  {
-   "id": "m004",
-   "bucket": "needsyou",
-   "reason": "",
-   "thread": null,
-   "from": "Lena Duarte",
-   "email": "lena.duarte@studio-norte.example",
-   "initials": "LD",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-09",
-   "time": "12:28",
-   "unread": false,
-   "subject": "Can we move the call?",
-   "snippet": "Can we move the call?. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nCan we move the call?. This is made-up text for the picture comparison.\n\nBest,\nLena",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "studio-norte.example",
-   "thread_id": "t4",
-   "mail_id": "<m004@x.example>"
-  },
-  {
-   "id": "m005",
-   "bucket": "needsyou",
-   "reason": "",
-   "thread": null,
-   "from": "Felix Roth",
-   "email": "felix.roth@costa-films.example",
-   "initials": "FR",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-11",
-   "time": "13:35",
-   "unread": false,
-   "subject": "Draft contract attached",
-   "snippet": "Draft contract attached. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nDraft contract attached. This is made-up text for the picture comparison.\n\nBest,\nFelix",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "costa-films.example",
-   "thread_id": "t5",
-   "mail_id": "<m005@x.example>"
-  },
-  {
-   "id": "m006",
-   "bucket": "needsyou",
-   "reason": "",
-   "thread": null,
-   "from": "Tessa Ward",
-   "email": "tessa.ward@studio-norte.example",
-   "initials": "TW",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-13",
-   "time": "14:42",
-   "unread": true,
-   "subject": "Lunch next week?",
-   "snippet": "Lunch next week?. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nLunch next week?. This is made-up text for the picture comparison.\n\nBest,\nTessa",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "studio-norte.example",
-   "thread_id": "t6",
-   "mail_id": "<m006@x.example>"
-  },
-  {
-   "id": "m007",
-   "bucket": "needsyou",
-   "reason": "",
-   "thread": null,
-   "from": "Dina Neves",
-   "email": "dina.neves@costa-films.example",
-   "initials": "DN",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-15",
-   "time": "15:49",
-   "unread": false,
-   "subject": "Quote for the spring catalogue",
-   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nDina",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "costa-films.example",
-   "thread_id": "t7",
-   "mail_id": "<m007@x.example>"
+   "domain": "jansen-audio.example",
+   "thread_id": "t9",
+   "mail_id": "<m009@x.example>"
   },
   {
    "id": "m008",
@@ -265,21 +67,21 @@
    "mail_id": "<m008@x.example>"
   },
   {
-   "id": "m009",
+   "id": "m007",
    "bucket": "needsyou",
    "reason": "",
    "thread": null,
-   "from": "Mia Jansen",
-   "email": "mia.jansen@jansen-audio.example",
-   "initials": "MJ",
+   "from": "Dina Neves",
+   "email": "dina.neves@costa-films.example",
+   "initials": "DN",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-19",
-   "time": "17:03",
-   "unread": true,
-   "subject": "Question about the schedule",
-   "snippet": "Question about the schedule. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nQuestion about the schedule. This is made-up text for the picture comparison.\n\nBest,\nMia",
+   "date": "2026-11-15",
+   "time": "15:49",
+   "unread": false,
+   "subject": "Quote for the spring catalogue",
+   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nDina",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -293,26 +95,26 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "jansen-audio.example",
-   "thread_id": "t9",
-   "mail_id": "<m009@x.example>"
+   "domain": "costa-films.example",
+   "thread_id": "t7",
+   "mail_id": "<m007@x.example>"
   },
   {
-   "id": "m010",
-   "bucket": "money",
+   "id": "m006",
+   "bucket": "needsyou",
    "reason": "",
    "thread": null,
-   "from": "Paul Weber",
-   "email": "paul.weber@weber-press.example",
-   "initials": "PW",
+   "from": "Tessa Ward",
+   "email": "tessa.ward@studio-norte.example",
+   "initials": "TW",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-02",
-   "time": "08:10",
-   "unread": false,
-   "subject": "Invoice 0001 question",
-   "snippet": "Invoice 0001 question. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nInvoice 0001 question. This is made-up text for the picture comparison.\n\nBest,\nPaul",
+   "date": "2026-11-13",
+   "time": "14:42",
+   "unread": true,
+   "subject": "Lunch next week?",
+   "snippet": "Lunch next week?. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nLunch next week?. This is made-up text for the picture comparison.\n\nBest,\nTessa",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -326,26 +128,26 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "weber-press.example",
-   "thread_id": "t10",
-   "mail_id": "<m010@x.example>"
+   "domain": "studio-norte.example",
+   "thread_id": "t6",
+   "mail_id": "<m006@x.example>"
   },
   {
-   "id": "m011",
-   "bucket": "money",
+   "id": "m005",
+   "bucket": "needsyou",
    "reason": "",
    "thread": null,
-   "from": "Eva Berg",
-   "email": "eva.berg@jansen-audio.example",
-   "initials": "EB",
+   "from": "Felix Roth",
+   "email": "felix.roth@costa-films.example",
+   "initials": "FR",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-04",
-   "time": "09:17",
+   "date": "2026-11-11",
+   "time": "13:35",
    "unread": false,
-   "subject": "Payment received",
-   "snippet": "Payment received. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nPayment received. This is made-up text for the picture comparison.\n\nBest,\nEva",
+   "subject": "Draft contract attached",
+   "snippet": "Draft contract attached. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nDraft contract attached. This is made-up text for the picture comparison.\n\nBest,\nFelix",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -359,26 +161,26 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "jansen-audio.example",
-   "thread_id": "t11",
-   "mail_id": "<m011@x.example>"
+   "domain": "costa-films.example",
+   "thread_id": "t5",
+   "mail_id": "<m005@x.example>"
   },
   {
-   "id": "m012",
-   "bucket": "money",
+   "id": "m004",
+   "bucket": "needsyou",
    "reason": "",
    "thread": null,
-   "from": "Hugo Klein",
-   "email": "hugo.klein@weber-press.example",
-   "initials": "HK",
+   "from": "Lena Duarte",
+   "email": "lena.duarte@studio-norte.example",
+   "initials": "LD",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-06",
-   "time": "10:24",
-   "unread": true,
-   "subject": "Tax office: notice",
-   "snippet": "Tax office: notice. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nTax office: notice. This is made-up text for the picture comparison.\n\nBest,\nHugo",
+   "date": "2026-11-09",
+   "time": "12:28",
+   "unread": false,
+   "subject": "Can we move the call?",
+   "snippet": "Can we move the call?. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nCan we move the call?. This is made-up text for the picture comparison.\n\nBest,\nLena",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -392,26 +194,26 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "weber-press.example",
-   "thread_id": "t12",
-   "mail_id": "<m012@x.example>"
+   "domain": "studio-norte.example",
+   "thread_id": "t4",
+   "mail_id": "<m004@x.example>"
   },
   {
-   "id": "m013",
-   "bucket": "money",
+   "id": "m003",
+   "bucket": "needsyou",
    "reason": "",
    "thread": null,
-   "from": "Nora Haas",
-   "email": "nora.haas@jansen-audio.example",
-   "initials": "NH",
+   "from": "Ana Lopes",
+   "email": "ana.lopes@studio-norte.example",
+   "initials": "AL",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-08",
-   "time": "11:31",
-   "unread": false,
-   "subject": "Receipt for your order",
-   "snippet": "Receipt for your order. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nReceipt for your order. This is made-up text for the picture comparison.\n\nBest,\nNora",
+   "date": "2026-11-07",
+   "time": "11:21",
+   "unread": true,
+   "subject": "Quote for the spring catalogue",
+   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nAna",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -425,9 +227,75 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "jansen-audio.example",
-   "thread_id": "t13",
-   "mail_id": "<m013@x.example>"
+   "domain": "studio-norte.example",
+   "thread_id": "t-folded",
+   "mail_id": "<m003@x.example>"
+  },
+  {
+   "id": "m002",
+   "bucket": "needsyou",
+   "reason": "",
+   "thread": null,
+   "from": "Ana Lopes",
+   "email": "ana.lopes@studio-norte.example",
+   "initials": "AL",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-05",
+   "time": "10:14",
+   "unread": false,
+   "subject": "Quote for the spring catalogue",
+   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nAna",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "studio-norte.example",
+   "thread_id": "t-folded",
+   "mail_id": "<m002@x.example>"
+  },
+  {
+   "id": "m001",
+   "bucket": "needsyou",
+   "reason": "",
+   "thread": null,
+   "from": "Ana Lopes",
+   "email": "ana.lopes@studio-norte.example",
+   "initials": "AL",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-03",
+   "time": "09:07",
+   "unread": false,
+   "subject": "Quote for the spring catalogue",
+   "snippet": "Quote for the spring catalogue. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nQuote for the spring catalogue. This is made-up text for the picture comparison.\n\nBest,\nAna",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "studio-norte.example",
+   "thread_id": "t-folded",
+   "mail_id": "<m001@x.example>"
   },
   {
    "id": "m014",
@@ -463,21 +331,21 @@
    "mail_id": "<m014@x.example>"
   },
   {
-   "id": "m015",
-   "bucket": "security",
+   "id": "m013",
+   "bucket": "money",
    "reason": "",
    "thread": null,
-   "from": "Greta Lund",
-   "email": "greta.lund@jansen-audio.example",
-   "initials": "GL",
+   "from": "Nora Haas",
+   "email": "nora.haas@jansen-audio.example",
+   "initials": "NH",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-12",
-   "time": "13:45",
-   "unread": true,
-   "subject": "New sign-in to your account",
-   "snippet": "New sign-in to your account. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nNew sign-in to your account. This is made-up text for the picture comparison.\n\nBest,\nGreta",
+   "date": "2026-11-08",
+   "time": "11:31",
+   "unread": false,
+   "subject": "Receipt for your order",
+   "snippet": "Receipt for your order. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nReceipt for your order. This is made-up text for the picture comparison.\n\nBest,\nNora",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -492,25 +360,25 @@
    "crm": null,
    "bulk": false,
    "domain": "jansen-audio.example",
-   "thread_id": "t15",
-   "mail_id": "<m015@x.example>"
+   "thread_id": "t13",
+   "mail_id": "<m013@x.example>"
   },
   {
-   "id": "m016",
-   "bucket": "security",
+   "id": "m012",
+   "bucket": "money",
    "reason": "",
    "thread": null,
-   "from": "Vera Stein",
-   "email": "vera.stein@weber-press.example",
-   "initials": "VS",
+   "from": "Hugo Klein",
+   "email": "hugo.klein@weber-press.example",
+   "initials": "HK",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-14",
-   "time": "14:52",
-   "unread": false,
-   "subject": "Your code has changed",
-   "snippet": "Your code has changed. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nYour code has changed. This is made-up text for the picture comparison.\n\nBest,\nVera",
+   "date": "2026-11-06",
+   "time": "10:24",
+   "unread": true,
+   "subject": "Tax office: notice",
+   "snippet": "Tax office: notice. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nTax office: notice. This is made-up text for the picture comparison.\n\nBest,\nHugo",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -525,8 +393,74 @@
    "crm": null,
    "bulk": false,
    "domain": "weber-press.example",
-   "thread_id": "t16",
-   "mail_id": "<m016@x.example>"
+   "thread_id": "t12",
+   "mail_id": "<m012@x.example>"
+  },
+  {
+   "id": "m011",
+   "bucket": "money",
+   "reason": "",
+   "thread": null,
+   "from": "Eva Berg",
+   "email": "eva.berg@jansen-audio.example",
+   "initials": "EB",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-04",
+   "time": "09:17",
+   "unread": false,
+   "subject": "Payment received",
+   "snippet": "Payment received. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nPayment received. This is made-up text for the picture comparison.\n\nBest,\nEva",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "jansen-audio.example",
+   "thread_id": "t11",
+   "mail_id": "<m011@x.example>"
+  },
+  {
+   "id": "m010",
+   "bucket": "money",
+   "reason": "",
+   "thread": null,
+   "from": "Paul Weber",
+   "email": "paul.weber@weber-press.example",
+   "initials": "PW",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-02",
+   "time": "08:10",
+   "unread": false,
+   "subject": "Invoice 0001 question",
+   "snippet": "Invoice 0001 question. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nInvoice 0001 question. This is made-up text for the picture comparison.\n\nBest,\nPaul",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "weber-press.example",
+   "thread_id": "t10",
+   "mail_id": "<m010@x.example>"
   },
   {
    "id": "m017",
@@ -562,6 +496,72 @@
    "mail_id": "<m017@x.example>"
   },
   {
+   "id": "m016",
+   "bucket": "security",
+   "reason": "",
+   "thread": null,
+   "from": "Vera Stein",
+   "email": "vera.stein@weber-press.example",
+   "initials": "VS",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-14",
+   "time": "14:52",
+   "unread": false,
+   "subject": "Your code has changed",
+   "snippet": "Your code has changed. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nYour code has changed. This is made-up text for the picture comparison.\n\nBest,\nVera",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "weber-press.example",
+   "thread_id": "t16",
+   "mail_id": "<m016@x.example>"
+  },
+  {
+   "id": "m015",
+   "bucket": "security",
+   "reason": "",
+   "thread": null,
+   "from": "Greta Lund",
+   "email": "greta.lund@jansen-audio.example",
+   "initials": "GL",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-12",
+   "time": "13:45",
+   "unread": true,
+   "subject": "New sign-in to your account",
+   "snippet": "New sign-in to your account. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nNew sign-in to your account. This is made-up text for the picture comparison.\n\nBest,\nGreta",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "jansen-audio.example",
+   "thread_id": "t15",
+   "mail_id": "<m015@x.example>"
+  },
+  {
    "id": "m018",
    "bucket": "events",
    "reason": "",
@@ -593,72 +593,6 @@
    "domain": "atelier-moreau.example",
    "thread_id": "t18",
    "mail_id": "<m018@x.example>"
-  },
-  {
-   "id": "m019",
-   "bucket": "events",
-   "reason": "",
-   "thread": null,
-   "from": "Nico Rossi",
-   "email": "nico.rossi@becker-bau.example",
-   "initials": "NR",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-01",
-   "time": "17:13",
-   "unread": false,
-   "subject": "Your booking is confirmed",
-   "snippet": "Your booking is confirmed. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nYour booking is confirmed. This is made-up text for the picture comparison.\n\nBest,\nNico",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "becker-bau.example",
-   "thread_id": "t19",
-   "mail_id": "<m019@x.example>"
-  },
-  {
-   "id": "m020",
-   "bucket": "events",
-   "reason": "",
-   "thread": null,
-   "from": "Rita Faria",
-   "email": "rita.faria@atelier-moreau.example",
-   "initials": "RF",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-03",
-   "time": "08:20",
-   "unread": false,
-   "subject": "Workshop on Friday",
-   "snippet": "Workshop on Friday. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nWorkshop on Friday. This is made-up text for the picture comparison.\n\nBest,\nRita",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": false,
-   "domain": "atelier-moreau.example",
-   "thread_id": "t20",
-   "mail_id": "<m020@x.example>"
   },
   {
    "id": "m021",
@@ -694,21 +628,21 @@
    "mail_id": "<m021@x.example>"
   },
   {
-   "id": "m022",
-   "bucket": "music",
+   "id": "m020",
+   "bucket": "events",
    "reason": "",
    "thread": null,
-   "from": "Clara Pinto",
-   "email": "clara.pinto@atelier-moreau.example",
-   "initials": "CP",
+   "from": "Rita Faria",
+   "email": "rita.faria@atelier-moreau.example",
+   "initials": "RF",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-07",
-   "time": "10:34",
+   "date": "2026-11-03",
+   "time": "08:20",
    "unread": false,
-   "subject": "New promo from the label",
-   "snippet": "New promo from the label. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nNew promo from the label. This is made-up text for the picture comparison.\n\nBest,\nClara",
+   "subject": "Workshop on Friday",
+   "snippet": "Workshop on Friday. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nWorkshop on Friday. This is made-up text for the picture comparison.\n\nBest,\nRita",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -723,25 +657,25 @@
    "crm": null,
    "bulk": false,
    "domain": "atelier-moreau.example",
-   "thread_id": "t22",
-   "mail_id": "<m022@x.example>"
+   "thread_id": "t20",
+   "mail_id": "<m020@x.example>"
   },
   {
-   "id": "m023",
-   "bucket": "music",
+   "id": "m019",
+   "bucket": "events",
    "reason": "",
    "thread": null,
-   "from": "Ivo Moura",
-   "email": "ivo.moura@becker-bau.example",
-   "initials": "IM",
+   "from": "Nico Rossi",
+   "email": "nico.rossi@becker-bau.example",
+   "initials": "NR",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-09",
-   "time": "11:41",
+   "date": "2026-11-01",
+   "time": "17:13",
    "unread": false,
-   "subject": "Venue availability in March",
-   "snippet": "Venue availability in March. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nVenue availability in March. This is made-up text for the picture comparison.\n\nBest,\nIvo",
+   "subject": "Your booking is confirmed",
+   "snippet": "Your booking is confirmed. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nYour booking is confirmed. This is made-up text for the picture comparison.\n\nBest,\nNico",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -756,8 +690,41 @@
    "crm": null,
    "bulk": false,
    "domain": "becker-bau.example",
-   "thread_id": "t23",
-   "mail_id": "<m023@x.example>"
+   "thread_id": "t19",
+   "mail_id": "<m019@x.example>"
+  },
+  {
+   "id": "m025",
+   "bucket": "music",
+   "reason": "",
+   "thread": null,
+   "from": "Tom Becker",
+   "email": "tom.becker@becker-bau.example",
+   "initials": "TB",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-13",
+   "time": "13:55",
+   "unread": false,
+   "subject": "New promo from the label",
+   "snippet": "New promo from the label. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nNew promo from the label. This is made-up text for the picture comparison.\n\nBest,\nTom",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "becker-bau.example",
+   "thread_id": "t25",
+   "mail_id": "<m025@x.example>"
   },
   {
    "id": "m024",
@@ -793,21 +760,21 @@
    "mail_id": "<m024@x.example>"
   },
   {
-   "id": "m025",
+   "id": "m023",
    "bucket": "music",
    "reason": "",
    "thread": null,
-   "from": "Ana Lopes",
-   "email": "ana.lopes@studio-norte.example",
-   "initials": "AL",
+   "from": "Ivo Moura",
+   "email": "ivo.moura@becker-bau.example",
+   "initials": "IM",
    "account": "Home",
    "account_address": "me@home.example",
-   "date": "2026-11-13",
-   "time": "13:55",
+   "date": "2026-11-09",
+   "time": "11:41",
    "unread": false,
-   "subject": "New promo from the label",
-   "snippet": "New promo from the label. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nNew promo from the label. This is made-up text for the picture comparison.\n\nBest,\nAna",
+   "subject": "Venue availability in March",
+   "snippet": "Venue availability in March. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nVenue availability in March. This is made-up text for the picture comparison.\n\nBest,\nIvo",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -821,26 +788,26 @@
    },
    "crm": null,
    "bulk": false,
-   "domain": "studio-norte.example",
-   "thread_id": "t25",
-   "mail_id": "<m025@x.example>"
+   "domain": "becker-bau.example",
+   "thread_id": "t23",
+   "mail_id": "<m023@x.example>"
   },
   {
-   "id": "m026",
-   "bucket": "product",
+   "id": "m022",
+   "bucket": "music",
    "reason": "",
    "thread": null,
-   "from": "News",
-   "email": "news@costa-films.example",
-   "initials": "LC",
+   "from": "Clara Pinto",
+   "email": "clara.pinto@atelier-moreau.example",
+   "initials": "CP",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-15",
-   "time": "14:02",
+   "date": "2026-11-07",
+   "time": "10:34",
    "unread": false,
-   "subject": "Your plan renews soon",
-   "snippet": "Your plan renews soon. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nYour plan renews soon. This is made-up text for the picture comparison.\n\nBest,\nLeo",
+   "subject": "New promo from the label",
+   "snippet": "New promo from the label. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nNew promo from the label. This is made-up text for the picture comparison.\n\nBest,\nClara",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -853,43 +820,10 @@
     "cc": []
    },
    "crm": null,
-   "bulk": true,
-   "domain": "costa-films.example",
-   "thread_id": "t26",
-   "mail_id": "<m026@x.example>"
-  },
-  {
-   "id": "m027",
-   "bucket": "product",
-   "reason": "",
-   "thread": null,
-   "from": "News",
-   "email": "news@studio-norte.example",
-   "initials": "SS",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-17",
-   "time": "15:09",
-   "unread": true,
-   "subject": "What is new this month",
-   "snippet": "What is new this month. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nWhat is new this month. This is made-up text for the picture comparison.\n\nBest,\nSara",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": true,
-   "domain": "studio-norte.example",
-   "thread_id": "t27",
-   "mail_id": "<m027@x.example>"
+   "bulk": false,
+   "domain": "atelier-moreau.example",
+   "thread_id": "t22",
+   "mail_id": "<m022@x.example>"
   },
   {
    "id": "m028",
@@ -925,13 +859,79 @@
    "mail_id": "<m028@x.example>"
   },
   {
-   "id": "m029",
+   "id": "m027",
    "bucket": "product",
    "reason": "",
    "thread": null,
    "from": "News",
    "email": "news@studio-norte.example",
-   "initials": "LD",
+   "initials": "SS",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-17",
+   "time": "15:09",
+   "unread": true,
+   "subject": "What is new this month",
+   "snippet": "What is new this month. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nWhat is new this month. This is made-up text for the picture comparison.\n\nBest,\nSara",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": true,
+   "domain": "studio-norte.example",
+   "thread_id": "t27",
+   "mail_id": "<m027@x.example>"
+  },
+  {
+   "id": "m026",
+   "bucket": "product",
+   "reason": "",
+   "thread": null,
+   "from": "News",
+   "email": "news@costa-films.example",
+   "initials": "LC",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-15",
+   "time": "14:02",
+   "unread": false,
+   "subject": "Your plan renews soon",
+   "snippet": "Your plan renews soon. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nYour plan renews soon. This is made-up text for the picture comparison.\n\nBest,\nLeo",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": true,
+   "domain": "costa-films.example",
+   "thread_id": "t26",
+   "mail_id": "<m026@x.example>"
+  },
+  {
+   "id": "m029",
+   "bucket": "product",
+   "reason": "",
+   "thread": null,
+   "from": "News",
+   "email": "news@becker-bau.example",
+   "initials": "MF",
    "account": "Home",
    "account_address": "me@home.example",
    "date": "2026-11-02",
@@ -939,7 +939,7 @@
    "unread": false,
    "subject": "What is new this month",
    "snippet": "What is new this month. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nWhat is new this month. This is made-up text for the picture comparison.\n\nBest,\nLena",
+   "body": "Hello,\n\nWhat is new this month. This is made-up text for the picture comparison.\n\nBest,\nMarco",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -953,174 +953,9 @@
    },
    "crm": null,
    "bulk": true,
-   "domain": "studio-norte.example",
+   "domain": "becker-bau.example",
    "thread_id": "t29",
    "mail_id": "<m029@x.example>"
-  },
-  {
-   "id": "m030",
-   "bucket": "reading",
-   "reason": "",
-   "thread": null,
-   "from": "News",
-   "email": "news@costa-films.example",
-   "initials": "FR",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-04",
-   "time": "08:30",
-   "unread": true,
-   "subject": "This week in paper and print",
-   "snippet": "This week in paper and print. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nThis week in paper and print. This is made-up text for the picture comparison.\n\nBest,\nFelix",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": true,
-   "domain": "costa-films.example",
-   "thread_id": "t30",
-   "mail_id": "<m030@x.example>"
-  },
-  {
-   "id": "m031",
-   "bucket": "reading",
-   "reason": "",
-   "thread": null,
-   "from": "News",
-   "email": "news@studio-norte.example",
-   "initials": "TW",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-06",
-   "time": "09:37",
-   "unread": false,
-   "subject": "The Sunday read",
-   "snippet": "The Sunday read. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nThe Sunday read. This is made-up text for the picture comparison.\n\nBest,\nTessa",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": true,
-   "domain": "studio-norte.example",
-   "thread_id": "t31",
-   "mail_id": "<m031@x.example>"
-  },
-  {
-   "id": "m032",
-   "bucket": "reading",
-   "reason": "",
-   "thread": null,
-   "from": "News",
-   "email": "news@costa-films.example",
-   "initials": "DN",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-08",
-   "time": "10:44",
-   "unread": false,
-   "subject": "Ten links worth your time",
-   "snippet": "Ten links worth your time. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nTen links worth your time. This is made-up text for the picture comparison.\n\nBest,\nDina",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": true,
-   "domain": "costa-films.example",
-   "thread_id": "t32",
-   "mail_id": "<m032@x.example>"
-  },
-  {
-   "id": "m033",
-   "bucket": "reading",
-   "reason": "",
-   "thread": null,
-   "from": "News",
-   "email": "news@studio-norte.example",
-   "initials": "AC",
-   "account": "Home",
-   "account_address": "me@home.example",
-   "date": "2026-11-10",
-   "time": "11:51",
-   "unread": true,
-   "subject": "This week in paper and print",
-   "snippet": "This week in paper and print. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nThis week in paper and print. This is made-up text for the picture comparison.\n\nBest,\nAxel",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@home.example"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": true,
-   "domain": "studio-norte.example",
-   "thread_id": "t33",
-   "mail_id": "<m033@x.example>"
-  },
-  {
-   "id": "m034",
-   "bucket": "reading",
-   "reason": "",
-   "thread": null,
-   "from": "News",
-   "email": "news@jansen-audio.example",
-   "initials": "MJ",
-   "account": "Work",
-   "account_address": "me@example.com",
-   "date": "2026-11-12",
-   "time": "12:58",
-   "unread": false,
-   "subject": "The Sunday read",
-   "snippet": "The Sunday read. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nThe Sunday read. This is made-up text for the picture comparison.\n\nBest,\nMia",
-   "redacted": {},
-   "cc": [],
-   "recipients": {
-    "to": [
-     {
-      "name": "Me",
-      "email": "me@example.com"
-     }
-    ],
-    "cc": []
-   },
-   "crm": null,
-   "bulk": true,
-   "domain": "jansen-audio.example",
-   "thread_id": "t34",
-   "mail_id": "<m034@x.example>"
   },
   {
    "id": "m035",
@@ -1156,21 +991,21 @@
    "mail_id": "<m035@x.example>"
   },
   {
-   "id": "m036",
-   "bucket": "unsorted",
+   "id": "m034",
+   "bucket": "reading",
    "reason": "",
    "thread": null,
-   "from": "Eva Berg",
-   "email": "eva.berg@jansen-audio.example",
-   "initials": "EB",
+   "from": "News",
+   "email": "news@costa-films.example",
+   "initials": "LC",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-16",
-   "time": "14:12",
-   "unread": true,
-   "subject": "Hello",
-   "snippet": "Hello. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nHello. This is made-up text for the picture comparison.\n\nBest,\nEva",
+   "date": "2026-11-12",
+   "time": "12:58",
+   "unread": false,
+   "subject": "The Sunday read",
+   "snippet": "The Sunday read. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nThe Sunday read. This is made-up text for the picture comparison.\n\nBest,\nLeo",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -1183,10 +1018,142 @@
     "cc": []
    },
    "crm": null,
-   "bulk": false,
-   "domain": "jansen-audio.example",
-   "thread_id": "t36",
-   "mail_id": "<m036@x.example>"
+   "bulk": true,
+   "domain": "costa-films.example",
+   "thread_id": "t34",
+   "mail_id": "<m034@x.example>"
+  },
+  {
+   "id": "m033",
+   "bucket": "reading",
+   "reason": "",
+   "thread": null,
+   "from": "News",
+   "email": "news@becker-bau.example",
+   "initials": "TB",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-10",
+   "time": "11:51",
+   "unread": true,
+   "subject": "This week in paper and print",
+   "snippet": "This week in paper and print. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nThis week in paper and print. This is made-up text for the picture comparison.\n\nBest,\nTom",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": true,
+   "domain": "becker-bau.example",
+   "thread_id": "t33",
+   "mail_id": "<m033@x.example>"
+  },
+  {
+   "id": "m032",
+   "bucket": "reading",
+   "reason": "",
+   "thread": null,
+   "from": "News",
+   "email": "news@atelier-moreau.example",
+   "initials": "LV",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-08",
+   "time": "10:44",
+   "unread": false,
+   "subject": "Ten links worth your time",
+   "snippet": "Ten links worth your time. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nTen links worth your time. This is made-up text for the picture comparison.\n\nBest,\nLuka",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": true,
+   "domain": "atelier-moreau.example",
+   "thread_id": "t32",
+   "mail_id": "<m032@x.example>"
+  },
+  {
+   "id": "m031",
+   "bucket": "reading",
+   "reason": "",
+   "thread": null,
+   "from": "News",
+   "email": "news@becker-bau.example",
+   "initials": "IM",
+   "account": "Home",
+   "account_address": "me@home.example",
+   "date": "2026-11-06",
+   "time": "09:37",
+   "unread": false,
+   "subject": "The Sunday read",
+   "snippet": "The Sunday read. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nThe Sunday read. This is made-up text for the picture comparison.\n\nBest,\nIvo",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@home.example"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": true,
+   "domain": "becker-bau.example",
+   "thread_id": "t31",
+   "mail_id": "<m031@x.example>"
+  },
+  {
+   "id": "m030",
+   "bucket": "reading",
+   "reason": "",
+   "thread": null,
+   "from": "News",
+   "email": "news@atelier-moreau.example",
+   "initials": "CP",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-04",
+   "time": "08:30",
+   "unread": true,
+   "subject": "This week in paper and print",
+   "snippet": "This week in paper and print. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nThis week in paper and print. This is made-up text for the picture comparison.\n\nBest,\nClara",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": true,
+   "domain": "atelier-moreau.example",
+   "thread_id": "t30",
+   "mail_id": "<m030@x.example>"
   },
   {
    "id": "m037",
@@ -1222,21 +1189,21 @@
    "mail_id": "<m037@x.example>"
   },
   {
-   "id": "m038",
+   "id": "m036",
    "bucket": "unsorted",
    "reason": "",
    "thread": null,
-   "from": "Nora Haas",
-   "email": "nora.haas@jansen-audio.example",
-   "initials": "NH",
+   "from": "Eva Berg",
+   "email": "eva.berg@jansen-audio.example",
+   "initials": "EB",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-01",
-   "time": "16:26",
-   "unread": false,
+   "date": "2026-11-16",
+   "time": "14:12",
+   "unread": true,
    "subject": "Hello",
    "snippet": "Hello. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nHello. This is made-up text for the picture comparison.\n\nBest,\nNora",
+   "body": "Hello,\n\nHello. This is made-up text for the picture comparison.\n\nBest,\nEva",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -1251,8 +1218,41 @@
    "crm": null,
    "bulk": false,
    "domain": "jansen-audio.example",
-   "thread_id": "t38",
-   "mail_id": "<m038@x.example>"
+   "thread_id": "t36",
+   "mail_id": "<m036@x.example>"
+  },
+  {
+   "id": "m040",
+   "bucket": "unsorted",
+   "reason": "",
+   "thread": null,
+   "from": "Greta Lund",
+   "email": "greta.lund@jansen-audio.example",
+   "initials": "GL",
+   "account": "Work",
+   "account_address": "me@example.com",
+   "date": "2026-11-05",
+   "time": "08:40",
+   "unread": false,
+   "subject": "Hello",
+   "snippet": "Hello. A short made-up preview of the message, about one line long.",
+   "body": "Hello,\n\nHello. This is made-up text for the picture comparison.\n\nBest,\nGreta",
+   "redacted": {},
+   "cc": [],
+   "recipients": {
+    "to": [
+     {
+      "name": "Me",
+      "email": "me@example.com"
+     }
+    ],
+    "cc": []
+   },
+   "crm": null,
+   "bulk": false,
+   "domain": "jansen-audio.example",
+   "thread_id": "t40",
+   "mail_id": "<m040@x.example>"
   },
   {
    "id": "m039",
@@ -1288,21 +1288,21 @@
    "mail_id": "<m039@x.example>"
   },
   {
-   "id": "m040",
+   "id": "m038",
    "bucket": "unsorted",
    "reason": "",
    "thread": null,
-   "from": "Greta Lund",
-   "email": "greta.lund@jansen-audio.example",
-   "initials": "GL",
+   "from": "Nora Haas",
+   "email": "nora.haas@jansen-audio.example",
+   "initials": "NH",
    "account": "Work",
    "account_address": "me@example.com",
-   "date": "2026-11-05",
-   "time": "08:40",
+   "date": "2026-11-01",
+   "time": "16:26",
    "unread": false,
    "subject": "Hello",
    "snippet": "Hello. A short made-up preview of the message, about one line long.",
-   "body": "Hello,\n\nHello. This is made-up text for the picture comparison.\n\nBest,\nGreta",
+   "body": "Hello,\n\nHello. This is made-up text for the picture comparison.\n\nBest,\nNora",
    "redacted": {},
    "cc": [],
    "recipients": {
@@ -1317,8 +1317,8 @@
    "crm": null,
    "bulk": false,
    "domain": "jansen-audio.example",
-   "thread_id": "t40",
-   "mail_id": "<m040@x.example>"
+   "thread_id": "t38",
+   "mail_id": "<m038@x.example>"
   }
  ],
  "buckets": [
@@ -2165,7 +2165,7 @@
  ],
  "reminders": [
   {
-   "message_id": "m001",
+   "message_id": "m005",
    "date": "2026-11-19",
    "due": "2026-11-19",
    "subject": "Photos for Thursday",
@@ -2173,7 +2173,7 @@
    "at": "2026-11-17T09:00:00"
   },
   {
-   "message_id": "m002",
+   "message_id": "m004",
    "date": "2026-11-22",
    "due": "2026-11-22",
    "subject": "Invoice 0001 question",

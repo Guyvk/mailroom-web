@@ -113,7 +113,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
     # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
     # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
 
@@ -358,6 +358,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def home(request: Request, user=Depends(current_user), db=Depends(get_db)):
         if user is None:
             return RedirectResponse("/login", status_code=303)
+        if "today" in settings.carbon_views:           # CARBON_VIEWS=today: the carbon-copy Digest replaces this page
+            return RedirectResponse("/m/today", status_code=303)
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
@@ -399,7 +401,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             log.warning("message fetch failed error_type=%s", type(e).__name__)
             error = (str(e) if isinstance(e, imap_client.ImapError)
                      else "Could not read this message right now. Try again in a moment.")
-        return JSONResponse({"text": text, "error": error})
+        reply = None
+        try:
+            ctx = scope.reply_context(message_id)
+            reply = {"to": ctx["to"], "from": ctx["mailbox"].username, "cc": ctx["cc_options"],
+                     "can_send": ctx["can_send"]}
+        except HTTPException:
+            pass                                   # a sent message has no reply box
+        return JSONResponse({"text": text, "error": error, "reply": reply})
 
     @app.post("/m/api/messages/{message_id}/done")
     def m_api_done(message_id: int, scope=Depends(scope_for)):
@@ -424,6 +433,25 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/m/api/reminders/{reminder_id}/undo")
     def m_api_reminder_undo(reminder_id: int, scope=Depends(scope_for)):
         scope.undo_reminder(reminder_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/fetch")
+    def m_api_fetch(scope=Depends(scope_for)):
+        """Mac 'Fetch new mail' = check every mailbox now: only a flag the worker reads (no IMAP here)."""
+        boxes = scope.mailboxes()
+        for mb in boxes:
+            scope.request_sync(mb.id)
+        return JSONResponse({"mailboxes": len(boxes)})
+
+    @app.post("/m/api/messages/{message_id}/pile")
+    def m_api_pile(message_id: int, pile: str = Form(""), scope=Depends(scope_for)):
+        rule = scope.set_pile(message_id, pile)
+        return JSONResponse({"pile": rule.pile, "name": classify.PILES[rule.pile],
+                             "undo": f"/m/api/pile-rules/{rule.id}/undo"})
+
+    @app.post("/m/api/pile-rules/{rule_id}/undo")
+    def m_api_pile_undo(rule_id: int, scope=Depends(scope_for)):
+        scope.undo_pile_rule(rule_id)
         return JSONResponse({"ok": True})
 
     @app.post("/m/api/messages/{message_id}/track")
