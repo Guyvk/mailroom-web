@@ -81,3 +81,6 @@ a.btn{text-decoration:none;display:inline-block}
   .opp input,.opp select,.opp textarea{font-size:16px}
 }
 a.fixb{text-decoration:none}
+
+/* new-opportunity dialog hint (was an inline style; CSP blocks those) */
+.hint.dlghint { display: block; margin: 4px 0 0; }

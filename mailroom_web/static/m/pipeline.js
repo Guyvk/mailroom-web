@@ -51,9 +51,14 @@
   }
 
   /* ---- toasts (left column, like the Mac) ---- */
-  function toast(kind, title, text, actions, ms) {
+  function toast(kind, title, text, actions, ms, pid) {
     var host = $("toasts");
     var t = el("div", "toast " + kind);
+    if (pid && actions && actions.length) {
+      /* an older Undo restores a whole snapshot and would silently revert later changes: only the newest stays */
+      Array.prototype.slice.call(host.querySelectorAll('.toast[data-pid="' + pid + '"]')).forEach(function (old) { if (old.parentNode) old.parentNode.removeChild(old); });
+      t.setAttribute("data-pid", String(pid));
+    }
     var tt = el("div", "tt", title);
     var x = el("button", "tclose", "×");
     x.type = "button"; x.title = "Dismiss"; x.setAttribute("aria-label", "Dismiss");
@@ -297,7 +302,7 @@
   function moved(r, o, text) {
     toast("ok", "Moved", o.title + "\n" + text, [["Undo", function () {
       post(r.undo).then(refresh).then(function () { if (OPP) return reloadDetail(); }).catch(function (e) { failed(e); refresh(); });
-    }]]);
+    }]], 0, o.id);
   }
   function moveOpp(id, stage, outcome, before) {
     var o = P[id];
@@ -308,7 +313,7 @@
     return post("/m/api/projects/" + id + "/move", data).then(function (r) {
       var done = r.project || {};
       moved(r, o, "In " + stageLabel(done.stage || stage) + (done.outcome ? " · " + outcomeLabel(done.outcome) : "") + ".");
-      if (OPP === id) { detail = r.project; PENDING = false; drawOpp(); }
+      if (OPP === id) { detail = r.project; PENDING = false; if (!Object.keys(FAILED).length) drawOpp(); }
       return refresh();
     }).catch(function (err) { failed(err); return refresh(); });     // redraw from what the server holds
   }
@@ -376,8 +381,12 @@
   }
   function pickLabels() {
     PICK = {};
-    return D.contacts.filter(function (c) { return !c.hidden; }).map(function (c) { var l = pickLabel(c); PICK[l] = c.id; return l; })
-      .sort(function (a, b) { return a.localeCompare(b); });
+    var keep = SEED && SEED.contact_id;
+    return D.contacts.filter(function (c) { return !c.hidden || c.id === keep; }).map(function (c) {
+      var l = pickLabel(c);
+      if (PICK[l] && PICK[l] !== c.id) l += " (#" + c.id + ")";      // two people with the same label stay apart
+      PICK[l] = c.id; return l;
+    }).sort(function (a, b) { return a.localeCompare(b); });
   }
   function field(id, label, value, placeholder) {
     return '<div class="cf"><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" class="mlink" type="text" autocomplete="off" spellcheck="false" value="' +
@@ -387,7 +396,8 @@
     SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "open", org: "", who: "", clearFollowUp: false }, seed || {});
     if (SEED.stage === "closed") SEED.stage = "open";
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
-    var who = sc ? pickLabel(sc) : (SEED.who || "");
+    var who = SEED.who || "";
+    if (sc) Object.keys(PICK).forEach(function (l) { if (PICK[l] === sc.id) who = l; });
     askModal("New opportunity",
       field("opp_title", "Title", SEED.title, "What it is, in one line") +
       '<div class="cf"><label for="opp_who">With</label><input id="opp_who" class="mlink" type="text" autocomplete="off" spellcheck="false" list="oppContacts" value="' + esc(who) +
@@ -398,7 +408,7 @@
       '<div class="cf"><label for="opp_due">When</label><input id="opp_due" class="mlink" type="date" value="' + esc(SEED.due) + '">' +
       (SEED.clearFollowUp ? '<div class="cd">The reminder date on the contact moves onto this.</div>' : '<div class="cd">Optional. A due date shows up on the left as a reminder.</div>') + "</div>" +
       '<div class="cf"><label for="opp_notes">Notes</label><textarea id="opp_notes" class="mlink calnotes" spellcheck="false">' + esc(SEED.notes) + "</textarea></div>" +
-      '<p class="hint" style="display:block;margin:4px 0 0">Goes into <b>' + esc(stageLabel(SEED.stage)) + "</b>" +
+      '<p class="hint dlghint">Goes into <b>' + esc(stageLabel(SEED.stage)) + "</b>" +
       (SEED.message_id ? ", with <b>Open mail</b> pointing at the message it came from" : "") + ".</p>",
       [{ label: "Cancel", safe: true }, { label: "Add", cls: "primary", fn: addOppFromDialog }], { roomy: true });
     var f = $(who ? "opp_title" : "opp_who");
@@ -567,7 +577,7 @@
       if (OPP === id) { detail = r.project; $("dTitle").textContent = detail.title; }
       toast("ok", "Saved", r.project.title + "\n" + ({ title: "Title", org_name: "Organisation", next_step: "Next step", due: "When", notes: "Notes" }[key]) + " saved.", [["Undo", function () {
         post(r.undo).then(function () { return refresh(); }).then(function () { return reloadDetail(); }).catch(function (e) { failed(e); });
-      }]]);
+      }]], 0, id);
       return refresh();
     }).catch(function (err) {
       FAILED[key] = true; input.classList.add("bad");     // the text stays; the panel stays open
@@ -601,7 +611,7 @@
       detail = r.project;
       toast("ok", "Moved", r.project.title + "\nNow with " + who + ".", [["Undo", function () {
         post(r.undo).then(refresh).then(reloadDetail).catch(failed);
-      }]]);
+      }]], 0, id);
       drawOpp();
       return refresh();
     }).catch(function (err) { failed(err); input.value = input.getAttribute("data-name"); });
@@ -618,7 +628,7 @@
       toast("ok", on ? "Archived" : "Back on the board", (o.title || "(unnamed)") + (on ? "\nOff the board; on the contact card under Archived." : "\nIn " + stageLabel(o.stage) + "."),
         [["Undo", function () {
           post(r.undo).then(refresh).then(function () { if (!on) return null; return openOpp(id); }).catch(function (e) { failed(e); refresh(); });
-        }]]);
+        }]], 0, id);
       if (on) closeOpp(true); else { detail = r.project; drawOpp(); }
       return refresh();
     }).catch(failed);
@@ -636,6 +646,7 @@
     if (t.closest("#dSave")) {
       var a = document.activeElement;
       if (a && a.matches && a.matches("[data-ofield]")) saveField(a);
+      if (Object.keys(FAILED).length) { toast("bad", "Not saved yet", "Some changes did not save. They are still in the fields. Fix them or try again."); return; }
       EDIT = false; PENDING = false; drawOpp(); return;
     }
     if (t.closest("#dBack")) { window.location.href = "/m/crm?open=" + $("dBack").getAttribute("data-contact"); return; }
