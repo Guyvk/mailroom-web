@@ -1,0 +1,1950 @@
+/* ==================================================================
+   Hyper-Fluid Engineering — applied to the Mailroom.
+
+   Dark-first, tonal layering, no drop shadows, 8px radius, mint for
+   active states. Two deliberate departures from the supplied system,
+   both to preserve properties this page already guarantees:
+
+   1. Fonts are loaded with local() only. The design system pulls Hanken
+      Grotesk, Inter and JetBrains Mono from Google Fonts and Tailwind
+      from a CDN. This file contains real correspondence and currently
+      makes zero network requests; fetching a webfont would make it call
+      out to Google every time it is opened, and leak that it was opened.
+      Inter and JetBrains Mono are installed on this machine so they
+      render exactly as specified. Hanken Grotesk is not, and falls back
+      to Inter — the closest grotesk available without a download.
+
+   2. Tailwind is not used. The page is a single self-contained file with
+      no build step; a CDN script would break that for no gain.
+   ================================================================== */
+
+/* local() only — no @font-face src pointing at a URL anywhere in this
+   file. If a face is not installed, the stack falls through rather than
+   triggering a fetch. Inter and JetBrains Mono are present on this
+   machine; Hanken Grotesk is not, and resolves to Inter. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;
+  src:local('Inter'),local('Inter-Regular'),local('InterVariable');
+  font-display:swap}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 800;
+  src:local('JetBrains Mono'),local('JetBrainsMono-Regular');font-display:swap}
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:100 900;
+  src:local('Hanken Grotesk'),local('HankenGrotesk-Regular');font-display:swap}
+/* Asked for by the Kinetic Utility theme below, and not installed here, so
+   this resolves to Inter. Declared anyway: if Geist is ever installed the
+   theme picks it up with no change to this file, and the local() rule keeps
+   the no-network guarantee either way. */
+@font-face{font-family:'Geist';font-style:normal;font-weight:100 900;
+  src:local('Geist'),local('Geist-Regular'),local('GeistVariable');
+  font-display:swap}
+
+:root{
+  /* ==================================================================
+     KINETIC UTILITY — the design (design/kinetic_utility/DESIGN.md)
+
+     Modern-minimal and high-density, structural rather than decorative:
+     corners at 4px, panels separated by 1px outlines instead of shadows,
+     and one action blue spent only on things you can press.
+
+     Light is the design; dark is the same system on navy, and lives in
+     the one override block below. Nothing else in the page — no rule, no
+     markup, no handler — knows which of the two is showing. That is the
+     whole mechanism, and it is why adding a colour to a rule instead of
+     to this list breaks the other half of it.
+
+     Two deliberate departures:
+
+     1. Geist is declared but not fetched. The system asks for it; it is
+        not installed here and this page makes zero network requests by
+        design, so it is listed with local() only and falls through to
+        Inter. JetBrains Mono, also asked for, is installed and renders
+        as specified.
+
+     2. Dark is navy, not the near-black the prose names. The system's own
+        token map puts its dark surface at #213145 with #eaf1ff on it, and
+        the navy keeps the blue-grey cast that the light side is built on.
+     ================================================================== */
+
+  /* Declared, not implied. Without it the browser draws native controls
+     for the wrong ground: the date field's calendar button came out
+     invisible against its own field, and the follow-up date could only be
+     typed. Every native control depends on it, so it belongs here rather
+     than on the one input that showed it. */
+  color-scheme:light;
+
+  /* Surfaces read by role, not by name: the ladder steps up from the
+     ground, so a card is white on a faint blue-grey page and a recessed
+     well is the one that tints. The steps are small on purpose — this
+     system separates panels with a 1px outline, and tonal shifts that did
+     the work themselves would fight it. */
+  --bg:#f8f9ff;
+  --surface-lowest:#eff4ff;
+  --surface:#ffffff;
+  --surface-high:#f4f7ff;
+  --surface-highest:#e5eeff;
+  --border:#e2e8f0;
+  /* Dividers recede; a thing you can press does not. So the edge of
+     anything clickable comes from --btn-line, and every hairline that
+     only separates two blocks keeps --border. */
+  --border-strong:#c6c6cd;
+  --btn-line:#94a3b8;
+  --btn-line-hover:#475569;
+  --btn-fill:#ffffff;
+
+  /* text */
+  --ink:#0f172a;
+  --muted:#64748b;
+  --muted-bright:#334155;
+
+  /* One accent, and it means "you can press this". The system reserves
+     its blue strictly for intent, so "live" and "interactive" resolve to
+     the same colour rather than inventing a second one for the first. */
+  --primary:#0f172a;
+  --on-primary:#ffffff;
+  --accent:#2563eb;
+  --accent-bright:#1d4ed8;
+  --indigo:#2563eb;
+  --error:#ba1a1a;        --error-rgb:186,26,26;
+
+  /* tints — low-opacity fills, per the chips/badges guidance */
+  --accent-fill:rgba(37,99,235,.10);
+  --indigo-fill:rgba(37,99,235,.12);
+  --error-fill:rgba(186,26,26,.09);
+
+  /* The three accent families that were spelled out in the rules rather
+     than named: the amber of a warning, the green of something done or
+     due, and WhatsApp's green. Each is an RGB triple as well as a colour,
+     because the rules mix them at eight different alphas and one token
+     per alpha would be a worse list than the one it replaced.
+
+     Amber keeps its hue for fills and goes brown for text, because a pale
+     amber on a white card is a colour you can see but not read. Green
+     follows the accent, since this system spends one colour on "you can
+     act on this" and a blue border under green text would be two.
+     WhatsApp keeps its own green — that is a fact about where a message
+     came from, not a state of ours.
+
+     One of these is a fix, not a rename. `.rev .cm i` and `.rev .note` in
+     the review dialog already said `color:var(--warn)` and nothing ever
+     defined it, so the declaration was dropped and both inherited their
+     colour instead of going amber. */
+  --warn:#92400e;        --warn-rgb:202,138,4;
+  --good-rgb:37,99,235;
+  --chat-ink:#15803d;    --chat-rgb:22,163,74;
+  --indigo-ink:#4338ca;  --indigo-ink-dim:#6366f1;
+  --primary-hover:#1e293b;
+  --tick-off:#cbd5e1;
+  --muted-dim:#94a3b8;
+
+  --r-sm:2px; --r:4px; --r-md:6px; --r-lg:8px;
+  /* The pill radius is a token because seventeen places used to say
+     9999px. This system squares them off; keeping the name means a rule
+     still says what the shape is for rather than what it measures. */
+  --r-pill:4px;
+
+  /* Surfaces written as rgba because they sit over something rather than
+     beside it. A focus ring has to be the action blue here: a white one
+     is invisible on a white card. */
+  --header-bg:rgba(248,249,255,.85);
+  --header-bg-strong:rgba(248,249,255,.92);
+  --focus-ring:rgba(37,99,235,.18);
+  --accent-ring:rgba(37,99,235,.22);
+  --accent-ring-soft:rgba(37,99,235,.12);
+  --accent-glow:rgba(37,99,235,.10);
+  --hair:rgba(15,23,42,.07);
+  --scrim:rgba(15,23,42,.35);
+  --scrim-strong:rgba(15,23,42,.45);
+  --code-fill:rgba(15,23,42,.06);
+  /* Level 2 is a sharp 4px block, not an ambient blur — the system
+     rejects fuzzy elevation outright. */
+  --pop-shadow:0 4px 0 0 rgba(15,23,42,.06);
+  /* Bucket dots are coloured from classify.py, which picked values that
+     read against a dark ground. On this one the palest of them needs a
+     containing edge or it reads as a smudge. */
+  --dot-edge:inset 0 0 0 1px rgba(15,23,42,.22);
+
+  /* Everything that floats over the page rather than sitting in it —
+     toasts, reminders, the bulk bar, the drawer. Near-white rather than
+     white, so a thing over the page still reads as over it. */
+  --float:rgba(255,255,255,.96);
+  --float-warn:rgba(255,251,240,.97);
+  --float-bad:rgba(255,245,244,.97);
+  --float-rem:rgba(246,249,255,.97);
+  --float-accent:rgba(239,244,255,.94);
+  --float-accent-line:rgba(37,99,235,.35);
+  --float-foot:rgba(239,244,255,.7);
+
+  --font-display:'Geist','Inter',-apple-system,BlinkMacSystemFont,
+    'Helvetica Neue',sans-serif;
+  --font-body:'Geist','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',
+    'Helvetica Neue',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+
+/* ------------------------------------------------------------------
+   Night mode. One attribute on <html>, set before first paint by the
+   script in the head, and colour is all it changes: radii, fonts and
+   every rule in the file are shared with the light side above.
+
+   `light` and `dark` are the two grounds; `system` is not a third one —
+   it is resolved to whichever of them the OS is asking for, in the same
+   script, so the CSS never has to know the difference. That keeps this
+   to one block instead of the same values written twice, once here and
+   once inside a prefers-color-scheme query.
+
+   The attribute is `data-appearance` rather than the more usual
+   `data-theme` on purpose: browser extensions that force dark mode set
+   `data-theme` on <html>, and this file already carries one hard-won
+   note about an extension quietly styling the page underneath us.
+   ------------------------------------------------------------------ */
+:root[data-appearance="dark"]{
+  color-scheme:dark;
+
+  --bg:#0d1420;
+  --surface-lowest:#0a1019;
+  --surface:#131c2b;
+  --surface-high:#1a2537;
+  --surface-highest:#223146;
+  --border:#243247;
+  --border-strong:#33455f;
+  --btn-line:#3d5170;
+  --btn-line-hover:#6b83a6;
+  --btn-fill:#16202f;
+
+  --ink:#eaf1ff;
+  --muted:#8fa3bd;
+  --muted-bright:#c3d2e6;
+
+  --primary:#ffffff;
+  --on-primary:#0d1420;
+  --accent:#5b8dff;
+  --accent-bright:#8ab0ff;
+  --indigo:#5b8dff;
+  --error:#ffb4ab;        --error-rgb:255,180,171;
+
+  --accent-fill:rgba(91,141,255,.16);
+  --indigo-fill:rgba(91,141,255,.18);
+  --error-fill:rgba(255,180,171,.12);
+
+  /* Amber can be itself again on navy, and green goes back to reading as
+     green — the reasons it had to darken on white do not apply here. */
+  --warn:#f5c563;        --warn-rgb:245,197,99;
+  --good-rgb:91,141,255;
+  --chat-ink:#5ee08d;    --chat-rgb:37,211,102;
+  --indigo-ink:#a9c1ff;  --indigo-ink-dim:#7d9ce0;
+  --primary-hover:#e2e2e2;
+  --tick-off:#31435c;
+  --muted-dim:#5f7593;
+
+  --header-bg:rgba(13,20,32,.82);
+  --header-bg-strong:rgba(13,20,32,.9);
+  --focus-ring:rgba(91,141,255,.28);
+  --accent-ring:rgba(91,141,255,.30);
+  --accent-ring-soft:rgba(91,141,255,.16);
+  --accent-glow:rgba(91,141,255,.12);
+  --hair:rgba(234,241,255,.06);
+  --scrim:rgba(4,8,14,.66);
+  --scrim-strong:rgba(4,8,14,.76);
+  --code-fill:rgba(4,8,14,.45);
+  --pop-shadow:0 4px 0 0 rgba(0,0,0,.35);
+  /* The bucket colours were chosen against a ground like this one, so
+     they need no help here. */
+  --dot-edge:none;
+
+  --float:rgba(19,28,43,.95);
+  --float-warn:rgba(35,29,18,.96);
+  --float-bad:rgba(40,23,23,.96);
+  --float-rem:rgba(19,28,43,.96);
+  --float-accent:rgba(22,32,47,.9);
+  --float-accent-line:rgba(91,141,255,.4);
+  --float-foot:rgba(10,16,25,.6);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:400 16px/1.6 var(--font-body);letter-spacing:-0.01em;
+  -webkit-font-smoothing:antialiased}
+
+/* label-caps: the mono micro-label used throughout the system */
+.caps,.f label,.chip,.tag,.edited,.met,.gone-tag,.new-tag,.merge-tag,.chat-tag,.dup-tag{font-family:var(--font-mono);
+  font-size:11px;font-weight:600;line-height:1;letter-spacing:.1em;
+  text-transform:uppercase}
+
+/* ---- header: glassmorphism, per the elevation guidance ---- */
+/* min-height, because the header is a pixel shorter on Settings — the
+   search box is not there — and everything measured against --hdr then
+   moves by a pixel when you change tab. One height across the app, and
+   it still grows when the bar wraps on a narrow window. */
+header{position:sticky;top:0;z-index:10;
+  background:var(--header-bg);backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  min-height:60px;box-sizing:border-box;
+  padding:14px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font:700 22px/1 var(--font-display);letter-spacing:-0.04em;margin:0}
+h1 span{color:var(--accent)}
+.chip{color:var(--muted);border:1px solid var(--border);border-radius:var(--r-pill);
+  padding:6px 11px;background:var(--surface)}
+.chip.live{color:var(--accent);border-color:transparent;background:var(--accent-fill)}
+.spacer{margin-left:auto;color:var(--muted);font-size:13px;
+  font-family:var(--font-mono);letter-spacing:0}
+
+main{max-width:1100px;margin:0 auto;padding:38px 28px 90px}
+.lede{font:600 32px/1.2 var(--font-display);letter-spacing:-0.02em;margin:0 0 10px}
+.lede b{color:var(--accent);font-weight:600}
+.sub{color:var(--muted);margin:0 0 24px;max-width:72ch;font-size:15px}
+
+/* ---- tabs ---- */
+.tabs{display:flex;gap:4px}
+.tab{border:1px solid transparent;background:none;border-radius:var(--r-pill);
+  padding:7px 15px;font:500 14px/1 var(--font-body);color:var(--muted);
+  cursor:pointer;transition:color .12s,background .12s,border-color .12s}
+.tab:hover{color:var(--ink)}
+.tab.on{background:var(--surface-highest);border-color:var(--border);
+  color:var(--primary);font-weight:600}
+.tab b{font-family:var(--font-mono);font-size:11px;font-weight:600;
+  letter-spacing:.06em;color:var(--muted)}
+.tab.on b{color:var(--accent)}
+.view{display:none}
+.view.on{display:block}
+
+/* ---- bucket filter pills ---- */
+/* Always one row. Wrapping was width-dependent, so a count going from 9
+   to 10 was enough to fold the last pill onto a line of its own, and the
+   set read as two groups again. Nothing wraps now: the pills shrink, the
+   long names first, and a name out of room is cut with an ellipsis and
+   kept whole in the tooltip. A strip that changes width as the numbers
+   move is fine; one that changes height is not. */
+/* Below about 380px even the shortened names are at their floor, and the
+   strip itself gives way rather than pushing a scrollbar under the whole
+   page — the one thing a filter row must never do. */
+.pills{display:flex;flex-wrap:nowrap;gap:6px;margin-bottom:8px;
+  overflow-x:auto}
+.pill{display:flex;align-items:center;gap:7px;border:1px solid var(--btn-line);
+  background:var(--surface);border-radius:var(--r-pill);padding:0 11px;
+  font:400 14px/1 var(--font-body);color:var(--ink);white-space:nowrap;
+  flex:0 1 auto;min-width:0;
+  transition:border-color .12s,background .12s}
+.pill:hover{border-color:var(--btn-line-hover);background:var(--surface-high)}
+.pill.off{opacity:.5}
+.pill .lbl{background:none;border:0;color:inherit;font:inherit;cursor:pointer;
+  padding:9px 0;display:flex;align-items:center;gap:7px;min-width:0}
+/* The name is what gives way; the dot and the count stay whole, because a
+   pill with a truncated number in it would be worse than useless. */
+.pill .nm{overflow:hidden;text-overflow:ellipsis;min-width:1.5em}
+.pill .dot{width:9px;height:9px;border-radius:50%;padding:0;flex:none;
+  border:1.5px solid;cursor:pointer;transition:background .12s}
+.pill .dot:hover{transform:scale(1.25)}
+/* The edge is `none` unless a theme asks for one. Bucket colours come
+   from classify.py and were chosen against a dark ground; on a light one
+   the palest of them needs containing or it reads as a smudge. */
+.dot{width:7px;height:7px;border-radius:50%;box-shadow:var(--dot-edge)}
+.pill b{font-family:var(--font-mono);font-size:12px;font-weight:600;
+  color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+
+/* ---- message list ---- */
+.bucket{margin:38px 0 0}
+
+/* The bucket you are in, kept on screen.
+   Forty rows into a pile, the heading is long gone and one newsletter row
+   looks like every other newsletter row: "which pile am I actually in" had
+   no answer short of scrolling back up. The heading stays put instead, and
+   hands over to the next one as that section arrives.
+
+   --hdr is measured at runtime rather than assumed, for the same reason
+   the CRM column header measures it: the page header wraps to two lines on
+   a narrow window, and a hard-coded offset would either leave a gap or
+   hide the first row behind it.
+
+   The negative margin widens the blurred bar past the rows it covers, so
+   nothing shows through at the edges. It stays inside main's 28px padding,
+   so it cannot cause a horizontal scrollbar. */
+.bhead{position:sticky;top:var(--hdr,54px);z-index:6;
+  display:flex;align-items:center;gap:11px;flex-wrap:wrap;
+  margin:0 -10px;padding:10px;
+  background:var(--header-bg-strong);backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid transparent;transition:border-color .14s}
+/* Only once it has actually stuck. A rule under every heading all the time
+   is noise; this line is what says the bar is floating over rows rather
+   than sitting in the flow with them. */
+.bhead.stuck{border-bottom-color:var(--border)}
+.bhead h2{font:600 20px/1.2 var(--font-display);letter-spacing:-0.02em;margin:0}
+.bhead .n{color:var(--muted);font-family:var(--font-mono);font-size:12px}
+/* The bucket's own colour, so the bar is identified before it is read —
+   the same colour the filter pill for this bucket carries. */
+.bhead .bdot{width:9px;height:9px;border-radius:50%;flex:none;
+  background:var(--bc,var(--muted))}
+.bhead .btop{margin-left:auto;background:none;border:0;cursor:pointer;
+  color:var(--muted);font:400 12px/1 var(--font-mono);letter-spacing:.06em;
+  padding:5px 7px;border-radius:var(--r-sm)}
+.bhead .btop:hover{color:var(--ink);background:var(--surface-high)}
+.lock{color:var(--accent);font-weight:500}
+.bnote{color:var(--muted);font-size:14px;margin:6px 0 16px;max-width:80ch}
+
+/* ---- correcting a bucket ----------------------------------------------
+   The rules in mailroom/classify.py are keywords and domain lists, so some
+   mail lands in the wrong pile. Saying so is one click, on the line that
+   already explains why it was filed where it was — the correction belongs
+   next to the reasoning it corrects. */
+.fixb{background:var(--btn-fill);border:1px solid var(--btn-line);
+  border-radius:var(--r-pill);
+  color:var(--muted);cursor:pointer;margin-left:9px;padding:3px 10px;
+  font:400 11px/1.5 var(--font-mono);letter-spacing:.06em;
+  text-transform:uppercase}
+.fixb:hover{border-color:var(--btn-line-hover);color:var(--ink)}
+.fix{display:none;margin:14px 0 4px;padding:13px 11px;
+  background:var(--surface-lowest);border:1px solid var(--border);
+  border-radius:var(--r)}
+.fix.on{display:block}
+.fix .fl{color:var(--muted);font-size:13px;margin-bottom:9px}
+/* One row, by the same means as the filter pills at the top: the buttons
+   shrink and the names ellipsize, with the whole name in the tooltip. It
+   scrolled sideways before, which put the last choices behind a gesture
+   nobody makes inside a page that scrolls the other way. */
+.fix .fb{display:flex;gap:5px;flex-wrap:nowrap;margin-bottom:12px}
+.fix .fb button{display:flex;align-items:center;gap:6px;cursor:pointer;
+  background:var(--btn-fill);border:1px solid var(--btn-line);
+  border-radius:var(--r-pill);padding:7px 9px;color:var(--ink);
+  flex:0 1 auto;min-width:0;
+  font:400 11.5px/1 var(--font-body);white-space:nowrap}
+.fix .fb button .nm{overflow:hidden;text-overflow:ellipsis;min-width:1.5em}
+.fix .fb button:hover{border-color:var(--btn-line-hover);
+  background:var(--surface-high)}
+.fix .fb button .dot{flex:none;width:6px;height:6px}
+.fix .fs{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);
+  font-size:13px}
+.fix .fs label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.fix input[type=radio]{appearance:none;-webkit-appearance:none;margin:0;
+  width:14px;height:14px;flex:none;border:1px solid var(--border-strong);
+  border-radius:50%;background:var(--bg);cursor:pointer;display:grid;
+  place-content:center}
+.fix input[type=radio]:checked{border-color:var(--accent)}
+.fix input[type=radio]:checked::after{content:"";width:6px;height:6px;
+  border-radius:50%;background:var(--accent)}
+/* A message sitting somewhere because you put it there, not because a rule
+   guessed. Worth marking on the row: it is the one label on this page that
+   came from a person. */
+.tag.moved{background:var(--indigo-fill);color:var(--indigo-ink)}
+.corr{display:flex;align-items:center;gap:10px;padding:9px 0;
+  border-bottom:1px solid var(--border);font-size:13px;flex-wrap:wrap}
+.corr:last-child{border-bottom:none}
+.corr .cm{font-family:var(--font-mono);font-size:12px;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis}
+.corr .cs{color:var(--muted);font-size:12px}
+.corr .cx{margin-left:auto}
+
+/* ---- things that moved into the header and the toast stack ------------ */
+/* Both tabs put the same two controls in the same place: a search box and
+   the tab's one action, together at the right end of the bar. The box is
+   the width of the button beside it rather than the width of the bar —
+   a 420px field for a name is a field that looks like the page's subject. */
+.hslot{display:flex;align-items:center;gap:8px;flex:1;margin-left:8px;
+  justify-content:flex-end}
+.hsearch{width:140px;flex:none;background:var(--surface);
+  border:1px solid var(--btn-line);border-radius:var(--r-sm);
+  color:var(--ink);padding:7px 12px;font:400 13px/1 var(--font-body)}
+.hsearch:focus{outline:none;border-color:var(--accent);width:260px}
+.hsearch{transition:width .14s}
+.hslot .btn{font-size:13px;padding:7px 14px;white-space:nowrap}
+
+/* The CRM's count line and its filters on one row. */
+.crmhead{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;
+  justify-content:space-between}
+/* The sentence gets the room first and the filters take what is left: at
+   32px the count wraps to two lines long before the dropdowns would have
+   to, and a headline broken across two lines to keep a select box on one
+   is the wrong trade. Both wrap onto separate rows on a narrow window. */
+.crmhead .crmwords{min-width:min(560px,100%);flex:1 1 560px}
+.crmhead .toolbar{margin-bottom:14px;flex:0 1 auto}
+.btn.shuf{font-size:13px;padding:8px 13px}
+
+/* A pill you can put away. The button only appears on hover or focus, so
+   a row of pills does not read as a row of close buttons. */
+.hpill summary{position:relative}
+.hpill .hx{background:none;border:0;color:var(--muted);cursor:pointer;
+  font-size:15px;line-height:1;padding:0 2px;margin-left:8px;opacity:0;
+  transition:opacity .12s,color .12s}
+.hpill:hover .hx,.hpill .hx:focus{opacity:1}
+.hpill .hx:hover{color:var(--ink)}
+
+/* Warnings, in the same column and with the same standing as a reminder. */
+.toast.warn{border-color:rgba(var(--warn-rgb),.38);
+  background:var(--float-warn)}
+.toast.warn .tt{color:var(--warn)}
+.toast.warn.bad{border-color:rgba(255,180,171,.42);
+  background:var(--float-bad)}
+.toast.warn.bad .tt{color:var(--error)}
+.toast.warn .tx{font-size:12.5px}
+
+/* Reminders, in the toast stack, with no timer on them. */
+.toast.rem{border-color:rgba(var(--good-rgb),.34);
+  background:var(--float-rem)}
+.toast.rem .tt{color:var(--accent)}
+.toast.rem .tt{flex-wrap:wrap}
+.toast.rem .rwhen{margin-left:auto;font:400 11px/1 var(--font-mono);
+  color:var(--muted)}
+.toast.rem .tact{flex-wrap:wrap}
+.toast.rem .tx a{color:var(--ink);text-decoration:none;
+  border-bottom:1px solid rgba(var(--good-rgb),.45)}
+.toast.rem .tx a:hover{border-bottom-color:var(--accent)}
+
+/* Warnings, listed in Settings whether or not they are showing. */
+.wrow{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;
+  padding:11px 0;border-bottom:1px solid var(--border);font-size:14px}
+.wrow:last-child{border-bottom:0}
+.wrow.off{opacity:.55}
+/* Never let it wrap: a padded inline span breaking across two lines
+   draws as two boxes, and reads as two tags. */
+.wrow .wtag,.remrow .wtag{white-space:nowrap;font:400 10.5px/1 var(--font-mono);letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted);border:1px solid var(--border);
+  border-radius:var(--r-pill);padding:3px 7px;margin-left:6px}
+.wrow .btn{flex:none;font-size:12px;padding:6px 12px}
+
+/* Sent, in Settings. One line per reply that left: subject, who to whom,
+   when, and the x that puts the line away. The subject is the part that
+   gives, so it is the one that ellipses. */
+.srow{display:flex;gap:12px;align-items:baseline;padding:9px 0;
+  border-bottom:1px solid var(--border);font-size:13.5px}
+.srow:last-of-type{border-bottom:0}
+/* A failed send, or one that went but was never filed, says why on its own
+   line rather than behind a hover: it is the whole reason the row is here. */
+.srow{flex-wrap:wrap}
+.srow .swhy{flex:1 0 100%;margin:2px 0 0;font:400 11.5px/1.5 var(--font-mono);
+  color:var(--muted)}
+.srow .ssub{flex:1 1 auto;min-width:0;color:var(--ink);font-weight:500;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .swho{flex:0 1 auto;min-width:0;font:400 11.5px/1.5 var(--font-mono);
+  color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .swhen{flex:none;font:400 11.5px/1.5 var(--font-mono);color:var(--muted)}
+.srow .sdrop{flex:none;background:none;border:0;padding:0 2px;cursor:pointer;
+  font:400 16px/1 var(--font-body);color:var(--muted);border-radius:var(--r-sm);
+  transition:color .12s}
+.srow .sdrop:hover{color:var(--ink)}
+.srow .sdrop:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+
+.msg{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);margin-bottom:8px;overflow:hidden;
+  transition:border-color .14s,background .14s}
+.msg:hover{border-color:var(--border-strong)}
+/* Interactive glow instead of a shadow, per the elevation guidance. */
+.msg.hot{border-color:rgba(0,229,153,.35);
+  box-shadow:0 0 0 1px var(--accent-glow)}
+.msg.hot:hover{border-color:var(--accent)}
+.row{display:flex;gap:14px;align-items:flex-start;
+  padding:var(--row-pad,15px) 17px;cursor:pointer}
+.av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;
+  place-items:center;background:var(--surface-highest);color:var(--muted-bright);
+  font:600 12px/1 var(--font-mono);letter-spacing:.04em}
+.mid{min-width:0;flex:1}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.who{font-weight:600;color:var(--primary)}
+.tag{padding:4px 9px;border-radius:var(--r-pill);background:var(--surface-highest);
+  color:var(--muted)}
+.tag.acct{background:var(--indigo-fill);color:var(--indigo-ink)}
+.tag.red{background:var(--error-fill);color:var(--error)}
+.tag.unread{background:var(--accent-fill);color:var(--accent)}
+.subj{margin-top:4px;color:var(--ink)}
+.snip{color:var(--muted);font-size:14px;margin-top:3px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* On the copy side, at the end of the tag line: the row reads as one
+   block of text on the left and one group of buttons on the right,
+   instead of the date sitting between them. */
+.when{color:var(--muted);font:400 11.5px/1.5 var(--font-mono);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.body{display:none;padding:2px 17px 20px 67px;border-top:1px solid var(--border)}
+.msg.expanded{background:var(--surface-high)}
+.msg.expanded .body{display:block}
+.msg.expanded .snip{display:none}
+
+/* ---- an opened message is a frame, not a page ---------------------------
+   The banner at the top carries every button, the reply and its Send sit
+   at the bottom, and the mail scrolls between them. Both bars stay on
+   screen, so Handled and Send are where they were when you opened it. A
+   long thread used to put its own Send button two screens below the fold,
+   and reaching it meant scrolling past the mail you had just read.
+
+   `tall` is set by toggle(), and only for a message that would not fit
+   anyway. Short mail keeps the old behaviour and grows to what it needs:
+   a three-line notification does not want two thirds of the screen, and
+   giving it that is how a frame turns into empty space.
+
+   The height has to be definite rather than a max: the two panes below
+   have flex-basis 0, so with an auto height there is no free space to
+   share out and both collapse to nothing. That is also what makes the
+   split exactly two thirds and one third instead of the ratio of however
+   long the mail happens to be. */
+/* What the card has to clear: the page header, the bucket header that
+   sticks under it, and a little air. One number, read back by fitOpen()
+   so the measurement and the layout cannot drift apart. */
+:root{--frame-chrome:116px}
+.msg{scroll-margin-top:108px}
+.msg.expanded.tall{display:flex;flex-direction:column;
+  height:calc(100vh - var(--frame-chrome))}
+.msg.expanded.tall>.row{flex:none}
+.msg.expanded.tall>.body{flex:1;min-height:0;display:flex;flex-direction:column;
+  overflow:hidden;padding-bottom:0}
+/* The body indents 67px to sit under the avatar, which is a column of
+   nothing once the message is open — and the pane scrolls, so anything
+   pulled back out of that gutter with a negative margin gets clipped
+   rather than widened. Give the width back instead: it is what lets seven
+   bucket buttons sit on one row, and the mail reads better for it too. */
+.msg.expanded .body{padding-left:22px}
+/* The mail takes what is left, not a fixed two-thirds: the reply is as
+   tall as its own text, so a four-line answer shows four lines of box and
+   gives the rest back to the message it is answering. */
+.msg.expanded.tall .mbody{flex:1 1 auto;min-height:80px;overflow-y:auto;
+  padding-right:10px}
+.msg.expanded.tall .reply{flex:0 0 auto;display:flex;
+  flex-direction:column;margin-top:0}
+.msg.expanded.tall .rlbl,.msg.expanded.tall .rscaf{flex:none}
+.msg.expanded.tall .rtext{flex:none;resize:none}
+.msg.expanded.tall .ractions{flex:none;border-top:1px solid var(--border);
+  margin-top:0;padding:11px 0 14px}
+pre.txt{white-space:pre-wrap;word-wrap:break-word;
+  font:400 13px/1.6 var(--font-mono);margin:16px 0;color:var(--muted-bright)}
+/* To and Cc above the body, as Mail puts them: who else is on the
+   thread is part of reading it (2026-09-25). */
+.rcpt{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.5}
+.rcpt b{font-weight:500;color:var(--muted-bright);margin-right:4px}
+.rcpt .you{color:var(--muted)}
+.meta{font-size:13px;color:var(--muted);margin-top:14px;
+  border-top:1px solid var(--border);padding-top:11px;
+  font-family:var(--font-mono);letter-spacing:0}
+
+/* ---- crm block inside a message ----
+   `.crmblock`, not `.crm`: the button in the banner is `.act crm`, so this
+   rule was styling both and giving the button 12px of padding and a mint
+   left border the other three did not have. */
+.crmblock{background:var(--surface-lowest);border:1px solid var(--border);
+  border-left:2px solid var(--accent);border-radius:var(--r);
+  padding:12px 14px;margin:16px 0;font-size:14px}
+.crmblock b{color:var(--primary)}
+.crm-sub{color:var(--muted)}
+.crm-span{color:var(--muted);font:400 12px/1.5 var(--font-mono);margin-top:3px;
+  font-variant-numeric:tabular-nums}
+.crm-note{color:var(--muted-bright);margin-top:8px;padding-top:8px;
+  border-top:1px solid var(--border);font-size:13px}
+/* A guess, drawn as one: the mint left border says "this is who wrote to
+   you", and a candidate has not earned it. */
+.crmblock.guess{border-left-color:var(--muted)}
+.crm-guess{font-family:var(--font-mono);font-size:11px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--warn);
+  margin-bottom:6px}
+
+/* ---- redaction ---- */
+.redbox{background:var(--error-fill);border:1px solid rgba(255,180,171,.22);
+  border-radius:var(--r);padding:11px 14px;margin:16px 0;font-size:13px;
+  color:var(--error)}
+.redbox b{color:var(--error)}
+.caveat{display:block;margin:6px 0;color:rgba(255,180,171,.72)}
+mark{background:var(--error-fill);color:var(--error);padding:1px 5px;
+  border-radius:var(--r-sm);font-family:var(--font-mono);font-size:.86em;
+  font-weight:600}
+
+.empty{color:var(--muted);font-style:italic;padding:12px 0}
+footer{max-width:1100px;margin:0 auto;padding:0 28px 70px;color:var(--muted);
+  font-size:13px;border-top:1px solid var(--border);padding-top:22px}
+footer code,code.path{background:var(--surface-highest);padding:2px 6px;
+  border-radius:var(--r-sm);font-family:var(--font-mono);font-size:12px;
+  color:var(--muted-bright)}
+
+/* ---- crm tab ---- */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+.toolbar input[type=search],.toolbar select{padding:10px 13px;
+  border:1px solid var(--border);border-radius:var(--r);
+  font:400 14px/1.4 var(--font-body);background:var(--surface-lowest);
+  color:var(--ink);transition:border-color .12s,box-shadow .12s}
+.toolbar input[type=search]{flex:1;min-width:220px}
+.toolbar input[type=search]:focus,.toolbar select:focus{outline:none;
+  border-color:var(--primary);box-shadow:0 0 0 3px var(--focus-ring)}
+.count{color:var(--muted);font:400 12px/1 var(--font-mono)}
+/* No overflow:hidden — it would make the sticky header inside inert.
+   Corners are rounded on the header and the last row instead. */
+.clist{border:1px solid var(--border);border-radius:var(--r);
+  background:var(--surface)}
+/* Bulk bar. Only rendered when something is selected, so the CRM tab is
+   unchanged until the reader opts into selecting.
+
+   Fixed to the bottom of the viewport rather than sitting above the list:
+   in flow it scrolled away, and selecting a contact 200 rows down meant
+   scrolling back to the top to act on it. The top of the viewport is
+   already taken by the sticky column header, so stacking another bar there
+   would fight it every time this one appeared or vanished. Out of flow
+   also means the rows no longer shift down when it opens.
+
+   z-index sits below the drawer scrim (20), so an open contact covers it. */
+.bulk{display:none;align-items:center;gap:10px;padding:11px 15px;
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  width:min(1044px,calc(100vw - 32px));z-index:15;
+  background:var(--float-accent);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--float-accent-line);border-radius:var(--r-md);
+  flex-wrap:wrap}
+.bulk.on{display:flex}
+/* Room for the bar so it never covers content. The footer is a sibling of
+   main, not inside it, so padding main alone left the last footer line
+   sitting behind the bar. */
+body.picking footer{padding-bottom:150px}
+.bulk .n{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--accent)}
+.bulk .sp{margin-left:auto}
+/* Checkboxes are drawn rather than native: the platform control paints a
+   filled white block, which on a near-black canvas reads as the brightest
+   thing on the page. An outlined rectangle whose interior is the page
+   background sits back where it belongs, and the checked state is carried
+   by a mint rule and tick instead of a fill. Applies to every checkbox on
+   the page, not just the CRM rows, so the settings toggles match. */
+input[type=checkbox]{
+  appearance:none;-webkit-appearance:none;margin:0;flex:none;
+  width:16px;height:16px;border:1px solid var(--border-strong);
+  border-radius:var(--r-sm);background:var(--bg);cursor:pointer;
+  display:grid;place-content:center;
+  transition:border-color .12s,box-shadow .12s}
+input[type=checkbox]:hover{border-color:var(--muted)}
+input[type=checkbox]::after{
+  content:"";width:9px;height:5px;margin-top:-2px;
+  border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);
+  transform:rotate(-45deg) scale(0);transition:transform .12s}
+input[type=checkbox]:checked{border-color:var(--accent)}
+input[type=checkbox]:checked::after{transform:rotate(-45deg) scale(1)}
+input[type=checkbox]:focus-visible{outline:none;
+  box-shadow:0 0 0 3px var(--accent-ring)}
+.selbox{cursor:pointer}
+/* The hit target is grown with an absolutely positioned pseudo-element
+   rather than with padding, so it stays generous without widening the
+   grid column. A bare 16px box is a miss waiting to happen. */
+.pickcell{position:relative;display:grid;place-items:center;cursor:pointer}
+.pickcell::before{content:"";position:absolute;inset:-9px -10px;
+  border-radius:var(--r-sm)}
+.selall{display:flex;align-items:center;gap:8px;color:var(--muted);
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;
+  text-transform:uppercase;cursor:pointer;user-select:none}
+.tick{color:var(--accent);flex:none;font-size:13px}
+.tick.off{color:var(--tick-off)}
+
+/* One grid definition shared by the header and every row, so the columns
+   line up by construction rather than by keeping two sets of widths in
+   agreement by hand. */
+.crow,.chead{display:grid;align-items:center;gap:14px;padding:12px 16px;
+  grid-template-columns:16px 14px minmax(0,1.5fr) minmax(0,1fr)
+                        minmax(0,1.4fr) 150px}
+
+/* Sticky beneath the page header. --hdr is measured at runtime: the header
+   wraps to two lines on a narrow window, and a hard-coded offset would
+   either leave a gap or hide the first row behind it. */
+.chead{position:sticky;top:var(--hdr,54px);z-index:5;
+  background:var(--surface-highest);
+  border-bottom:1px solid var(--border);
+  border-radius:var(--r) var(--r) 0 0;
+  color:var(--muted);font-family:var(--font-mono);font-size:11px;
+  font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  padding-top:10px;padding-bottom:10px;user-select:none}
+.chead .so{display:flex;align-items:center;gap:5px;cursor:pointer;
+  min-width:0;color:var(--muted);background:none;border:none;padding:0;
+  font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left}
+.chead .so:hover{color:var(--ink)}
+.chead .so.on{color:var(--accent)}
+.chead .ar{font-size:8px}
+.chead .st{justify-content:flex-end}
+
+.crow{cursor:pointer;border-bottom:1px solid var(--border);
+  transition:background .1s}
+.crow:last-child{border-bottom:none;border-radius:0 0 var(--r) var(--r)}
+.crow:hover{background:var(--surface-high)}
+.crow.sel{background:var(--accent-fill)}
+.crow .nm{font-weight:600;color:var(--primary);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .co{color:var(--muted);font-size:13px;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .ad{color:var(--muted-bright);font:400 12px/1.4 var(--font-mono);
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .ad.none{color:var(--muted-dim);font-style:italic;font-family:var(--font-body)}
+.crow .st{display:flex;gap:6px;justify-content:flex-end;min-width:0;
+  overflow:hidden}
+
+/* The reminder column, when the filter is one of the two that is about
+   reminders. The table gets wider rather than squeezing the rest. */
+.withrem .crow,.withrem .chead{grid-template-columns:16px 14px minmax(0,1.4fr)
+  minmax(0,0.9fr) minmax(0,1.2fr) 150px 150px}
+.crow .rm{font:400 12px/1.4 var(--font-mono);color:var(--muted-bright);
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .rm i{font-style:normal;color:var(--muted)}
+.crow .rm.due{color:var(--warn)}
+.crow .rm.due i{color:var(--warn)}
+
+@media (max-width:820px){
+  .crow,.chead{grid-template-columns:16px 14px minmax(0,1.4fr)
+                                     minmax(0,1.4fr) 96px}
+  .crow .co,.chead .co{display:none}
+  .withrem .crow,.withrem .chead{grid-template-columns:16px 14px
+    minmax(0,1.3fr) minmax(0,1.3fr) 120px 96px}
+}
+.edited{background:var(--indigo-fill);color:var(--indigo-ink);border-radius:var(--r-pill);
+  padding:4px 9px;flex:none}
+.met{background:var(--accent-fill);color:var(--accent);border-radius:var(--r-pill);
+  padding:4px 9px;flex:none}
+.new-tag{background:rgba(198,198,199,.14);color:var(--muted-bright);
+  border-radius:var(--r-pill);padding:4px 9px;flex:none}
+.phone-tag{background:var(--accent-fill);color:var(--accent);
+  border-radius:var(--r-pill);padding:4px 9px;flex:none}
+.dup-tag{background:rgba(var(--warn-rgb),.16);color:var(--warn);
+  border-radius:var(--r-pill);padding:4px 9px;flex:none}
+.dupblock{border:1px solid rgba(var(--warn-rgb),.45);border-radius:var(--r);
+  padding:10px 12px;margin:0 0 14px}
+.dupblock .cand{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.dupblock .dbtns{display:flex;gap:6px;flex-wrap:wrap}
+.merge-tag{background:var(--indigo-fill);color:var(--indigo-ink);border-radius:var(--r-pill);
+  padding:4px 9px;flex:none}
+.choices{display:grid;gap:7px;margin:4px 0 6px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;
+  border:1px solid var(--border);border-radius:var(--r);cursor:pointer;
+  background:var(--surface-lowest)}
+.choice:hover{border-color:var(--border-strong)}
+.choice span{font-size:14px;color:var(--ink);min-width:0}
+.choice .cmeta{display:block;font-size:12px;color:var(--muted);
+  font-family:var(--font-mono);margin-top:3px;overflow-wrap:anywhere}
+
+/* ---- drawer: glassmorphism ---- */
+.scrim{position:fixed;inset:0;background:var(--scrim);display:none;z-index:20}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,92vw);
+  background:var(--float);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-left:1px solid var(--border);z-index:21;
+  transform:translateX(100%);transition:transform .2s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column}
+.drawer.on{transform:none}
+/* Docked: opened from a message, so the mail stays readable and clickable
+   beside it. No scrim — the point is working in both at once, and a scrim
+   that dims the thing you are replying to defeats it. */
+/* margin, not padding. Padding came out of main's 1100px content box, so
+   opening the panel squeezed the message column from 1044px to 564px —
+   every block reflowed and the text re-wrapped. A margin takes the space
+   from outside the box instead, so the column keeps its width wherever the
+   viewport has room for both, and only narrows when it genuinely cannot. */
+body.docked main{margin-right:min(480px,92vw)}
+body.docked .bulk{right:calc(min(480px,92vw) + 18px)}
+@media (max-width:900px){
+  body.docked main{margin-right:0}
+}
+/* The same height as the page header, so the two rules across the top of
+   the screen are one line rather than two a few pixels apart. --hdr is
+   the header's measured height, which changes when it wraps on a narrow
+   window; box-sizing keeps the border inside that number, and min-height
+   lets a long name push the panel's own header taller if it has to. */
+.dhead{padding:10px 24px;border-bottom:1px solid var(--border);
+  min-height:var(--hdr,60px);box-sizing:border-box;
+  display:flex;align-items:center;gap:12px}
+.dhead h3{margin:0;font:600 20px/1.25 var(--font-display);
+  letter-spacing:-0.02em;flex:1;color:var(--primary)}
+.dbody{overflow-y:auto;padding:20px 24px 30px;flex:1}
+.x{border:none;background:none;font-size:22px;line-height:1;color:var(--muted);
+  cursor:pointer;padding:0 4px}
+.x:hover{color:var(--primary)}
+.f{margin-bottom:16px}
+.f label{display:block;color:var(--muted);margin-bottom:6px}
+/* Checkboxes are excluded rather than patched up afterwards. They are
+   drawn out of a border and a background by the rule above, so this
+   full-width text-box styling both stretches one and paints over the box
+   until nothing of it is left — which is how the Confirmed control came
+   to be invisible for a while. No .f field holds a checkbox today; the
+   exclusion is what stops the next one repeating it. */
+.f input:not([type=checkbox]),.f textarea,.f select{width:100%;padding:9px 12px;
+  border:1px solid var(--border);border-radius:var(--r);
+  font:400 14px/1.5 var(--font-body);background:var(--surface-lowest);
+  color:var(--ink);transition:border-color .12s,box-shadow .12s}
+.f input:not([type=checkbox]):focus,.f textarea:focus,.f select:focus{outline:none;
+  border-color:var(--primary);box-shadow:0 0 0 3px var(--focus-ring)}
+.f textarea{min-height:80px;resize:vertical;font-size:13px}
+.f .hint{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* ---- addresses ---------------------------------------------------------
+   A contact is one person with several ways to reach them, so they are a
+   list and not a field. The tag box is narrow and the buttons are small
+   on purpose: the address is what you read down the column, and the row
+   should not make its own controls the loudest thing in it. */
+.arow{display:grid;grid-template-columns:1fr 132px auto auto;gap:7px;
+  align-items:center;margin-bottom:7px}
+.arow .amini{font:500 12px/1 var(--font-body);padding:8px 10px;
+  border:1px solid var(--border);border-radius:var(--r-sm);
+  background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;
+  transition:border-color .12s,color .12s,background .12s}
+.arow .amini:hover:not(:disabled){border-color:var(--border-strong);
+  color:var(--ink)}
+.arow .amini:disabled{cursor:default}
+/* The primary is stated, not implied by position: a list where the first
+   row is special looks like a list where the order is arbitrary. */
+.arow .amini.on{border-color:rgba(0,229,153,.45);color:var(--accent);
+  background:var(--accent-fill);opacity:1}
+.arow .amini.drop:hover{border-color:rgba(255,180,171,.5);color:var(--error)}
+.aadd{margin-top:2px}
+/* Mint glow marks an unsaved local change — an "active" state. The glow
+   alone for a button: its border already carries whether it is on, and
+   overwriting that would lose the state to show the change. */
+.f.changed input,.f.changed textarea,.f.changed select{
+  border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring-soft)}
+.f.changed .btn{box-shadow:0 0 0 3px var(--accent-ring-soft)}
+/* ---- view mode ---------------------------------------------------------
+   The panel opens showing the contact, not a form. Reading is what you do
+   most; a screen of input boxes makes you parse widgets to find a phone
+   number, and it invites edits you did not come to make.
+   ------------------------------------------------------------------------ */
+.vsub{color:var(--muted-bright);font-size:14px;margin:-6px 0 18px}
+.vsub .at{color:var(--muted)}
+.vrow{display:grid;grid-template-columns:104px 1fr;gap:4px 14px;
+  padding:7px 0;border-bottom:1px solid var(--hair);
+  font-size:13.5px;align-items:baseline}
+.vrow:last-of-type{border-bottom:0}
+.vrow dt{color:var(--muted);font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase}
+.vrow dd{margin:0;color:var(--ink);word-break:break-word}
+.vrow dd a{color:var(--accent);text-decoration:none}
+.vrow dd a:hover{text-decoration:underline}
+.vrow.multi dd div+div{margin-top:3px}
+.vempty{color:var(--muted);font-size:13px;font-style:italic;margin:14px 0 4px}
+.vtag{display:inline-block;border:1px solid var(--border);border-radius:999px;
+  padding:1px 9px;font-size:12px;color:var(--muted-bright);margin-right:5px}
+.vtag.on{border-color:rgba(0,229,153,.4);color:var(--accent)}
+/* Edit, in the header rather than the footer: it changes what the panel is,
+   which is a different kind of act from the buttons that change the data. */
+.dedit{border:1px solid var(--btn-line);background:var(--btn-fill);
+  border-radius:var(--r);
+  color:var(--muted-bright);font:500 13px/1 var(--font-body);
+  padding:7px 13px;cursor:pointer;transition:border-color .12s,color .12s}
+.dedit:hover{border-color:var(--primary);color:var(--ink)}
+/* ---- form sections ----------------------------------------------------- */
+.fsec{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);margin:24px 0 12px;
+  padding-bottom:7px;border-bottom:1px solid var(--border)}
+.fsec:first-child{margin-top:4px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media (max-width:520px){ .frow{grid-template-columns:1fr} }
+.ro{border-top:1px solid var(--border);margin-top:22px;padding-top:18px;
+  font-size:13px;color:var(--muted)}
+.ro b{color:var(--ink)}
+.ro dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+.ro dt{color:var(--muted);font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase;padding-top:2px}
+.ro dd{margin:0;color:var(--muted-bright)}
+.ro a{color:var(--accent);text-decoration:none}
+.ro a:hover{text-decoration:underline}
+.cdrop{margin-left:6px}
+.cand{border:1px solid var(--border);border-radius:var(--r);padding:11px 13px;
+  margin-bottom:8px;font-size:13px;background:var(--surface-lowest)}
+.cand .ce{font-family:var(--font-mono);font-size:12px;color:var(--ink)}
+.dfoot{border-top:1px solid var(--border);padding:16px 24px;display:flex;
+  gap:9px;align-items:center;background:var(--float-foot)}
+.dstate{color:var(--muted);font:400 11px/1 var(--font-mono);
+  letter-spacing:.06em;margin-left:auto;text-transform:uppercase}
+
+/* ---- buttons: solid white primary, border-only secondary ---- */
+.btn,.cand button{font:500 14px/1 var(--font-body);padding:9px 16px;
+  border-radius:var(--r);border:1px solid var(--btn-line);
+  background:var(--btn-fill);cursor:pointer;color:var(--ink);
+  transition:border-color .12s,background .12s,color .12s}
+.btn:hover:not(:disabled),.cand button:hover{border-color:var(--btn-line-hover);
+  background:var(--surface-highest)}
+.btn.primary{background:var(--primary);border-color:var(--primary);
+  color:var(--on-primary);font-weight:600}
+.btn.primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn:disabled{opacity:.35;cursor:default}
+/* A button that holds a state rather than firing and forgetting. Mint-on,
+   the same language Handled uses in the digest, so "this is switched on"
+   reads the same wherever it appears. */
+.btn.on{border-color:rgba(0,229,153,.45);color:var(--accent);
+  background:var(--accent-fill)}
+.btn.on:hover:not(:disabled){border-color:var(--accent);
+  background:var(--accent-ring)}
+.cand button{margin-top:8px;font-size:12px;padding:5px 11px;
+  font-family:var(--font-mono);letter-spacing:.04em}
+
+/* ---- health banner ----
+   The point of automation is that nobody watches it. A scheduled fetch
+   that quietly stops leaves a page that looks fine and is days old, so
+   staleness and partial fetches are stated at the top of every tab
+   rather than left in a log nobody opens. */
+.thread{border:1px solid var(--border);border-radius:var(--r);
+  margin-bottom:var(--row-gap,10px);overflow:hidden;
+  background:var(--surface)}
+.thread.done{opacity:.42}
+.thread.done .thead .subj{text-decoration:line-through;
+  text-decoration-color:var(--muted)}
+.thead{display:flex;gap:14px;padding:var(--row-pad,15px) 17px;
+  align-items:flex-start;border-bottom:1px solid var(--border);
+  background:var(--surface-high)}
+.thead .subj{font-weight:600;margin-top:3px}
+/* Level with the buttons on the messages underneath, not with the edge of
+   the thread: .tmsgs insets each row by 10, its border by 1 and .row's own
+   padding by 17, where .thead stops at 17. The 11 is the difference, so
+   the whole column lines up. Centred, because the head is one line of
+   copy and one button and there is nothing to align to the top of. */
+.thead .acts{align-self:center;flex-direction:row;margin-right:11px}
+.tag.count{background:rgba(var(--good-rgb),.10);color:var(--accent)}
+/* Folded by default. The head is the newest message in the thread and is
+   a summary of it; opening one is a decision, the way opening a message
+   is. */
+.thead{cursor:pointer}
+.thead:hover{background:var(--surface-highest)}
+.tmsgs{display:none;padding:8px 10px 10px}
+.thread.unfolded .tmsgs{display:block}
+.thread.unfolded .thead .snip{display:none}
+/* A caret, so the head reads as something that opens. */
+.thead .mid{position:relative}
+.thead .subj::after{content:"";display:inline-block;width:6px;height:6px;
+  margin-left:9px;vertical-align:2px;border-right:1.5px solid var(--muted);
+  border-bottom:1.5px solid var(--muted);transform:rotate(45deg);
+  transition:transform .14s}
+.thread.unfolded .thead .subj::after{transform:rotate(-135deg)
+  translate(-2px,-2px)}
+.tmsgs .msg{margin-bottom:6px;background:transparent}
+.tmsgs .msg:last-child{margin-bottom:0}
+/* The thread head carries one CRM button, so the messages under it would
+   each repeat it — but only when they are all from the same person. A
+   thread with two correspondents in it has two contacts to reach and one
+   button, which reached whichever of them happened to be first and left
+   the other with no way in at all. Naomi Chalmers, in a thread headed by
+   someone else, simply could not be added.
+
+   So: hidden when the thread is one person talking, shown per message
+   when it is more than one. `onesender` is set in threadHtml, where the
+   group is already in hand. */
+.tmsgs.onesender .msg .acts .crm{display:none}
+/* ---- notifications ----
+   Top left, out of the way of the reading column, and self-dismissing.
+   These replaced modal dialogs for everything that is only telling you
+   something: a dialog for "sent" makes you acknowledge a thing you already
+   knew, in the middle of the next thing you were doing. */
+.toasts{position:fixed;top:74px;left:12px;z-index:60;display:flex;
+  flex-direction:column;gap:9px;width:min(300px,calc(100vw - 24px));
+  pointer-events:none;
+  /* The stack scrolls rather than running off the bottom of the window
+     (2026-09-11: two health banners and four reminders hid a "not
+     attached" under the fold). The container keeps pointer-events off so
+     clicks between toasts reach the page; a wheel over a toast still
+     scrolls the stack, and a new toast scrolls itself into view. */
+  max-height:calc(100vh - 86px);overflow-y:auto;scrollbar-width:none;
+  padding-bottom:12px;box-sizing:border-box}
+.toasts::-webkit-scrollbar{display:none}
+/* One width for every notification. Reminders and warnings used to be
+   sized to the margin beside the centred column, so the same stack held
+   two shapes: a narrow reminder above a full-width "Fetched", which read
+   as two kinds of thing rather than one list. They are the column's width
+   now, like everything else in it. They can overlap the page on a narrow
+   window, which is what a toast has always done. */
+/* The page stays centred. Pushing it right to clear the column moved
+   every page over, including the two with nothing in the column, and a
+   layout that shifts depending on whether you have a reminder is worse
+   than a card overlapping a margin. */
+.toast{pointer-events:auto;background:var(--float);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border-strong);border-radius:var(--r);
+  padding:12px 14px;box-shadow:var(--pop-shadow);
+  animation:toastin .16s cubic-bezier(.4,0,.2,1)}
+.toast.out{opacity:0;transform:translateX(-8px);transition:opacity .18s,
+  transform .18s}
+@keyframes toastin{from{opacity:0;transform:translateX(-10px)}
+  to{opacity:1;transform:none}}
+.toast .tt{font-weight:600;font-size:14px;color:var(--ink);
+  display:flex;align-items:center;gap:8px}
+.toast .tx{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5;
+  white-space:pre-wrap;max-height:150px;overflow:auto}
+.toast .tx code{background:var(--code-fill);padding:1px 5px;
+  border-radius:var(--r-sm);font-size:12px}
+.toast.ok{border-color:rgba(var(--good-rgb),.42)}
+.toast.ok .tt{color:var(--accent)}
+.toast.bad{border-color:rgba(255,180,171,.42)}
+.toast.bad .tt{color:var(--error)}
+.toast .tclose{margin-left:auto;background:none;border:0;color:var(--muted);
+  cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+.toast .tclose:hover{color:var(--ink)}
+.toast .tact{margin-top:9px;display:flex;gap:7px;align-items:center}
+.toast .tbtn{background:transparent;border:1px solid var(--border-strong);
+  color:var(--ink);border-radius:var(--r-sm);padding:5px 11px;font:inherit;
+  font-size:12px;cursor:pointer}
+.toast .tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.toast .tbtn:disabled{color:var(--muted);border-color:var(--border);
+  cursor:default}
+.toast .tbtn:disabled:hover{color:var(--muted);border-color:var(--border)}
+.toast .tcount{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+
+.calrow{display:flex;gap:10px;flex-wrap:wrap}
+/* ---- remind me, and the month it opens onto ----------------------------
+   Every colour here is a token. A hardcoded one survives into the ground
+   it cannot be read on, which is how the toasts came out as black on
+   black the first time this page went light. */
+.act.later.on{border-color:rgba(var(--warn-rgb),.5);color:var(--warn);
+  background:rgba(var(--warn-rgb),.08)}
+.tag.later{background:rgba(var(--warn-rgb),.14);color:var(--warn)}
+.tag.back{background:var(--accent-fill);color:var(--accent)}
+
+/* The five answers that cover most of "not now". Each says the day it
+   means, so pressing one and reading the grid are the same act. */
+/* One row, always: four chips sharing the width equally. `flex:1 1 0`
+   rather than a wrap, so a week that swallows one of them (on a Friday,
+   tomorrow IS Saturday) leaves three even chips rather than a short row
+   and a stretched orphan. */
+.rmquick{display:flex;gap:6px;margin-bottom:14px}
+.rmq{flex:1 1 0;min-width:0;background:var(--surface);cursor:pointer;
+  border:1px solid var(--border-strong);border-radius:var(--r);
+  padding:7px 10px;font:inherit;font-size:12.5px;color:var(--ink);
+  text-align:left;transition:border-color .12s,background .12s}
+.rmq:hover{border-color:var(--btn-line-hover);background:var(--surface-high)}
+.rmq.on{border-color:var(--accent);background:var(--accent-fill);
+  color:var(--accent)}
+.rmq span{display:block;font-family:var(--font-mono);font-size:11px;
+  color:var(--muted);margin-top:2px}
+.rmq.on span{color:var(--accent)}
+
+.rmcal{border:1px solid var(--border);border-radius:var(--r);
+  padding:10px 12px 12px;background:var(--surface)}
+.rmtop{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px}
+.rmtop b{font:600 14px/1.3 var(--font-display);color:var(--ink)}
+.rmnav{background:transparent;border:1px solid var(--border-strong);
+  border-radius:var(--r);color:var(--ink);cursor:pointer;
+  width:26px;height:26px;font-size:15px;line-height:1;padding:0}
+.rmnav:hover{border-color:var(--accent);color:var(--accent)}
+.rmdow,.rmgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.rmdow{margin-bottom:4px}
+.rmdow span{text-align:center;font-family:var(--font-mono);font-size:10px;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rmday,.rmpad{height:30px}
+.rmday{background:transparent;border:1px solid transparent;
+  border-radius:var(--r);color:var(--ink);cursor:pointer;
+  font:inherit;font-size:13px;font-variant-numeric:tabular-nums;padding:0}
+.rmday:hover:not(:disabled){border-color:var(--btn-line-hover);
+  background:var(--surface-high)}
+.rmday:disabled{color:var(--muted-dim);cursor:default}
+/* Today is marked but not selectable after seven in the morning — the
+   ring says where you are in the month either way. */
+.rmday.today{box-shadow:inset 0 0 0 1px var(--border-strong)}
+/* `:hover` alone outweighs `.rmday.on`, so the day you had just picked
+   went pale again the moment the pointer was still over it — which reads
+   as the click not having landed. */
+.rmday.on,.rmday.on:hover{background:var(--accent);border-color:var(--accent);
+  color:var(--on-primary);font-weight:600}
+.rmsum{margin:12px 0 0;font-size:13px;color:var(--muted)}
+.rmsum b{color:var(--ink);font-weight:600}
+
+.calrow{display:flex;gap:10px;flex-wrap:wrap}
+.calrow .cf{flex:1 1 120px;min-width:110px}
+.calnotes{min-height:150px;resize:vertical;font-size:12.5px;
+  line-height:1.5;white-space:pre-wrap}
+.act.cal{border-color:rgba(99,102,241,.5)}
+.act.track.on{border-color:rgba(var(--good-rgb),.5);color:var(--accent)}
+.act.cal.on{border-color:rgba(var(--good-rgb),.5);color:var(--accent);
+  background:rgba(var(--good-rgb),.08)}
+.calskip{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.mlink:disabled,select.mlink:disabled{opacity:.45;cursor:not-allowed}
+select.mlink{appearance:none;background-image:none}
+
+.mlink{width:100%;box-sizing:border-box;background:var(--surface);
+  border:1px solid var(--border-strong);border-radius:var(--r);
+  padding:8px 10px;font:inherit;font-size:13px;color:var(--ink)}
+.mlink:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-ring)}
+
+.reply{margin-top:12px;border-top:1px solid var(--border);padding-top:12px}
+.rlbl{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.rscaf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:9px}
+/* Copy text and the language button are the two controls that are about
+   the box rather than about what goes in it, so they sit together at the
+   right end, away from the four that write something. */
+/* The buttons that act on the text you have written sit right, in their
+   own box. It was margin-left:auto on whichever happened to be first,
+   which put them a row apart from each other the moment the card was
+   narrow enough to wrap. A container wraps as one thing and keeps them
+   on a line together. */
+.rscaf .rside{display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+  margin-left:auto}
+.rlang{font-family:var(--font-mono);font-size:11px;
+  min-height:26px;letter-spacing:.04em}
+/* The four are this message's own words rather than the standard four.
+   A tint, not a badge: worth knowing, not worth announcing. */
+.msg.written .rscaf .act{border-color:rgba(var(--good-rgb),.28)}
+.act.drafter{border-color:rgba(var(--good-rgb),.4);color:var(--accent)}
+.act.drafter:hover:not(:disabled){background:rgba(var(--good-rgb),.10);
+  border-color:var(--accent)}
+.redwrap{display:none}
+.redwrap.on{display:block}
+/* The redacted tag is a button now, so it has to be told what the spans
+   beside it get for free: `font:inherit` picked up the row's 16px Inter
+   and drew it half again the size of every other tag. */
+button.tag{font:inherit;cursor:pointer;border:1px solid transparent;
+  font-family:var(--font-mono);font-size:11px;font-weight:600;
+  line-height:1;padding:3px 8px;
+  letter-spacing:.1em;text-transform:uppercase}
+button.tag.red:hover{border-color:var(--error)}
+.rnote{display:none;font-size:12px;color:var(--muted);margin-bottom:8px;
+  line-height:1.5}
+.rnote.on,.rnote.bad{display:block}
+.rnote.bad{color:var(--error);white-space:pre-wrap}
+.rtext{width:100%;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r-sm);color:var(--ink);padding:11px 13px;
+  font:400 14px/1.6 var(--font-body);resize:vertical;box-sizing:border-box}
+.rtext:focus{outline:none;border-color:var(--accent)}
+.ractions{display:flex;gap:6px;align-items:center;margin-top:9px;flex-wrap:wrap}
+.act.send{border-color:rgba(var(--good-rgb),.45);color:var(--accent)}
+.act.send:hover{background:rgba(var(--good-rgb),.10)}
+/* Cc, above the box: who else is on this, and which of them to keep. */
+.rcc{display:flex;gap:9px;flex-wrap:wrap;align-items:center;
+  margin-bottom:9px;font-size:12px}
+.rcc .rcclbl{font-family:var(--font-mono);font-size:10.5px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rcc .rccp{display:flex;gap:5px;align-items:center;cursor:pointer;
+  border:1px solid var(--border);border-radius:var(--r);padding:3px 8px;
+  color:var(--muted-bright);transition:border-color .12s,color .12s}
+.rcc .rccp:hover{border-color:var(--btn-line)}
+.rcc .rccp.keep{border-color:var(--accent);color:var(--ink)}
+.rcc .rccp input{margin:0}
+
+.rto{font-family:var(--font-mono);font-size:11px;color:var(--muted);
+  margin-left:auto;text-align:right;line-height:1.6}
+.msg.done{opacity:.42}
+.msg.done .subj{text-decoration:line-through;text-decoration-color:var(--muted)}
+/* The buttons were a column beside the message, with the date and time
+   sitting between them and the text. One row of buttons, then the date
+   hard right: the things you press are together, and the thing you only
+   read is not in the middle of them. */
+.acts{display:flex;flex-direction:row;gap:6px;flex:none;
+  align-self:center;padding-left:4px;flex-wrap:wrap;
+  justify-content:flex-end}
+/* Wrong bucket? asks about the message you are reading, so it turns up
+   when there is one. On every closed row it was four words of noise. */
+.msg:not(.expanded) .acts .rebucket{display:none}
+/* One height for the row, set here rather than left to the padding: the
+   buttons carry one, two and three words, and .crm used to pick up the
+   CRM *block*'s padding as well, so four buttons meant to be a set were
+   three different sizes. inline-flex centres the label inside it. */
+.act{background:var(--btn-fill);border:1px solid var(--btn-line);
+  color:var(--muted-bright);border-radius:var(--r-sm);
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:30px;padding:0 11px;font:inherit;font-size:12px;
+  cursor:pointer;white-space:nowrap;transition:border-color .12s,color .12s,
+  background .12s}
+.act:hover{border-color:var(--btn-line-hover);color:var(--ink);
+  background:var(--surface-highest)}
+.act.tick.on{border-color:rgba(var(--good-rgb),.45);color:var(--accent);
+  background:rgba(var(--good-rgb),.08)}
+.act:disabled{opacity:.5;cursor:default}
+.triage{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  margin:0 0 16px;font-size:13px;color:var(--muted)}
+.triage .btn{font-size:13px}
+.health{max-width:1100px;margin:0 auto;padding:0 28px}
+.hbar{display:flex;gap:12px;align-items:flex-start;padding:12px 15px;
+  border-radius:var(--r);margin-top:20px;font-size:14px;
+  border:1px solid rgba(255,180,171,.3);background:var(--error-fill);
+  color:var(--error)}
+.hbar.due{border-color:rgba(var(--good-rgb),.30);
+  background:rgba(var(--good-rgb),.07)}
+.hbar.due a{color:var(--fg);text-decoration:none;border-bottom:1px solid
+  rgba(var(--good-rgb),.45);cursor:pointer}
+.hbar.due a:hover{border-bottom-color:var(--accent)}
+.hbar .when{color:var(--accent);margin-left:8px}
+.hbar .who{color:var(--muted);margin-left:8px}
+.hbar .hacts{display:inline-flex;gap:6px;margin-left:10px;
+  vertical-align:middle}
+.hbar .hacts .act{padding:2px 9px;font-size:11px}
+.hbar .hdet{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+.hbar .hdet .hacts{margin-left:auto}
+.hbar.warn{border-color:rgba(var(--warn-rgb),.32);
+  background:rgba(var(--warn-rgb),.1);color:var(--warn)}
+.hbar b{display:block;margin-bottom:2px}
+.hbar .hdet{color:var(--muted-bright);font-size:13px;margin-top:3px}
+.hbar code{background:var(--code-fill);padding:1px 5px;border-radius:var(--r-sm);
+  font-family:var(--font-mono);font-size:12px}
+
+/* ---- health, folded up -------------------------------------------------
+   These were full-width bars, stacked, above every tab. Three of them —
+   stale page, an account that failed, an account with a warning — pushed
+   the actual mail below the fold on a laptop screen, every single day,
+   including the days when the answer was "yes, still the same warning".
+
+   A pill each now, in one row, opening on click. The wording in the pill
+   is the whole finding: "2 accounts need attention", "3 days old". What
+   opens is the detail — which account, which error, what to run — which is
+   what you want once, not on every page load.
+
+   A failed fetch opens itself. The page is missing mail in that state and
+   showing it as a closed pill would be understating it: the detail is not
+   a footnote, it is what the page cannot show you. */
+.hrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;align-items:flex-start}
+details.hpill{border:1px solid rgba(255,180,171,.3);background:var(--error-fill);
+  color:var(--error);border-radius:var(--r-pill);font-size:13px;max-width:100%}
+details.hpill[open]{border-radius:var(--r);flex:1 1 100%;padding-bottom:11px}
+details.hpill.warn{border-color:rgba(var(--warn-rgb),.32);
+  background:rgba(var(--warn-rgb),.1);color:var(--warn)}
+details.hpill summary{cursor:pointer;padding:7px 14px;display:flex;
+  align-items:center;gap:8px;list-style:none;user-select:none;
+  font-weight:500}
+details.hpill summary::-webkit-details-marker{display:none}
+details.hpill summary::after{content:"";width:5px;height:5px;flex:none;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(45deg) translate(-1px,-1px);opacity:.65;
+  transition:transform .14s}
+details.hpill[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+details.hpill .hbody{padding:2px 15px 0 15px;color:var(--muted-bright);
+  font-size:13px;line-height:1.55}
+details.hpill .hdet{margin-top:4px}
+details.hpill code{background:var(--code-fill);padding:1px 5px;
+  border-radius:var(--r-sm);font-family:var(--font-mono);font-size:12px}
+
+/* ---- redaction, folded up ---------------------------------------------
+   Same problem, smaller box, opened far more often: every message with a
+   pattern match carried four lines of caveat above its body. The caveat
+   has to stay — a reader who takes this page as scrubbed will eventually
+   paste a secret, and that is the whole reason the wording is what it is —
+   but it does not have to be re-read every time a message is opened.
+
+   The summary keeps the finding ("2× email removed"). The caveat is one
+   click away, and the marker in the text stays exactly as visible as it
+   was. */
+details.redbox{background:var(--error-fill);
+  border:1px solid rgba(255,180,171,.22);border-radius:var(--r-pill);
+  margin:16px 0;font-size:13px;color:var(--error);display:inline-block;
+  max-width:100%}
+details.redbox[open]{border-radius:var(--r);display:block;padding-bottom:11px}
+details.redbox summary{cursor:pointer;padding:6px 13px;list-style:none;
+  display:flex;align-items:center;gap:8px;user-select:none}
+details.redbox summary::-webkit-details-marker{display:none}
+details.redbox summary::after{content:"";width:5px;height:5px;flex:none;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(45deg) translate(-1px,-1px);opacity:.65;
+  transition:transform .14s}
+details.redbox[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+details.redbox .rbody{padding:0 14px}
+details.redbox b{color:var(--error)}
+
+/* ---- credentials -------------------------------------------------------
+   A form over .env. Values are typed here and written there; nothing is
+   stored in the browser and no secret is ever sent back to this page. */
+/* One account, folded. Four mailboxes with six boxes each is a wall of
+   form nobody is editing today: the summary says which account it is and
+   whether it is working, and the boxes are behind a click. Adding a fifth
+   and sixth mailbox — which is the point of the button below — would have
+   made the wall twice as tall. */
+details.cred{border:1px solid var(--border);border-radius:var(--r);
+  margin-top:10px;background:var(--surface-lowest)}
+details.cred[open]{background:var(--surface)}
+details.cred summary{cursor:pointer;list-style:none;user-select:none;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 15px}
+details.cred summary::-webkit-details-marker{display:none}
+details.cred summary::after{content:"";width:5px;height:5px;flex:none;
+  margin-left:auto;order:9;
+  border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);
+  transform:rotate(45deg) translate(-1px,-1px);transition:transform .14s}
+details.cred[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+details.cred summary:hover{background:var(--surface-high);
+  border-radius:var(--r)}
+details.cred[open] summary{border-bottom:1px solid var(--border);
+  border-radius:var(--r) var(--r) 0 0}
+.cred .cbody{padding:2px 15px 15px}
+.cred .ch b{color:var(--primary);font-weight:600}
+.cred .ca{color:var(--muted);font:400 12px/1.5 var(--font-mono)}
+/* Whether this mailbox actually works, on the closed row — the one thing
+   worth knowing without opening anything. */
+.cstate{font-family:var(--font-mono);font-size:11px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;
+  border-radius:var(--r-pill)}
+.cstate.ready{background:var(--accent-fill);color:var(--accent)}
+.cstate.part{background:rgba(var(--warn-rgb),.12);color:var(--warn)}
+.cstate.none{background:var(--error-fill);color:var(--error)}
+
+/* Adding one. A form rather than a line in accounts.yaml, but the same
+   two steps underneath: the roster entry first, its credentials second. */
+.addbtn{margin-top:14px}
+.addform{margin-top:12px;padding:15px;border:1px dashed var(--border-strong);
+  border-radius:var(--r);background:var(--surface-lowest)}
+.addform h4{margin:0 0 4px;font:600 15px/1.3 var(--font-display);
+  color:var(--primary)}
+.addform .ahint{color:var(--muted);font-size:13px;margin:0 0 12px;
+  max-width:70ch}
+.addform .cfields{margin-top:0}
+.rgroup{display:flex;gap:16px;flex-wrap:wrap;margin-top:5px}
+.rgroup label{display:flex;align-items:center;gap:7px;cursor:pointer;
+  color:var(--ink);font-size:14px}
+.rgroup input[type=radio]{appearance:none;-webkit-appearance:none;margin:0;
+  width:14px;height:14px;flex:none;border:1px solid var(--border-strong);
+  border-radius:50%;background:var(--bg);cursor:pointer;display:grid;
+  place-content:center}
+.rgroup input[type=radio]:checked{border-color:var(--accent)}
+.rgroup input[type=radio]:checked::after{content:"";width:6px;height:6px;
+  border-radius:50%;background:var(--accent)}
+.cfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:12px;margin:12px 0 0}
+.cf label{display:block;font-family:var(--font-mono);font-size:11px;
+  font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:5px}
+.cf input{width:100%;padding:9px 12px;border:1px solid var(--border);
+  border-radius:var(--r);background:var(--surface-lowest);color:var(--ink);
+  font:400 14px/1.4 var(--font-body)}
+.cf input:focus{outline:none;border-color:var(--primary);
+  box-shadow:0 0 0 3px var(--focus-ring)}
+.cf .cd{color:var(--muted);font-size:12px;margin-top:5px;line-height:1.45}
+.cf .cd a{color:var(--accent);text-decoration:none}
+.cf .cd a:hover{text-decoration:underline}
+/* The dialog's With field, the face that adds a contact: a fieldset
+   inside the form, its own fields nested one level. */
+.cf.oppnc{padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);
+  background:var(--bg)}
+.cf.oppnc>label{margin-bottom:8px}
+.modal .cf.oppnc .cf{margin:0}
+.modal .cf.oppnc>.cf{margin-top:12px}
+.cf .cset{color:var(--accent);font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase}
+.cf .cmiss{color:var(--warn);font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase}
+.cactions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;
+  margin-top:14px}
+.cresult{font-size:13px;color:var(--muted)}
+.ahint2{display:block;color:var(--muted);font-size:12px;margin-top:3px;
+  line-height:1.45}
+/* The apply diff. Scrolls inside the dialog rather than growing it, so a
+   set of 130 additions is still a dialog and not a page. */
+.asec{margin-bottom:14px;max-height:210px;overflow:auto;
+  border-left:2px solid var(--border);padding-left:12px}
+.asec b{display:block;margin-bottom:6px;color:var(--ink);font-size:13px;
+  font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
+.asec.bad{border-left-color:var(--error)}
+.asec.bad b{color:var(--error)}
+.aline{display:flex;gap:10px;justify-content:space-between;
+  padding:3px 0;font-size:13px;flex-wrap:wrap}
+.aline .al{color:var(--ink)}
+.aline .ae{color:var(--muted);font:400 12px/1.5 var(--font-mono);
+  overflow:hidden;text-overflow:ellipsis}
+.amore{color:var(--muted);font-size:12px;margin-top:5px;font-style:italic}
+.aconfirm{border-top:1px solid var(--border);padding-top:12px;margin-top:6px}
+.aconfirm label{display:block;color:var(--muted);font-size:13px;
+  margin-bottom:7px}
+.aconfirm input{width:100%;padding:9px 12px;border:1px solid var(--border);
+  border-radius:var(--r);background:var(--surface-lowest);color:var(--ink);
+  font:400 14px/1.4 var(--font-mono)}
+.aconfirm input:focus{outline:none;border-color:var(--error)}
+.aerr{color:var(--error);font-size:12px;margin-top:7px}
+.cresult.ok{color:var(--accent)}
+.cresult.bad{color:var(--error)}
+
+/* ---- chat profile ---- */
+/* ---- dropping a chat export on a contact ----
+   The panel is the drop target, not this box: aiming for a small rectangle
+   with a file under the cursor is fussy, and the contact is already the
+   thing being pointed at. The box is what makes the target findable, and
+   what gives the keyboard and the file dialog a way in. */
+.chatdrop{border:1px dashed var(--border-strong);border-radius:10px;
+  padding:16px;margin-top:22px;text-align:center;color:var(--muted);
+  font-size:13px;transition:border-color .12s,background .12s}
+.chatdrop b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.chatdrop .btn{display:block;margin:12px auto 0}
+.drawer.dropping{outline:2px dashed var(--accent);outline-offset:-8px}
+.drawer.dropping .chatdrop{border-color:var(--accent);
+  background:var(--accent-fill)}
+.prof{background:var(--surface-lowest);border:1px solid var(--border);
+  border-left:2px solid var(--indigo);border-radius:var(--r);
+  padding:12px 14px;margin:0 0 16px;font-size:14px}
+.prof.empty{border-left-color:var(--border-strong)}
+.prof>b{color:var(--primary)}
+.prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.prow b{color:var(--primary)}
+.prow .btn{margin-left:auto;font-size:12px;padding:5px 11px;
+  font-family:var(--font-mono);letter-spacing:.04em}
+.pmeta{font:400 11px/1.4 var(--font-mono);color:var(--muted);
+  letter-spacing:.04em}
+ul.pbul{margin:9px 0 0;padding-left:17px;color:var(--ink)}
+ul.pbul li{margin-bottom:5px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pchip{background:var(--indigo-fill);color:var(--indigo-ink);border-radius:var(--r-pill);
+  padding:4px 10px;font-size:12px}
+.pchip i{color:var(--indigo-ink-dim);font-style:normal;font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-right:5px}
+.pline{margin-top:7px;font-size:13px;color:var(--muted-bright)}
+.pline i{color:var(--muted);font-style:normal;font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-right:6px}
+.chat-tag{background:rgba(var(--chat-rgb),.14);color:var(--chat-ink);border-radius:var(--r-pill);
+  padding:4px 9px;flex:none}
+
+/* ---- modal ----
+   An in-page dialog rather than window.confirm(): the native one cannot be
+   themed, and it is the one thing on the page that would still be light. */
+.mscrim{position:fixed;inset:0;background:var(--scrim-strong);display:none;z-index:40}
+.mscrim.on{display:block}
+/* A column with a fixed head and foot and a scrolling middle, capped at
+   the height of the window. An apply plan is as long as the number of
+   changes in it, and without the cap a big one ran off the bottom of the
+   screen taking Apply and Cancel with it — a dialog you cannot read is
+   bad; one whose buttons you cannot reach is a trap. */
+.modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.97);
+  width:min(440px,92vw);max-height:88vh;background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-md);z-index:41;padding:22px 24px 18px;display:none;
+  opacity:0;transition:opacity .12s,transform .12s;flex-direction:column}
+.modal.on{display:flex;opacity:1;transform:translate(-50%,-50%) scale(1)}
+.modal h3{flex:none}
+#mBody{flex:1 1 auto;min-height:0;overflow-y:auto;margin:0 -4px 18px;
+  padding:0 4px;color:var(--muted);font-size:14px;line-height:1.55}
+#mBody b{color:var(--ink);font-weight:600}
+.modal .mfoot{flex:none}
+.modal h3{margin:0 0 8px;font:600 18px/1.3 var(--font-display);
+  letter-spacing:-0.02em;color:var(--primary)}
+.modal p{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.55}
+.modal p b{color:var(--ink);font-weight:600}
+.modal.wide{width:min(720px,94vw)}
+/* The new-opp dialog: wider, and air between the fields. */
+.modal.roomy{width:min(640px,94vw);padding:32px 36px 28px}
+.modal.roomy h3{margin-bottom:18px}
+.modal.roomy .cf{margin-bottom:22px}
+.modal.roomy .cf label{margin-bottom:8px}
+.modal.roomy .calrow{gap:20px}
+.modal.roomy .cf input,.modal.roomy .cf textarea{padding:11px 13px;font-size:14px}
+.modal.roomy .cf .cd{margin-top:7px}
+.modal.roomy .calnotes{min-height:110px;line-height:1.5}
+.modal.roomy .mfoot{margin-top:6px}
+.rev{max-height:52vh;overflow:auto;margin:0 -4px 16px;padding:0 4px}
+/* The dialog scrolls as a whole now, so the sections inside it must not
+   also try to: two nested scrollbars on one list is how you lose track of
+   which end you are at. */
+.modal.wide .asec{max-height:none;overflow:visible}
+.rev .ch{border:1px solid var(--border);border-radius:var(--r-sm);
+  padding:11px 13px;margin-bottom:8px;font-size:14px}
+.rev .ch.open{border-color:rgba(var(--warn-rgb),.42);background:rgba(var(--warn-rgb),.05)}
+.rev .ct{font-weight:600;color:var(--ink)}
+.rev .cm{color:var(--muted);font-size:12px;font-family:var(--font-mono);
+  margin-top:2px}
+.rev .cm b{color:var(--accent);font-weight:400}
+.rev .cm i{color:var(--warn);font-style:normal}
+.rev .pickrow{display:flex;gap:8px;margin-top:9px;align-items:center}
+.rev select{flex:1;min-width:0}
+.rev .note{color:var(--warn);font-size:12px;margin-top:7px}
+.rev .ch.staged{border-color:rgba(var(--good-rgb),.5);
+  background:rgba(var(--good-rgb),.06)}
+.rev .staged-note{color:var(--accent);font-size:12px;margin-top:7px}
+.rev .staged-note b{font-weight:600}
+.mfoot{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}
+.btn.danger{border-color:rgba(255,180,171,.4);color:var(--error)}
+.btn.danger:hover:not(:disabled){background:var(--error-fill);
+  border-color:var(--error)}
+.crow.gone{opacity:.5}
+.gone-tag{background:var(--error-fill);color:var(--error);border-radius:var(--r-pill);
+  padding:4px 9px;flex:none}
+
+/* ---- settings ---- */
+.card{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:20px 22px;margin-bottom:14px;
+  transition:border-color .14s}
+.card:hover{border-color:var(--border-strong)}
+.card h3{margin:0 0 6px;font:600 17px/1.3 var(--font-display);
+  letter-spacing:-0.02em;color:var(--primary)}
+.card p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:14px}
+.kv dt{color:var(--muted);font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase;padding-top:3px}
+.kv dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.opt{display:flex;gap:11px;align-items:flex-start;padding:11px 0;
+  border-top:1px solid var(--border)}
+.opt:first-of-type{border-top:none}
+.opt input{margin-top:3px;accent-color:var(--accent)}
+.opt .t{font-size:14px;color:var(--ink)}
+.opt .d{font-size:13px;color:var(--muted);display:block}
+
+/* Settings: the list on the left, the folded sections on the right.
+
+   The list is sticky against --hdr, the header's measured height, so it
+   stays beside whatever section you opened. Below 860px there is no room
+   for two columns and it becomes a strip above them, which is the same
+   thing in one column rather than a second layout to keep working. */
+.setwrap{display:grid;grid-template-columns:212px minmax(0,1fr);gap:18px;
+  align-items:start}
+.setnav{position:sticky;top:calc(var(--hdr,64px) + 14px);
+  border:1px solid var(--border);border-radius:var(--r);
+  background:var(--surface);padding:8px;display:flex;flex-direction:column;
+  gap:1px}
+.setnavh{display:flex;align-items:center;justify-content:space-between;
+  gap:6px;padding:3px 6px 8px;font-family:var(--font-mono);font-size:10px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  border-bottom:1px solid var(--border);margin-bottom:6px}
+.setnavb{display:flex;gap:4px}
+.setnavb .fixb{padding:2px 7px;font-size:10px}
+/* Names only. The numbers are on the cards, an arm's length to the right,
+   and saying them twice made the list a table rather than a way in. */
+.setlink{display:block;width:100%;box-sizing:border-box;
+  background:transparent;border:1px solid transparent;border-radius:var(--r);
+  padding:6px 8px;font:inherit;font-size:13px;font-weight:600;
+  color:var(--ink);cursor:pointer;text-align:left}
+.setlink:hover{background:var(--surface-high)}
+.setlink.on{background:var(--accent-fill);color:var(--accent);
+  border-color:var(--accent)}
+.secbadge b.bad{color:var(--error);font-weight:600}
+
+/* `sec` and `expanded`, never `open` or `fold`: a class name an extension also
+   styles costs an hour of reading CSS that is not in the page. */
+.card.sec{padding:0;overflow:hidden}
+.sechead{display:flex;align-items:center;gap:10px;width:100%;
+  box-sizing:border-box;background:transparent;border:0;cursor:pointer;
+  padding:15px 20px;text-align:left;font:inherit;color:inherit}
+.sechead:hover h3{color:var(--accent)}
+.sechead:focus-visible{outline:none;box-shadow:inset 0 0 0 3px var(--accent-ring)}
+.sechead h3{flex:1 1 auto;min-width:0;margin:0}
+.secbadge{flex:none;font-family:var(--font-mono);font-size:11px;
+  color:var(--muted);font-variant-numeric:tabular-nums}
+.secchev{flex:none;width:16px;text-align:center;color:var(--muted);
+  font-size:15px;line-height:1}
+.secchev::after{content:'+'}
+.card.sec.expanded .secchev::after{content:'\2212'}
+.secbody{display:none;padding:0 20px 20px}
+.card.sec.expanded .secbody{display:block}
+.secbody>p:first-child,.secbody>.opt:first-child{margin-top:0}
+
+/* The two halves of the Reminders section — people, then mail. */
+/* Settings → iPhone contacts. */
+.ipnums{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}
+.ipnums b{font-weight:600;color:var(--ink)}
+.iprow{border-top:1px solid var(--border);padding:10px 0}
+.iprow .ipwho{font-weight:600;cursor:pointer;color:var(--ink)}
+.iprow .ipwhy{color:var(--muted);font-size:12.5px;margin:2px 0 6px}
+.ipcand{display:flex;gap:10px;align-items:center;justify-content:space-between;
+  padding:6px 9px;margin:4px 0;border:1px solid var(--border);
+  border-radius:var(--r,4px)}
+.ipcand .ipd{color:var(--muted);font-size:12.5px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.ippulled{color:var(--muted-bright);font-size:12.5px;margin:2px 0}
+.iperr{color:var(--error)}
+
+/* Settings → Welcome mail. */
+.wmgrid{display:grid;grid-template-columns:90px 1fr;gap:8px 12px;
+  align-items:start;margin-top:12px}
+.wmgrid label,.wmlbl{font-family:var(--font-mono);font-size:10.5px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  padding-top:9px}
+.wmgrid input,.wmgrid select,.wmgrid textarea{width:100%;font:inherit;
+  color:var(--ink);background:var(--surface-lowest,var(--surface));
+  border:1px solid var(--border);border-radius:var(--r,4px);padding:7px 9px}
+.wmgrid .wmmet{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;
+  padding:0;font:inherit;font-family:var(--font-body);font-size:13px;letter-spacing:0;text-transform:none;
+  color:var(--muted-bright);cursor:pointer}
+.wmgrid .wmmet input{width:auto;flex:none;margin:3px 0 0;padding:0}
+.wmgrid .wmmet b{color:var(--ink);font-weight:600}
+.wmlink{display:grid;grid-template-columns:auto 130px 1fr auto;gap:6px;margin:0 0 6px;
+  align-items:center}
+.wmlink.met{grid-template-columns:auto 1fr;border:1px dashed var(--border);
+  border-radius:var(--r,4px);padding:6px 8px}
+.wmlink.met .wmmet{margin:0}
+.wmlink.dragging{opacity:.45}
+.wmgrip{cursor:grab;color:var(--muted);font-size:16px;line-height:1;padding:0 2px;
+  user-select:none}
+.metbtn{display:inline-block;text-decoration:none;font-size:12.5px;padding:6px 12px}
+.wmprev{margin-top:14px}
+.wmprev pre,.wmpre{white-space:pre-wrap;font:13px/1.5 var(--font-mono);
+  background:var(--surface-lowest,var(--surface));border:1px solid var(--border);
+  border-radius:var(--r,4px);padding:10px 12px;margin:6px 0 0;color:var(--ink)}
+.wmrow{display:grid;grid-template-columns:70px 1fr auto;gap:4px 10px;
+  font-size:13px;padding:5px 0;border-bottom:1px solid var(--border)}
+.wmrow .wms{font-weight:600}
+.wmrow.failed .wms{color:var(--error)}
+.wmrow.skipped .wms{color:var(--muted)}
+.wmrow .wma{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wmrow .wmt{color:var(--muted);font-family:var(--font-mono);font-size:12px}
+.wmrow .wmd{grid-column:2 / -1;color:var(--muted);font-size:12px}
+.remgroup{margin:18px 0 6px;font-family:var(--font-mono);font-size:10.5px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.secbody>.remgroup:first-child{margin-top:0}
+.wrow .wtag.due,.remrow .wtag.due{background:rgba(var(--warn-rgb),.16);
+  color:var(--warn)}
+
+/* A reminder row: what it is, when it is due, what you can do about it —
+   in that order, on one line for a person and two for a message, and the
+   right-hand end holding still between the two lists so they read down
+   the page as one page. The copy sits centred against the buttons. */
+.remrow{display:flex;align-items:center;gap:10px;padding:9px 0;
+  border-bottom:1px solid var(--border)}
+.remrow:last-child{border-bottom:0}
+.remrow .rl{flex:1 1 auto;min-width:0;font-size:14px;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.remrow .rsub{color:var(--muted);font-size:13px}
+/* A subject is one line and then an ellipsis, with the whole of it on
+   hover: two lines of wrapped subject pushed the sender line about and
+   made every row a different height. */
+.remrow.two .rl{white-space:normal}
+.remrow.two .rl b{display:block;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.remrow.two .rsub{display:block;font-size:12px;margin-top:3px;
+  font-family:var(--font-mono)}
+.remrow .rl a{color:inherit;font-weight:600;text-decoration:none}
+.remrow .rl a:hover{color:var(--accent);text-decoration:underline}
+.remrow .btn:disabled{opacity:.45;cursor:not-allowed}
+.remrow .btn{flex:none;font-size:12px;padding:6px 12px}
+
+/* The reminder control in the contact panel's standard view. It writes
+   through on change, so there is no Save beside it to explain. */
+.vrem{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vrem input{background:var(--surface);color:var(--ink);font:inherit;
+  font-size:13px;border:1px solid var(--border-strong);
+  border-radius:var(--r);padding:5px 8px}
+.vrem input:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-ring)}
+.vrem .at{flex:1 1 100%}
+
+/* ---- pipeline board ----
+   Five columns, the reminders first: a date on a person or a message put
+   off is the stage before there is anything to write down. Cards are
+   white on the column's lower ground, the way the CRM list sits on the
+   page, and a reminder card is dashed because it is not a record yet. */
+/* Five columns want more than the reading width the other tabs use;
+   the class goes on <body> in show() for this tab alone. */
+/* The columns have a fixed width and the page scrolls sideways to show
+   them (asked for 2026-09-11): the docked panel can then sit over the
+   right-hand columns and you scroll to peek under it, rather than the
+   board squeezing itself to fit beside it. */
+body.boardwide main{max-width:none;margin-left:324px;margin-right:0}
+/* Docked, the panel overlaps the board rather than squeezing it, and the
+   board gains the panel's width on the right so scrolling it sideways
+   brings the covered columns out from under the panel. It is the board
+   that scrolls, not the page: the header stays where it is (asked for
+   2026-09-11). */
+body.boardwide.docked main{margin-right:0}
+body.boardwide.docked .board{padding-right:min(480px,92vw)}
+@media (max-width:1100px){
+  body.boardwide main{margin-left:auto}
+}
+.board{display:grid;grid-template-columns:repeat(6,272px);
+  gap:12px;align-items:start;padding-bottom:8px;overflow-x:auto}
+/* Dropping onto a card puts the dragged one above it. */
+.pcard.before{box-shadow:0 -3px 0 0 var(--accent)}
+/* The discipline is a 2px line along the top of the card and nothing
+   else: the colour says which part of life this is, the card stays
+   clean. The colour comes from discColor() as an inline style, the way
+   bucket colours do — it is data, not a stylesheet rule. */
+.pcard.disc{border-top-width:2px;border-top-style:solid}
+.pcard .pfiles{font-size:12.5px;color:var(--muted);margin-top:4px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .pfiles a{color:var(--accent);text-decoration:none}
+.pcard .pfiles a:hover{text-decoration:underline}
+.hsel{background:var(--surface);color:var(--ink);font:inherit;font-size:13px;
+  border:1px solid var(--border-strong);border-radius:var(--r);padding:7px 8px}
+/* Settings → Disciplines. */
+.discrow{display:flex;align-items:center;gap:10px;padding:8px 0;
+  border-bottom:1px solid var(--border)}
+.discrow:last-of-type{border-bottom:0}
+.discrow input[type=color]{width:28px;height:22px;padding:0;border:1px solid var(--border);
+  border-radius:var(--r-sm);background:none;cursor:pointer}
+.discrow .dn{flex:1 1 auto;font-size:14px}
+.discrow .dn input{font:inherit;font-size:14px;background:transparent;color:var(--ink);
+  border:1px solid transparent;border-radius:var(--r);padding:6px 9px;width:200px}
+.discrow .dn input:hover{border-color:var(--border)}
+.discrow .dn input:focus{outline:none;border-color:var(--accent);background:var(--surface);
+  box-shadow:0 0 0 3px var(--accent-ring)}
+.opp select{appearance:auto}
+.discrow .dcount{color:var(--muted);font-family:var(--font-mono);font-size:11px}
+.discrow .ax{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px}
+.discrow .ax:hover{color:var(--error)}
+/* Files on the opp, in the panel. */
+.att{display:flex;align-items:center;gap:10px;padding:10px 0;
+  border-bottom:1px solid var(--border);font-size:13.5px}
+.att:last-of-type{border-bottom:0}
+.att a{color:var(--accent);text-decoration:none;flex:1 1 auto;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att a:hover{text-decoration:underline}
+.att .asz{color:var(--muted);font-family:var(--font-mono);font-size:11px;flex:none}
+.att .ax{background:none;border:0;color:var(--muted);cursor:pointer;
+  font-size:16px;line-height:1;padding:0 2px;flex:none}
+.att .ax:hover{color:var(--error)}
+/* The file drop zone on an opp, the chat one's twin. */
+.filedrop{border:1px dashed var(--border-strong);border-radius:10px;
+  padding:16px;margin-top:10px;text-align:center;color:var(--muted);
+  font-size:13px;line-height:1.5;transition:border-color .12s,background .12s}
+.filedrop b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.filedrop .btn{display:block;margin:12px auto 0}
+.filedrop input[type=file]{display:none}
+.drawer.dropping .filedrop{border-color:var(--accent);background:var(--accent-fill)}
+.pcol.over{border-color:var(--accent);background:var(--surface-high)}
+.pcard[draggable=true]{cursor:grab}
+.pcard.dragging{opacity:.45}
+.pcol{background:var(--surface-lowest);border:1px solid var(--border);
+  border-radius:var(--r);min-height:140px;padding:10px;display:flex;
+  flex-direction:column;gap:10px;min-width:0}
+.pcol h3{margin:0 0 2px;padding:3px 4px 0;display:flex;justify-content:space-between;
+  font:600 10.5px/1.4 var(--font-mono);letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted)}
+.pcol h3 b{font-weight:500}
+.pcard{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:14px 15px 13px;cursor:pointer;min-width:0}
+.pcard:hover{border-color:var(--border-strong)}
+.pcard.rem{border-style:dashed;cursor:default}
+.pcard .pwho{display:flex;gap:8px;align-items:baseline;
+  justify-content:space-between;font-size:13px;color:var(--muted);min-width:0}
+.pcard .pwho a{color:var(--ink);font-weight:600;text-decoration:none;
+  min-width:0;word-break:break-word}
+.pcard .pwho a:hover{color:var(--accent)}
+/* An opportunity card leads with what it is; who it is with comes
+   second and smaller. A reminder card has no title, so it leads with
+   the name. */
+.pcard .ptop{display:flex;gap:8px;align-items:baseline;
+  justify-content:space-between;min-width:0}
+.pcard .ptop .ptitle{margin-top:0;font-weight:600;flex:1 1 auto}
+.pcard .pwho.pwith{margin-top:5px;font-size:12.5px}
+.pcard .porg{font-size:12.5px;color:var(--muted);margin-top:3px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The opp panel: the card's own fields first, the contact a link away. */
+.opp .oppwho{display:flex;gap:8px;align-items:stretch}
+.opp .oppwho input{flex:1;width:auto;min-width:0}
+.opp .oppwho .btn{font-size:12px;padding:6px 12px;white-space:nowrap}
+.fsec.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fsec.row .fixb{text-transform:none;letter-spacing:0;font-size:12px}
+.pcard .pwho.pwith .pname{flex:1 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.pcard .pwho.pwith a{font-weight:500;color:var(--muted)}
+.pcard .ptitle{font-size:14px;color:var(--ink);font-weight:500;margin-top:5px;
+  word-break:break-word}
+.pcard .pnext{font-size:13px;color:var(--muted);margin-top:8px;word-break:break-word;
+  line-height:1.45}
+.pcard .pnext b{color:var(--ink);font-weight:500;font-family:var(--font-mono);
+  font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;margin-right:4px}
+.pcard .pact{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;align-items:center;
+  cursor:default}
+.pcard .pact .btn{font-size:12px;padding:5px 10px}
+.pcard .pact .sp{flex:1}
+.pcard .pact .btn:disabled{opacity:.45;cursor:not-allowed}
+.wrow .wtag,.remrow .wtag,.pcard .wtag,.opp .wtag{flex:none}
+.pempty{font-size:13px;color:var(--muted);padding:6px 4px 10px;line-height:1.45}
+.pcard .otag{display:inline-block;border:1px solid var(--border);
+  border-radius:999px;padding:2px 8px;font-size:12px;color:var(--muted);
+  margin-top:6px}
+.pcard .otag.won{border-color:rgba(var(--good-rgb),.5);color:var(--accent)}
+.toast.rem .tnext{margin-top:4px;color:var(--ink)}
+
+/* An opportunity in the contact panel. Every field writes through on
+   change, like the reminder date above it: this is the standard view,
+   which has no Save button, and a stage moved here is real the moment
+   it is moved. */
+.opp{border:1px solid var(--border);border-radius:var(--r);padding:20px 22px 22px;
+  margin-top:12px;background:var(--surface)}
+.opp.due{border-color:rgba(var(--warn-rgb),.55)}
+.opp.new{border-color:var(--accent)}
+.opp input,.opp textarea,.opp select{width:100%;box-sizing:border-box;
+  background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;
+  border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;
+  margin-top:0;font-size:14px}
+.opp input:focus,.opp textarea:focus,.opp select:focus{outline:none;
+  border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.opp textarea{min-height:96px;resize:vertical;line-height:1.5}
+/* Write, under the opp's details. */
+.opp .wsec{margin-top:14px}
+.opp .wbtn{width:100%}
+.twrite{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.twrite[hidden]{display:none}
+.twrite textarea{min-height:140px}
+.twrite .wact{display:flex;gap:8px;align-items:center}
+.twrite .twto{font-size:12px;color:var(--muted);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.opp .ol{display:block;font:500 10.5px/1 var(--font-mono);letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted);margin-top:24px;margin-bottom:8px}
+/* Only the very first label in the box sits on the top edge; a label
+   that starts a column in a two-up row is not first in the box and must
+   keep its gap from the field above. */
+.opp > .ol:first-child{margin-top:0}
+.opp .orow{display:flex;gap:18px;margin-top:0}
+.opp .orow .ol{margin-top:24px}
+.opp .orow>div{flex:1;min-width:0}
+.opp .oact{display:flex;gap:8px;margin-top:18px;align-items:center;flex-wrap:wrap}
+.opp .oact .at,.oppadd .at{color:var(--muted);font-size:12px}
+.opp .oact .sp{flex:1}
+.opp .oact .btn,.oppadd .btn{font-size:12px;padding:6px 12px;white-space:nowrap}
+.oppadd{margin-top:10px;display:flex;gap:8px;align-items:center}
+/* A line per opportunity on the contact card; pressing it opens the
+   opportunity. Archived ones are the same line, quieter. */
+.dback{border:0;background:none;padding:4px 0;cursor:pointer;
+  color:var(--accent);font:500 13px/1.2 var(--font-body);white-space:nowrap;
+  max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.dback:hover{text-decoration:underline}
+.archlist{margin-top:10px}
+.archrow{display:flex;align-items:center;gap:8px;padding:10px 0;
+  border-bottom:1px solid var(--border)}
+.archrow:last-child{border-bottom:0}
+.archrow .archw{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.archrow .archw span{color:var(--muted);font-size:12px}
+.archrow .btn{font-size:12px;padding:6px 12px;white-space:nowrap}
+.dupline{color:var(--muted);font-size:13px}
+.oppline{display:grid;grid-template-columns:1fr auto;column-gap:12px;
+  width:100%;text-align:left;margin-top:8px;padding:12px 14px;
+  background:var(--surface);color:var(--ink);font:inherit;
+  border:1px solid var(--border);border-radius:var(--r);cursor:pointer}
+.oppline:hover{border-color:var(--accent)}
+.oppline:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+.oppline.due{border-color:rgba(var(--warn-rgb),.55)}
+.oppline .olt{font-weight:600;font-size:14px;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.oppline .olm{grid-column:1;color:var(--muted);font-size:12px;margin-top:3px;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oppline .olo{grid-column:2;grid-row:1 / span 2;align-self:center;
+  color:var(--accent);font-size:12px;font-weight:500}
+.oppline.gone{background:transparent}
+.oppline.gone .olt{font-weight:500;color:var(--muted)}
+.opp.gone .oarch{color:var(--muted);font-size:12.5px;padding-bottom:14px;
+  border-bottom:1px solid var(--border)}
+.opp.gone .oro{font-size:14px;line-height:1.5}
+.opp.gone .onotes{white-space:pre-wrap}
+/* The one removal on a card: the whole width, outlined in red and
+   filled with nothing, so it reads as a different kind of press from
+   everything above it and is never mistaken for Open mail. */
+/* Delete contact: the last thing on every contact card (asked for
+   2026-09-23) — card wide, red words, a 3px red outline, nothing filled. */
+.cdel{display:block;width:100%;margin:22px 0 4px;padding:11px 12px;
+  background:transparent;color:var(--error);border:3px solid var(--error);
+  border-radius:var(--r);font:inherit;font-size:14px;font-weight:600;
+  cursor:pointer}
+.cdel:hover{background:var(--error-fill)}
+.cdel:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(var(--error-rgb),.3)}
+.cundel{display:block;width:100%;margin:22px 0 4px}
+.typed{width:100%;margin-top:12px;padding:10px;font:inherit;font-size:15px;
+  letter-spacing:.08em;border:1px solid var(--border-strong);border-radius:var(--r);
+  background:var(--surface);color:var(--ink)}
+.typed:focus{outline:none;border-color:var(--error);
+  box-shadow:0 0 0 3px rgba(var(--error-rgb),.2)}
+.opp .oppdel{display:block;width:100%;margin-top:14px;padding:9px 12px;
+  background:transparent;color:var(--error);
+  border:1.5px solid rgba(var(--error-rgb),.55);border-radius:var(--r);
+  font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.opp .oppdel:hover{background:var(--error-fill);border-color:var(--error)}
+.opp .oppdel:focus-visible{outline:none;
+  box-shadow:0 0 0 3px rgba(var(--error-rgb),.25)}
+
+/* The reminders that have already landed, under the ones that have not. */
+.rmdone{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--border);
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted)}
+
+@media (max-width:860px){
+  .setwrap{grid-template-columns:minmax(0,1fr)}
+  .setnav{position:static}
+}
+
+/* The night-mode switch. Three radios drawn as rows so the one that is on
+   is readable at a glance — the point of the control is knowing which
+   ground you are on, and being able to change it. */
+.opt.themes .t{width:100%}
+.tsw{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.topt{display:flex;gap:10px;align-items:flex-start;cursor:pointer;
+  border:1px solid var(--border);border-radius:var(--r);
+  padding:10px 12px;background:var(--surface);
+  transition:border-color .12s,background .12s}
+.topt:hover{border-color:var(--btn-line-hover);background:var(--surface-high)}
+.topt.picked{border-color:var(--accent);background:var(--accent-fill)}
+.topt input{margin:3px 0 0;accent-color:var(--accent);flex:none}
+.topt b{font-weight:600;font-size:14px;color:var(--ink);display:block}
+.topt .d{margin-top:2px}
+
+@media (max-width:720px){
+  main,footer{padding-left:16px;padding-right:16px}
+  header{padding:12px 16px;gap:10px}
+  .lede{font-size:24px}
+  .body{padding-left:17px}
+}
+
+/* ---- Mailroom web: phone adaptations only (the Mac page is desktop-only). ---- */
+@media (max-width:899px){
+  header{flex-wrap:wrap}
+  .tabs{order:3;width:100%;overflow-x:auto}
+  .tabs .tab,.tabs a{min-height:44px;display:inline-flex;align-items:center}
+  .hslot{display:none}
+  main{padding-left:12px;padding-right:12px}
+  .btn,button{min-height:44px}
+}

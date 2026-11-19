@@ -17,3 +17,7 @@ Open questions already mailed (1-5: object storage, unpaid accounts at end of se
 
 - Slice 37 (19 Nov): import contacts and projects (PR #57). Contacts > Import: CSV/Excel with a column-mapping step, vCard, pasted list, CardDAV (iCloud, Fastmail, Nextcloud, read-only), Google Contacts (built against fakes, hidden until `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set; needs a Google Cloud project + OAuth verification for the sensitive `contacts.readonly` scope), projects from a file; preview first, undo for 30 days, export as CSV/vCard. Needs `alembic upgrade head` (migration 0010) and `pip install -r requirements.txt` (openpyxl) on the server. The sales-site FAQ line ("Can I bring my contacts?") was NOT added: the builder never edits `site/`; the site routine can add it.
   - Not mine, found on the way: after slice 36 the Contacts list header ("Name / Company / Address", the "24 hours ago" tags) fails the colour-contrast check in `test_contacts_journey`, and `test_postgres` still fails on a time-of-day check. No questions.
+- Slice 38 claimed 2026-11-19 13:37 by cloud builder.
+
+- Slice 38 step a (19 Nov): the carbon-copy shell is in at `/m/today` (Mac header and tabs, header slot, toast column, right panel frame, `static/m/mac.css` copied whole, JSON `GET /m/api/digest`, `CARBON_VIEWS` setting). Not linked from the app yet; old pages unchanged. Next: 38b (digest threads and cards), 38c (reply in place, toasts, switch Today on). No questions.
+- Baseline: `test_postgres` fails on main (time-of-day check), unrelated.

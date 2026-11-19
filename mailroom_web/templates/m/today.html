@@ -1,0 +1,11 @@
+{% extends "m/base.html" %}
+{% block title %}Digest - Mailroom{% endblock %}
+{% block content %}
+<section class="view on" id="view-digest">
+  <p class="lede" id="lede"></p>
+  <p class="sub" id="sub"></p>
+  <div class="pills" id="pills"></div>
+  <div id="list"></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/m/digest.js"></script>{% endblock %}
