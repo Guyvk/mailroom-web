@@ -140,3 +140,36 @@ def test_crm_js_has_no_inline_handlers_or_style_attributes():
     from pathlib import Path
     js = (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/crm.js").read_text()
     assert not re.search(r"\son[a-z]+=", js) and not re.search(r"\sstyle=", js)
+
+
+def _js():
+    from pathlib import Path
+    return (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/crm.js").read_text()
+
+
+def test_crm_js_reminder_writes_through_only_outside_edit_mode():
+    assert 'if (t.id === "f_follow_up" && mode !== "edit")' in _js()
+
+
+def test_crm_js_bulk_actions_keep_undo_for_the_ones_already_done():
+    js = _js()
+    for fn in ("doHide", "doTag", "doMerge"):
+        body = js.split("function " + fn + "(")[1].split("\n  function ")[0]
+        assert ".catch(function () { bad = true; })" in body, fn
+        assert "failed(); load()" not in body and "failed(); refresh()" not in body, fn
+    assert "Some were changed" in js and "Some were merged" in js
+    merges = js.split("function undoMerges(")[1].split("\n  function ")[0]
+    assert "reverse()" in merges and "stopped = true" in merges and "30 seconds are over" in merges
+
+
+def test_crm_js_failed_save_keeps_the_draft_and_the_panel():
+    js = _js()
+    save = js.split("function saveContact()")[1].split("\n  /* Reminder")[0]
+    assert "return false" in save and "return true" in save
+    assert "if (ok !== false) go();" in js
+    assert "if (ok !== false) openContact(id);" in js
+
+
+def test_crm_js_honours_q_tag_and_kind_from_the_query():
+    js = _js()
+    assert 'p.get("q")' in js and 'p.get("kind")' in js and 'p.get("tag")' in js

@@ -145,7 +145,7 @@
     byId = {};
     D.contacts.concat(D.hidden).forEach(function (c) { byId[c.id] = c; });
   }
-  var first = true;
+  var first = true, WANT_TAG = "";
   function load() {
     var qs = first ? window.location.search : "";
     return getJson("/m/api/contacts" + qs).then(function (d) {
@@ -153,6 +153,10 @@
       if (first) {
         var p = new URLSearchParams(window.location.search);
         if (p.get("sort") === "name") SORT = { key: "name", dir: 1 };
+        if (p.get("q")) $("q").value = p.get("q").slice(0, 100);
+        var wantKind = p.get("kind");
+        if (wantKind === "person" || wantKind === "organisation" || wantKind === "unknown") $("filter").value = wantKind;
+        WANT_TAG = (p.get("tag") || "").slice(0, 40);
         if (d.note) toast("ok", "Done", d.note.text, [["Undo", function () { undoNote(d.note.action); }]]);
         var open = parseInt(p.get("open"), 10);
         if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/crm");
@@ -215,7 +219,8 @@
     return (c.tags || []).some(function (x) { return x.toLowerCase() === t.toLowerCase(); });
   }
   function fillTags() {
-    var sel = $("ftag"), keep = sel.value;
+    var sel = $("ftag"), keep = sel.value || WANT_TAG;
+    WANT_TAG = "";
     sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
       D.tags.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + "</option>"; }).join("");
     sel.value = keep;
@@ -332,16 +337,23 @@
       "<b>Not a contact</b> filter.",
       [{ label: "Remove " + ids.length, cls: "danger", fn: function () { doHide(ids); } }, { label: "Cancel", safe: true }]);
   }
+  /* Bulk writes: if request k of n fails, the k-1 done keep their Undo and the toast says so. */
+  function partial(undo, total, what) {
+    toast("bad", "Some were changed", plural(undo.length, "contact was", "contacts were") + " " + what + " of " + total +
+      "; the rest were not. Undo puts back the ones that changed.", [["Undo", function () { undoAll(undo); }]], 12000);
+  }
   function doHide(ids) {
-    var undo = [];
+    var undo = [], bad = false;
     ids.reduce(function (p, id) {
       return p.then(function () { return post("/m/api/contacts/" + id + "/hide").then(function (r) { undo.push(r.undo); }); });
-    }, Promise.resolve()).then(function () {
-      SELECTED = {};
-      if (CUR && ids.indexOf(CUR) > -1) closeContact(true);
-      toast("ok", "Removed", plural(ids.length, "contact is", "contacts are") + " gone from your contacts. Mailroom will not add " +
+    }, Promise.resolve()).catch(function () { bad = true; }).then(function () {
+      if (undo.length) SELECTED = {};
+      if (CUR && ids.slice(0, undo.length).indexOf(CUR) > -1) closeContact(true);
+      if (bad && !undo.length) failed();
+      else if (bad) partial(undo, ids.length, "removed");
+      else toast("ok", "Removed", plural(ids.length, "contact is", "contacts are") + " gone from your contacts. Mailroom will not add " +
         (ids.length === 1 ? "it" : "them") + " again.", [["Undo", function () { undoAll(undo); }]]);
-    }).then(load).catch(function () { failed(); load(); });
+    }).then(load);
   }
   function bulkRestore() {
     var ids = picked().filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
@@ -368,15 +380,30 @@
       }));
   }
   function doMerge(keep, ps) {
-    var others = ps.filter(function (c) { return c.id !== keep; }), undo = [];
+    var others = ps.filter(function (c) { return c.id !== keep; }), undo = [], bad = false;
     others.reduce(function (p, c) {
       return p.then(function () { return post("/m/api/contacts/" + keep + "/merge", { other_id: c.id }).then(function (r) { undo.push(r.undo); }); });
+    }, Promise.resolve()).catch(function () { bad = true; }).then(function () {
+      var done = others.slice(0, undo.length);
+      if (done.length) SELECTED = {};
+      if (CUR && done.some(function (c) { return c.id === CUR; })) closeContact(true);
+      if (bad && !undo.length) failed();
+      else if (bad) toast("bad", "Some were merged", plural(done.length, "contact was", "contacts were") + " merged into the one you kept, out of " +
+        others.length + "; the rest were not. You can undo the merged ones for 30 seconds.", [["Undo", function () { undoMerges(undo); }]], 30000);
+      else toast("ok", "Merged", plural(others.length + 1, "contact", "contacts") + " are now one. You can undo this for 30 seconds.",
+        [["Undo", function () { undoMerges(undo); }]], 30000);
+    }).then(load);
+  }
+  /* Newest merge first; the first refusal (the 30 seconds ran out) stops it and the toast says what happened. */
+  function undoMerges(urls) {
+    var left = urls.slice().reverse(), n = 0, stopped = false;
+    return left.reduce(function (p, u) {
+      return p.then(function () { if (stopped) return; return post(u).then(function () { n++; }).catch(function () { stopped = true; }); });
     }, Promise.resolve()).then(function () {
-      SELECTED = {};
-      if (CUR && others.some(function (c) { return c.id === CUR; })) closeContact(true);
-      toast("ok", "Merged", plural(others.length + 1, "contact", "contacts") + " are now one. You can undo this for 30 seconds.",
-        [["Undo", function () { undoAll(undo); }]], 30000);
-    }).then(load).catch(function () { failed(); load(); });
+      if (stopped) toast("bad", "Could not undo everything", (n ? plural(n, "merge was", "merges were") + " undone; the rest" : "Nothing was undone: it") +
+        " can no longer be undone, because the 30 seconds are over.");
+      return refresh();
+    });
   }
   function bulkTag() {
     var ids = picked().filter(function (c) { return !c.hidden; }).map(function (c) { return c.id; });
@@ -394,16 +421,18 @@
   function doTag(ids, tag) {
     tag = (tag || "").replace(/[,;\n]/g, " ").trim().slice(0, 40);
     if (!tag) return;
-    var undo = [];
+    var undo = [], bad = false;
     ids.reduce(function (p, id) {
       return p.then(function () {
         var tags = (byId[id].tags || []).concat([tag]).join(", ");
         return post("/m/api/contacts/" + id + "/edit", { tags: tags }).then(function (r) { undo.push(r.undo); });
       });
-    }, Promise.resolve()).then(function () {
-      SELECTED = {};
-      toast("ok", "Tagged", "“" + tag + "” added to " + plural(ids.length, "contact", "contacts") + ".", [["Undo", function () { undoAll(undo); }]]);
-    }).then(refresh).catch(function () { failed(); refresh(); });
+    }, Promise.resolve()).catch(function () { bad = true; }).then(function () {
+      if (undo.length) SELECTED = {};
+      if (bad && !undo.length) failed();
+      else if (bad) partial(undo, ids.length, "tagged");
+      else toast("ok", "Tagged", "“" + tag + "” added to " + plural(ids.length, "contact", "contacts") + ".", [["Undo", function () { undoAll(undo); }]]);
+    }).then(refresh);
   }
 
   /* ---- the panel ---- */
@@ -425,7 +454,7 @@
       closeDrawer();
       renderCrm();
     };
-    if (!force && mode === "edit" && Object.keys(draft).length) { saveContact().then(go); return; }   // closing saves, like the Mac
+    if (!force && mode === "edit" && Object.keys(draft).length) { saveContact().then(function (ok) { if (ok !== false) go(); }); return; }   // closing saves, like the Mac
     go();
   }
 
@@ -585,9 +614,11 @@
     });
   }
   function saveContact() {
-    if (!Object.keys(draft).length) { mode = "view"; drawContact(); return Promise.resolve(); }
+    if (!Object.keys(draft).length) { mode = "view"; drawContact(); return Promise.resolve(true); }
     var id = CUR;
-    return post("/m/api/contacts/" + id + "/edit", draft).then(function (r) { return applySaved(r); }).catch(failed);
+    /* Resolves true when saved, false when not: on failure the draft and the panel stay as they are. */
+    return post("/m/api/contacts/" + id + "/edit", draft).then(function (r) { return applySaved(r).then(function () { return true; }); })
+      .catch(function () { failed(); return false; });
   }
   /* Reminder: writes straight through, no Save (the Mac does the same). */
   function setReminder(value) {
@@ -657,14 +688,14 @@
     if (r) { var id = parseInt(r.getAttribute("data-row"), 10); if (id !== CUR) { guardedOpen(id); } }
   });
   function guardedOpen(id) {
-    if (mode === "edit" && Object.keys(draft).length) saveContact().then(function () { openContact(id); }); else openContact(id);
+    if (mode === "edit" && Object.keys(draft).length) saveContact().then(function (ok) { if (ok !== false) openContact(id); }); else openContact(id);
   }
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (t.matches("[data-pick]")) { pick(parseInt(t.getAttribute("data-pick"), 10), t.checked); return; }
     if (t.matches("[data-pickall]")) { pickAll(t.checked); return; }
     if (t.id === "filter" || t.id === "ftag") { renderCrm(); return; }
-    if (t.id === "f_follow_up") { setReminder(t.value.trim()); return; }
+    if (t.id === "f_follow_up" && mode !== "edit") { setReminder(t.value.trim()); return; }   // in edit it is just part of the draft
     if (t.matches("[data-field]")) onField(e);
   });
   document.addEventListener("input", function (e) {
