@@ -8,6 +8,7 @@ never wrote anything; the reply produced exactly one SMTP delivery and one Sent 
 Prints one line and exits 0 / 1. Only standard library; never prints mail content.
 """
 import http.cookiejar
+import json
 import os
 import re
 import sys
@@ -105,22 +106,27 @@ def journey():
         s, _h, _b = post("/mailboxes", form, "/mailboxes/new")
         expect(s == 303, f"saving the mailbox failed ({s})")
         # the worker syncs; Today shows who is waiting
-        today = wait_for(lambda: (lambda r: r[2] if SUBJECT in r[2] else None)(call("/")),
+        today = wait_for(lambda: (lambda r: r[2] if SUBJECT in r[2] else None)(call("/m/api/digest")),
                          "the worker did not sync the mailbox within 90 seconds")
-        mid = re.search(r'href="/messages/(\d+)"', today)
-        expect(mid is not None, "Today shows no message link")
-        mid = mid.group(1)
+        s, h, _b = call("/")                            # Today is the carbon-copy Digest: a shell the script fills from the JSON
+        expect(s == 303 and h["Location"].startswith("/m/today"), f"Today did not lead to the Digest ({s})")
+        s, _h, shell = call(h["Location"])
+        expect(s == 200 and "id=\"lede\"" in shell and "/static/m/digest.js" in shell, f"Today did not open the Digest ({s})")
+        mid = next((r["id"] for b in json.loads(today)["buckets"] for r in b["items"] if r["subject"] == SUBJECT), None)
+        expect(mid is not None, "the Digest shows no message")
+        mid = str(mid)
         s, _h, page = call(f"/messages/{mid}")
         expect(s == 200 and "confirm the date" in page, "the message did not open with its live text")
         # Later on the newsletter-free list: press it on the waiting message, then bring it back by undo
-        s, h, _b = post(f"/messages/{mid}/later", {"choice": "tomorrow"}, "/")
+        s, h, _b = post(f"/messages/{mid}/later", {"choice": "tomorrow"}, "/mailboxes/new")
         expect(s == 303, "Later failed")
-        s, _h, page = call(h["Location"])               # the undo sits on the message that reports the change
-        m = re.search(r"/reminders/(\d+)/undo", page)
+        s, _h, page = call("/m/api/digest?" + h["Location"].split("?", 1)[1])   # the undo bar comes back as a note
+        action = (json.loads(page).get("note") or {}).get("action", "")
+        m = re.search(r"/reminders/(\d+)/undo", action)
         expect(m is not None, "no undo was offered after Later")
-        s, _h, _b = post(f"/reminders/{m.group(1)}/undo", {}, h["Location"])
-        expect(s == 303, "undo of Later failed")
-        wait_for(lambda: SUBJECT in call("/")[2], "the message did not come back after undoing Later", 10)
+        s, _h, _b = post(action, {}, "/mailboxes/new")
+        expect(s == 200, "undo of Later failed")
+        wait_for(lambda: SUBJECT in call("/m/api/digest")[2], "the message did not come back after undoing Later", 10)
         # reply
         text = "Yes, the 12th works.\n"
         s, _h, _b = post(f"/messages/{mid}/reply/review", {"body": text}, f"/messages/{mid}/reply")

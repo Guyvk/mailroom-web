@@ -84,6 +84,7 @@ is ever issued.
 | `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Contacts import (read-only). Hidden until both are set. Needs a Google Cloud project with the People API and OAuth verification for the sensitive `contacts.readonly` scope. Redirect URI: `BASE_URL` + `/import/google/callback`. |
 | `SIGNUP_MODE`, `WAITLIST_URL` | `invite` (default): a new address needs an unused invite code (made in /admin) when it spends its sign-in link; `open` lets anyone sign up. Existing users, `ADMIN_EMAILS`, paid accounts and the demo are never blocked. `WAITLIST_URL` is where the invite-only page sends people. |
+| `CARBON_VIEWS` | Comma list of finished carbon-copy views that replace the old pages. Default `today` (the Digest at `/m/today`); set it empty (`CARBON_VIEWS=`) to get the old Today page back. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
 ## Layout
@@ -412,3 +413,18 @@ share text, and a new guide `/simple-crm-for-freelancers/` (nav, sitemap, upload
 slices 31-33 built; Microsoft sign-in is still "being set up". The editor marks (`data-e`) are rebuilt by `build.py`; a live edit whose part
 changed is skipped with a warning (fingerprint check), and `docs/site/live-edits/` does not exist yet in the repo, so no edit was dropped here.
 Screenshots at 390 and 1280 px: `docs/screens/site/`. Nothing was uploaded; Claude on the Mac pulls live edits, rebuilds and uploads.
+
+## Carbon copy of the Mac page: Digest (slice 38)
+
+Today is now the Digest, a copy of the Mac page's markup, CSS and script (`templates/m/`, `static/m/mac.css`, `static/m/digest.js`,
+JSON under `/m/api/`, all through `TenantScope`). `/` redirects to `/m/today` while `CARBON_VIEWS` contains `today` (the default); the old
+Today template still exists behind `CARBON_VIEWS=` and is deleted when the old pages are retired. The Digest has the six piles in the Mac
+pill style with "Needs you" first, threads that fold, messages that open in place with the live text, Done / Remind me / + Opp with undo
+toasts, and the reply box in place: Acknowledge / Yes, will do / Need more / Not now (English or Dutch, flip button, greeting from the
+sender's first name), Draft a reply (the AI rules of slice 10, unchanged: off until switched on, on a press, redacted, counted, fills the box
+only), Copy text, Cc ticks, and Review (then `confirm=yes` and the undo window as before). On opening the page the Mac's toasts appear: the
+undo bar left by the old pages' actions, Back today, Next steps due and mailboxes that could not be read. The Mac buckets "Music industry" and
+"Product & service mail" are rules for the Mac owner's own mail and have no pile here, so they are left out; Mac "Not classified" is the
+"other" pile. Phone: only media-query changes in `static/m/web.css` (pills scroll sideways, rows wrap, toasts at the bottom). Compare with
+`venv/bin/python -m tests.visual.compare digest` (needs `requirements-browser.txt`): 1.24 % of pixels differ at 1440x900; pictures in
+`docs/screens/carbon/digest/` (`web-reply.png`, `web-390.png` are web only). Tests: `tests/test_carbon.py`, `tests/test_carbon_digest_finish.py`.
