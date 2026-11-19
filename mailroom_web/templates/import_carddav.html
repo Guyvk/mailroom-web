@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Connect contacts - Mailroom{% endblock %}
+{% block content %}
+<h1 class="lede">{% if account %}Edit {{ account.label }}{% else %}Connect a contacts account{% endif %}</h1>
+<p class="sub"><a href="/contacts/import">Back</a>. Read-only: Mailroom never changes anything in this account.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if preset == 'icloud' %}
+<div class="card"><h2>iCloud: make an app password</h2><ol>
+  <li>Go to <strong>account.apple.com</strong> and sign in.</li>
+  <li>Open <strong>Sign-In and Security</strong>, then <strong>App-Specific Passwords</strong>.</li>
+  <li>Press <strong>+</strong>, name it "Mailroom", and copy the password it shows.</li>
+  <li>Paste it below. Your user name is your Apple ID email.</li></ol></div>
+{% elif preset == 'fastmail' %}
+<div class="card"><h2>Fastmail: make an app password</h2><p>In Fastmail: Settings &gt; Privacy &amp; Security &gt; Integrations &gt; New app password, access "Contacts (CardDAV)". Your user name is your Fastmail address.</p></div>
+{% endif %}
+<form method="post" action="{% if account %}/import/accounts/{{ account.id }}{% else %}/import/carddav{% endif %}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="preset" value="{{ preset }}">
+  <label for="label">Name</label>
+  <input id="label" name="label" maxlength="100" value="{{ account.label if account else (presets[preset][0] if preset else '') }}">
+  <label for="url">Server address</label>
+  <input id="url" name="url" maxlength="300" value="{{ account.url if account else (presets[preset][1] if preset else '') }}" placeholder="https://cloud.example.com/remote.php/dav" {% if not preset %}required{% endif %}>
+  <label for="username">User name</label>
+  <input id="username" name="username" maxlength="320" autocomplete="off" value="{{ account.username if account else '' }}" {% if not account %}required{% endif %}>
+  <label for="password">App password</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" {% if not account %}required{% endif %}
+         placeholder="{{ 'Set (' ~ account.password_len ~ ' characters). Leave empty to keep it.' if account else '' }}">
+  <div class="actions"><button class="primary" type="submit">{% if account %}Save{% else %}Connect and read the contacts{% endif %}</button></div>
+</form>
+{% endblock %}

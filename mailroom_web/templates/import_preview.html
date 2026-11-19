@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Preview import - Mailroom{% endblock %}
+{% block content %}
+<h1 class="lede">Check before importing</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if d.kind == 'projects' %}
+<p class="sub">From {{ d.source_label }}: <b>{{ counts.new }}</b> projects to add{% if counts.skip %}, {{ counts.skip }} skipped ({% for r, n in reasons.items() %}{{ n }}: {{ r }}{% if not loop.last %}; {% endif %}{% endfor %}){% endif %}. People are matched by email; someone not in your contacts yet is added.</p>
+{% else %}
+<p class="sub">From {{ d.source_label }}: <b>{{ counts.new }}</b> new{% if counts.match %}, <b>{{ counts.match }}</b> match someone you have (by email): their empty fields are filled{% endif %}{% if counts.maybe %}, <b>{{ counts.maybe }}</b> might be the same person (same name, no shared email): you decide{% endif %}{% if counts.skip %}, <b>{{ counts.skip }}</b> skipped ({% for r, n in reasons.items() %}{{ n }}: {{ r }}{% if not loop.last %}; {% endif %}{% endfor %}){% endif %}.</p>
+{% endif %}
+<form method="post" action="/import/{{ token }}/confirm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if d.kind == 'contacts' and replace_fields and not d.no_replace %}
+  <fieldset class="card"><legend>Replace what you already have?</legend>
+    <p class="hint">Off by default. Tick a field to let the file's value replace yours for people who match.</p>
+    {% for f in replace_fields %}<label><input type="checkbox" name="replace" value="{{ f }}"> Replace {{ labels.get(f, f)|lower }} with the file's value</label><br>{% endfor %}
+  </fieldset>
+  {% endif %}
+  {% if d.no_replace %}<p class="hint">Check again only adds new people and fills empty fields.</p>{% endif %}
+  <ul class="rows">
+  {% for rec in records %}
+    {% set p = plan[loop.index0] %}
+    <li class="row">
+      <div class="who"><label>
+        <input type="checkbox" name="keep" value="{{ p.idx }}" {% if p.status != 'skip' and not (p.status == 'maybe') %}checked{% endif %} {% if p.status == 'skip' %}disabled{% endif %}>
+        {% if d.kind == 'projects' %}<strong>{{ rec.title or '(no title)' }}</strong>{% else %}<strong>{{ rec.name or rec.emails[0] or '(no name)' }}</strong> <span class="addr">{{ rec.emails|join(', ') }}</span>{% endif %}
+      </label></div>
+      <div class="age label">
+        {% if p.status == 'skip' %}Skipped: {{ p.reason }}
+        {% elif p.status == 'match' %}Matches {{ cands[p.contact_id].name or cands[p.contact_id].email }}{% if p.fills %}: fills {% for f, has in p.fills %}{{ labels.get(f, f)|lower }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+        {% elif p.status == 'maybe' %}Might be {{ cands[p.candidates[0]].name }}
+        {% elif d.kind == 'projects' %}{{ stage_names.get(rec.stage, 'Open') }}{% if rec.contact_name or rec.contact_email %} &middot; {{ rec.contact_name or rec.contact_email }}{% endif %}
+        {% else %}New{% endif %}
+      </div>
+      {% if p.status == 'maybe' %}
+      <div class="box"><label class="sr" for="d{{ p.idx }}">What to do with {{ rec.name }}</label>
+        <select id="d{{ p.idx }}" name="decide_{{ p.idx }}">
+          <option value="keep">Keep both</option><option value="merge">Merge into the one I have</option><option value="skip">Leave this one out</option>
+        </select></div>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% if n_more %}<p class="hint">And {{ n_more }} more rows, all included. Nothing below the first {{ records|length }} can be unticked here.</p>{% endif %}
+  <p class="hint">Each imported contact shows where it came from. You can undo this whole import for 30 days (Settings &gt; Imports).</p>
+  <div class="actions"><button class="primary" type="submit">Import</button></div>
+</form>
+<form method="post" action="/import/{{ token }}/cancel"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="ghost">Cancel, import nothing</button></form>
+{% endblock %}

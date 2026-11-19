@@ -17,12 +17,16 @@ from sqlalchemy import delete, func, select, update
 from .config import Settings
 from . import sender
 from . import ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
 from . import security
 from .security import SecretBox
+from .importscope import ImportMixin
+
+
+GOOGLE_STATE = -1          # OAuthState.mailbox_id marker: this sign-in is for Google Contacts
 
 
 class MailboxLimitReached(Exception):
@@ -33,7 +37,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope:
+class TenantScope(ImportMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
@@ -373,7 +377,7 @@ class TenantScope:
     def start_oauth(self, verifier: str, mailbox_id: int | None = None) -> str:
         """Remember a pending sign-in; returns the `state` to send to Microsoft."""
         from .security import hash_token, new_token
-        if mailbox_id is not None:
+        if mailbox_id is not None and mailbox_id != GOOGLE_STATE:
             self.mailbox(mailbox_id)                       # 404 if not yours
         now = utcnow()
         self.db.execute(delete(OAuthState).where(OAuthState.expires_at < now))
@@ -385,7 +389,7 @@ class TenantScope:
         self.db.commit()
         return state
 
-    def finish_oauth(self, state: str):
+    def finish_oauth(self, state: str, google=False):
         """Spend a pending sign-in: (verifier, mailbox_id) or None. Single use,
         and only for the user who started it."""
         from .security import hash_token
@@ -396,7 +400,7 @@ class TenantScope:
             return None
         self.db.delete(row)
         self.db.commit()
-        if row.expires_at < utcnow():
+        if row.expires_at < utcnow() or (row.mailbox_id == GOOGLE_STATE) != google:
             return None
         return self.box.decrypt(row.verifier_enc, self.user.id), row.mailbox_id
 
@@ -786,7 +790,7 @@ class TenantScope:
                         "organisation": c.org_name, "job_title": c.job_title, "phone": c.phone,
                         "links": c.links.splitlines(), "location": c.location,
                         "tags": contacts_mod.tag_list(c.tags), "notes": c.notes,
-                        "follow_up": c.follow_up,
+                        "follow_up": c.follow_up, "imported_from": c.imported_from,
                         "first_contact": c.first_contact.isoformat() if c.first_contact else "",
                         "last_contact": c.last_contact.isoformat() if c.last_contact else "",
                         "messages_from_them": c.msg_in, "messages_to_them": c.msg_out})
@@ -1128,7 +1132,7 @@ class TenantScope:
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
