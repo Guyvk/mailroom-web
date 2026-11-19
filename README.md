@@ -82,6 +82,7 @@ is ever issued.
 | `PAYMENT_REQUIRED`, `STRIPE_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Stripe Managed Payments, webhook only: the app never calls Stripe). Off unless `PAYMENT_REQUIRED=1`, which needs `STRIPE_WEBHOOK_SECRET`. `CHECKOUT_URL` is the Stripe Payment Link. Webhook URL to register: `BASE_URL` + `/webhooks/stripe`. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT` | Sign in with Microsoft. Off until `MS_CLIENT_ID` is set. Tenant defaults to `common`. Redirect URI to register: `BASE_URL` + `/mailboxes/microsoft/callback`. |
 | `DEMO_ENABLED`, `DEMO_MAX` | Try-it demo at `/demo` (made-up mail, resets nightly). On by default; `DEMO_ENABLED=0` switches it off; at most `DEMO_MAX` (200) demo accounts at once. Link the sales page's "Try the demo" button to `BASE_URL/demo`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Contacts import (read-only). Hidden until both are set. Needs a Google Cloud project with the People API and OAuth verification for the sensitive `contacts.readonly` scope. Redirect URI: `BASE_URL` + `/import/google/callback`. |
 | `SIGNUP_MODE`, `WAITLIST_URL` | `invite` (default): a new address needs an unused invite code (made in /admin) when it spends its sign-in link; `open` lets anyone sign up. Existing users, `ADMIN_EMAILS`, paid accounts and the demo are never blocked. `WAITLIST_URL` is where the invite-only page sends people. |
 | `ALLOW_PRIVATE_HOSTS` | Dev only: allow mailbox hosts on private networks. |
 
@@ -369,6 +370,20 @@ run `docs/site/pull-edits.sh` on the Mac first. Guide for Guy: `docs/site/EDITIN
 Today rows and the message view link the sender's name to the card. The export zip has `address_book.csv/json/vcf`;
 delete-everything removes contacts. Tables: `contacts`, `contact_emails`, `contact_edits`, `contact_merges` (migration 0007).
 Tests: `tests/test_contacts.py`, browser journey `test_contacts_journey`.
+
+## Import contacts and projects (slice 37)
+
+`/contacts/import` (also linked from an empty Contacts page and Settings > Imports) brings people in six ways, all ending in
+the same preview-then-confirm step (`/import/<token>`): a CSV or .xlsx file (`mailroom_web/importer.py`: delimiters and
+encodings detected, columns guessed in English, Dutch, Portuguese, German, French and Spanish, Google/Outlook/LinkedIn/HubSpot/
+Pipedrive recognised, a mapping table the user can change, a sheet picker), a vCard (2.1/3.0/4.0), a pasted list, a CardDAV
+account (`carddav.py`; iCloud, Fastmail, Nextcloud or own server; read-only through `GuardedDav`; "Check again" only adds and
+fills empty fields), Google Contacts (`googlepeople.py`; hidden until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set,
+redirect URI `BASE_URL` + `/import/google/callback`, scope `contacts.readonly`), and projects from a file (title, contact,
+stage with Dutch words, outcome, next step, due date). Matching, replace, undo and limits are in `importscope.py` and CLAUDE.md
+invariant 26. Contacts > Export CSV / vCard moves them out again. Tables: `import_drafts`, `import_runs`, `contact_accounts`,
+`contacts.imported_from` (migration 0010). New dependency: `openpyxl` (read-only). Tests: `tests/test_import.py`,
+browser journey `test_import_journey`.
 
 ## Projects (slice 32)
 

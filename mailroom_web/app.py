@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
+from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -42,7 +42,7 @@ class Locked(Exception):
 
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
-               ai_client=None) -> FastAPI:
+               ai_client=None, google_client=None, dav_transport=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -55,9 +55,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     from . import ai as ai_mod, sync
     ai = ai_client or (ai_mod.AnthropicClient(settings) if settings.ai_configured else None)
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
+    google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
     imap_connect = imap_connect or sync.real_connect(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
+    templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
     templates.env.filters["initials"] = lambda name: "".join(
         w[0] for w in re.findall(r"[^\W_]+", name or "")[:2]).upper() or "?"
     templates.env.filters["stamp"] = lambda when: when.strftime("%Y-%m-%d %H:%M") if when else ""
@@ -81,9 +83,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if request.url.path == payments.WEBHOOK_PATH:
             return          # the one exception: a server calls it; the HMAC signature is its authentication
         if request.headers.get("content-type", "").startswith("multipart/"):
-            # An upload is only ever a small screenshot: refuse a big one before it is read at all.
+            # An upload is a small screenshot, or an import file (5 MB): refuse a bigger one before it
+            # is read at all.
+            cap = (importer_mod.MAX_BYTES + 64 * 1024 if request.url.path in ("/import/file", "/import/vcard")
+                   else beta.MAX_REQUEST_BYTES)
             declared = request.headers.get("content-length", "")
-            if not (declared.isascii() and declared.isdecimal()) or int(declared) > beta.MAX_REQUEST_BYTES:
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > cap:
                 raise HTTPException(413, "That upload is too large.")
         form = await request.form()
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
@@ -167,7 +172,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         h["Referrer-Policy"] = "no-referrer"
         h["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
-            "form-action 'self' https://login.microsoftonline.com")
+            "form-action 'self' https://login.microsoftonline.com https://accounts.google.com")
         if not request.url.path.startswith("/static"):
             h["Cache-Control"] = "no-store"
         return response
@@ -523,6 +528,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         syncapi.resolve_conflict(scope, conflict_id, which)
         return RedirectResponse("/settings?saved=1", status_code=303)
 
+    def _undone_run(request, scope):
+        rid = _id_param(request, "undone")
+        try:
+            return scope.import_run(rid) if rid is not None else None
+        except HTTPException:
+            return None
+
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):
         zones = list(morning.COMMON_ZONES)
@@ -531,7 +543,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         used, limit = scope.ai_usage(utcnow())
         return render(request, "settings.html", user=scope.user, zones=zones,
                       ai_used=used, ai_limit=limit, api_tokens=scope.tokens(),
-                      conflicts=syncapi.open_conflicts(scope), tokens_full=request.query_params.get("tokens") == "full",
+                      conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
+                      undone=_undone_run(request, scope),
+                      tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
     @app.post("/settings")
@@ -1051,9 +1065,31 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.request_sync(mailbox_id)      # the worker picks this up
         return RedirectResponse("/mailboxes?syncing=1", status_code=303)
 
+    # --- import (slice 37): registered before the contact routes so /contacts/import wins ------
+    importroutes.register(app, scope_for=scope_for, render=render, settings=settings, google=google,
+                          dav_transport=dav_transport)
+
     # --- contacts (slice 31) -------------------------------------------------------
+    def _import_note(request, scope):
+        """Undo bar after an import (?imported=<run id>): counts only, undo for 30 days."""
+        rid = _id_param(request, "imported")
+        if rid is None:
+            return None
+        try:
+            run = scope.import_run(rid)
+        except HTTPException:
+            return None
+        if run.undone_at is not None:
+            return None
+        bits = [f"{run.n_new} added"] + ([f"{run.n_filled} filled in"] if run.n_filled else []) \
+            + ([f"{run.n_skipped} left out"] if run.n_skipped else [])
+        return {"text": "Imported: " + ", ".join(bits) + ".", "action": f"/import/runs/{run.id}/undo"}
+
     def _contact_note(request, scope):
         """Undo bar after an edit, a merge or "Not a contact", from ?edit= / ?merge= / ?hidden=."""
+        note = _import_note(request, scope)
+        if note:
+            return note
         rid = _id_param(request, "edit")
         e = scope.contact_edit(rid) if rid is not None else None
         if e and not e.undone:
@@ -1136,6 +1172,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- projects (slice 32) -------------------------------------------------------
     def _project_note(request, scope):
+        note = _import_note(request, scope)
+        if note:
+            return note
         rid = _id_param(request, "edit")
         e = scope.project_edit(rid) if rid is not None else None
         if e and not e.undone:

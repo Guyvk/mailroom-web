@@ -40,6 +40,47 @@ def _vcard_escape(text):
     return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
 
 
+def contacts_vcf(book) -> str:
+    """The address book as vCard 3.0 (one card per contact)."""
+    cards = []
+    for c in book:
+        lines = ["BEGIN:VCARD", "VERSION:3.0", f"FN:{_vcard_escape(c['name'] or c['email'])}"]
+        if c["kind"] == "organisation":
+            lines.append(f"ORG:{_vcard_escape(c['name'])}")
+        elif c["organisation"]:
+            lines.append(f"ORG:{_vcard_escape(c['organisation'])}")
+        for e in [c["email"]] + list(c["other_emails"]):
+            if e:
+                lines.append(f"EMAIL:{_vcard_escape(e)}")
+        if c["job_title"]:
+            lines.append(f"TITLE:{_vcard_escape(c['job_title'])}")
+        if c["phone"]:
+            lines.append(f"TEL:{_vcard_escape(c['phone'])}")
+        for link in c["links"]:
+            lines.append(f"URL:{_vcard_escape(link)}")
+        if c["location"]:
+            lines.append(f"ADR:;;{_vcard_escape(c['location'])};;;;")
+        if c["tags"]:
+            lines.append(f"CATEGORIES:{','.join(_vcard_escape(t) for t in c['tags'])}")
+        if c["notes"]:
+            lines.append(f"NOTE:{_vcard_escape(c['notes'])}")
+        cards.append("\r\n".join(lines) + "\r\nEND:VCARD\r\n")
+    return "".join(cards)
+
+
+CONTACT_CSV_HEADER = ["hidden", "name", "kind", "email", "other_emails", "organisation", "job_title", "phone",
+                      "links", "location", "tags", "notes", "follow_up", "first_contact", "last_contact",
+                      "messages_from_them", "messages_to_them"]
+
+
+def contacts_csv(book) -> str:
+    return _csv([("yes" if c.get("hidden") else "", c["name"], c["kind"], c["email"],
+                  "; ".join(c["other_emails"]), c["organisation"], c["job_title"], c["phone"],
+                  " ".join(c["links"]), c["location"], ", ".join(c["tags"]), c["notes"], c["follow_up"],
+                  c["first_contact"], c["last_contact"], c["messages_from_them"], c["messages_to_them"])
+                 for c in book], CONTACT_CSV_HEADER)
+
+
 def make_zip(data) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -49,43 +90,14 @@ def make_zip(data) -> bytes:
             ["name", "email", "messages_from_them", "messages_to_them", "last_contact"]))
         book = data.get("contact_book", [])
         cards = []
-        for c in book:
-            lines = ["BEGIN:VCARD", "VERSION:3.0", f"FN:{_vcard_escape(c['name'] or c['email'])}"]
-            if c["kind"] == "organisation":
-                lines.append(f"ORG:{_vcard_escape(c['name'])}")
-            elif c["organisation"]:
-                lines.append(f"ORG:{_vcard_escape(c['organisation'])}")
-            for e in [c["email"]] + list(c["other_emails"]):
-                if e:
-                    lines.append(f"EMAIL:{_vcard_escape(e)}")
-            if c["job_title"]:
-                lines.append(f"TITLE:{_vcard_escape(c['job_title'])}")
-            if c["phone"]:
-                lines.append(f"TEL:{_vcard_escape(c['phone'])}")
-            for link in c["links"]:
-                lines.append(f"URL:{_vcard_escape(link)}")
-            if c["location"]:
-                lines.append(f"ADR:;;{_vcard_escape(c['location'])};;;;")
-            if c["tags"]:
-                lines.append(f"CATEGORIES:{','.join(_vcard_escape(t) for t in c['tags'])}")
-            if c["notes"]:
-                lines.append(f"NOTE:{_vcard_escape(c['notes'])}")
-            cards.append("\r\n".join(lines) + "\r\nEND:VCARD\r\n")
-        z.writestr("address_book.vcf", "".join(cards))
+        z.writestr("address_book.vcf", contacts_vcf(book))
         cards = []
         for c in contacts:
             cards.append("BEGIN:VCARD\r\nVERSION:3.0\r\n"
                          f"FN:{_vcard_escape(c['name'] or c['email'])}\r\n"
                          f"EMAIL:{_vcard_escape(c['email'])}\r\nEND:VCARD\r\n")
         z.writestr("contacts.vcf", "".join(cards))
-        z.writestr("address_book.csv", _csv(
-            [("yes" if c.get("hidden") else "", c["name"], c["kind"], c["email"], "; ".join(c["other_emails"]), c["organisation"],
-              c["job_title"], c["phone"], " ".join(c["links"]), c["location"], ", ".join(c["tags"]),
-              c["notes"], c["follow_up"], c["first_contact"], c["last_contact"],
-              c["messages_from_them"], c["messages_to_them"]) for c in book],
-            ["hidden", "name", "kind", "email", "other_emails", "organisation", "job_title", "phone", "links",
-             "location", "tags", "notes", "follow_up", "first_contact", "last_contact",
-             "messages_from_them", "messages_to_them"]))
+        z.writestr("address_book.csv", contacts_csv(book))
         z.writestr("address_book.json", json.dumps(book, indent=1, ensure_ascii=False))
         projects = data.get("project_book", [])
         z.writestr("projects.csv", _csv(

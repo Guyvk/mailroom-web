@@ -49,6 +49,9 @@ class Settings:
     ms_client_id: str = ""
     ms_client_secret: str = ""
     ms_tenant: str = "common"
+    # Google Contacts import (slice 37, read-only). Hidden until both are set.
+    google_client_id: str = ""
+    google_client_secret: str = ""
     # Payment (slice 15). Off until PAYMENT_REQUIRED=1; then an account needs a paid
     # order (Stripe webhook) or an invite code before anything but Your data works.
     payment_required: bool = False
@@ -83,6 +86,10 @@ class Settings:
         return bool(self.ms_client_id)
 
     @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @property
     def secure_cookies(self) -> bool:
         return self.base_url.lower().startswith("https://")
 
@@ -114,6 +121,8 @@ def load_settings(env=None) -> Settings:
         ms_client_id=env.get("MS_CLIENT_ID", "").strip(),
         ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
+        google_client_id=env.get("GOOGLE_CLIENT_ID", "").strip(),
+        google_client_secret=env.get("GOOGLE_CLIENT_SECRET", "").strip(),
         payment_required=_bool(env.get("PAYMENT_REQUIRED")),
         stripe_webhook_secret=env.get("STRIPE_WEBHOOK_SECRET", "").strip(),
         payment_currency=(env.get("PAYMENT_CURRENCY", "EUR").strip().upper() or "EUR"),

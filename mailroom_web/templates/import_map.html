@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Which column is which - Mailroom{% endblock %}
+{% block content %}
+<h1 class="lede">Which column is which?</h1>
+<p class="sub">{{ d.source_label }}: {{ n_rows }} rows. {% if preset %}Looks like a <strong>{{ preset }}</strong> export. {% endif %}Check the guess for each column and change it if needed. Columns set to "Do not import" are ignored.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if sheets|length > 1 %}
+<form method="get" action="/import/{{ token }}" class="toolbar">
+  <label for="sheet">Sheet</label>
+  <select id="sheet" name="sheet">{% for s in sheets %}<option value="{{ loop.index0 }}" {% if loop.index0 == sheet %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+  <div class="actions"><button type="submit">Use this sheet</button></div>
+</form>
+{% endif %}
+<form method="post" action="/import/{{ token }}/map">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="sheet" value="{{ sheet }}">
+  <div class="card"><table class="diff">
+    <thead><tr><th scope="col">Column in your file</th><th scope="col">First rows</th><th scope="col">Mailroom field</th></tr></thead>
+    <tbody>
+    {% for h in headers %}
+    {% set i = loop.index0 %}
+    <tr><th scope="row">{{ h or '(no title)' }}</th>
+      <td>{% for r in sample %}{{ r[i] }}{% if not loop.last and r[i] %}<br>{% endif %}{% endfor %}</td>
+      <td><label class="sr" for="col_{{ i }}">Field for {{ h }}</label>
+        <select id="col_{{ i }}" name="col_{{ i }}">
+          <option value="">Do not import</option>
+          {% for f, label in fields %}<option value="{{ f }}" {% if guess[i] == f %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <div class="actions"><button class="primary" type="submit">Continue to preview</button></div>
+</form>
+<form method="post" action="/import/{{ token }}/cancel"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="ghost">Cancel</button></form>
+{% endblock %}

@@ -161,6 +161,21 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     with both versions shown. The connector (`connectors/mac_mailroom/`) opens the Mac database read-only, uses the standard library only
     and prints counts only. Tests: `tests/test_syncapi.py`, `tests/test_mac_connector.py`.
 
+26. **Imports are previewed, matched by email only and undoable.** Contacts > Import (`importer.py`, `importscope.py`,
+    `carddav.py`, `googlepeople.py`, `importroutes.py`): a CSV/.xlsx file (5 MB, 5,000 rows, no .xls or macros, zip-bomb guard), a
+    vCard, a pasted list, a CardDAV account or Google Contacts all end in the same preview, and nothing is saved until the user
+    presses Import. Files are parsed in memory and never stored; the parsed rows wait in `import_drafts` for at most an hour (at
+    most 5 per user) and are deleted on confirm or cancel. Matching is by email only (any address of a contact, case-insensitive);
+    a name-only match is NEVER merged on its own (it goes to "might be the same person": Keep both is the default); existing
+    values are never overwritten unless the user ticks "replace" for that field (never for "check again"); a contact the user
+    removed ("Not a contact") is not brought back; every imported contact carries "Imported from <source>, <date>". The whole
+    import is undone from the toast or Settings > Imports for 30 days: it removes exactly what it created and restores what it
+    filled, and anything edited since is kept and listed. 10 imports a day per user; nothing from a file is logged (counts
+    only); imported contacts never count as "waiting on you". CardDAV is read-only: only PROPFIND, REPORT and GET leave through
+    `GuardedDav`, private hosts are refused on every hop, the app password is encrypted like a mailbox password and never shown.
+    Google Contacts (`contacts.readonly`) is hidden until `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set and its token is
+    never stored. Demo accounts get 403; imports are in the export and in delete-everything. Tests: `tests/test_import.py`.
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

@@ -34,6 +34,9 @@
 </form>
 </div>
 {{ undo_bar(note) }}
+<p class="actions"><a class="button primary" href="/contacts/import">Import contacts</a>
+  <a class="button" href="/contacts/export.csv">Export as CSV</a>
+  <a class="button" href="/contacts/export.vcf">Export as vCard</a></p>
 {% if contacts %}
 <div class="clist-head" aria-hidden="true"><span>Name</span><span>Company</span><span>Address</span><span>Last contact</span></div>
 <ul class="rows clist">
@@ -47,6 +50,6 @@
 {% endfor %}
 </ul>
 {% else %}
-<p class="empty">{% if q or kind or tag %}Nobody matches.{% else %}No contacts yet. Someone appears here after you have written to each other.{% endif %}</p>
+<p class="empty">{% if q or kind or tag %}Nobody matches.{% else %}No contacts yet. Someone appears here after you have written to each other, or you can <a href="/contacts/import">bring your contacts in</a>.{% endif %}</p>
 {% endif %}
 {% endblock %}

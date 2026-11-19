@@ -332,6 +332,7 @@ class Contact(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)   # last push applied (slice 33)
+    imported_from: Mapped[str] = mapped_column(String(300), default="", server_default="")   # slice 37
 
 
 class ContactEmail(Base):
@@ -455,3 +456,60 @@ class SyncConflict(Base):
     incoming_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class ImportDraft(Base):
+    """A file or list waiting for the user to look at the preview (slice 37). Holds the rows
+    the user chose to bring in (never the uploaded file itself); deleted when confirmed,
+    cancelled, or after an hour."""
+    __tablename__ = "import_drafts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(10), default="contacts")      # contacts | projects
+    source_label: Mapped[str] = mapped_column(String(200), default="")
+    stage: Mapped[str] = mapped_column(String(8), default="preview")       # map | preview
+    headers_json: Mapped[str] = mapped_column(Text, default="[]")
+    rows_json: Mapped[str] = mapped_column(Text, default="[]")             # raw table, while mapping
+    mapping_json: Mapped[str] = mapped_column(Text, default="[]")
+    records_json: Mapped[str] = mapped_column(Text, default="[]")
+    no_replace: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ImportRun(Base):
+    """One confirmed import: what it created and filled, so all of it can be undone for 30 days.
+    Ids, counts and values the user brought in; no mail."""
+    __tablename__ = "import_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source_label: Mapped[str] = mapped_column(String(200), default="")
+    kind: Mapped[str] = mapped_column(String(10), default="contacts")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    undone_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_contacts_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_projects_json: Mapped[str] = mapped_column(Text, default="[]")
+    fills_json: Mapped[str] = mapped_column(Text, default="{}")            # {contact id: {fields, emails}}
+    kept_json: Mapped[str] = mapped_column(Text, default="{}")             # what undo left alone
+    n_new: Mapped[int] = mapped_column(Integer, default=0)
+    n_filled: Mapped[int] = mapped_column(Integer, default=0)
+    n_skipped: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ContactAccount(Base):
+    """A contacts account read over CardDAV (slice 37): iCloud, Fastmail, Nextcloud or an own
+    server. Read-only. The app password is encrypted like a mailbox password and never shown."""
+    __tablename__ = "contact_accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(100), default="")
+    url: Mapped[str] = mapped_column(String(300))
+    username: Mapped[str] = mapped_column(String(320))
+    password_enc: Mapped[str] = mapped_column(Text)
+    password_len: Mapped[int] = mapped_column(Integer, default=0)
+    last_import_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Import - Mailroom{% endblock %}
+{% block content %}
+<h1 class="lede">Bring your contacts in</h1>
+<p class="sub"><a href="/contacts">Back to contacts</a>. Every way ends in a preview: you see what will happen and untick what you do not want. Nothing is saved before you press Import, and you can undo the whole import for 30 days. Imported contacts never decide who is waiting on you; only mail does.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<section class="card" id="file">
+  <h2>A spreadsheet (CSV or Excel)</h2>
+  <p>A .csv (any separator) or .xlsx file, up to {{ max_mb }} MB and {{ max_rows }} rows. You check which column is which on the next screen. Recognised as they are: {{ sources|join(', ') }}.</p>
+  <form method="post" action="/import/file" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="kind">What is in the file?</label>
+    <select id="kind" name="kind"><option value="contacts">People (contacts)</option><option value="projects">Projects (opportunities)</option></select>
+    <label for="file-in">File</label>
+    <input id="file-in" type="file" name="file" accept=".csv,.xlsx,.txt,text/csv" required>
+    <div class="actions"><button class="primary" type="submit">Read the spreadsheet</button></div>
+  </form>
+</section>
+
+<section class="card" id="vcard">
+  <h2>A vCard file (.vcf)</h2>
+  <p>This is how your phone's or computer's Contacts app gets in, without linking any account.</p>
+  <ul>
+    <li><strong>iPhone or Mac Contacts:</strong> select all cards, then File &gt; Export &gt; Export vCard.</li>
+    <li><strong>Google Contacts:</strong> Export &gt; vCard (for iOS Contacts).</li>
+    <li><strong>Outlook:</strong> export your contacts, or save a contact as a vCard.</li>
+  </ul>
+  <form method="post" action="/import/vcard" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="vcf-in">vCard file</label>
+    <input id="vcf-in" type="file" name="file" accept=".vcf,.vcard,text/vcard" required>
+    <div class="actions"><button class="primary" type="submit">Read the vCard</button></div>
+  </form>
+</section>
+
+<section class="card" id="paste">
+  <h2>Paste a list</h2>
+  <p>One person per line: <code>Name &lt;email&gt;</code>, just an email, or rows copied from a spreadsheet.</p>
+  <form method="post" action="/import/paste">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="paste-in">Your list</label>
+    <textarea id="paste-in" name="text" rows="6" maxlength="500000" required></textarea>
+    <div class="actions"><button class="primary" type="submit">Preview</button></div>
+  </form>
+</section>
+
+<section class="card" id="carddav">
+  <h2>Connect a contacts account</h2>
+  <p>iCloud, Fastmail, Nextcloud or your own server (CardDAV). Mailroom only reads: it never changes or deletes anything in that account. You use an app password, kept encrypted and never shown again.</p>
+  {% if accounts %}
+  <ul class="rows">
+    {% for a in accounts %}
+    <li class="row"><div class="who"><strong>{{ a.label }}</strong> <span class="addr">{{ a.username }}</span></div>
+      <div class="age label">{% if a.last_import_at %}read {{ a.last_import_at|ago }}{% else %}not read yet{% endif %}</div>
+      <div class="box label">{% if a.last_error %}{{ a.last_error }}{% else %}Password set ({{ a.password_len }} characters){% endif %}</div>
+      <div class="acts">
+        <form method="post" action="/import/accounts/{{ a.id }}/again" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Check again</button></form>
+        <a class="button" href="/import/accounts/{{ a.id }}">Edit</a>
+        <form method="post" action="/import/accounts/{{ a.id }}/delete" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" aria-label="Remove {{ a.label }}">Remove</button></form>
+      </div></li>
+    {% endfor %}
+  </ul>
+  <p class="hint">"Check again" only adds new people and fills empty fields. It never overwrites.</p>
+  {% endif %}
+  <p>{% for k, v in presets.items() %}<a class="button" href="/import/carddav/new?preset={{ k }}">{{ v[0] }}</a> {% endfor %}<a class="button" href="/import/carddav/new">Nextcloud or own server</a></p>
+</section>
+
+{% if google_on %}
+<section class="card" id="google">
+  <h2>Google Contacts</h2>
+  <p>Sign in with Google and allow read-only access to your contacts. The access is used once, during the import, and is not kept.</p>
+  <form method="post" action="/import/google/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="primary" type="submit">Sign in with Google</button></form>
+</section>
+{% endif %}
+
+<section class="card" id="past">
+  <h2>Earlier imports</h2>
+  {% if runs %}
+  <ul class="rows">{% for r in runs %}<li class="row"><div class="who"><strong>{{ r.source_label or 'A list' }}</strong></div><div class="age label">{{ r.created_at|ago }}</div><div class="box label">{{ r.n_new }} added{% if r.undone_at %}, undone{% endif %}</div></li>{% endfor %}</ul>
+  <p class="hint">Undo is in <a href="/settings#sec-imports">Settings &gt; Imports</a>.</p>
+  {% else %}<p class="hint">None yet.</p>{% endif %}
+  <p>Moving out is as easy: <a href="/contacts/export.csv">export as CSV</a> or <a href="/contacts/export.vcf">export as vCard</a>.</p>
+</section>
+{% endblock %}
