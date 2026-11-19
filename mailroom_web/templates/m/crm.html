@@ -1,0 +1,37 @@
+{% extends "m/base.html" %}
+{% block title %}CRM - Mailroom{% endblock %}
+{% block hslot %}<label class="sr" for="q">Search</label><input type="search" id="q" class="hsearch" placeholder="Search…" aria-label="Search"><a class="btn" id="importBtn" href="/contacts/import">Import</a>{% endblock %}
+{% block content %}
+<section class="view on" id="view-crm">
+  <div class="crmhead">
+    <div class="crmwords">
+      <p class="lede" id="crmLede"></p>
+      <p class="sub" id="crmSub"></p>
+    </div>
+    <div class="toolbar">
+      <label class="sr" for="filter">Show</label>
+      <select id="filter">
+        <option value="all">All contacts</option>
+        <option value="person">People</option>
+        <option value="organisation">Organisations</option>
+        <option value="unknown">Not sure yet</option>
+        <option value="imported">Imported</option>
+        <option value="followup">Has a reminder</option>
+        <option value="due">Reminder due</option>
+        <option value="hidden">Not a contact (restorable)</option>
+      </select>
+      <label class="sr" for="ftag">Tag</label>
+      <select id="ftag" title="Filter by tag">
+        <option value="">Any tag</option>
+        <option value="none">No tag set</option>
+      </select>
+      <button class="btn shuf" id="shuffle" type="button" title="Draw a new order. The list is shuffled on every load, so the names at the top are different each time.">Shuffle</button>
+      <span class="count" id="crmCount"></span>
+    </div>
+  </div>
+  <div class="bulk" id="bulk"></div>
+  <div class="clist" id="clist"></div>
+  <p class="sub" id="crmLinks"><a href="/contacts/export.csv">Export as CSV</a> &middot; <a href="/contacts/export.vcf">Export as vCard</a></p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/m/crm.js"></script>{% endblock %}

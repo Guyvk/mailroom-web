@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from mailroom_web.models import Contact, Message, Project, User
+from mailroom_web.models import Contact, ContactEmail, Message, Project, User
 from mailroom_web.tenant import TenantScope
 
 FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures.json"
@@ -67,6 +67,7 @@ def load_into(factory, settings, box, email="visual@example.com", fx=None):
                           msg_in=c["message_count"], msg_out=c["message_count"] // 2)
             db.add(row)
             db.flush()
+            db.add(ContactEmail(user_id=user.id, contact_id=row.id, email=c["email"]))
             cids[c["id"]] = row.id
         for o in fx["opportunities"]:
             db.add(Project(user_id=user.id, title=o["title"], contact_id=cids.get(o["contact_id"]), org_name=o["organisation"],

@@ -141,3 +141,11 @@ def test_phone_bar_and_more_hold_every_place(site):
     assert 'aria-current="page"' in bar.split("Today")[0]
     assert page.count('id="theme-toggle"') == 1 and 'href="/admin"' not in page
     assert "owner@example.com" in bar                     # your own address, under More
+
+
+def test_carbon_crm_panel_markup_has_no_inline_style_or_handlers(site):
+    c = site.login("owner@example.com")
+    html = c.get("/m/crm").text
+    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
+    for needle in ('class="drawer"', 'class="dhead"', 'class="dbody"', 'class="dfoot"', 'class="modal"', 'id="mscrim"'):
+        assert needle in html

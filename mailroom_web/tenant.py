@@ -614,6 +614,19 @@ class TenantScope(ImportMixin):
             ContactEmail.user_id == self.user.id, ContactEmail.contact_id == contact_id)
             .order_by(ContactEmail.id))]
 
+    def contact_email_map(self) -> dict:
+        """{contact id: [addresses]} for this user's contacts (one query, for the CRM list)."""
+        out = {}
+        for e in self.db.scalars(select(ContactEmail).where(ContactEmail.user_id == self.user.id)
+                                 .order_by(ContactEmail.id)):
+            out.setdefault(e.contact_id, []).append(e.email)
+        return out
+
+    def hidden_contacts(self):
+        """"Not a contact" rows (restorable), never merged-away ones."""
+        return list(self.db.scalars(select(Contact).where(
+            Contact.user_id == self.user.id, Contact.hidden.is_(True), Contact.merged_into.is_(None))))
+
     def contact_ids_by_email(self) -> dict:
         """{address: contact id} for visible contacts: Today and the message view link names to cards."""
         ids = {c.id for c in self.db.scalars(self._visible_contacts())}
@@ -993,8 +1006,8 @@ class TenantScope(ImportMixin):
                 out.append({"message": last, "count": len(msgs)})
         return out
 
-    def contact_projects(self, contact_id: int):
-        return list(self.db.scalars(self._projects_q().where(Project.contact_id == contact_id)
+    def contact_projects(self, contact_id: int, archived=False):
+        return list(self.db.scalars(self._projects_q(archived).where(Project.contact_id == contact_id)
                                     .order_by(Project.id.desc())))
 
     def project_contact_names(self) -> dict:

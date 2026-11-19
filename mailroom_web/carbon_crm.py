@@ -1,0 +1,58 @@
+"""JSON behind the carbon-copy CRM (/m/crm). Reads through TenantScope only; no mail text, nothing logged."""
+
+from . import contacts as contacts_mod, projects as projects_mod, timeago
+from .carbon import initials
+
+
+def _row(c, emails, now, hidden=False):
+    return {"id": c.id, "name": c.name or "", "email": c.email, "emails": emails or ([c.email] if c.email else []),
+            "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
+            "tags": contacts_mod.tag_list(c.tags), "follow_up": c.follow_up, "hidden": hidden,
+            "notes": (c.notes or "")[:1000], "imported": bool(c.imported_from),
+            "last": c.last_contact.isoformat() if c.last_contact else "",
+            "ago": timeago.ago(c.last_contact, now) if c.last_contact else "",
+            "msg_in": c.msg_in, "msg_out": c.msg_out, "initials": initials(c.name or c.email)}
+
+
+def list_json(scope, now):
+    """Every visible contact plus the "Not a contact" ones (restorable), so the page filters and sorts
+    in the browser like the Mac page does."""
+    emails = scope.contact_email_map()
+    rows = [_row(c, emails.get(c.id), now) for c in scope.contacts_list(sort="name")]
+    gone = [_row(c, emails.get(c.id), now, hidden=True) for c in scope.hidden_contacts()]
+    return {"demo": bool(scope.user.is_demo), "contacts": rows, "hidden": gone,
+            "tags": scope.contact_tags(), "kinds": list(contacts_mod.KINDS)}
+
+
+def _project(p):
+    return {"id": p.id, "title": p.title, "stage": p.stage, "stage_name": projects_mod.STAGE_NAMES.get(p.stage, p.stage),
+            "outcome": p.outcome, "outcome_name": projects_mod.OUTCOME_NAMES.get(p.outcome, ""),
+            "next_step": p.next_step, "due": p.due, "archived": bool(p.archived)}
+
+
+def detail_json(scope, contact_id, now):
+    """One contact for the panel: its own fields, addresses, projects (oppLine data) and conversation
+    headers. Someone else's id is a 404 (scope.contact)."""
+    c = scope.contact(contact_id, hidden_ok=True)
+    emails = scope.contact_emails(c.id)
+    waiting, recent = scope.contact_conversations(c.id, now) if not c.hidden else ([], [])
+    org = None
+    if c.org_contact_id:
+        try:
+            o = scope.contact(c.org_contact_id)
+            org = {"id": o.id, "name": o.name or o.email}
+        except Exception:
+            org = None                                  # a hidden organisation is not linked
+    out = _row(c, emails, now, hidden=bool(c.hidden))
+    out.update({
+        "notes": c.notes, "links": c.links.splitlines(), "phone": c.phone, "org": org,
+        "first": c.first_contact.isoformat() if c.first_contact else "",
+        "imported_from": c.imported_from,
+        "projects": [_project(p) for p in scope.contact_projects(c.id)],
+        "archived_projects": [_project(p) for p in scope.contact_projects(c.id, archived=True)],
+        "waiting": [{"id": w.message.id, "subject": w.message.subject, "date": w.message.date.isoformat() if w.message.date else ""}
+                    for w in waiting],
+        "recent": [{"id": m.id, "subject": m.subject, "direction": m.direction,
+                    "date": (m.date or m.fetched_at).isoformat()} for m in recent],
+    })
+    return out
