@@ -563,6 +563,13 @@ class TenantScope:
         return select(Contact).where(Contact.user_id == self.user.id, Contact.hidden.is_(False),
                                      Contact.merged_into.is_(None))
 
+    def nav_counts(self) -> dict:
+        """Numbers for the tab bar: visible contacts, and projects that are not closed or archived."""
+        contacts = self.db.scalar(select(func.count()).select_from(self._visible_contacts().subquery()))
+        projects = self.db.scalar(select(func.count()).select_from(
+            self._projects_q().where(Project.stage != "closed").subquery()))
+        return {"contacts": contacts or 0, "projects": projects or 0}
+
     def contacts_list(self, q="", kind="", tag="", sort="last"):
         """The visible contacts, filtered and sorted. q matches name, any email, organisation."""
         rows = list(self.db.scalars(self._visible_contacts()))

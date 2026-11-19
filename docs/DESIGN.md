@@ -58,10 +58,12 @@ on things you can press, a slate main button (`--primary`). Fonts `--font-displa
 and dates; local fonts only. **No rule hardcodes a colour**: every colour is a token, several alphas
 are an RGB triple (`--warn-rgb`, `--good-rgb`, `--chat-rgb`, `--error-rgb`).
 
-Two values differ from the Mac file so the web app keeps its AA rule (slice 22): `--btn-line` is
-`#75849a` (the Mac `#94a3b8` is under 3:1 on white) and `--muted` is `#5b687c` (Mac `#64748b`, which
-falls under 4.5:1 on the selected-tab and hover surfaces). Dark matches the Mac values except
-`--btn-line` (`#5d7396`, for the same reason).
+Slice 36 takes the Mac's own values for the two that slice 22 had darkened: `--btn-line` is the Mac
+`#94a3b8` (dark `#3d5170`) and `--muted` the Mac `#64748b`. This is a deliberate trade made at the
+owner's request ("make it look the same"): the light outline is 2.6:1 on white (WCAG asks 3:1 for
+the edge of a field), so a field is still found by its label, its size and its focus ring (3:1), not
+by the outline alone; `--muted` text stays above 4.5:1 on the page ground and on cards (4.3:1 on the hover and well surfaces `--surface-high`, `--surface-lowest`). Everything
+else in the token blocks is the Mac file's.
 
 Contrast ratios are against the background named; text needs 4.5:1 (AA),
 field outlines and focus rings 3:1.
@@ -75,11 +77,11 @@ field outlines and focus rings 3:1.
 | `--surface-highest` (selected tab, toast, section list hover) | `#e5eeff` | `#223146` |  |
 | `--border` (dividers, decoration only) | `#e2e8f0` | `#243247` |  |
 | `--border-strong` (stronger divider) | `#c6c6cd` | `#33455f` |  |
-| `--btn-line` (field and button outlines) | `#75849a` | `#5d7396` | 3.6 / 3.8 on bg |
+| `--btn-line` (field and button outlines, the Mac values) | `#94a3b8` | `#3d5170` | 2.6 / 1.9 on bg (see above) |
 | `--btn-line-hover` (outline on hover) | `#475569` | `#6b83a6` |  |
 | `--btn-fill` (button fill) | `#ffffff` | `#16202f` |  |
 | `--ink` (text) | `#0f172a` | `#eaf1ff` | 17.0 / 16.3 on bg |
-| `--muted` (quiet text) | `#5b687c` | `#8fa3bd` | 5.4 / 7.2 on bg |
+| `--muted` (quiet text) | `#64748b` | `#8fa3bd` | 4.6 / 7.2 on bg |
 | `--muted-bright` (secondary text) | `#334155` | `#c3d2e6` | 10.4 / 11.1 on surface |
 | `--primary` (main button fill, selected tab text) | `#0f172a` | `#ffffff` |  |
 | `--on-primary` (text on primary) | `#ffffff` | `#0d1420` | 17.9 / 18.5 on primary |
@@ -94,6 +96,7 @@ field outlines and focus rings 3:1.
 | `--primary-hover` (main button on hover) | `#1e293b` | `#e2e2e2` |  |
 | `--tick-off` (switched-off tick) | `#cbd5e1` | `#31435c` |  |
 | `--muted-dim` (disabled hints) | `#94a3b8` | `#5f7593` |  |
+| `--hot` (dot of the Waiting on you bucket; its card border is `--hot-line`) | `#00e599` | `#00e599` |  |
 
 Pile dots (`--pile-*`) and the 2px stage line on a project card (`--stage-*`) are decoration beside a
 word, never the only sign.
@@ -104,22 +107,44 @@ before first paint by `theme.js` (no inline script). Dark is **one block of colo
 CSS has one dark block. The attribute is `data-appearance`, not `data-theme` (extensions set that).
 The Theme button is under More. `color-scheme` is set so date pickers and selects follow.
 
-## The Mac shell (slice 35)
+## The Mac shell (slices 35 and 36)
 
-From 768 px the header is the Mac glass bar: wordmark "The Mailroom" ("Mailroom" in the accent),
-tabs Today / Contacts / Projects / Settings, and More on the right (Mailboxes, Your data, Help,
-Admin, Feedback, theme, log out). Every page opens with a `lede` (one large line, the count in the
-accent) and a `sub` (one quiet line). From 900 px the contact card and project card dock on the
-right (their header lines up with the page header, `--hdr`); toasts after an action carry Undo.
-Today is the Digest look (pills row with a colour dot and count, message cards), Contacts the CRM
-look (toolbar right, dense list, sticky column header), Projects the Pipeline look (fixed-width
-columns that scroll sideways themselves, 2px stage line on each card), Settings the Mac Settings
-look (sticky list of section names, folded section cards). On a phone (390 px) the same tokens, type,
-cards, outlines and pills, but slice 22's rules stay: bottom bar, 44 px targets, one column, no
-sideways page scroll, and the board is the grouped list.
+Slice 35 moved the colours; slice 36 copies the Mac app's **structure and measurements**
+(`docs/mac-mailroom/design/mac-app.css`, screenshots at 1440 x 900 compared side by side in
+`docs/screens/mac-match/`). From 900 px:
 
-Not done yet, by design (no behaviour or route changes in this slice): a message opening in place on
-Today, tab counts, and the page's own search and "+ New" in the header slot.
+- **Header:** 60 px, padding 14 28, glass bar with a 1px bottom line. Wordmark 22px/700 with
+  letter-spacing -0.04em ("Mailroom" in the accent). Tabs are 30 px high (padding 7 15, 14px/500,
+  the current one 600 on `--surface-highest` with a 1px border and a 4px corner), each with a mono
+  11px count where there is one (Contacts, Projects: `nav_counts` from `TenantScope.nav_counts`).
+  Right side: a 140 x 32 search box (it searches Contacts) and one 13px/500 outlined button that
+  belongs to the page (Mailboxes; "+ New opportunity" on the pipeline), then More. Settings shows
+  neither, like the Mac.
+- **Lede** 32px/600, first sentence in the accent, the rest in ink (`.lede-rest`); `sub` 15px.
+- **Today:** pills 34 px high (dot 9, mono count 12/600); each bucket has a head (coloured dot,
+  20px name, mono count, "top" link) and a quiet note; a message is a card (1px border, 4px
+  corner, `--hot-line` border for the Waiting bucket): 36px round avatar with initials, name 16px/600,
+  mono 11px tags (mailbox, UNREAD, how long it waits), date in mono, subject 16px, one line of
+  snippet 14px muted, and small equal-weight buttons on the right (`.act`: 12px, 30 high, 2px corner,
+  1px `--btn-line`; Reply, Done, Later, More; no filled primary).
+- **Contacts:** toolbar of 41px fields on `--surface-lowest`, a mono count, then a table card: header
+  row on `--surface-highest` (mono 11/600 caps), rows padded 12 16, columns name 16/600, company 13
+  muted, address mono 12.5, last contact as a tag at the right.
+- **Projects:** columns 272 px wide, gap 12, the board scrolls sideways; column = `--surface-lowest`
+  panel with a mono caps label and count; card padding 14 15 13 with a 2px stage line, title
+  14/600, contact and organisation 12.5 muted, a mono NEXT label and the step, small 24px buttons.
+- **Settings:** a 212 px list card ("ALL SETTINGS" with All / None, bold section names) and folded
+  section cards (head padding 15 20, 17px/600 name, mono badge, + / minus). Morning mail starts open.
+- **Cards beside the list** (contact, project): the same panel, with mono caps section labels.
+
+On a phone (390 px) the same tokens, type, tags, avatars, cards and outlines, but slice 22's rules
+stay: bottom bar (no counts), 44 px targets, one column, no sideways page scroll, the board is the
+grouped list, Today shows the pills under the people.
+
+Still different from the Mac, by design (no behaviour or route changes): no "Fetch new mail" button
+(a manual fetch is per mailbox, under Mailboxes), no "+ New contact" (contacts come from mail), no
+row checkboxes or bulk bar, no left-hand reminders float, a message does not open in place or fold
+into threads, and the pipeline has no Reminders column.
 
 ## Breakpoints
 

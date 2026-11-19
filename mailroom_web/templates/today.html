@@ -2,8 +2,8 @@
 {% from "_rows.html" import person_rows, undo_bar with context %}
 {% macro next_steps(next_due) %}
 {% if next_due %}
-<section>
-  <h2><span class="label">Next steps due</span> <span class="count">{{ next_due|length }}</span></h2>
+<section class="bucket">
+  <div class="bhead"><span class="bdot bd-stage"></span><h2>Next steps due</h2><span class="n">{{ next_due|length }}</span></div>
   <ul class="rows">
   {% for p in next_due %}
     <li class="row"><a class="subj" href="/projects/{{ p.id }}"><span>{{ p.next_step }}</span></a>
@@ -25,7 +25,8 @@
 </div>
 {{ next_steps(next_due) }}
 {% else %}
-<h1 class="lede"><span class="sr">Today: </span>{% if waiting %}<b>{{ waiting|length }}</b> {{ 'person is' if waiting|length == 1 else 'people are' }} waiting on you{% elif history_pending %}Getting started{% else %}All clear{% endif %}</h1>
+{% set unread_n = (waiting|selectattr('unread')|list|length) + (back|selectattr('unread')|list|length) %}
+<h1 class="lede"><span class="sr">Today: </span>{% if waiting %}<b>{{ waiting|length }} {{ 'person is' if waiting|length == 1 else 'people are' }} waiting on you.</b> <span class="lede-rest">{{ unread_n }} unread in what you are showing.</span>{% elif history_pending %}<b>Getting started.</b>{% else %}<b>All clear.</b>{% endif %}</h1>
 <p class="sub today-sub">{% if waiting %}Longest wait first. Reply, mark it done, or bring it back later.{% elif history_pending %}Your mail is still being read.{% else %}Nobody is waiting on you. The rest is below.{% endif %}</p>
 {{ undo_bar(note) }}
 {% if not (history_pending and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">
@@ -43,13 +44,15 @@
   {% if not synced %}<p class="hint">This page refreshes by itself.</p>{% endif %}</div>
 {% endif %}
 {% if back %}
-<section>
-  <h2><span class="label">Back today</span> <span class="count">{{ back|length }}</span></h2>
+<section class="bucket" id="b-back">
+  <div class="bhead"><span class="bdot bd-back"></span><h2>Back today</h2><span class="n">{{ back|length }}</span><a class="btop" href="#main">top &uarr;</a></div>
+  <div class="bnote">Mail you set aside for later, now due again.</div>
   {{ person_rows(back, True) }}
 </section>
 {% endif %}
-<section>
-  <h2><span class="label">Waiting on you</span> <span class="count">{{ waiting|length }}</span></h2>
+<section class="bucket" id="b-waiting">
+  <div class="bhead"><span class="bdot bd-hot"></span><h2>Waiting on you</h2><span class="n">{{ waiting|length }}</span><a class="btop" href="#main">top &uarr;</a></div>
+  <div class="bnote">From a person, and you have not answered yet. Longest wait first.</div>
   {% if waiting %}{{ person_rows(waiting) }}
   {% elif history_pending %}<p class="empty">Nobody found yet. Still reading.</p>
   {% elif not back and not next_due %}<p class="empty">You are done. Nobody is waiting on you.</p>

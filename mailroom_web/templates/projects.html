@@ -1,12 +1,23 @@
 {% extends "base.html" %}
 {% from "_rows.html" import undo_bar with context %}
 {% block title %}Projects - Mailroom{% endblock %}
+
+{% block header_action %}{% if not archived %}<details class="sheet"><summary class="button primary hbtn">+ New opportunity</summary>
+  <div class="panel">
+  <form method="post" action="/projects">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="hnew-title">What is it?</label>
+    <input id="hnew-title" name="title" maxlength="300" required>
+    <div class="actions"><button class="primary" type="submit">Add</button></div>
+  </form>
+  <button type="button" class="ghost" data-close hidden>Close</button>
+  </div>
+</details>{% else %}<a class="button hbtn" href="/projects">Back to the board</a>{% endif %}{% endblock %}
 {% block content %}
 <h1 class="lede">Pipeline</h1>
 <p class="sub">New opportunities, from the first mail to won or lost.{% if archived %} Showing archived projects. <a href="/projects">Back to the board</a>.{% else %} <a href="/projects?archived=1">Archived</a>{% endif %}</p>
 {{ undo_bar(note) }}
-{% if not archived %}
-<details class="sheet"><summary class="button primary">Add a project</summary>
+{% if not archived %}<div class="phone-add"><details class="sheet"><summary class="button primary hbtn">Add a project</summary>
   <div class="panel">
   <form method="post" action="/projects">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -16,19 +27,18 @@
   </form>
   <button type="button" class="ghost" data-close hidden>Close</button>
   </div>
-</details>
-{% endif %}
+</details></div>{% endif %}
 <div class="board" tabindex="0" role="region" aria-label="Pipeline board" data-board data-csrf="{{ csrf_token }}">
 {% for key, label in stages %}
   <section class="column st-{{ key }}" data-stage="{{ key }}" aria-label="{{ label }}">
-    <h2><span class="label">{{ label }}</span> <span class="count">{{ board[key]|length }}</span></h2>
+    <h2><span>{{ label }}</span> <b class="count">{{ board[key]|length }}</b></h2>
     <ul class="rows cards">
     {% for p in board[key] %}
       <li class="row card-row" data-project="{{ p.id }}" draggable="true">
-        <div class="who"><a href="/projects/{{ p.id }}"><strong>{{ p.title }}</strong></a></div>
-        <div class="age label">{% if p.outcome %}{{ {'won':'Won','lost':'Lost','not_now':'Not now'}[p.outcome] }}{% endif %}</div>
-        <div class="box label">{{ names.get(p.contact_id, '') }}{% if p.org_name %}{% if p.contact_id %} &middot; {% endif %}{{ p.org_name }}{% endif %}</div>
-        {% if p.next_step %}<div class="subj"><span>Next: {{ p.next_step }}{% if p.due %} ({{ p.due }}){% endif %}</span></div>{% endif %}
+        <div class="who"><a href="/projects/{{ p.id }}">{{ p.title }}</a>{% if p.outcome %} <span class="otag">{{ {'won':'Won','lost':'Lost','not_now':'Not now'}[p.outcome] }}</span>{% endif %}</div>
+        {% if names.get(p.contact_id) %}<div class="with">{{ names.get(p.contact_id) }}</div>{% endif %}
+        {% if p.org_name %}<div class="porg">{{ p.org_name }}</div>{% endif %}
+        {% if p.next_step %}<div class="pnext"><b>Next</b> {{ p.next_step }}{% if p.due %} ({{ p.due }}){% endif %}</div>{% endif %}
         <div class="acts one">
           <details class="sheet"><summary class="button" aria-label="Move {{ p.title }}">Move to...</summary>
             <div class="panel">

@@ -6,13 +6,14 @@
 {% if saved %}<p class="hint ok" role="status">Saved.</p>{% endif %}
 <div class="settings">
 <nav class="sec-list" aria-label="Sections">
+  <div class="setnavh"><span>All settings</span><span class="setnavb"><button type="button" class="fixb" data-sec-all="open">All</button><button type="button" class="fixb" data-sec-all="close">None</button></span></div>
   <a href="#sec-morning">Morning mail</a>
   <a href="#sec-ai">AI drafts</a>
   <a href="#sec-apps">Connected apps</a>
 </nav>
 <div class="sec-cards">
 <details class="sec card" id="sec-morning" open>
-  <summary><h2>Morning mail</h2></summary>
+  <summary><h2>Morning mail</h2><span class="secbadge">{{ 'on' if user.morning_enabled else 'off' }}</span></summary>
   <p>On weekdays Mailroom can email you the people who have been waiting on you longest, with a link to each. Nothing is sent when nobody is waiting.</p>
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -30,8 +31,8 @@
     <div class="actions"><button class="primary" type="submit">Save</button></div>
   </form>
 </details>
-<details class="sec card" id="sec-ai" open>
-  <summary><h2>AI drafts</h2></summary>
+<details class="sec card" id="sec-ai">
+  <summary><h2>AI drafts</h2><span class="secbadge">{% if not ai_available %}not yet{% else %}{{ 'on' if user.ai_enabled else 'off' }}{% endif %}</span></summary>
   {% if not ai_available %}
   <p>AI drafts are not available yet.</p>
   {% else %}
@@ -47,8 +48,8 @@
   </form>
   {% endif %}
 </details>
-<details class="sec card" id="sec-apps" open>
-  <summary><h2>Connected apps</h2></summary>
+<details class="sec card" id="sec-apps">
+  <summary><h2>Connected apps</h2><span class="secbadge">{{ api_tokens|length }}{% if conflicts %} &middot; <b class="bad">{{ conflicts|length }} to settle</b>{% endif %}</span></summary>
   <p>Another app, like Mailroom on your Mac, can send your contacts and projects here and read back what you change here. It gets a token that works for that and nothing else (it cannot read or send your mail). You can have up to 5. The token is shown once.</p>
   {% if tokens_full %}<p class="error" role="alert">You already have 5 tokens. Revoke one first.</p>{% endif %}
   {% if api_tokens %}

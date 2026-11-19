@@ -103,9 +103,9 @@
 <div class="dock-back">
 <p class="lede">Contacts</p>
 <p class="sub">The card on the right is open. <a href="/contacts">Back to the list</a></p>
-<div class="clist-head" aria-hidden="true"><span>Name</span><span>Organisation</span><span>Last contact</span></div>
+<div class="clist-head" aria-hidden="true"><span>Name</span><span>Company</span><span>Address</span><span>Last contact</span></div>
 <ul class="rows clist">
-{% for o in ([c] + others) %}<li class="row{% if o.id == c.id %} on{% endif %}"><div class="who"><a href="/contacts/{{ o.id }}"{% if o.id == c.id %} aria-current="true"{% endif %}><strong>{{ o.name or o.email }}</strong></a></div><div class="box label">{{ o.org_name }}</div><div class="age label">{% if o.last_contact %}{{ o.last_contact|ago }}{% endif %}</div></li>{% endfor %}
+{% for o in ([c] + others) %}<li class="row{% if o.id == c.id %} on{% endif %}"><div class="who"><a href="/contacts/{{ o.id }}"{% if o.id == c.id %} aria-current="true"{% endif %}><strong>{{ o.name or o.email }}</strong></a></div><div class="co">{{ o.org_name }}</div><div class="ad">{{ o.email }}</div><div class="st">{% if o.last_contact %}<span class="tag">{{ o.last_contact|ago }}</span>{% endif %}</div></li>{% endfor %}
 </ul>
 </div>
 </div>
