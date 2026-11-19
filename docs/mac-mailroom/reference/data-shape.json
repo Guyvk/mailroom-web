@@ -1,0 +1,371 @@
+{
+ "_note": "Key names and value types of the Mac page's DATA (from Guy's generated page, 19 Nov). Types only, no values. NoneType = seen only as null; [] / {} = seen only empty. 'buckets' below is the real bucket list (generic text).",
+ "shape": {
+  "rows": [
+   {
+    "id": "str",
+    "bucket": "str",
+    "reason": "str",
+    "thread": "NoneType",
+    "from": "str",
+    "email": "str",
+    "initials": "str",
+    "account": "str",
+    "account_address": "str",
+    "date": "str",
+    "time": "str",
+    "unread": "bool",
+    "subject": "str",
+    "snippet": "str",
+    "body": "str",
+    "redacted": {
+     "key": "int"
+    },
+    "cc": [
+     {
+      "name": "str",
+      "email": "str"
+     }
+    ],
+    "recipients": {
+     "to": [
+      {
+       "name": "str",
+       "email": "str"
+      }
+     ],
+     "cc": []
+    },
+    "crm": {
+     "id": "str",
+     "name": "str",
+     "role": "str",
+     "company": "str",
+     "first_seen": "str",
+     "last_seen": "str",
+     "note": "NoneType",
+     "email": "str",
+     "confirmed": "bool",
+     "match_confidence": "str",
+     "provenance": "str",
+     "competing_contacts": "int"
+    },
+    "bulk": "bool",
+    "domain": "str",
+    "thread_id": "str",
+    "mail_id": "str"
+   }
+  ],
+  "buckets": [
+   {
+    "id": "str",
+    "name": "str",
+    "color": "str",
+    "note": "str"
+   }
+  ],
+  "stats": {
+   "total": "int",
+   "unread": "int",
+   "accounts": [
+    {
+     "key": "str",
+     "address": "str",
+     "route": "str",
+     "ok": "bool",
+     "error": "str",
+     "pending_setup": "bool",
+     "warnings": [],
+     "count": "int",
+     "from_previous_run": "NoneType"
+    }
+   ],
+   "complete": "bool",
+   "fetched_at": "str",
+   "redaction": {
+    "key": "int",
+    "email": "int",
+    "otp": "int",
+    "username": "int",
+    "password": "int",
+    "document": "int",
+    "credential": "int",
+    "iban": "int"
+   },
+   "redacted_messages": "int",
+   "accounts_detail": [
+    {
+     "key": "str",
+     "address": "str",
+     "route": "str",
+     "ok": "bool",
+     "error": "str",
+     "pending_setup": "bool",
+     "warnings": [],
+     "count": "int",
+     "from_previous_run": "NoneType"
+    }
+   ],
+   "newest_message": "str",
+   "distinct_senders": "int",
+   "crm_senders": "int",
+   "crm_rows": "int",
+   "corrections": "int",
+   "contacts": {
+    "present": "bool",
+    "total": "int",
+    "with_email": "int",
+    "confirmed": "int",
+    "with_candidates": "int",
+    "with_meetings": "int",
+    "with_chat": "int",
+    "with_profile": "int",
+    "meetings_total": "int",
+    "import": "str",
+    "built_at": "str"
+   },
+   "editable_fields": [
+    "str"
+   ],
+   "files": {
+    "messages": "str",
+    "contacts": "str",
+    "output": "str"
+   }
+  },
+  "contacts": [
+   {
+    "id": "str",
+    "display_name": "str",
+    "email": "str",
+    "alternate_emails": [
+     "str"
+    ],
+    "email_tags": {
+     "alisha@enviu.org": "str"
+    },
+    "company": "str",
+    "kind": "str",
+    "discipline": "str",
+    "stage": "str",
+    "follow_up": "str",
+    "notes": "str",
+    "phone": [
+     "str"
+    ],
+    "links": [
+     "str"
+    ],
+    "confirmed": "bool",
+    "match_confidence": "str",
+    "match_evidence": [
+     "str"
+    ],
+    "candidates": [
+     {
+      "email": "str",
+      "confidence": "str",
+      "message_count": "int",
+      "first_seen": "str",
+      "last_seen": "str",
+      "display_names": [
+       "str"
+      ],
+      "accounts": [
+       "str"
+      ],
+      "evidence": [
+       "str"
+      ]
+     }
+    ],
+    "first_seen": "str",
+    "last_seen": "str",
+    "message_count": "int",
+    "same_company_others": [
+     "str"
+    ],
+    "source_rows": [
+     {
+      "source_tab": "str",
+      "source_row": "int"
+     }
+    ],
+    "meetings": {
+     "source": "str",
+     "matched_via": "str",
+     "matched_address": "str",
+     "count": "int",
+     "first": "str",
+     "last": "str",
+     "dates": [
+      "str"
+     ],
+     "cancelled": "int"
+    },
+    "whatsapp": {
+     "source": "str",
+     "file": "str",
+     "title": "str",
+     "matched_how": "str",
+     "messages": "int",
+     "from_them": "int",
+     "from_me": "int",
+     "media": "int",
+     "first": "str",
+     "last": "str",
+     "span_days": "int",
+     "per_month": "float",
+     "they_open": "int",
+     "i_open": "int",
+     "median_reply_minutes": "int",
+     "link_domains": [
+      "str"
+     ],
+     "is_group": "bool",
+     "participants": [],
+     "dates_unambiguous": "bool"
+    },
+    "profile": {
+     "profile": [
+      "str"
+     ],
+     "company": "str",
+     "role": "NoneType",
+     "location": "str",
+     "projects": [
+      "str"
+     ],
+     "topics": [
+      "str"
+     ],
+     "language": "str",
+     "relationship": "str",
+     "open_threads": [
+      "str"
+     ],
+     "_meta": {
+      "source": "str",
+      "chat": "str",
+      "messages_read": "int",
+      "trimmed": "bool",
+      "redacted": {},
+      "model": "str",
+      "at": "str"
+     }
+    },
+    "last_sent": {
+     "id": "str",
+     "date": "str",
+     "subject": "str"
+    }
+   }
+  ],
+  "corrections": [
+   {
+    "scope": "str",
+    "match": "str",
+    "bucket": "str",
+    "was": "str",
+    "subject": "str",
+    "at": "str"
+   }
+  ],
+  "reminders": [
+   {
+    "message_id": "str",
+    "date": "str",
+    "due": "str",
+    "subject": "str",
+    "sender": "str",
+    "at": "str"
+   }
+  ],
+  "opportunities": [
+   {
+    "id": "str",
+    "contact_id": "str",
+    "title": "str",
+    "notes": "str",
+    "next_step": "str",
+    "due": "str",
+    "stage": "str",
+    "outcome": "str",
+    "message_id": "str",
+    "created_at": "str",
+    "updated_at": "str",
+    "closed_at": "str",
+    "organisation": "str",
+    "rank": "float",
+    "discipline": "str",
+    "archived_at": "str",
+    "attachments": [
+     {
+      "id": "str",
+      "opp_id": "str",
+      "name": "str",
+      "size": "int",
+      "kind": "str",
+      "at": "str"
+     }
+    ]
+   }
+  ],
+  "disciplines": [
+   {
+    "name": "str",
+    "color": "str"
+   }
+  ]
+ },
+ "buckets": [
+  {
+   "id": "needsyou",
+   "name": "Needs you",
+   "color": "#00e599",
+   "note": "Not list mail, and from an address you have written to before &mdash; or a thread you named by hand."
+  },
+  {
+   "id": "money",
+   "name": "Money &amp; admin",
+   "color": "#f5c563",
+   "note": "The subject or body mentions a payment, an invoice, or a tax or benefits body."
+  },
+  {
+   "id": "security",
+   "name": "Security &amp; account alerts",
+   "color": "#a78bfa",
+   "note": "Logins, two-factor changes and account alerts, matched ahead of money so a card warning lands here rather than there."
+  },
+  {
+   "id": "events",
+   "name": "Events &amp; invitations",
+   "color": "#6366f1",
+   "note": "An invitation, or mail from an event platform &mdash; everything here has a date that expires."
+  },
+  {
+   "id": "music",
+   "name": "Music industry",
+   "color": "#22d3ee",
+   "note": "A known music domain, or a subject about labels, releases, promos or venues."
+  },
+  {
+   "id": "product",
+   "name": "Product &amp; service mail",
+   "color": "#94a3b8",
+   "note": "Matched on the sending domain: a service you use, or one that wants you to."
+  },
+  {
+   "id": "reading",
+   "name": "Newsletters &amp; reading",
+   "color": "#86efac",
+   "note": "A subscribed newsletter, or list mail the sender declared with no better home to go to."
+  },
+  {
+   "id": "unsorted",
+   "name": "Not classified",
+   "color": "#6b7280",
+   "note": "No rule matched and the sender declared nothing, listed so the gap is visible rather than hidden in a wrong pile."
+  }
+ ]
+}
