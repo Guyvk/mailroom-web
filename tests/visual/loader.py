@@ -45,6 +45,20 @@ def load_into(factory, settings, box, email="visual@example.com", fx=None):
                            message_id_raw=r["mail_id"], thread_id=r["thread_id"], from_addr=r["email"], from_name=r["from"],
                            to_json=json.dumps(r["recipients"]["to"]), subject=r["subject"], date=_dt(r["date"], r["time"]),
                            preview=r["snippet"][:200], unread=r["unread"], bulk=r["bulk"]))
+        # Mac bucket -> this app's pile; everything that is not "needsyou" must not wait on a reply
+        pile = {"money": "money", "security": "security", "events": "events", "reading": "newsletters",
+                "unsorted": "other", "music": "people", "product": "people"}
+        seen = set()
+        for r in fx["rows"]:
+            if r["bucket"] != "needsyou" and r["email"] not in seen:
+                seen.add(r["email"])
+                m = db.scalar(select(Message).where(Message.user_id == user.id, Message.message_id_raw == r["mail_id"]))
+                scope.never_reply_sender(m.id)
+                scope.set_pile(m.id, pile[r["bucket"]])
+        for rem in fx.get("reminders", []):
+            m = db.scalar(select(Message).where(Message.user_id == user.id, Message.message_id_raw == f"<{rem['message_id']}@x.example>"))
+            if m is not None:
+                scope.set_reminder(m.id, _dt(rem["due"], "09:00"))
         cids = {}
         for c in fx["contacts"]:
             row = Contact(user_id=user.id, name=c["display_name"], kind=c["kind"], email=c["email"], org_name=c["company"],

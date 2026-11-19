@@ -42,11 +42,15 @@ def people():
 def build():
     ppl = people()
     rows, n = [], 0
+    need_emails = set()
     for bi, b in enumerate(BUCKETS_IN_ORDER):
         count = {"needsyou": 9, "money": 5, "security": 3, "events": 4, "music": 4, "product": 4, "reading": 6, "unsorted": 5}[b]
         for k in range(count):
             n += 1
-            p = ppl[(n * 3) % len(ppl)]
+            j = n * 3
+            while b != "needsyou" and ppl[j % len(ppl)]["email"] in need_emails:
+                j += 1                                   # people who wait on you stay in Needs you
+            p = ppl[j % len(ppl)]
             acc = ACCOUNTS[n % 2]
             subj = SUBJECTS[b][k % len(SUBJECTS[b])]
             day = 1 + (n * 2) % 19
@@ -55,6 +59,8 @@ def build():
             if thread == "t-folded":
                 p, subj = ppl[0], SUBJECTS["needsyou"][0]
             bulk = b in ("reading", "product")
+            if b == "needsyou":
+                need_emails.add(p["email"])
             rows.append({
                 "id": f"m{n:03d}", "bucket": b, "reason": "", "thread": None,
                 "from": ("News" if bulk else p["name"]), "email": ("news@" + p["email"].split("@")[1] if bulk else p["email"]),
@@ -64,6 +70,9 @@ def build():
                 "body": f"Hello,\n\n{subj}. This is made-up text for the picture comparison.\n\nBest,\n{p['name'].split()[0]}",
                 "redacted": {}, "cc": [], "recipients": {"to": [{"name": "Me", "email": acc[1]}], "cc": []},
                 "crm": None, "bulk": bulk, "domain": p["email"].split("@")[1], "thread_id": thread, "mail_id": f"<m{n:03d}@x.example>"})
+    order = {b: i for i, b in enumerate(BUCKETS_IN_ORDER)}
+    rows.sort(key=lambda r: (r["date"], r["time"]), reverse=True)        # the Mac page lists newest first
+    rows.sort(key=lambda r: order[r["bucket"]])
     contacts = []
     for i, p in enumerate(ppl):
         contacts.append({
@@ -83,9 +92,9 @@ def build():
             "stage": st, "outcome": (["won", "lost", "not_now"][j % 3] if st == "closed" else ""), "message_id": "",
             "created_at": "2026-11-01T09:00:00", "updated_at": "2026-11-10T09:00:00", "closed_at": ("2026-11-12T09:00:00" if st == "closed" else ""),
             "organisation": COMPANIES[j % 6], "rank": float(j), "discipline": DISCIPLINES[j % 3]["name"], "archived_at": "", "attachments": []})
-    reminders = [{"message_id": "m001", "date": "2026-11-19", "due": "2026-11-19", "subject": SUBJECTS["needsyou"][1],
+    reminders = [{"message_id": "m005", "date": "2026-11-19", "due": "2026-11-19", "subject": SUBJECTS["needsyou"][1],
                   "sender": ppl[3]["name"], "at": "2026-11-17T09:00:00"},
-                 {"message_id": "m002", "date": "2026-11-22", "due": "2026-11-22", "subject": SUBJECTS["money"][0],
+                 {"message_id": "m004", "date": "2026-11-22", "due": "2026-11-22", "subject": SUBJECTS["money"][0],
                   "sender": ppl[5]["name"], "at": "2026-11-17T09:00:00"}]
     corrections = [{"scope": "sender", "match": "news@" + COMPANIES[0].lower().replace(" ", "-") + ".example", "bucket": "reading",
                     "was": "unsorted", "subject": "The Sunday read", "at": "2026-11-15T09:00:00"}]

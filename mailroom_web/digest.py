@@ -29,6 +29,7 @@ class Row:
     pile: str = ""         # one of classify.PILES (filled in by today.py)
     reminder_id: int = 0
     preview: str = ""      # the stored preview (at most 200 characters)
+    bulk: bool = False     # list mail (declared by the sender)
 
 
 def _when(m):
@@ -47,7 +48,7 @@ def _addrs(*json_lists):
 def _row(m, labels, bucket, reason):
     return Row(m.id, labels.get(m.mailbox_id, ""), m.from_name, m.from_addr,
                m.subject or "(no subject)", _when(m), m.unread, bucket,
-               classify.BUCKETS.get(bucket, bucket), reason, preview=m.preview or "")
+               classify.BUCKETS.get(bucket, bucket), reason, preview=m.preview or "", bulk=bool(m.bulk))
 
 
 def build_digest(scope, now: datetime, keep_keys=frozenset()):

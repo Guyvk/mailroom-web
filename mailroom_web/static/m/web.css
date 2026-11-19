@@ -1,0 +1,3 @@
+/* Only what the web needs on top of the copied Mac CSS: tabs and some actions are links here, buttons on the Mac. */
+a.tab,a.act{text-decoration:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
