@@ -398,11 +398,24 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "m/today.html", user=user, view="today")
 
     @app.get("/m/api/digest")
-    def m_api_digest(scope=Depends(scope_for)):
+    def m_api_digest(request: Request, scope=Depends(scope_for)):
         boxes = scope.mailboxes()
         data = (today.build_today(scope, utcnow()) if boxes else
-                {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {}})
-        return JSONResponse(carbon.digest_json(scope, data, boxes))
+                {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {},
+                 "next_due": scope.next_steps_due(utcnow())})
+        out = carbon.digest_json(scope, data, boxes)
+        note = _note(request, scope)             # the old pages' undo bar (?rule= / ?later= / ?pile=), as a toast
+        if note:
+            for old in ("/pile-rules/", "/rules/", "/reminders/"):
+                if note["action"].startswith(old):
+                    note = dict(note, action="/m/api" + note["action"])
+        out["note"] = note
+        out["replies_off"] = request.query_params.get("replies") == "off"
+        # Mailboxes still on their first sync: the Digest says "Reading your mail" and polls.
+        out["first_sync"] = [{"label": b.label, "months_read": b.months_read}
+                             for b in boxes if not b.last_sync_at and not b.last_error]
+        out["months_target"] = settings.history_months
+        return JSONResponse(out)
 
     @app.get("/m/api/messages/{message_id}")
     def m_api_message(message_id: int, scope=Depends(scope_for)):
@@ -419,11 +432,32 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         reply = None
         try:
             ctx = scope.reply_context(message_id)
+            used, limit = scope.ai_usage(utcnow())
             reply = {"to": ctx["to"], "from": ctx["mailbox"].username, "cc": ctx["cc_options"],
-                     "can_send": ctx["can_send"]}
+                     "can_send": ctx["can_send"], "ai": bool(scope.user.ai_enabled and ai is not None),
+                     "ai_used": used, "ai_limit": limit}
         except HTTPException:
             pass                                   # a sent message has no reply box
         return JSONResponse({"text": text, "error": error, "reply": reply})
+
+    @app.post("/m/api/messages/{message_id}/ai-draft")
+    def m_api_ai_draft(message_id: int, scope=Depends(scope_for)):
+        """Draft a reply: same rules as the old reply page (invariant 12). It only returns text for
+        the reply box; nothing is sent, stored or logged, and Review + confirm + undo still follow."""
+        try:
+            out = scope.ai_draft(message_id, imap_connect, ai, utcnow())
+        except ai_mod.AiError as e:
+            return JSONResponse({"error": str(e)})
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("ai draft failed error_type=%s", type(e).__name__)
+            return JSONResponse({"error": "Could not write a draft right now."})
+        used, limit = scope.ai_usage(utcnow())
+        note = ("This first draft was written by an AI. Read it and change it before you send. "
+                + (f"Removed before it was sent to the AI: {out['removed']}."
+                   if out["removed"] else "Nothing private had to be removed."))
+        return JSONResponse({"body": out["body"], "note": note, "used": used, "limit": limit})
 
     @app.post("/m/api/messages/{message_id}/done")
     def m_api_done(message_id: int, scope=Depends(scope_for)):

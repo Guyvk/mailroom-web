@@ -13,6 +13,10 @@ PILE_STYLE = {
     "newsletters": ("Newsletters & reading", "#86efac", "A subscribed newsletter, or list mail the sender declared with no better home to go to."),
     "other": ("Not classified", "#6b7280", "No rule matched and the sender declared nothing, listed so the gap is visible rather than hidden in a wrong pile."),
 }
+# The Mac page also has "Music industry" and "Product & service mail". They are rules written for the Mac
+# owner's own mail (record labels, one product's service mail); this app has no classifier for them, so there
+# is no pile to put mail in and they are left out rather than shown empty. Mac "Not classified" is this app's
+# "other" pile; mail the Mac sorts into those two buckets lands in People, Newsletters or Not classified here.
 PILE_ORDER = ("money", "security", "events", "people", "newsletters", "other")
 INITIALS_MAX = 2
 
@@ -70,6 +74,9 @@ def digest_json(scope, data, boxes):
     return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "summary": data["summary"],
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
             "buckets": buckets,
+            "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
+                         for p in data.get("next_due", [])],
+            "problems": [{"id": b.id, "label": b.label, "error": b.last_error} for b in boxes if b.last_error],
             "waiting": [b for b in need if not b["back"]],
             "back": [b for b in need if b["back"]],
             "piles": [{"key": b["id"], "name": b["name"], "count": len(b["items"])} for b in buckets[1:]]}

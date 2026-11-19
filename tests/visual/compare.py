@@ -124,6 +124,32 @@ def main(names, out_root=None):
         models.utcnow, app_mod.utcnow = old_clock
 
 
+def extra_digest_shots(browser, web, out):
+    """Web only: the first message opened with its reply box at 1440, and the Digest at 390 px (phone)."""
+    ctx = browser.new_context(viewport=SIZE)
+    page = ctx.new_page()
+    web.sign_in(page)
+    ctx.clock.install(time=CLOCK)
+    page.goto(web.url + "/m/today")
+    page.wait_for_selector(".msg")
+    page.evaluate("() => { const t=document.getElementById('toasts'); if(t) t.innerHTML=''; }")
+    page.click(".msg .row")
+    page.wait_for_selector(".reply", timeout=8000)
+    page.locator(".reply").scroll_into_view_if_needed()
+    shot(page, out / "web-reply.png")
+    ctx.close()
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
+    page = ctx.new_page()
+    web.sign_in(page)
+    page.goto(web.url + "/m/today")
+    page.wait_for_selector(".msg")
+    page.wait_for_timeout(300)
+    wide = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    shot(page, out / "web-390.png")
+    print("digest at 390 px: page scrolls sideways" if wide else "digest at 390 px: no sideways scroll")
+    ctx.close()
+
+
 def _main(names, fx, shots):
     tmp_obj = tempfile.TemporaryDirectory()
     tmp = pathlib.Path(tmp_obj.name)
@@ -162,9 +188,14 @@ def _main(names, fx, shots):
                 continue
             wpage.goto(web.url + path)
             wpage.wait_for_load_state("load")
+            wpage.wait_for_timeout(400)
+            # the web page opens with its reminder toasts (Back today ...); the Mac picture is taken without
+            wpage.evaluate("() => { const t=document.getElementById('toasts'); if(t) t.innerHTML=''; }")
             shot(wpage, out / "web.png")
             results[name] = diff(out / "mac.png", out / "web.png", out)
             print(f"{name}: {results[name]:.2f}% of pixels differ -> {out}/side.png")
+        if "digest" in names:
+            extra_digest_shots(browser, web, shots / "digest")
         browser.close()
     web.server.should_exit = True
     tmp_obj.cleanup()

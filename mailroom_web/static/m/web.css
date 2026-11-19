@@ -1,3 +1,20 @@
 /* Only what the web needs on top of the copied Mac CSS: tabs and some actions are links here, buttons on the Mac. */
 a.tab,a.act{text-decoration:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Phone (< 900 px): the Mac page is desktop-only, so only layout adaptations on top of its CSS. */
+@media (max-width:899px){
+  .tabs a.tab{gap:6px}
+  .pill{flex:none}                                      /* the strip scrolls sideways instead of squeezing names */
+  .pill .dot{min-height:0;position:relative}
+  .pill .dot::after{content:"";position:absolute;inset:-18px -8px}
+  .row,.thead{flex-wrap:wrap}
+  .row .mid,.thead .mid{flex:1 1 calc(100% - 60px)}
+  .row .acts,.thead .acts{flex:1 1 100%;flex-wrap:wrap;margin:0}
+  .thead .acts{margin-right:0}
+  .msg .snip{white-space:normal}
+  .body{padding-left:17px}
+  .toasts{top:auto;bottom:12px;max-height:50vh}
+  .rscaf .rside{margin-left:0}
+  .rtext{font-size:16px}                                /* no zoom-in on focus */
+}

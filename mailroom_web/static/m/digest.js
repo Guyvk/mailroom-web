@@ -37,7 +37,7 @@
   }
 
   /* ---- toasts (left column, like the Mac) ---- */
-  function toast(kind, title, text, actions) {
+  function toast(kind, title, text, actions, node) {
     var host = document.getElementById("toasts");
     var t = el("div", "toast " + kind);
     var tt = el("div", "tt", title);
@@ -46,6 +46,7 @@
     tt.appendChild(x);
     t.appendChild(tt);
     if (text) t.appendChild(el("div", "tx", text));
+    if (node) t.appendChild(node);
     if (actions && actions.length) {
       var a = el("div", "tact");
       actions.forEach(function (ac) { a.appendChild(btn("tbtn", ac[0], "", function () { ac[1](); drop(); })); });
@@ -57,16 +58,53 @@
     }
     host.appendChild(t);
     toastN++;
-    setTimeout(drop, kind === "bad" ? 12000 : 8000);
+    setTimeout(drop, kind.indexOf("bad") > -1 ? 12000 : kind.indexOf("warn") > -1 ? 20000 : 8000);
   }
   function failed() { toast("bad", "That did not work", "Nothing was changed. Try again."); }
 
   /* ---- data ---- */
+  var first = true, pollTimer = null;
   function load() {
-    return fetch("/m/api/digest", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    /* The old pages' undo bar (?rule= / ?later= / ?pile=) comes back from the server as a toast. */
+    var qs = first ? window.location.search : "";
+    return fetch("/m/api/digest" + qs, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
-      .then(function (d) { D = d; render(); })
+      .then(function (d) {
+        D = d; render();
+        if (first) { first = false; startToasts(d); }
+        /* First sync still running: look again every 5 seconds until it is done. */
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; load(); }, 5000);
+      })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
+  }
+  /* The Mac's reminder and warning toasts, shown once when the page opens: an undo bar left by the
+     change that sent you here, mail that is back today, project next steps due, mailboxes that
+     could not be read. Nothing here is about mail content except what is already on the page. */
+  function startToasts(d) {
+    if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/today");
+    if (d.replies_off) {
+      toast("warn", "Connected", "Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. Fix it under Settings, Mailboxes.");
+    }
+    if (d.note) {
+      toast("ok", "Done", d.note.text, [["Undo", function () {
+        post(d.note.action).then(function () { load(); }).catch(failed);
+      }]]);
+    }
+    var back = d.back.length;
+    if (back) toast("warn", "Back today", back + (back === 1 ? " message you put off is" : " messages you put off are") + " back in the digest.");
+    if (d.next_due && d.next_due.length) {
+      var t = el("div", "tx");
+      d.next_due.slice(0, 3).forEach(function (p, i) {
+        if (i) t.appendChild(document.createElement("br"));
+        var a = el("a", "", p.title + " \u2014 " + p.next_step + " (" + p.due + ")"); a.href = "/projects/" + p.id;
+        t.appendChild(a);
+      });
+      toast("warn", "Next steps due", "", null, t);
+    }
+    (d.problems || []).forEach(function (b) {
+      toast("warn bad", b.label + " could not be read", b.error + " Fix it under Settings, Mailboxes.");
+    });
   }
   function matches(r) {
     if (!query) return true;
@@ -88,6 +126,11 @@
     }
     var all = [];
     D.buckets.forEach(function (b) { all = all.concat(b.items); });
+    if (D.first_sync && D.first_sync.length && !all.length && !query) {
+      bold(lede, "Reading your mail.");
+      sub.textContent = "Your first mailbox is being read. This page refreshes by itself.";
+      return;
+    }
     var pool = all.filter(matches), lv = live(all);
     var need = live(D.buckets[0].items).length;
     var unread = 0;
@@ -218,14 +261,44 @@
       load();
     }).catch(failed);
   }
+  /* Openings, language and greeting are the Mac's. The sign-off carries no name: the Mac's is the owner's. */
   var SCAF = [
-    ["Acknowledge", "Thanks for this — received and noted."],
-    ["Yes, will do", "Yes, will do. I'll come back to you on this."],
-    ["Need more", "Could you send me a bit more detail before I pick this up?"],
-    ["Not now", "Thanks for thinking of me. Not something I can take on right now."]
+    ["ack", "Acknowledge", "Thanks for this — received and noted.", "Dank je, ontvangen en genoteerd."],
+    ["yes", "Yes, will do", "Yes, will do. I'll come back to you on this.", "Ja, doe ik. Ik kom hierop terug."],
+    ["more", "Need more", "Could you send me a bit more detail before I pick this up?", "Kun je me hier wat meer details over sturen voordat ik dit oppak?"],
+    ["no", "Not now", "Thanks for thinking of me. Not something I can take on right now.", "Dank voor het denken aan mij. Dit kan ik nu even niet oppakken."]
   ];
-  /* The reply box is a plain form: Review posts to the existing review page (then confirm=yes and the undo window). */
-  function replyBox(r, host, info) {
+  var NL_LIST = ["het", "een", "van", "niet", "graag", "hoi", "hallo", "bedankt", "groet", "groeten", "je", "jij", "wij", "ook", "maar", "nog", "zijn",
+    "heb", "hebben", "kunnen", "kun", "zou", "wel", "dus", "voor", "naar", "deze", "dit", "dat", "als", "bij", "onze", "jullie", "geachte", "beste",
+    "alvast", "hartelijk", "uw", "wordt", "worden", "mvg"];
+  var EN_LIST = ["the", "and", "you", "your", "for", "with", "this", "that", "have", "has", "will", "would", "from", "are", "was", "were", "our", "their",
+    "about", "please", "thanks", "hi", "hello", "regards", "best", "been", "just", "know", "like", "make", "time", "when", "what", "there", "here",
+    "they", "can", "could", "should", "its"];
+  var NL_WORDS = new RegExp("\\b(" + NL_LIST.join("|") + ")\\b", "gi"), EN_WORDS = new RegExp("\\b(" + EN_LIST.join("|") + ")\\b", "gi");
+  var REPLY_LANG = {};
+  /* Counts, English takes a tie, subject + first 400 characters only (the Mac's rule). */
+  function detectLang(r, text) {
+    var t = (r.subject || "") + " " + String(text || r.preview || "").slice(0, 400);
+    var nl = (t.match(NL_WORDS) || []).length, en = (t.match(EN_WORDS) || []).length;
+    return (nl > en && nl >= 2) ? "nl" : "en";
+  }
+  function firstName(r) {
+    var raw = (r.from || "").trim();
+    if (!raw || raw.indexOf("@") > -1) return "";
+    var f = raw.split(/[\s,]+/)[0];
+    return /^[A-Za-zÀ-ÿ'\-]{2,}$/.test(f) ? f : "";
+  }
+  function scaffoldText(r, id, lang) {
+    var s = SCAF.filter(function (x) { return x[0] === id; })[0];
+    if (!s) return "";
+    var nm = firstName(r);
+    var greet = lang === "nl" ? (nm ? "Hallo " + nm + "," : "Hallo,") : (nm ? "Hi " + nm + "," : "Hi,");
+    return greet + "\n\n" + (lang === "nl" ? s[3] : s[2]) + "\n\n" + (lang === "nl" ? "Groet," : "Thanks,");
+  }
+  function grow(box) { box.style.setProperty("height", "auto"); box.style.setProperty("height", Math.min(box.scrollHeight + 2, 420) + "px"); }
+  /* The reply box is a plain form: Review posts to the existing review page (then confirm=yes and the undo window).
+     Draft a reply only puts text in the box (invariant 12: on a press, off until switched on, never sent). */
+  function replyBox(r, host, info, text) {
     host.textContent = "";
     if (!info) return;
     var f = el("form", "reply");
@@ -236,13 +309,50 @@
     var ta = el("textarea", "rtext");
     ta.name = "body"; ta.rows = 4; ta.setAttribute("spellcheck", "true");
     ta.placeholder = "Write a reply, or pick an opening above.";
+    ta.addEventListener("input", function () { grow(ta); });
+    var lang = function () { return REPLY_LANG[r.id] || detectLang(r, text); };
+    var note = el("div", "rnote");
     var sc = el("div", "rscaf");
     SCAF.forEach(function (x) {
-      sc.appendChild(btn("act", x[0], "", function () {
+      sc.appendChild(btn("act", x[1], "The standard opening, in the language set on the right.", function () {
+        /* Replace only an untouched box: something you typed is never overwritten. */
         if (ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf")) return;
-        ta.value = x[1]; ta.setAttribute("data-scaf", x[1]); ta.focus();
+        var t = scaffoldText(r, x[0], lang());
+        ta.value = t; ta.setAttribute("data-scaf", t.trim()); ta.setAttribute("data-scafid", x[0]); grow(ta); ta.focus();
       }));
     });
+    var drafter = !(info && info.ai) ? null : btn("act drafter", "Draft a reply", "Read this message and write a reply to edit. Sends the message, redacted, to the Anthropic API. Off until switched on in Settings.",
+      function () {
+        drafter.disabled = true; drafter.textContent = "Drafting…";
+        note.className = "rnote on"; note.textContent = "Reading the message and writing a reply. A few seconds.";
+        post("/m/api/messages/" + r.id + "/ai-draft").then(function (d) {
+          if (d.error) { note.className = "rnote bad"; note.textContent = d.error; toast("bad", "No draft", d.error); return; }
+          var typed = ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf") ? ta.value.trim() + "\n\n" : "";
+          ta.value = typed + d.body; ta.setAttribute("data-scaf", typed ? "" : d.body.trim()); ta.removeAttribute("data-scafid");
+          grow(ta); ta.focus();
+          note.className = "rnote on"; note.textContent = d.note + " " + d.used + " of " + d.limit + " drafts used this month.";
+        }).catch(function () {
+          note.className = "rnote bad"; note.textContent = "Could not write a draft right now."; toast("bad", "No draft", "Could not write a draft right now.");
+        }).then(function () { drafter.disabled = false; drafter.textContent = "Draft a reply"; });
+      });
+    if (drafter) sc.appendChild(drafter);
+    var side = el("span", "rside");
+    side.appendChild(btn("act rcopy", "Copy text", "Put the text of this reply on the clipboard", function () {
+      if (!ta.value.trim()) return;
+      var ok = function () { toast("ok", "Copied", "The reply is on your clipboard."); };
+      var bad = function () { toast("bad", "Could not copy", "This browser refused clipboard access. Select the text and copy it by hand."); };
+      try { navigator.clipboard.writeText(ta.value).then(ok, bad); } catch (e) { bad(); }
+    }));
+    var flip = btn("act rlang", lang() === "nl" ? "Dutch" : "English", "The language the openings are written in. Press to switch.", function () {
+      REPLY_LANG[r.id] = lang() === "nl" ? "en" : "nl";
+      flip.textContent = lang() === "nl" ? "Dutch" : "English";
+      var id = ta.getAttribute("data-scafid");
+      if (id && ta.value.trim() === ta.getAttribute("data-scaf")) {      /* an untouched opening changes language */
+        var t = scaffoldText(r, id, lang()); ta.value = t; ta.setAttribute("data-scaf", t.trim()); grow(ta);
+      }
+    });
+    side.appendChild(flip);
+    sc.appendChild(side);
     f.appendChild(sc);
     if (info.cc && info.cc.length) {
       var cc = el("div", "rcc");
@@ -256,6 +366,7 @@
       });
       f.appendChild(cc);
     }
+    f.appendChild(note);
     f.appendChild(ta);
     var ra = el("div", "ractions");
     var send = el("button", "act send", "Review"); send.type = "submit";
@@ -321,7 +432,7 @@
         .then(function (d) {
           pre.textContent = d.error || d.text || "No plain-text body.";
           pre.setAttribute("data-loaded", "1");
-          if (!D.demo) replyBox(r, rep, d.reply);
+          if (!D.demo) replyBox(r, rep, d.reply, d.text);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });
     }
@@ -391,7 +502,11 @@
       groups(items).forEach(function (g) { s.appendChild(thread(g)); });
       list.appendChild(s);
     });
-    if (!any) list.appendChild(el("p", "empty", D.mailboxes ? "Everything is handled. Nothing is waiting on you." : ""));
+    if (!any && D.first_sync && D.first_sync.length) {
+      var rd = el("p", "empty", "Reading your mail: starting now. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.");
+      rd.setAttribute("role", "status");
+      list.appendChild(rd);
+    } else if (!any) list.appendChild(el("p", "empty", D.mailboxes ? "Everything is handled. Nothing is waiting on you." : ""));
   }
 
   function openIds() {
