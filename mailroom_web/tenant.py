@@ -824,16 +824,18 @@ class TenantScope(ImportMixin):
             raise HTTPException(404, "Not found")
         return p
 
-    def _snap_project(self, p):
-        d = {f: getattr(p, f) for f in projects_mod.EDITABLE}
-        d["closed_at"] = p.closed_at.isoformat() if p.closed_at else None
+    def _snap_project(self, p, fields=None):
+        d = {f: getattr(p, f) for f in projects_mod.EDITABLE if fields is None or f in fields}
+        if "closed_at" in d:
+            d["closed_at"] = p.closed_at.isoformat() if p.closed_at else None
         return d
 
-    def _record_project(self, p) -> ProjectEdit:
-        """Remember the project as it is now, so the change about to be made can be undone.
+    def _record_project(self, p, fields=None) -> ProjectEdit:
+        """Remember the fields the change about to be made touches (all of them when `fields` is None), so
+        undoing it puts back only those and never reverts a later edit of another field.
         Old undo rows, and projects deleted more than a day ago, are cleaned up here."""
         self._prune_projects()
-        e = ProjectEdit(user_id=self.user.id, project_id=p.id, before_json=json.dumps(self._snap_project(p)))
+        e = ProjectEdit(user_id=self.user.id, project_id=p.id, before_json=json.dumps(self._snap_project(p, fields)))
         self.db.add(e)
         return e
 
@@ -889,7 +891,7 @@ class TenantScope(ImportMixin):
         vals = projects_mod.clean(form)
         if "title" in vals and not vals["title"]:
             raise HTTPException(400, "A project needs a title.")
-        e = self._record_project(p)
+        e = self._record_project(p, set(vals) | ({"contact_id"} if contact_id != "keep" else set()))
         for k, v in vals.items():
             setattr(p, k, v)
         if contact_id != "keep":
@@ -906,7 +908,7 @@ class TenantScope(ImportMixin):
         before = None
         if str(before_id or "").isdecimal():
             before = self.project(int(before_id))
-        e = self._record_project(p)
+        e = self._record_project(p, {"stage", "outcome", "rank", "closed_at"})
         rows = [x for x in self.projects_board().get(stage, []) if x.id != p.id]
         if before is not None and before not in rows:
             before = None
@@ -928,14 +930,14 @@ class TenantScope(ImportMixin):
 
     def set_project_archived(self, project_id: int, archived: bool) -> ProjectEdit:
         p = self.project(project_id)
-        e = self._record_project(p)
+        e = self._record_project(p, {"archived"})
         p.archived, p.updated_at = archived, utcnow()
         self.db.commit()
         return e
 
     def delete_project(self, project_id: int) -> ProjectEdit:
         p = self.project(project_id)
-        e = self._record_project(p)
+        e = self._record_project(p, {"deleted"})
         p.deleted, p.updated_at = True, utcnow()
         self.db.commit()
         return e

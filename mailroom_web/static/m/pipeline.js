@@ -17,7 +17,8 @@
   var OPP = null, detail = null, EDIT = false, PENDING = false;
   var FAILED = {};                                // panel fields whose save failed (kept, not lost)
   var modalActions = [];
-  var SEED = null, PICK = {};
+  var SEED = null, PICK = {}, DUP = {}, DIALOG = false, ARCH = false;
+  var SAVING = {};                                // panel fields with a save in flight: key -> promise
   var first = true;
 
   function esc(t) {
@@ -51,14 +52,9 @@
   }
 
   /* ---- toasts (left column, like the Mac) ---- */
-  function toast(kind, title, text, actions, ms, pid) {
+  function toast(kind, title, text, actions, ms) {
     var host = $("toasts");
     var t = el("div", "toast " + kind);
-    if (pid && actions && actions.length) {
-      /* an older Undo restores a whole snapshot and would silently revert later changes: only the newest stays */
-      Array.prototype.slice.call(host.querySelectorAll('.toast[data-pid="' + pid + '"]')).forEach(function (old) { if (old.parentNode) old.parentNode.removeChild(old); });
-      t.setAttribute("data-pid", String(pid));
-    }
     var tt = el("div", "tt", title);
     var x = el("button", "tclose", "×");
     x.type = "button"; x.title = "Dismiss"; x.setAttribute("aria-label", "Dismiss");
@@ -90,6 +86,7 @@
   /* ---- modal (the Mac's askModal) ---- */
   function askModal(title, body, actions, opts) {
     modalActions = actions;
+    DIALOG = false;
     $("modal").classList.toggle("roomy", !!(opts && opts.roomy));
     $("mTitle").textContent = title;
     $("mBody").innerHTML = body;
@@ -102,7 +99,7 @@
     var b = $("mFoot").children[safe > -1 ? safe : actions.length - 1];
     if (b) b.focus();
   }
-  function closeModal() { $("mscrim").classList.remove("on"); $("modal").classList.remove("on"); modalActions = []; }
+  function closeModal() { DIALOG = false; $("mscrim").classList.remove("on"); $("modal").classList.remove("on"); modalActions = []; }
   function modalPick(i) {
     var action = modalActions[i];
     closeModal();
@@ -159,7 +156,8 @@
   function index() {
     P = {}; C = {};
     D.projects.concat(D.archived).forEach(function (p) { P[p.id] = p; });
-    D.contacts.forEach(function (c) { C[c.id] = c; });
+    DUP = {};
+    D.contacts.forEach(function (c) { C[c.id] = c; { var l = baseLabel(c); DUP[l] = (DUP[l] || 0) + 1; } });
   }
   function load() {
     return getJson("/m/api/pipeline").then(function (d) {
@@ -169,6 +167,7 @@
       if (first) {
         first = false;
         var q = new URLSearchParams(window.location.search);
+        if (q.get("archived") === "1") setArch(true);
         if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/pipeline");
         if (q.get("opp")) openOpp(parseInt(q.get("opp"), 10));
         else if (q.get("new")) oppDialog({ contact_id: parseInt(q.get("new"), 10) });
@@ -271,6 +270,7 @@
   function renderPipeline() {
     var box = $("board");
     if (!D || !box) return;
+    if (ARCH) { renderArchived(box); return; }
     var q = $("pq").value.trim().toLowerCase(), dq = $("pdisc").value;
     var remC = D.reminders.contacts.map(function (id) { return C[id]; }).filter(function (c) {
       return c && (!q || [contactLabel(c), c.company, c.email].filter(Boolean).join(" ").toLowerCase().indexOf(q) > -1) && tagOk(c.id, dq);
@@ -298,11 +298,31 @@
       (live === 1 ? "opportunity" : "opportunities") + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. Drag to move, sideways or up and down.";
   }
 
+  /* The way back for archived opportunities, including ones whose contact is gone: a list, newest change first. */
+  function renderArchived(box) {
+    var q = $("pq").value.trim().toLowerCase(), dq = $("pdisc").value;
+    var list = D.archived.filter(function (o) { return oppMatches(o, q) && tagOk(o.contact_id, dq); });
+    box.innerHTML = pipeColumn("archived", "Archived", list.length, list.map(function (o) {
+      var c = C[o.contact_id];
+      return '<div class="pcard" data-opp="' + o.id + '" tabindex="0" title="Open this beside the board">' +
+        '<div class="ptop"><div class="ptitle">' + esc(o.title || "(unnamed)") + "</div></div>" +
+        '<div class="pwho pwith"><span class="pname">' + (c ? esc(contactLabel(c)) : "(contact gone)") + "</span></div>" +
+        '<div class="pnext"><b>Got to</b>' + esc(o.stage === "closed" ? "Closed" + (o.outcome ? " · " + outcomeLabel(o.outcome) : "") : stageLabel(o.stage)) + "</div></div>";
+    }).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches." : "Nothing archived.") + "</div>").replace(' data-drop="1"', "");
+    $("pipeSub").textContent = D.archived.length + " archived. Open one to put it back on the board.";
+  }
+  function setArch(on) {
+    ARCH = on;
+    var b = $("pArch");
+    if (b) { b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = on ? "Back to the board" : "Archived"; }
+    renderPipeline();
+  }
+
   /* ---- moves (drag, Move to..., Reopen, Closed as) ---- */
   function moved(r, o, text) {
     toast("ok", "Moved", o.title + "\n" + text, [["Undo", function () {
       post(r.undo).then(refresh).then(function () { if (OPP) return reloadDetail(); }).catch(function (e) { failed(e); refresh(); });
-    }]], 0, o.id);
+    }]]);
   }
   function moveOpp(id, stage, outcome, before) {
     var o = P[id];
@@ -313,7 +333,7 @@
     return post("/m/api/projects/" + id + "/move", data).then(function (r) {
       var done = r.project || {};
       moved(r, o, "In " + stageLabel(done.stage || stage) + (done.outcome ? " · " + outcomeLabel(done.outcome) : "") + ".");
-      if (OPP === id) { detail = r.project; PENDING = false; if (!Object.keys(FAILED).length) drawOpp(); }
+      if (OPP === id) { detail = r.project; PENDING = false; drawOpp(); }
       return refresh();
     }).catch(function (err) { failed(err); return refresh(); });     // redraw from what the server holds
   }
@@ -374,30 +394,36 @@
   });
 
   /* ---- the new-opportunity dialog (the Mac's oppDialog) ---- */
-  function pickLabel(c) {
+  function baseLabel(c) {
     var bits = [contactLabel(c)];
     if (c.company && c.company !== contactLabel(c)) bits.push(c.company); else if (c.email) bits.push(c.email);
     return bits.join(" — ");
   }
+  function pickLabel(c) { var l = baseLabel(c); return DUP[l] > 1 ? l + " (#" + c.id + ")" : l; }
+  /* PICK is keyed by contact id; two contacts that read the same get "(#id)" so each label names one person. */
   function pickLabels() {
     PICK = {};
-    var keep = SEED && SEED.contact_id;
-    return D.contacts.filter(function (c) { return !c.hidden || c.id === keep; }).map(function (c) {
-      var l = pickLabel(c);
-      if (PICK[l] && PICK[l] !== c.id) l += " (#" + c.id + ")";      // two people with the same label stay apart
-      PICK[l] = c.id; return l;
-    }).sort(function (a, b) { return a.localeCompare(b); });
+    var keep = SEED && SEED.contact_id;            // a contact removed from the CRM still names its own opportunity
+    return D.contacts.filter(function (c) { return !c.hidden || c.id === keep; }).map(function (c) { PICK[c.id] = pickLabel(c); return PICK[c.id]; })
+      .sort(function (a, b) { return a.localeCompare(b); });
+  }
+  function pickId(text) {
+    var hit = Object.keys(PICK).filter(function (id) { return PICK[id] === text; });
+    return hit.length === 1 ? parseInt(hit[0], 10) : 0;
+  }
+  function dialogState(o, who) {
+    return JSON.stringify([o.title || "", o.org || "", o.next_step || "", o.due || "", o.notes || "", who || ""]);
   }
   function field(id, label, value, placeholder) {
     return '<div class="cf"><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" class="mlink" type="text" autocomplete="off" spellcheck="false" value="' +
       esc(value || "") + '" placeholder="' + esc(placeholder || "") + '"></div>';
   }
   function oppDialog(seed) {
-    SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "open", org: "", who: "", clearFollowUp: false }, seed || {});
+    SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "open", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
     if (SEED.stage === "closed") SEED.stage = "open";
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
-    var who = SEED.who || "";
-    if (sc) Object.keys(PICK).forEach(function (l) { if (PICK[l] === sc.id) who = l; });
+    var who = sc ? pickLabel(sc) : (SEED.who || "");
+    if (!SEED.base) SEED.base = dialogState(SEED, who);        // what the dialog opened with, to tell a typed draft from an untouched one
     askModal("New opportunity",
       field("opp_title", "Title", SEED.title, "What it is, in one line") +
       '<div class="cf"><label for="opp_who">With</label><input id="opp_who" class="mlink" type="text" autocomplete="off" spellcheck="false" list="oppContacts" value="' + esc(who) +
@@ -411,6 +437,7 @@
       '<p class="hint dlghint">Goes into <b>' + esc(stageLabel(SEED.stage)) + "</b>" +
       (SEED.message_id ? ", with <b>Open mail</b> pointing at the message it came from" : "") + ".</p>",
       [{ label: "Cancel", safe: true }, { label: "Add", cls: "primary", fn: addOppFromDialog }], { roomy: true });
+    DIALOG = true;
     var f = $(who ? "opp_title" : "opp_who");
     if (f) f.focus();
   }
@@ -418,7 +445,19 @@
     var v = function (id) { var e = $(id); return e ? e.value : ""; };
     var who = v("opp_who").trim();
     return Object.assign({}, SEED, { title: v("opp_title").trim(), org: v("opp_org").trim(), next_step: v("opp_next").trim(), due: v("opp_due"),
-      notes: v("opp_notes"), who: who, contact_id: PICK[who] || 0 });
+      notes: v("opp_notes"), who: who, contact_id: pickId(who) });
+  }
+  /* Scrim click or Escape on the new-opportunity dialog: a typed draft is never dropped without asking. */
+  function dismissModal() {
+    if (DIALOG && $("opp_title")) {
+      var d = readDialog();
+      if (dialogState(d, d.who) !== d.base) {
+        askModal("Discard this draft?", "What you typed in the new opportunity is not saved yet.",
+          [{ label: "Keep editing", safe: true, fn: function () { oppDialog(d); } }, { label: "Discard", cls: "danger" }]);
+        return;
+      }
+    }
+    closeModal();
   }
   function addOppFromDialog() {
     var seed = readDialog();
@@ -432,13 +471,23 @@
     var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || "open" };
     if (seed.message_id) data.message_id = String(seed.message_id);
     post("/m/api/projects", data).then(function (r) {
-      var p = r.project, undo = [r.undo], hadFollow = seed.clearFollowUp;
-      var clear = hadFollow ? post("/m/api/contacts/" + seed.contact_id + "/edit", { follow_up: "" }).then(function (e) { undo.push(e.undo); }).catch(function () { /* the opportunity stands; the date stays on the contact */ })
+      var p = r.project, undo = [r.undo];
+      // The date moves off the contact it came from, and only while the opportunity is still with that contact.
+      var clear = seed.clearFollowUp && seed.fromContact && seed.fromContact === seed.contact_id
+        ? post("/m/api/contacts/" + seed.fromContact + "/edit", { follow_up: "" }).then(function (e) { undo.push(e.undo); }).catch(function () { /* the opportunity stands; the date stays on the contact */ })
         : Promise.resolve();
       return clear.then(refresh).then(function () {
         toast("ok", "On the board", p.title + "\nIn " + stageLabel(p.stage) + ".", [["Undo", function () {
-          post(undo[0]).then(function () { return undo[1] ? post(undo[1]) : null; }).then(function () { if (OPP === p.id) closeOpp(true); return refresh(); })
-            .catch(function (e) { toast("bad", "Not undone", "Try again from the board."); refresh(); });
+          post(undo[0]).then(function (gone) {
+            if (OPP === p.id) closeOpp(true);
+            if (!undo[1]) return refresh();
+            return post(undo[1]).then(refresh).catch(function () {
+              // the opportunity is gone but the date is not back: say exactly that, and offer to bring it back
+              refresh();
+              toast("bad", "Only half undone", p.title + "\nThe opportunity was removed, but the reminder date could not be put back on the contact.",
+                [["Bring the opportunity back", function () { post(gone.undo).then(refresh).catch(function () { failed(); refresh(); }); }]], 15000);
+            });
+          }).catch(function (e) { toast("bad", "Not undone", "Try again from the board."); refresh(); });
         }]]);
       });
     }).catch(function (err) {
@@ -449,7 +498,7 @@
   function promoteContact(id, stage) {
     var c = C[id];
     if (!c) return;
-    oppDialog({ contact_id: id, due: dueDate(c.follow_up), notes: c.follow_up && !dueDate(c.follow_up) ? c.follow_up : "", clearFollowUp: !!c.follow_up, stage: stage || "open" });
+    oppDialog({ contact_id: id, due: dueDate(c.follow_up), notes: c.follow_up && !dueDate(c.follow_up) ? c.follow_up : "", clearFollowUp: !!c.follow_up, fromContact: id, stage: stage || "open" });
   }
   function promoteMail(mid, stage) {
     var r = D.reminders.mails.filter(function (x) { return x.message_id === mid; })[0];
@@ -472,13 +521,26 @@
     }).catch(function (err) { toast("bad", "Not found", "That opportunity is not on your board."); });
   }
   function closeOpp(force) {
-    var go = function () { OPP = null; detail = null; EDIT = false; PENDING = false; FAILED = {}; closeDrawer(); };
-    if (!force && Object.keys(FAILED).length) {
-      askModal("Close without saving?", "Some changes in this panel did not save. They are still in the fields. Close now and they are lost.",
-        [{ label: "Keep editing", safe: true }, { label: "Close anyway", cls: "danger", fn: go }]);
-      return;
-    }
-    go();
+    var go = function () { OPP = null; detail = null; EDIT = false; PENDING = false; FAILED = {}; SAVING = {}; closeDrawer(); };
+    if (force) { go(); return Promise.resolve(); }
+    flushActive();
+    return settle().then(function () {              // a save still in flight is waited for before anything is closed
+      if (Object.keys(FAILED).length) {
+        askModal("Close without saving?", "Some changes in this panel did not save. They are still in the fields. Close now and they are lost.",
+          [{ label: "Keep editing", safe: true }, { label: "Close anyway", cls: "danger", fn: go }]);
+        return;
+      }
+      go();
+    });
+  }
+  function flushActive() {
+    var a = document.activeElement;
+    if (OPP && detail && EDIT && a && a.matches && a.matches("[data-ofield]")) saveField(a);
+  }
+  function settle() {
+    return Promise.all(Object.keys(SAVING).map(function (k) { return SAVING[k]; })).then(function () {
+      return Object.keys(SAVING).length ? settle() : null;
+    });
   }
   function row(label, value, cls) { return '<div class="vrow' + (cls ? " " + cls : "") + '"><dt>' + label + "</dt><dd>" + value + "</dd></div>"; }
   function convLines(o) {
@@ -557,7 +619,16 @@
     $("dTitle").textContent = o.title || "(unnamed)";
     var back = $("dBack");
     if (c) { back.textContent = "‹ " + contactLabel(c); back.hidden = false; back.setAttribute("data-contact", c.id); } else back.hidden = true;
+    var kept = {};                                    // text whose save failed or is still on its way survives a redraw
+    Array.prototype.forEach.call(document.querySelectorAll("#dBody [data-ofield]"), function (f) {
+      var k = f.getAttribute("data-ofield");
+      if (editing && (FAILED[k] || SAVING[k])) kept[k] = f.value;
+    });
     $("dBody").innerHTML = '<div class="fsec">Opportunity</div>' + (o.archived ? oppArchivedView(o, c) : editing ? oppEditor(o, c) : oppView(o, c));
+    Object.keys(kept).forEach(function (k) {
+      var f = document.querySelector('#dBody [data-ofield="' + k + '"]');
+      if (f) { f.value = kept[k]; if (FAILED[k]) f.classList.add("bad"); }
+    });
     $("dEdit").hidden = editing || o.archived;
     $("dFoot").hidden = !editing;
     $("dSave").disabled = false; $("dSave").textContent = "Done";
@@ -572,17 +643,19 @@
     if (key === "title" && !input.value.trim()) { toast("bad", "Say what it is", "An opportunity needs a title."); FAILED[key] = true; input.classList.add("bad"); return; }
     var was = detail[key === "org_name" ? "org" : key];
     if (input.value.replace(/\r\n/g, "\n").trim() === String(was || "").trim()) { delete FAILED[key]; input.classList.remove("bad"); return; }
-    post("/m/api/projects/" + id + "/edit", data).then(function (r) {
+    var run = post("/m/api/projects/" + id + "/edit", data).then(function (r) {
       delete FAILED[key]; input.classList.remove("bad");
       if (OPP === id) { detail = r.project; $("dTitle").textContent = detail.title; }
       toast("ok", "Saved", r.project.title + "\n" + ({ title: "Title", org_name: "Organisation", next_step: "Next step", due: "When", notes: "Notes" }[key]) + " saved.", [["Undo", function () {
         post(r.undo).then(function () { return refresh(); }).then(function () { return reloadDetail(); }).catch(function (e) { failed(e); });
-      }]], 0, id);
+      }]]);
       return refresh();
     }).catch(function (err) {
       FAILED[key] = true; input.classList.add("bad");     // the text stays; the panel stays open
       toast("bad", "Not saved", (err.detail ? err.detail + " " : "") + "Your text is still in the box. Try again.");
-    });
+    }).then(function () { if (SAVING[key] === run) delete SAVING[key]; });
+    SAVING[key] = run;
+    return run;
   }
   function changeStage(select) {
     var id = OPP, to = select.value;
@@ -600,7 +673,7 @@
   function changeWho(input) {
     var who = input.value.trim(), id = OPP;
     if (!who || who === input.getAttribute("data-name")) { input.value = input.getAttribute("data-name"); return; }
-    var cid = PICK[who];
+    var cid = pickId(who);
     if (!cid) {
       toast("bad", "Who is that?", who + "\nis not a contact in the CRM. Pick one from the list.");
       input.value = input.getAttribute("data-name");
@@ -611,7 +684,7 @@
       detail = r.project;
       toast("ok", "Moved", r.project.title + "\nNow with " + who + ".", [["Undo", function () {
         post(r.undo).then(refresh).then(reloadDetail).catch(failed);
-      }]], 0, id);
+      }]]);
       drawOpp();
       return refresh();
     }).catch(function (err) { failed(err); input.value = input.getAttribute("data-name"); });
@@ -624,11 +697,15 @@
 
   function archive(on) {
     var id = OPP, o = detail;
+    if (on && (Object.keys(FAILED).length || Object.keys(SAVING).length)) {
+      toast("bad", "Not archived yet", "Some changes in this panel are not saved. Save or fix them first so nothing typed is lost.");
+      return;
+    }
     post("/m/api/projects/" + id + (on ? "/archive" : "/unarchive")).then(function (r) {
       toast("ok", on ? "Archived" : "Back on the board", (o.title || "(unnamed)") + (on ? "\nOff the board; on the contact card under Archived." : "\nIn " + stageLabel(o.stage) + "."),
         [["Undo", function () {
           post(r.undo).then(refresh).then(function () { if (!on) return null; return openOpp(id); }).catch(function (e) { failed(e); refresh(); });
-        }]], 0, id);
+        }]]);
       if (on) closeOpp(true); else { detail = r.project; drawOpp(); }
       return refresh();
     }).catch(failed);
@@ -639,15 +716,23 @@
     var t = e.target;
     var m = t.closest("[data-modal]");
     if (m) { modalPick(parseInt(m.getAttribute("data-modal"), 10)); return; }
-    if (t.id === "mscrim") { closeModal(); return; }
+    if (t.id === "mscrim") { dismissModal(); return; }
+    if (t.closest("#pArch")) { setArch(!ARCH); return; }
     if (t.closest("#newOpp")) { oppDialog({}); return; }
     if (t.closest("#dClose")) { closeOpp(); return; }
     if (t.closest("#dEdit")) { EDIT = true; drawOpp(); var f = document.querySelector("[data-ofield=title]"); if (f) f.focus(); return; }
     if (t.closest("#dSave")) {
-      var a = document.activeElement;
-      if (a && a.matches && a.matches("[data-ofield]")) saveField(a);
-      if (Object.keys(FAILED).length) { toast("bad", "Not saved yet", "Some changes did not save. They are still in the fields. Fix them or try again."); return; }
-      EDIT = false; PENDING = false; drawOpp(); return;
+      flushActive();
+      settle().then(function () {                     // leave edit mode only once every save has landed
+        var bad = Object.keys(FAILED);
+        if (bad.length) {
+          toast("bad", "Not saved yet", "Some changes did not save. They are still in the fields. Fix them or press Done again.");
+          var f = document.querySelector('[data-ofield="' + bad[0] + '"]'); if (f) f.focus();
+          return;
+        }
+        EDIT = false; PENDING = false; drawOpp();
+      });
+      return;
     }
     if (t.closest("#dBack")) { window.location.href = "/m/crm?open=" + $("dBack").getAttribute("data-contact"); return; }
     var link = t.closest("a");
@@ -692,7 +777,7 @@
   document.addEventListener("focusin", function (e) { if (e.target.matches && e.target.matches("[data-owho]")) fillWho(e.target); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
-      if ($("modal").classList.contains("on")) closeModal();
+      if ($("modal").classList.contains("on")) dismissModal();
       else if (CLOSING) { CLOSING = null; renderPipeline(); }
       else if ($("panel").classList.contains("on")) closeOpp();
     } else if (e.key === "Enter" && e.target.matches && e.target.matches(".pcard[data-opp]")) {
