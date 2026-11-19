@@ -102,11 +102,31 @@ def diff(mac, web, out):
     return pct
 
 
-def main(names):
-    fx = load_fixtures()
+def _freeze_server_clock():
+    """The server computes ages with utcnow(): freeze it at CLOCK like the browser."""
+    import datetime as dt
+    from mailroom_web import app as app_mod, models
+    frozen = dt.datetime.fromisoformat(CLOCK.replace("Z", "+00:00"))
+    old = (models.utcnow, app_mod.utcnow)
+    models.utcnow = app_mod.utcnow = lambda: frozen
+    return old
+
+
+def main(names, out_root=None):
     if not FIXTURES.exists():
         raise SystemExit("run python -m tests.visual.gen_fixtures first")
-    tmp = pathlib.Path(tempfile.mkdtemp())
+    fx = load_fixtures()
+    old_clock = _freeze_server_clock()
+    try:
+        return _main(names, fx, pathlib.Path(out_root) if out_root else ROOT / "docs/screens/carbon")
+    finally:
+        from mailroom_web import app as app_mod, models
+        models.utcnow, app_mod.utcnow = old_clock
+
+
+def _main(names, fx, shots):
+    tmp_obj = tempfile.TemporaryDirectory()
+    tmp = pathlib.Path(tmp_obj.name)
     mac_html = tmp / "mac.html"
     mac_html.write_text(render_mac.render(fx))
     web = Web(tmp)
@@ -130,7 +150,7 @@ def main(names):
         wctx.clock.install(time=CLOCK)
         for name in names:
             js, path = VIEWS[name]
-            out = ROOT / "docs/screens/carbon" / name
+            out = shots / name
             out.mkdir(parents=True, exist_ok=True)
             mac.evaluate(js)
             # "Not saved": the Mac page's own warning that its local server is not answering (we block it)
@@ -144,9 +164,10 @@ def main(names):
             wpage.wait_for_load_state("load")
             shot(wpage, out / "web.png")
             results[name] = diff(out / "mac.png", out / "web.png", out)
-            print(f"{name}: {results[name]:.2f}% of pixels differ -> {out.relative_to(ROOT)}/side.png")
+            print(f"{name}: {results[name]:.2f}% of pixels differ -> {out}/side.png")
         browser.close()
     web.server.should_exit = True
+    tmp_obj.cleanup()
     return results
 
 

@@ -49,7 +49,7 @@ def build():
             p = ppl[(n * 3) % len(ppl)]
             acc = ACCOUNTS[n % 2]
             subj = SUBJECTS[b][k % len(SUBJECTS[b])]
-            day = 1 + (n * 2) % 28
+            day = 1 + (n * 2) % 19
             # the first needsyou conversation has three messages: the folded thread
             thread = "t-folded" if b == "needsyou" and k < 3 else f"t{n}"
             if thread == "t-folded":
