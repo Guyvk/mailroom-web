@@ -2,9 +2,9 @@
 {% from "_rows.html" import undo_bar with context %}
 {% block title %}Projects - Mailroom{% endblock %}
 {% block content %}
-<h1>Projects</h1>
+<h1 class="lede">Pipeline</h1>
+<p class="sub">New opportunities, from the first mail to won or lost.{% if archived %} Showing archived projects. <a href="/projects">Back to the board</a>.{% else %} <a href="/projects?archived=1">Archived</a>{% endif %}</p>
 {{ undo_bar(note) }}
-<p class="hint">New opportunities, from the first mail to won or lost.{% if archived %} Showing archived projects. <a href="/projects">Back to the board</a>.{% else %} <a href="/projects?archived=1">Archived</a>{% endif %}</p>
 {% if not archived %}
 <details class="sheet"><summary class="button primary">Add a project</summary>
   <div class="panel">
@@ -20,7 +20,7 @@
 {% endif %}
 <div class="board" data-board data-csrf="{{ csrf_token }}">
 {% for key, label in stages %}
-  <section class="column" data-stage="{{ key }}" aria-label="{{ label }}">
+  <section class="column st-{{ key }}" data-stage="{{ key }}" aria-label="{{ label }}">
     <h2><span class="label">{{ label }}</span> <span class="count">{{ board[key]|length }}</span></h2>
     <ul class="rows cards">
     {% for p in board[key] %}

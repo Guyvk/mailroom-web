@@ -2,10 +2,10 @@
   var toggle = document.getElementById("theme-toggle");
   if (toggle) toggle.addEventListener("click", function () {
     var root = document.documentElement;
-    var cur = root.getAttribute("data-theme") ||
+    var cur = root.getAttribute("data-appearance") ||
       (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     var next = cur === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
+    root.setAttribute("data-appearance", next);
     try { localStorage.setItem("mr-theme", next); } catch (e) {}
   });
 
@@ -79,6 +79,22 @@
     else if (e.key === "/") { e.preventDefault(); window.location.href = "/piles/newsletters"; }
     else if (e.key === "?") { var h = document.getElementById("help"); if (h) h.hidden = !h.hidden; }
   });
+
+  // Settings: a line in the list opens its section and folds the others.
+  var secs = Array.prototype.slice.call(document.querySelectorAll("details.sec"));
+  Array.prototype.forEach.call(document.querySelectorAll(".sec-list a"), function (a) {
+    a.addEventListener("click", function (e) {
+      var target = document.querySelector(a.getAttribute("href"));
+      if (!target) return;
+      e.preventDefault();
+      secs.forEach(function (d) { d.open = d === target; });
+      target.scrollIntoView();
+    });
+  });
+
+  // Toasts (the Undo bar) leave on their own after a while.
+  var toast = document.querySelector(".card.note");
+  if (toast) window.setTimeout(function () { toast.hidden = true; }, 30000);
 
   // Settings: preselect the browser's timezone the first time (still UTC).
   var zone = document.getElementById("timezone");

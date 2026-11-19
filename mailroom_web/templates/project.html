@@ -2,6 +2,12 @@
 {% from "_rows.html" import undo_bar with context %}
 {% block title %}{{ p.title }} - Mailroom{% endblock %}
 {% block content %}
+<div class="dock-page">
+<div class="dock-back">
+<p class="lede">Pipeline</p>
+<p class="sub">The card on the right is open. <a href="/projects">Back to the board</a></p>
+</div>
+<aside class="dock" aria-label="Project card">
 <p><a href="/projects">Back to Projects</a></p>
 <h1>{{ p.title }}</h1>
 {{ undo_bar(note) }}
@@ -64,4 +70,6 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button type="submit">Delete this project</button>
 </form>
+</aside>
+</div>
 {% endblock %}
