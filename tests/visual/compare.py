@@ -39,10 +39,10 @@ EMAIL = "visual@example.com"
 # view -> (Mac JS that switches to it, web path or None while that slice is not built)
 VIEWS = {
     "digest": ("show('digest')", "/m/today"),
-    "crm": ("show('crm'); sortBy('name')", "/m/crm?sort=name"),
+    "crm": ("show('crm'); SORT={key:'name',dir:1}; renderCrm()", "/m/crm?sort=name"),
     "pipeline": ("show('pipeline')", "/m/pipeline"),
-    "settings": ("show('settings')", None),
-    "contact": ("show('crm'); sortBy('name'); openContact('c001')", "/m/crm?sort=name&open=1"),
+    "settings": ("show('settings')", "/settings"),
+    "contact": ("show('crm'); SORT={key:'name',dir:1}; renderCrm(); openContact('c001')", "/m/crm?sort=name&open=1"),
     "opp": ("show('pipeline'); openOpp('o001')", "/m/pipeline?opp=1"),
 }
 
@@ -193,6 +193,8 @@ def _main(names, fx, shots):
             js, path = VIEWS[name]
             out = shots / name
             out.mkdir(parents=True, exist_ok=True)
+            mac.goto(mac_html.as_uri())         # a fresh Mac page per view: no panel or sort left over from the last one
+            mac.wait_for_timeout(500)
             mac.evaluate(js)
             # "Not saved": the Mac page's own warning that its local server is not answering (we block it)
             mac.evaluate("() => { const t=document.getElementById('toasts'); if(t) t.innerHTML=''; }")

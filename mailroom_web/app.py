@@ -535,14 +535,32 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                            phone: str | None = Form(None), links: str | None = Form(None),
                            location: str | None = Form(None), tags: str | None = Form(None),
                            notes: str | None = Form(None), follow_up: str | None = Form(None),
-                           scope=Depends(scope_for)):
+                           confirmed: str | None = Form(None), scope=Depends(scope_for)):
         """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
-                                      follow_up=follow_up).items() if v is not None}
+                                      follow_up=follow_up, confirmed=confirmed).items() if v is not None}
         e = scope.update_contact(contact_id, form)
         return JSONResponse({"undo": f"/m/api/contacts/edits/{e.id}/undo",
                              "contact": carbon_crm.detail_json(scope, contact_id, utcnow())})
+
+    @app.post("/m/api/contacts/new")
+    def m_api_contact_new(name: str = Form(""), kind: str | None = Form(None), org_name: str = Form(""),
+                          job_title: str = Form(""), phone: str = Form(""), links: str = Form(""),
+                          location: str = Form(""), tags: str = Form(""), notes: str = Form(""),
+                          follow_up: str = Form(""), confirmed: str | None = Form(None), email: str = Form(""),
+                          scope=Depends(scope_for)):
+        """The Mac's "+ New contact": saved only when the form is sent; undo takes it back (hand-made only)."""
+        form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
+                                      links=links, location=location, tags=tags, notes=notes,
+                                      follow_up=follow_up, confirmed=confirmed).items() if v is not None}
+        c = scope.create_contact(form, email)
+        return JSONResponse({"id": c.id, "undo": f"/m/api/contacts/{c.id}/discard"})
+
+    @app.post("/m/api/contacts/{contact_id}/discard")
+    def m_api_contact_discard(contact_id: int, scope=Depends(scope_for)):
+        scope.discard_contact(contact_id)
+        return JSONResponse({"ok": True})
 
     @app.post("/m/api/contacts/edits/{edit_id}/undo")
     def m_api_contact_edit_undo(edit_id: int, scope=Depends(scope_for)):

@@ -78,7 +78,7 @@ def build():
         contacts.append({
             "id": f"c{i + 1:03d}", "display_name": p["name"], "email": p["email"], "alternate_emails": [], "email_tags": {},
             "company": p["company"], "kind": "person", "discipline": DISCIPLINES[i % 3]["name"] if i % 4 else "",
-            "stage": "", "follow_up": ("2026-11-21 call about the catalogue" if i % 6 == 0 else ""),
+            "stage": "", "follow_up": ("2026-11-21" if i % 6 == 0 else ""),
             "notes": ("Met at the spring fair." if i % 3 == 0 else ""), "phone": [], "links": [],
             "confirmed": i % 2 == 0, "match_confidence": "high", "match_evidence": [], "candidates": [],
             "first_seen": f"2026-0{1 + i % 9}-10", "last_seen": f"2026-11-{1 + i % 18:02d}", "message_count": 3 + i,

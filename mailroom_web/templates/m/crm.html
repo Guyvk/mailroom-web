@@ -1,6 +1,6 @@
 {% extends "m/base.html" %}
 {% block title %}CRM - Mailroom{% endblock %}
-{% block hslot %}<label class="sr" for="q">Search</label><input type="search" id="q" class="hsearch" placeholder="Search…" aria-label="Search"><a class="btn" id="importBtn" href="/contacts/import">Import</a>{% endblock %}
+{% block hslot %}<label class="sr" for="q">Search</label><input type="search" id="q" class="hsearch" placeholder="Search…" aria-label="Search"><span class="newwrap"><button class="btn" id="newBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu">+ New contact</button><span class="newmenu" id="newMenu" role="menu" hidden><button type="button" role="menuitem" data-act="new-contact">Write one yourself</button><a role="menuitem" id="importBtn" href="/contacts/import">Import from a file or account</a></span></span>{% endblock %}
 {% block content %}
 <section class="view on" id="view-crm">
   <div class="crmhead">
@@ -12,18 +12,22 @@
       <label class="sr" for="filter">Show</label>
       <select id="filter">
         <option value="all">All contacts</option>
+        <option value="addressed">Has an address</option>
+        <option value="unaddressed">No address yet</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="unconfirmed">Not confirmed yet</option>
         <option value="person">People</option>
         <option value="organisation">Organisations</option>
         <option value="unknown">Not sure yet</option>
         <option value="imported">Imported</option>
-        <option value="followup">Has a reminder</option>
-        <option value="due">Reminder due</option>
         <option value="hidden">Not a contact (restorable)</option>
+        <option value="due">Reminder due</option>
+        <option value="followup">Has a reminder</option>
       </select>
-      <label class="sr" for="ftag">Tag</label>
-      <select id="ftag" title="Filter by tag">
-        <option value="">Any tag</option>
-        <option value="none">No tag set</option>
+      <label class="sr" for="ftag">Discipline</label>
+      <select id="ftag" title="Filter by discipline">
+        <option value="">Any discipline</option>
+        <option value="none">No discipline set</option>
       </select>
       <button class="btn shuf" id="shuffle" type="button" title="Draw a new order. The list is shuffled on every load, so the names at the top are different each time.">Shuffle</button>
       <span class="count" id="crmCount"></span>

@@ -8,6 +8,7 @@ checks this).
 """
 
 import json
+import re
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
@@ -685,8 +686,10 @@ class TenantScope(ImportMixin):
         new = contacts_mod.clean_fields(form)
         self.db.execute(delete(ContactEdit).where(
             ContactEdit.user_id == self.user.id, ContactEdit.created_at < utcnow() - timedelta(days=1)))
+        before = contacts_mod.edit_snapshot(c)
+        # Undo is scoped to the fields this edit touched: a later edit of another field is never rolled back with it.
         edit = ContactEdit(user_id=self.user.id, contact_id=c.id,
-                           before_json=json.dumps(contacts_mod.snapshot(c)))
+                           before_json=json.dumps({k: before[k] for k in new}))
         self.db.add(edit)
         for k, v in new.items():
             setattr(c, k, v)
@@ -694,6 +697,43 @@ class TenantScope(ImportMixin):
         c.updated_at = utcnow()
         self.db.commit()
         return edit
+
+    def create_contact(self, form: dict, email: str = "") -> Contact:
+        """A contact the user typed in (the Mac's "+ New contact"). The address is optional; one already
+        tied to a contact of this user (also a hidden one) is refused. Undo is discard_contact."""
+        fields = contacts_mod.clean_fields(form)
+        addr = (email or "").strip().lower()[:320]
+        if addr and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", addr):
+            raise HTTPException(422, "That does not look like an email address")
+        if not (fields.get("name") or fields.get("org_name") or addr):
+            raise HTTPException(422, "Give the contact a name, a company or an address")
+        if addr and self.db.scalar(select(ContactEmail.id).where(
+                ContactEmail.user_id == self.user.id, ContactEmail.email == addr)):
+            raise HTTPException(409, "That address already belongs to a contact")
+        now = utcnow()
+        c = Contact(user_id=self.user.id, email=addr, source="manual", created_at=now, updated_at=now)
+        for k, v in fields.items():
+            setattr(c, k, v)
+        if "kind" not in fields:
+            c.kind = contacts_mod.guess_kind(c.name)
+        self.db.add(c)
+        self.db.flush()
+        if addr:
+            self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=addr))
+        self._link_org(c)
+        self.db.commit()
+        return c
+
+    def discard_contact(self, contact_id: int) -> None:
+        """Undo of create_contact: only a hand-made one, and only while nothing points at it."""
+        c = self.contact(contact_id, hidden_ok=True)
+        if c.source != "manual" or self.db.scalar(select(Project.id).where(
+                Project.user_id == self.user.id, Project.contact_id == c.id)):
+            raise HTTPException(409, "This contact can no longer be taken back")
+        self.db.execute(delete(ContactEmail).where(ContactEmail.user_id == self.user.id,
+                                                   ContactEmail.contact_id == c.id))
+        self.db.execute(delete(Contact).where(Contact.id == c.id, Contact.user_id == self.user.id))
+        self.db.commit()
 
     def contact_edit(self, edit_id: int):
         return self.db.scalar(select(ContactEdit).where(
@@ -705,7 +745,7 @@ class TenantScope(ImportMixin):
             raise HTTPException(404, "Not found")
         c = self.contact(e.contact_id)
         for k, v in json.loads(e.before_json).items():
-            if k in contacts_mod.EDITABLE:
+            if k in contacts_mod.EDITABLE or k in contacts_mod.FLAGS:
                 setattr(c, k, v)
         self._link_org(c)
         e.undone = True

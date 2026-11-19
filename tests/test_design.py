@@ -163,3 +163,16 @@ def test_carbon_scripts_build_no_inline_style_attributes():
     from pathlib import Path
     for js in Path("mailroom_web/static/m").glob("*.js"):
         assert not re.search(r"style=\\?[\"']", js.read_text()), js.name
+
+
+def test_carbon_crm_keeps_the_mac_grid_with_its_tick_column_and_the_new_contact_button(site):
+    """Slice 42: the Mac's list columns (tick, Name, Company, Address, Status) come from mac.css as copied;
+    web.css must not redefine the row grid, and the header button is the Mac's `+ New contact`."""
+    from pathlib import Path
+    css = Path("mailroom_web/static/m")
+    assert "grid-template-columns:16px 14px minmax(0,1.5fr)" in (css / "mac.css").read_text()
+    web = (css / "web.css").read_text()
+    assert not re.search(r"\.(crow|chead)[^{]*\{[^}]*grid-template-columns", web)
+    html = site.login("owner@example.com").get("/m/crm").text
+    assert ">+ New contact</button>" in html and "Any discipline" in html
+    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)

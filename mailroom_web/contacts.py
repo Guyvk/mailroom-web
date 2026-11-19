@@ -13,6 +13,7 @@ KINDS = ("person", "organisation", "unknown")
 # Fields the user may edit on a card (also what an edit undo restores).
 EDITABLE = ("name", "kind", "org_name", "job_title", "phone", "links", "location",
             "tags", "notes", "follow_up")
+FLAGS = ("confirmed",)       # yes/no fields the user may set; edited and undone with the text fields
 LIMITS = {"name": 320, "org_name": 320, "job_title": 200, "phone": 100, "links": 2000,
           "location": 200, "tags": 500, "notes": 10000, "follow_up": 2000}
 MERGE_UNDO_SECONDS = 30
@@ -75,8 +76,16 @@ def clean_fields(form):
         if f == "links":
             v = clean_links(v)
         out[f] = v[:LIMITS.get(f, 100)]
+    for f in FLAGS:
+        if f in form:
+            out[f] = str(form[f]).strip().lower() in ("1", "yes", "true", "on")
     return out
 
 
 def snapshot(contact):
     return {f: getattr(contact, f) for f in EDITABLE}
+
+
+def edit_snapshot(contact):
+    """What an edit can change, for its undo: the text fields and the yes/no flags."""
+    return {f: getattr(contact, f) for f in EDITABLE + FLAGS}
