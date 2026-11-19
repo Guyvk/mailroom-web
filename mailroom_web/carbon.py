@@ -44,7 +44,7 @@ def digest_json(scope, data, boxes):
         color, note = PILE_STYLE[key]
         buckets.append({"id": key, "name": name, "color": color, "note": note,
                         "items": [row(r) for r in data.get("pile_rows", {}).get(key, [])]})
-    return {"mailboxes": len(boxes), "later": data["later"], "summary": data["summary"],
+    return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "summary": data["summary"],
             "buckets": buckets,
             "waiting": [b for b in need if not b["back"]],
             "back": [b for b in need if b["back"]],

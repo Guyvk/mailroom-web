@@ -63,7 +63,7 @@
   /* ---- data ---- */
   function load() {
     return fetch("/m/api/digest", { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (d) { D = d; render(); })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
   }
@@ -186,10 +186,11 @@
     }
     var mail = el("a", "act mail", "Mail"); mail.href = "/messages/" + r.id;
     mail.title = "Open this message on its own page"; acts.appendChild(mail);
-    acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
+    var needs = !!(r.waiting || r.back);   /* Done / Remind me only act on conversations that wait on you */
+    if (needs) acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
       function () { laterMenu(r, mid); }));
     if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Track this as a project on the Pipeline board", function () { track(r); }));
-    acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
+    if (needs) acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
       function () { markDone([r.id], r.id); }));
     row.appendChild(acts);
     m.appendChild(row);
@@ -211,7 +212,7 @@
     if (open && !pre.getAttribute("data-loaded")) {
       pre.textContent = "Loading…";
       fetch("/m/api/messages/" + r.id, { credentials: "same-origin", headers: { Accept: "application/json" } })
-        .then(function (x) { return x.json(); })
+        .then(function (x) { if (!x.ok) throw new Error("http"); return x.json(); })
         .then(function (d) {
           pre.textContent = d.error || d.text || "No plain-text body.";
           pre.setAttribute("data-loaded", "1");
@@ -247,8 +248,9 @@
     if (head.preview) mid.appendChild(el("div", "snip", head.preview));
     th.appendChild(mid);
     var acts = el("div", "acts");
-    acts.appendChild(btn("act tick", "All handled", "Mark the whole thread done",
-      function () { markDone(g.map(function (r) { return r.id; }), head.id); }));
+    if (g.some(function (r) { return r.waiting || r.back; }))
+      acts.appendChild(btn("act tick", "All handled", "Mark the whole thread done",
+        function () { markDone(g.map(function (r) { return r.id; }), head.id); }));
     th.appendChild(acts);
     th.addEventListener("click", function () { t.classList.toggle("unfolded"); });
     t.appendChild(th);
