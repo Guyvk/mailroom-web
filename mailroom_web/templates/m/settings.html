@@ -1,0 +1,130 @@
+{% extends "m/base.html" %}
+{% block title %}Settings - Mailroom{% endblock %}
+{% block content %}
+{% set sections = [
+  ('reminders', 'Reminders', (later|length + followups|length)|string),
+  ('handled', 'Handled', (handled|length + never|length)|string),
+  ('archived', 'Archived projects', archived|length|string),
+  ('tags', 'Disciplines and tags', tags|length|string),
+  ('display', 'Display', ''),
+  ('morning', 'Morning mail', 'on' if user.morning_enabled else 'off'),
+  ('mailboxes', 'Mailboxes', mailboxes|length|string),
+  ('ai', 'AI drafts', ('not yet' if not ai_available else ('on' if user.ai_enabled else 'off'))),
+  ('apps', 'Connected apps', api_tokens|length|string),
+  ('sent', 'Sent', outbox|length|string),
+  ('corrections', 'Bucket corrections', corrections|length|string),
+  ('imports', 'Imports', import_runs|length|string),
+  ('data', 'Your data', ''),
+] %}
+<section class="view on" id="view-settings" data-open="{{ open_section }}">
+  <p class="lede">Settings</p>
+  <p class="sub">Reminders and what you have handled first, then how Mailroom looks and talks to you.{% if saved %} <b class="ok" role="status">Saved.</b>{% endif %}</p>
+  <div class="setwrap">
+    <nav class="setnav" aria-label="Settings sections">
+      <div class="setnavh"><span>All settings</span><span class="setnavb"><button class="fixb" type="button" id="setAll" title="Open every section">All</button><button class="fixb" type="button" id="setNone" title="Fold every section back up">None</button></span></div>
+      {% for sid, title, badge in sections %}<button class="setlink" type="button" id="nav-{{ sid }}" data-go="{{ sid }}">{{ title }}</button>{% endfor %}
+    </nav>
+    <div class="setmain">
+{% for sid, title, badge in sections %}
+<div class="card sec" id="sc-{{ sid }}">
+  <button class="sechead" type="button" data-flip="{{ sid }}" aria-expanded="false" aria-controls="scb-{{ sid }}"><h3>{{ title }}</h3><span class="secbadge">{% if sid == 'apps' and conflicts %}{{ badge }} &middot; <b class="bad">{{ conflicts|length }} to settle</b>{% else %}{{ badge }}{% endif %}</span><span class="secchev" aria-hidden="true"></span></button>
+  <div class="secbody" id="scb-{{ sid }}">
+  {% if sid == 'reminders' %}
+    <p>Conversations you put off with Later, and people you set a follow-up date for. They come back on their day.</p>
+    {% for r, m in later %}<div class="srow"><span class="ssub">{{ m.subject or '(no subject)' }}</span><span class="swho">{{ m.from_name or m.from_addr }}</span><span class="swhen">back {{ r.remind_on.strftime('%Y-%m-%d') }}</span><button class="sdrop" type="button" data-post="/m/api/reminders/{{ r.id }}/undo" title="Stop this reminder" aria-label="Stop this reminder">&times;</button></div>{% endfor %}
+    {% for c in followups %}<div class="srow"><span class="ssub"><a href="/m/crm?open={{ c.id }}">{{ c.name or c.email }}</a></span><span class="swho">follow-up</span><span class="swhen">{{ c.follow_up }}</span></div>{% endfor %}
+    {% if not later and not followups %}<p class="hint show">Nothing is waiting for a day.</p>{% endif %}
+  {% elif sid == 'handled' %}
+    <p>Conversations you marked Done and senders whose mail never needs a reply. Press &times; to bring one back.</p>
+    {% for r, subject in handled %}<div class="srow"><span class="ssub">{{ subject or '(conversation no longer stored)' }}</span><span class="swho">done</span><span class="swhen">{{ r.created_at.strftime('%Y-%m-%d') }}</span><button class="sdrop" type="button" data-post="/m/api/rules/conversation/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this conversation back">&times;</button></div>{% endfor %}
+    {% for r in never %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">never needs a reply</span><span class="swhen">{{ r.created_at.strftime('%Y-%m-%d') }}</span><button class="sdrop" type="button" data-post="/m/api/rules/sender/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this sender back">&times;</button></div>{% endfor %}
+    {% if not handled and not never %}<p class="hint show">Nothing handled yet.</p>{% endif %}
+  {% elif sid == 'archived' %}
+    <p>Opportunities you took off the board. They stay on the contact card.</p>
+    {% for p in archived %}<div class="srow"><span class="ssub"><a href="/m/pipeline?opp={{ p.id }}">{{ p.title or '(unnamed)' }}</a></span><span class="swho">{{ p.stage }}</span><span class="swhen">{{ p.updated_at.strftime('%Y-%m-%d') }}</span><button class="btn" type="button" data-post="/m/api/projects/{{ p.id }}/unarchive">Back on the board</button></div>{% endfor %}
+    {% if not archived %}<p class="hint show">No archived opportunities.</p>{% endif %}
+  {% elif sid == 'tags' %}
+    <p>The tags you gave your contacts. They filter the CRM and the Pipeline.</p>
+    {% for t in tags %}<span class="chat-tag"><a href="/m/crm?tag={{ t|urlencode }}">{{ t }}</a></span> {% endfor %}
+    {% if not tags %}<p class="hint show">No tags yet. Add them on a contact card.</p>{% endif %}
+  {% elif sid == 'display' %}
+    <p>Light, dark, or the same as your device. Remembered in this browser.</p>
+    <div class="cf"><label for="appearance">Appearance</label><select id="appearance"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+  {% elif sid == 'morning' %}
+    <p>On weekdays Mailroom can email you the people who have been waiting on you longest, with a link to each. Nothing is sent when nobody is waiting.</p>
+    <form method="post" action="/settings">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="morning_enabled">Send me the morning mail</label>
+      <select id="morning_enabled" name="morning_enabled"><option value="yes" {% if user.morning_enabled %}selected{% endif %}>Yes, on weekdays</option><option value="no" {% if not user.morning_enabled %}selected{% endif %}>No</option></select></div>
+      <div class="cf"><label for="morning_time">Time</label><input id="morning_time" name="morning_time" type="time" value="{{ user.morning_time }}" required></div>
+      <div class="cf"><label for="timezone">Timezone</label>
+      <select id="timezone" name="timezone" data-detect-zone="{{ user.timezone }}">{% for z in zones %}<option value="{{ z }}" {% if z == user.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select></div>
+      <p><button class="btn primary" type="submit">Save</button></p>
+    </form>
+  {% elif sid == 'mailboxes' %}
+    <p>The mailboxes Mailroom reads (read-only) and sends your replies through.</p>
+    {% for m in mailboxes %}<div class="srow"><span class="ssub"><a href="/mailboxes/{{ m.id }}/edit">{{ m.label }}</a></span><span class="swho">{{ m.username }}</span><span class="swhen">{% if m.last_error %}problem{% elif m.last_sync_at %}checked {{ m.last_sync_at|ago }}{% else %}not checked yet{% endif %}</span></div>{% endfor %}
+    <p><a class="btn" href="/mailboxes">Manage mailboxes</a> <a class="btn" href="/mailboxes/new">Add a mailbox</a></p>
+  {% elif sid == 'ai' %}
+    {% if not ai_available %}<p>AI drafts are not available yet.</p>{% else %}
+    <p>When you press a button on a reply, Mailroom can ask an AI (Anthropic) for a first draft. Only the newest message is sent (not earlier ones quoted in it), with passwords, codes, card and bank numbers and private links taken out first. Anthropic does not train on it. Nothing is sent on its own and the draft is never sent as an email until you review it and press Send. You can use {{ ai_limit }} drafts a month ({{ ai_used }} used).</p>
+    <form method="post" action="/settings/ai">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="ai_enabled">AI drafts</label>
+      <select id="ai_enabled" name="ai_enabled"><option value="no" {% if not user.ai_enabled %}selected{% endif %}>Off</option><option value="yes" {% if user.ai_enabled %}selected{% endif %}>On</option></select></div>
+      <p><button class="btn primary" type="submit">Save</button></p>
+    </form>{% endif %}
+  {% elif sid == 'apps' %}
+    <p>Another app, like Mailroom on your Mac, can send your contacts and projects here and read back what you change here. It gets a token that works for that and nothing else (it cannot read or send your mail). You can have up to 5. The token is shown once.</p>
+    {% if tokens_full %}<p class="error" role="alert">You already have 5 tokens. Revoke one first.</p>{% endif %}
+    {% for t in api_tokens %}<div class="srow"><span class="ssub">{{ t.name }}</span><span class="swho">made {{ t.created_at|ago }}</span><span class="swhen">{% if t.last_used_at %}used {{ t.last_used_at|ago }}{% else %}never used{% endif %}</span>
+      <form method="post" action="/settings/tokens/{{ t.id }}/revoke"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit" aria-label="Revoke {{ t.name }}">Revoke</button></form></div>{% endfor %}
+    <form method="post" action="/settings/tokens">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="token_name">Name of the app</label><input id="token_name" name="name" maxlength="100" placeholder="Mailroom on my Mac" required></div>
+      <p><button class="btn primary" type="submit">Make a token</button></p>
+    </form>
+    {% if conflicts %}
+    <h3>Differences to settle</h3>
+    <p>These were changed here and in the other app. Your version here is kept until you choose.</p>
+    {% for c in conflicts %}
+    <div class="card">
+      <p><strong>{{ c.title }}</strong> ({{ 'contact' if c.kind == 'contact' else 'project' }}, from {{ c.source }})</p>
+      <table class="diff"><thead><tr><th scope="col">What</th><th scope="col">Here</th><th scope="col">The other app</th></tr></thead>
+      <tbody>{% for what, here, there in c.rows %}<tr><th scope="row">{{ what }}</th><td>{{ here or '-' }}</td><td>{{ there or '-' }}</td></tr>{% endfor %}</tbody></table>
+      <form method="post" action="/settings/conflicts/{{ c.id }}/resolve">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn" type="submit" name="which" value="web">Use this one (here)</button>
+        <button class="btn" type="submit" name="which" value="incoming">Use this one (the other app)</button>
+      </form>
+    </div>
+    {% endfor %}{% endif %}
+  {% elif sid == 'sent' %}
+    <p>The replies that left through Mailroom: when, how many people, and what became of each. The text is not kept once a reply is final.</p>
+    {% for o in outbox %}<div class="srow"><span class="ssub">Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}</span><span class="swho">{{ o.status }}</span><span class="swhen">{{ o.created_at|ago }}</span>
+      {% if o.error_class %}<span class="swhy">{{ o.error_class }}</span>{% elif o.status == 'sent' and o.filed is sameas false %}<span class="swhy">Sent, but not filed in the Sent folder.</span>{% endif %}</div>{% endfor %}
+    {% if not outbox %}<p class="hint show">No replies sent yet.</p>{% endif %}
+  {% elif sid == 'corrections' %}
+    <p>Senders you moved to another pile. Press &times; to put a sender back where Mailroom would have put it.</p>
+    {% for r in corrections %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">goes in {{ pile_names.get(r.pile, r.pile) }}</span><span class="swhen">{{ r.created_at.strftime('%Y-%m-%d') }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
+    {% if not corrections %}<p class="hint show">No corrections yet.</p>{% endif %}
+  {% elif sid == 'imports' %}
+    <p>Contacts and projects you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>
+    {% if undone %}<p class="hint ok show" role="status">Undone: {{ undone.source_label }}.
+    {% set kept = undone.kept_json|fromjson %}{% if kept.contacts or kept.projects or kept.fields %}Kept because you changed them since: {{ kept.contacts|length }} contacts, {{ kept.projects|length }} projects, {{ kept.fields|length }} filled-in fields.{% endif %}</p>{% endif %}
+    {% for r in import_runs %}<div class="srow"><span class="ssub">{{ r.source_label or 'A list' }}</span><span class="swho">{{ r.n_new }} added{% if r.n_filled %}, {{ r.n_filled }} filled in{% endif %}</span><span class="swhen">{{ r.created_at|ago }}</span>
+      {% if r.undone_at %}<span class="swho">Undone</span>{% else %}<form method="post" action="/import/runs/{{ r.id }}/undo"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit" aria-label="Undo import {{ r.source_label }}">Undo</button></form>{% endif %}</div>{% endfor %}
+    {% if not import_runs %}<p class="hint show">Nothing imported yet.</p>{% endif %}
+    <p><a class="btn" href="/contacts/import">Import contacts or projects</a></p>
+  {% elif sid == 'data' %}
+    <p>Download everything Mailroom holds about you, or delete your account and all of it.</p>
+    <p><a class="btn" href="/data">Your data</a></p>
+  {% endif %}
+  </div>
+</div>
+{% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/m/settings.js"></script>{% endblock %}

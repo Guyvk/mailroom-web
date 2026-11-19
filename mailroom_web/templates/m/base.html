@@ -27,7 +27,7 @@
 <main id="main">
 {% block content %}{% endblock %}
 </main>
-<footer id="foot"><a href="/help">Help</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></footer>
+<footer id="foot"><a href="/help">Help</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a>{% if user and not user.is_demo %} <a class="feedback-fab" href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>{% endif %}</footer>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="scrim" id="scrim"></div>
 <div class="mscrim" id="mscrim"></div>
