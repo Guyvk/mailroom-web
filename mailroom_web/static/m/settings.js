@@ -18,7 +18,7 @@
   function remember() { store(cards.filter(function (c) { return c.classList.contains("expanded"); }).map(function (c) { return c.id.slice(3); })); }
   function ids() { return cards.map(function (c) { return c.id.slice(3); }); }
 
-  var want = load(), hash = (location.hash || "").replace("#", ""), pre = document.getElementById("view-settings").getAttribute("data-open");
+  var want = load(), hash = (location.hash || "").replace("#", "").replace(/^(sec|sc)-/, ""), pre = document.getElementById("view-settings").getAttribute("data-open");
   want.forEach(function (id) { setOpen(id, true); });
   if (hash && $("sc-" + hash)) setOpen(hash, true);
   if (pre && $("sc-" + pre)) setOpen(pre, true);
@@ -47,6 +47,14 @@
         .catch(function () { p.disabled = false; p.title = "That did not work. Try again."; });
     }
   });
+
+  var zone = $("timezone");                   // first time (still UTC): preselect the browser's zone
+  if (zone && zone.getAttribute("data-detect-zone") === "UTC") {
+    try {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      Array.prototype.forEach.call(zone.options, function (o) { if (o.value === tz) zone.value = tz; });
+    } catch (e) { /* keep UTC */ }
+  }
 
   var sel = $("appearance");
   if (sel) {

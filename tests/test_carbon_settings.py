@@ -66,3 +66,9 @@ def test_nothing_secret_on_the_page(site):
     site.add_mailbox(c)
     html = c.get("/settings").text
     assert "hunter2" not in html and "password_enc" not in html
+
+
+def test_script_detects_timezone_and_opens_old_sec_anchors():
+    js = (ROOT / "mailroom_web/static/m/settings.js").read_text()
+    assert "data-detect-zone" in js and "resolvedOptions" in js
+    assert '(sec|sc)-' in js            # /settings#sec-imports (old links) opens the Imports card
