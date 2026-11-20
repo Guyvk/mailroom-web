@@ -375,3 +375,184 @@ def test_the_editable_page_ids_are_kept_and_new_pages_are_not_editable():
         assert 'data-e="' in (SITE / rel).read_text(), rel          # still editable in the browser editor
     for rel in PILLARS[2:]:
         assert 'data-e="' not in (SITE / rel).read_text(), rel      # new pages are not editable
+
+
+# ---------- chunk 3: use-case pages and the compare pages ----------
+
+USECASES = ["for/creatives/index.html", "for/consultants/index.html", "for/pr/index.html", "for/founders/index.html"]
+COMPARE_HUB = "compare/index.html"
+COMPARES = ["compare/streak/index.html", "compare/folk/index.html", "compare/honeybook-dubsado/index.html",
+            "compare/superhuman-fyxer/index.html", "compare/spreadsheet-notion/index.html"]
+NEW_PAGES = USECASES + [COMPARE_HUB] + COMPARES
+
+CHECKED_LINE = "As of 20 November 2026, from what the makers say about their own tools in public. Tools change: look at their site for today's features and prices."
+WRONG_LINE = "Something here wrong or out of date? Write to support@mailroom.studio and it gets fixed."
+
+
+def _main_text(rel):
+    import html as h
+    main = (SITE / rel).read_text().split("<main", 1)[1].split("</main>")[0]
+    return h.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", main)))
+
+
+def _words_without_boilerplate(rel):
+    import html as h
+    main = (SITE / rel).read_text().split("<main", 1)[1].split("</main>")[0]
+    for pat in (r'<div class="faq">.*?</div>', r'<div class="cta-box">.*?</div>', r'<p class="related">.*?</p>', r"<figure.*?</figure>",
+                r'<div class="datebox">.*?</div>', r'<p class="wrong">.*?</p>', r'<p class="small">.*?</p>'):
+        main = re.sub(pat, " ", main, flags=re.S)
+    return len(h.unescape(re.sub(r"<[^>]+>", " ", main)).split())
+
+
+def test_the_new_pages_exist_are_listed_and_have_breadcrumbs_and_faq_data():
+    import html as h
+    sm = (SITE / "sitemap.xml").read_text()
+    listed = (ROOT / "docs/site/upload-list.txt").read_text().split()
+    P = parsed()
+    for rel in NEW_PAGES:
+        assert (SITE / rel).is_file(), rel
+        assert "/" + rel.removesuffix("index.html") in sm and rel in listed, rel
+        assert P[rel].h1 == 1, rel
+        t = (SITE / rel).read_text()
+        assert 'class="crumbs"' in t, rel
+        types = {b["@type"] for b in _blocks(rel)}
+        assert {"BreadcrumbList", "Organization"} <= types, rel
+        crumb = [b for b in _blocks(rel) if b["@type"] == "BreadcrumbList"][0]["itemListElement"]
+        assert crumb[0]["name"] == "Mailroom" and crumb[-1]["item"] == "https://mailroom.studio/" + rel.removesuffix("index.html"), rel
+        assert 'data-e="' not in t, rel                                   # new pages are not editable
+        if rel == COMPARE_HUB:
+            continue
+        visible = [h.unescape(x) for m in re.findall(r"<summary[^>]*>(.*?)</summary><p[^>]*>(.*?)</p>", t) for x in m]
+        faq = [b for b in _blocks(rel) if b["@type"] == "FAQPage"][0]["mainEntity"]
+        assert (3 <= len(faq) <= 4), rel
+        for q in faq:
+            assert q["name"] in visible and q["acceptedAnswer"]["text"] in visible, (rel, q["name"])
+        assert len(faq) * 2 == len(visible), rel
+    for rel in USECASES:
+        assert "Mailroom / <a" not in (SITE / rel).read_text()
+        assert "For you" in (SITE / rel).read_text()
+
+
+def test_use_case_pages_have_their_sections_a_picture_and_a_sensible_length():
+    for rel in USECASES:
+        t = (SITE / rel).read_text()
+        for h2 in ("Your week, without Mailroom", "What changes", "The starter pack for your trade", "What it does not do for you"):
+            assert f"<h2>{h2}</h2>" in t, (rel, h2)
+        assert len(re.findall(r"<figure", t)) == 1 and "Screenshot of Mailroom with made-up data." in t, rel
+        assert 'href="/pricing/"' in t and 'href="/security/"' in t, rel
+        assert "you can undo a pack" in t, rel
+        words = _words_without_boilerplate(rel)
+        assert 400 <= words <= 650, (rel, words)
+        low = _main_text(rel).lower()
+        for bad in ("customers say", "users love", "our customers", "testimonial", "five stars", "rated", "“"):
+            assert bad not in low, (rel, bad)
+        for no in ("ai sorting", "staff cannot", "invoices are included", "team sharing is"):
+            assert no not in low, (rel, no)
+        pillars = [p for p in ("/multiple-inboxes-one-view/", "/simple-crm-for-freelancers/", "/project-pipeline-for-freelancers/", "/lets-stay-in-contact/") if f'href="{p}"' in t]
+        assert len(pillars) >= 3, (rel, pillars)
+    # each page has its own opening, not a template with words swapped
+    sections = {rel: re.search(r"<h2>Your week, without Mailroom</h2>(.*?)<h2>", (SITE / rel).read_text(), re.S).group(1) for rel in USECASES}
+    assert len(set(sections.values())) == 4
+
+
+def test_compare_pages_carry_the_date_the_correction_line_and_the_trademark_line():
+    for rel in [COMPARE_HUB] + COMPARES:
+        text = _main_text(rel)
+        assert CHECKED_LINE in text, rel
+        assert WRONG_LINE in text, rel
+        assert text.index(CHECKED_LINE) < text.index("Side by side" if rel != COMPARE_HUB else "What Mailroom has"), rel
+        assert text.rindex(WRONG_LINE) > text.index("Questions"), rel
+        assert re.search(r"\w[\w ]* is a trademark of its owner\. Mailroom is not affiliated with it\.", text), rel
+        words = _words_without_boilerplate(rel)
+        assert 350 <= words <= 600, (rel, words)
+    for rel, names in (("compare/streak/index.html", ["Streak"]), ("compare/folk/index.html", ["folk"]),
+                       ("compare/honeybook-dubsado/index.html", ["HoneyBook", "Dubsado"]),
+                       ("compare/superhuman-fyxer/index.html", ["Superhuman Mail", "Fyxer"]), ("compare/spreadsheet-notion/index.html", ["Notion"])):
+        text = _main_text(rel)
+        for n in names:
+            assert f"{n} is a trademark of its owner. Mailroom is not affiliated with it." in text, (rel, n)
+
+
+def test_no_competitor_price_and_no_loaded_words_on_the_compare_pages():
+    for rel in [COMPARE_HUB] + COMPARES:
+        text = (SITE / rel).read_text()
+        body = _main_text(rel)
+        money = re.findall(r"[$€£]\s?\d[\d.,]*|\b(?:USD|EUR|GBP)\s?\d[\d.,]*", text)
+        assert all(re.sub(r"\s", "", m) in ("EUR50", "€50") for m in money), (rel, money)
+        assert not re.search(r"\d\s*(/|a |per )\s?(month|mo|year|user|seat)\b", body.lower()), rel
+        low = body.lower()
+        for bad in ("best", "better than", "unlike", "worse", "expensive", "cheap", "overpriced", "bloated", "clunky", "inferior", "rip-off"):
+            assert bad not in low, (rel, bad)
+    # no competitor price or comparison with a number anywhere else either
+    for rel, pg in parsed().items():
+        if rel.startswith("compare/") or rel == "privacy/index.html":
+            continue
+        low = _main_text(rel).lower() if "<main" in (SITE / rel).read_text() else ""
+        for name in ("streak", "folk", "honeybook", "dubsado", "superhuman", "fyxer"):
+            for m in re.finditer(name, low):
+                assert not re.search(r"[$€£]\s?\d|\b(usd|eur|gbp)\s?\d", low[m.start() - 80:m.end() + 80]), (rel, name)
+
+
+def test_compare_pages_say_plainly_where_the_other_tool_wins():
+    outlook = "Outlook or Microsoft 365"
+    for rel in ("compare/streak/index.html", "compare/superhuman-fyxer/index.html"):
+        t = _main_text(rel)
+        assert outlook in t and "yet" in t, rel
+    t = _main_text("compare/superhuman-fyxer/index.html")
+    assert "a real reason to pick one of the other two" in t
+    t = _main_text("compare/honeybook-dubsado/index.html")
+    assert "check that it is offered in your country" in t
+    for rel in COMPARES:
+        t = (SITE / rel).read_text()
+        assert "<h2>Pick Mailroom if</h2>" in t and "<h2>Can you use both?</h2>" in t and "<h2>Side by side</h2>" in t, rel
+        assert "invite-only beta" in t, rel
+        assert 'href="/compare/"' in t and 'href="/pricing/"' in t, rel
+        assert 5 <= len(re.findall(r"<tr><th scope=\"row\">", t)) <= 7, rel
+        assert "EUR 50 plus VAT, once" in t, rel
+    hub = (SITE / COMPARE_HUB).read_text()
+    for rel in COMPARES:
+        assert 'href="/' + rel.removesuffix("index.html") + '"' in hub, rel
+    assert "Spark is an email app with a combined inbox for several accounts" in hub and "HEY is an email service" in hub
+    assert "What Mailroom has and does not have" in hub
+
+
+def test_the_side_by_side_tables_turn_into_stacked_cards_on_a_phone():
+    css = (SITE / "assets/style.css").read_text()
+    phone = css.split("@media (max-width:640px){\n  .sbs,", 1)[1]
+    assert ".sbs tr{" in phone and "display:block" in phone and "attr(data-label)" in phone
+    for rel in COMPARES:
+        t = (SITE / rel).read_text()
+        assert t.count("<td data-label=") >= 10, rel
+
+
+def test_copy_rules_cover_the_new_pages_and_the_new_pages_are_wired_in():
+    for rel in NEW_PAGES:
+        low = _main_text(rel).lower()
+        assert "—" not in low and "!" not in low, rel
+        for bad in ("revolutionary", "seamless", "supercharge", "effortless", "game-changing", "unlock", "cutting-edge", "trusted by",
+                    "ai sorting", "staff cannot", "limited time", "seats left", "who you are waiting on", "off by default"):
+            assert bad not in low, (rel, bad)
+        assert "list of people who owe" not in low, rel
+    home = (SITE / "index.html").read_text()
+    footer = lambda rel: (SITE / rel).read_text().split("<footer", 1)[1]
+    for path in ("/for/creatives/", "/for/consultants/", "/for/pr/", "/for/founders/", "/compare/", "/compare/streak/", "/compare/folk/",
+                 "/compare/honeybook-dubsado/", "/compare/superhuman-fyxer/", "/compare/spreadsheet-notion/"):
+        assert f'href="{path}"' in footer("index.html"), path
+    for path in ("/for/creatives/", "/for/consultants/", "/for/pr/", "/for/founders/"):
+        assert f'href="{path}"' in home.split('id="packs"', 1)[1].split("</section>")[0], path
+        assert f'href="{path}"' in (SITE / "email-for-freelancers/index.html").read_text().split("<footer")[0], path
+    assert 'href="/compare/"' in (SITE / "email-for-freelancers/index.html").read_text().split("<footer")[0]
+    hook = {"multiple-inboxes-one-view/index.html": ["/for/creatives/", "/for/consultants/"],
+            "simple-crm-for-freelancers/index.html": ["/for/pr/"],
+            "project-pipeline-for-freelancers/index.html": ["/for/founders/", "/for/consultants/"],
+            "lets-stay-in-contact/index.html": ["/for/creatives/"]}
+    for rel, paths in hook.items():
+        for path in paths:
+            assert f'href="{path}"' in (SITE / rel).read_text().split("<footer")[0], (rel, path)
+    nf = (SITE / "404.html").read_text()
+    assert 'href="/compare/"' in nf
+    # no new header items: the header links are the same six as before
+    header = home.split("</header>")[0]
+    assert header.count('<nav class="links"') == 1 and "/compare/" not in header and "/for/" not in header
+    sm = (SITE / "sitemap.xml").read_text()
+    assert sm.count("<loc>") == len(set(re.findall(r"<loc>[^<]+</loc>", sm)))
