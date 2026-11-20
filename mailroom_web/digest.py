@@ -57,10 +57,14 @@ def _row(m, labels, bucket, reason):
 def build_digest(scope, now: datetime, keep_keys=frozenset()):
     """Return {"waiting": [Row], "recent": [Row]} for the scope's user."""
     s = scope.settings
+    prefs = scope.prefs()
+    waiting_days = prefs["waiting_days"] or s.waiting_days
+    vip, only_boxes = frozenset(prefs["vip"]), set(prefs["needs_mailboxes"])
     mailboxes = scope.mailboxes()
+    only_boxes &= {mb.id for mb in mailboxes}       # a mailbox since deleted no longer filters anything
     labels = {mb.id: mb.label for mb in mailboxes}
     sent = scope.messages("sent")
-    inbound = scope.messages("inbox", since=now - timedelta(days=max(s.waiting_days, s.digest_days)))
+    inbound = scope.messages("inbox", since=now - timedelta(days=max(waiting_days, s.digest_days)))
 
     # Addresses that are the user themselves (any of their mailboxes).
     own = {mb.username.lower() for mb in mailboxes if "@" in mb.username}
@@ -71,7 +75,9 @@ def build_digest(scope, now: datetime, keep_keys=frozenset()):
             scope.messages("inbox") + sent, own, now,
             rules_conv=scope.conversation_rule_keys(),
             rules_sender=scope.sender_rule_addresses(),
-            max_age_days=s.waiting_days, keep_keys=keep_keys):
+            max_age_days=waiting_days, keep_keys=keep_keys, vip=vip):
+        if only_boxes and w.message.mailbox_id not in only_boxes:
+            continue
         waiting_ids.add(w.message.id)
         row = _row(w.message, labels, "waiting",
                    "last message is from a person and you have not answered")

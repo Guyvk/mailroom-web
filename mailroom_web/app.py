@@ -24,6 +24,7 @@ from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
 from . import security
 from .security import SecretBox, csrf_ok, csrf_token_for
+from . import prefs as prefs_mod
 from .tenant import MailboxLimitReached, TenantScope
 
 log = logging.getLogger("mailroom_web.app")
@@ -203,10 +204,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         ctx["nav_counts"] = {}
+        ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         if user is not None and not user.is_demo and not ctx.get("is_error"):
             try:                                    # numbers on the tabs; a failure only hides them
                 with session_factory() as ndb:
-                    ctx["nav_counts"] = TenantScope(ndb, user, settings, secretbox).nav_counts()
+                    nscope = TenantScope(ndb, user, settings, secretbox)
+                    ctx["nav_counts"] = nscope.nav_counts()
+                    ctx["nav_tabs"] = prefs_mod.tabs(nscope.prefs())
             except Exception as e:
                 log.warning("nav counts failed error_type=%s", type(e).__name__)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
@@ -292,6 +296,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         target = auth.safe_next(next)
         if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
             target = "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
+        if not target:                         # the user's own start tab, at sign-in only
+            start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
+            target = {"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
+                      "pipeline": "/m/pipeline" if "pipeline" in settings.carbon_views else "/projects"}.get(start)
         resp = RedirectResponse(target or "/", status_code=303)
         resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
                         samesite="lax", secure=settings.secure_cookies, path="/",
@@ -1075,6 +1083,39 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.undo_board_edit(edit_id)
         return RedirectResponse("/settings?board=1&saved=1", status_code=303)
 
+    @app.post("/settings/prefs")
+    async def settings_prefs(request: Request, scope=Depends(scope_for)):
+        f = await request.form()
+        g = lambda k: str(f.get(k, ""))[:400]
+        num = lambda x: str(x)[:6].isascii() and str(x)[:6].isdecimal() and len(str(x)) <= 6
+        order = []
+        for k in prefs_mod.TABS:
+            raw = g(f"order_{k}").strip()
+            order.append((int(raw) if num(raw) else 99, prefs_mod.TABS.index(k), k))
+        wd = g("waiting_days").strip()
+        try:
+            if wd and not num(wd):
+                raise prefs_mod.PrefError("Waiting days is a number from 1 to 90.")
+            scope.set_prefs({
+                "words": {k: g(f"w_{k}") for k in prefs_mod.WORD_KEYS},
+                "tab_order": [k for _, _, k in sorted(order)],
+                "tab_hidden": [k for k in ("crm", "pipeline") if g(f"hide_{k}") == "yes"],
+                "start_tab": g("start_tab"),
+                "waiting_days": int(wd) if wd else None,
+                "morning_days": sorted({int(x) for x in f.getlist("mday")[:7] if num(x) and int(x) <= 6}),
+                "vip": [a for a in str(f.get("vip", ""))[:6000].replace(",", "\n").split() if a][:60],
+                "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox")[:20] if num(x)]
+                if len(f.getlist("needs_mailbox")) != len(scope.mailboxes()) else [],
+            })
+        except prefs_mod.PrefError as e:
+            raise HTTPException(400, str(e))
+        return RedirectResponse("/settings?prefs=1", status_code=303)
+
+    @app.post("/settings/prefs/reset")
+    def settings_prefs_reset(scope=Depends(scope_for)):
+        scope.reset_prefs()
+        return RedirectResponse("/settings?prefs=1", status_code=303)
+
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):
         zones = list(morning.COMMON_ZONES)
@@ -1092,7 +1133,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       corrections=scope.correction_rows(),
                       board_defs=scope.board_defs(), board_counts=scope.board_counts(),
                       board_undo=_board_undo(request, scope),
-                      open_section="apps" if request.query_params.get("tokens") == "full" else (
+                      prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
+                      default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
+                      open_section="rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
                           "boards" if request.query_params.get("board") else (
                               "imports" if request.query_params.get("undone") else "")),
                       tokens_full=request.query_params.get("tokens") == "full",
