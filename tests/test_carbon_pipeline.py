@@ -295,7 +295,7 @@ def test_archived_list_is_reachable_for_contactless_projects_and_links_from_old_
 
 def test_drag_into_closed_asks_the_outcome_first():
     js = _js()
-    assert 'stage === "closed" && o.stage !== "closed") { askClosing' in js
+    assert 'isFinal(stage) && !isFinal(o.stage)) { askClosing' in js
     assert 'data-act="close-as"' in js and "Closed as" in js
 
 

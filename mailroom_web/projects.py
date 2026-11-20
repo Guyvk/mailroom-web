@@ -2,6 +2,7 @@
 work is in tenant.py (TenantScope)."""
 
 import re
+import secrets
 from datetime import datetime
 
 STAGES = (("open", "Open"), ("talking", "Talking"), ("waiting", "Waiting on them"),
@@ -11,8 +12,13 @@ STAGE_NAMES = dict(STAGES)
 OUTCOMES = (("won", "Won"), ("lost", "Lost"), ("not_now", "Not now"))
 OUTCOME_NAMES = dict(OUTCOMES)
 EDITABLE = ("title", "contact_id", "org_name", "notes", "next_step", "due", "stage", "outcome",
-            "rank", "archived", "deleted", "closed_at")
+            "rank", "archived", "deleted", "closed_at", "board_id")
 UNDO_KEEP_DAYS = 1
+
+
+def new_key(prefix):
+    """A stage ('s…', 9 characters) or outcome ('o…', 7 characters) key. The five fixed stages keep their old keys."""
+    return prefix + secrets.token_hex(4 if prefix == "s" else 3)
 
 
 def clean_due(text):

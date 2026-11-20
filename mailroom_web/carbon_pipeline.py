@@ -2,6 +2,8 @@
 user typed (titles, next steps, notes) plus mail headers of linked and put-off conversations, never mail
 text, and nothing is logged."""
 
+from fastapi import HTTPException
+
 from . import projects as projects_mod, tags as tags_mod
 from .carbon import initials
 
@@ -12,12 +14,14 @@ def _contact(c, names, hidden=False):
             "initials": initials(c.name or c.email)}
 
 
-def project_json(p, mail_ids=None):
+def project_json(p, mail_ids=None, names=None):
+    """names = ({stage key: name}, {outcome key: name}) over all the user's boards; fixed names when not given."""
+    sn, on = names or (projects_mod.STAGE_NAMES, projects_mod.OUTCOME_NAMES)
     return {"id": p.id, "title": p.title, "contact_id": p.contact_id, "org": p.org_name or "",
             "notes": p.notes or "", "next_step": p.next_step or "", "due": p.due or "",
-            "stage": p.stage if p.stage in projects_mod.STAGE_NAMES else "open",
-            "stage_name": projects_mod.STAGE_NAMES.get(p.stage, "Open"),
-            "outcome": p.outcome or "", "outcome_name": projects_mod.OUTCOME_NAMES.get(p.outcome, ""),
+            "stage": p.stage, "board_id": p.board_id,
+            "stage_name": sn.get(p.stage, p.stage),
+            "outcome": p.outcome or "", "outcome_name": on.get(p.outcome, ""),
             "archived": bool(p.archived),
             "created": p.created_at.date().isoformat() if p.created_at else "",
             "closed": p.closed_at.date().isoformat() if p.closed_at else "",
@@ -25,7 +29,7 @@ def project_json(p, mail_ids=None):
             "mail_id": (mail_ids or {}).get(p.id)}
 
 
-def board_json(scope, now):
+def board_json(scope, now, board_id=None, opp_id=None):
     """Everything the board draws: live and archived opportunities, the contacts they are with, the
     Reminders column (contacts' follow-up dates and conversations put off with Later)."""
     names = scope.tag_name_map()
@@ -34,18 +38,32 @@ def board_json(scope, now):
     for c in scope.hidden_contacts():                       # a project can still be with a removed contact
         if c.id not in seen:
             contacts.append(_contact(c, names, hidden=True))
-    board = scope.projects_board()
+    defs = scope.board_defs()
+    if board_id in (None, "") and opp_id:                    # a link to a card opens the board it is on
+        try:
+            board_id = scope.project(int(opp_id)).board_id
+        except (HTTPException, ValueError):
+            board_id = None
+    bdef = scope.board_def(board_id)
+    names = ({s["key"]: s["name"] for d in defs for s in d["stages"]},
+             {o["key"]: o["name"] for d in defs for o in d["outcomes"]})
+    board = scope.projects_board(board_id=bdef["id"])
     mail_ids = scope.project_mail_ids()
-    live = [project_json(p, mail_ids) for stage in projects_mod.STAGE_KEYS for p in board.get(stage, [])]
-    archived = [project_json(p, mail_ids) for p in scope.archived_projects()]
+    live = [project_json(p, mail_ids, names) for s in bdef["stages"] for p in board.get(s["key"], [])]
+    archived = [project_json(p, mail_ids, names) for p in scope.archived_projects()]
+    counts = scope.board_counts()
     cids = scope.contact_ids_by_email()
     later = []
     for r, m in scope.later_reminders():
         addr = (m.from_addr or "").lower()
         later.append({"message_id": m.id, "subject": m.subject or "", "sender": m.from_name or m.from_addr or "",
                       "addr": addr, "contact_id": cids.get(addr), "date": r.remind_on.date().isoformat()})
-    return {"demo": bool(scope.user.is_demo), "stages": [list(s) for s in projects_mod.STAGES],
-            "outcomes": [list(o) for o in projects_mod.OUTCOMES],
+    return {"demo": bool(scope.user.is_demo), "stages": [[x["key"], x["name"]] for x in bdef["stages"]], "final": bdef["final"],
+            "outcomes": [[x["key"], x["name"]] for x in bdef["outcomes"]],
+            "board": bdef["id"], "board_name": bdef["name"],
+            "boards": [{"id": d["id"], "name": d["name"], "count": counts.get(d["id"], 0),
+                        "stages": [[x["key"], x["name"]] for x in d["stages"]]} for d in defs],
+            "names": {"stages": names[0], "outcomes": names[1]}, "finals": [d["final"] for d in defs],
             "projects": live, "archived": archived, "contacts": contacts, "tag_list": scope.tags_json(),
             "reminders": {"contacts": [c["id"] for c in contacts if c["follow_up"] and not c["hidden"]],
                           "mails": later}}
@@ -54,7 +72,9 @@ def board_json(scope, now):
 def detail_json(scope, project_id):
     """One opportunity for the panel, with linked conversations as headers. Someone else's id is a 404."""
     p = scope.project(project_id)
-    out = project_json(p, scope.project_mail_ids())
+    defs = scope.board_defs()
+    out = project_json(p, scope.project_mail_ids(), ({s["key"]: s["name"] for d in defs for s in d["stages"]},
+                                                      {o["key"]: o["name"] for d in defs for o in d["outcomes"]}))
     out["conversations"] = [{"id": c["message"].id, "subject": c["message"].subject or "", "count": c["count"],
                              "date": (c["message"].date or c["message"].fetched_at).isoformat()}
                             for c in scope.project_conversations(p.id)]

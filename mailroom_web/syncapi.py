@@ -168,13 +168,14 @@ def _apply_project(scope, rec, o: dict, now):
     rec.title, rec.org_name, rec.notes, rec.next_step = o["title"], o["organisation"], o["notes"], o["next_step"]
     rec.due = projects_mod.clean_due(o["due"])
     rec.contact_id = cid
-    was_closed = rec.stage == "closed"
-    rec.stage = o["stage"]
-    rec.outcome = projects_mod.fix_outcome(o["stage"], o["outcome"])
+    bdef = scope.board_def(rec.board_id)
+    rec.board_id = bdef["id"]
+    was_closed = rec.stage == bdef["final"]
+    rec.stage, rec.outcome = scope.fit_stage(bdef, o["stage"], projects_mod.OUTCOME_NAMES.get(o["outcome"], ""))
     rec.archived = bool(o["archived"])
     if o.get("rank") is not None:
         rec.rank = float(o["rank"])
-    if o["stage"] == "closed":
+    if rec.stage == bdef["final"]:
         rec.closed_at = _when(o.get("closed")) or (rec.closed_at if was_closed else now)
     else:
         rec.closed_at = None
@@ -260,10 +261,22 @@ def changes(scope, source: str, since: str | None) -> dict:
             "opportunities": [{"external_id": p.external_id, "id": p.id, "source": p.source,
                                "contact_external_id": names.get(p.contact_id), "contact_id": p.contact_id,
                                "title": p.title, "organisation": p.org_name, "notes": p.notes,
-                               "next_step": p.next_step, "due": p.due, "stage": p.stage, "outcome": p.outcome,
+                               "next_step": p.next_step, "due": p.due, "stage": _legacy(scope, p)[0], "outcome": _legacy(scope, p)[1],
                                "rank": p.rank, "archived": p.archived, "deleted": p.deleted,
                                "updated": p.updated_at.isoformat()}
                               for p in sorted(projects, key=lambda p: p.updated_at)]}
+
+
+def _legacy(scope, p):
+    """The Mac knows five fixed stages and three outcomes: a card on any board is told to it by position."""
+    bdef = scope.board_def(p.board_id)
+    keys = [x["key"] for x in bdef["stages"]]
+    if p.stage == bdef["final"]:
+        names = [o["key"] for o in bdef["outcomes"]]
+        i = names.index(p.outcome) if p.outcome in names else None
+        return "closed", (projects_mod.OUTCOMES[min(i, 2)][0] if i is not None else "")
+    i = keys.index(p.stage) if p.stage in keys else 0
+    return projects_mod.STAGES[min(i, 3)][0], ""
 
 
 def open_conflicts(scope) -> list:
@@ -288,8 +301,9 @@ def open_conflicts(scope) -> list:
             rec = scope.db.scalar(select(Project).where(Project.id == row.record_id, Project.user_id == scope.user.id))
             if rec is None:
                 continue
-            web = {"title": rec.title, "organisation": rec.org_name, "stage": projects_mod.STAGE_NAMES.get(rec.stage, rec.stage),
-                   "outcome": projects_mod.OUTCOME_NAMES.get(rec.outcome, ""), "next step": rec.next_step,
+            lstage, lout = _legacy(scope, rec)
+            web = {"title": rec.title, "organisation": rec.org_name, "stage": projects_mod.STAGE_NAMES[lstage],
+                   "outcome": projects_mod.OUTCOME_NAMES.get(lout, ""), "next step": rec.next_step,
                    "due": rec.due, "notes": rec.notes}
             new = {"title": inc["title"], "organisation": inc["organisation"],
                    "stage": projects_mod.STAGE_NAMES.get(inc["stage"], inc["stage"]),

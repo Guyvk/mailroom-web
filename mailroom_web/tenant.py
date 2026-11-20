@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -27,6 +27,7 @@ from .security import SecretBox
 from .importscope import ImportMixin
 from .categoryscope import CategoryMixin
 from .tagscope import TagMixin
+from .boardscope import BoardMixin
 from . import tags as tags_mod
 
 
@@ -41,7 +42,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(ImportMixin, CategoryMixin, TagMixin):
+class TenantScope(BoardMixin, ImportMixin, CategoryMixin, TagMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
@@ -602,7 +603,7 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
         """Numbers for the tab bar: visible contacts, and projects that are not closed or archived."""
         contacts = self.db.scalar(select(func.count()).select_from(self._visible_contacts().subquery()))
         projects = self.db.scalar(select(func.count()).select_from(
-            self._projects_q().where(Project.stage != "closed").subquery()))
+            self._projects_q().where(Project.stage.not_in(self.final_keys())).subquery()))
         return {"contacts": contacts or 0, "projects": projects or 0}
 
     def contacts_list(self, q="", kind="", tag="", sort="last"):
@@ -998,20 +999,23 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
             self.db.execute(delete(Project).where(Project.user_id == self.user.id, Project.id.in_(gone)))
         self.db.commit()
 
-    def projects_board(self, archived=False):
-        """{stage: [Project]} in rank order, every stage present."""
+    def projects_board(self, archived=False, board_id=None):
+        """{stage: [Project]} of one board (the first by default) in rank order, every stage present."""
         self._prune_projects()
-        board = {k: [] for k in projects_mod.STAGE_KEYS}
-        for p in self.db.scalars(self._projects_q(archived)):
-            board.setdefault(p.stage if p.stage in board else "open", []).append(p)
+        bdef = self.board_def(board_id)
+        board = {s["key"]: [] for s in bdef["stages"]}
+        first = bdef["stages"][0]["key"]
+        for p in self.db.scalars(self._projects_q(archived).where(Project.board_id == bdef["id"])):
+            board.setdefault(p.stage if p.stage in board else first, []).append(p)
         for rows in board.values():
             rows.sort(key=lambda p: (p.rank, p.id))
         return board
 
-    def _end_rank(self, stage):
-        top = self.db.scalar(select(func.max(Project.rank)).where(
-            Project.user_id == self.user.id, Project.stage == stage))
-        return (top or 0.0) + 1.0
+    def _end_rank(self, stage, board_id=None):
+        q = select(func.max(Project.rank)).where(Project.user_id == self.user.id, Project.stage == stage)
+        if board_id is not None:
+            q = q.where(Project.board_id == board_id)
+        return (self.db.scalar(q) or 0.0) + 1.0
 
     def _valid_contact_id(self, contact_id):
         if contact_id in (None, "", 0):
@@ -1021,14 +1025,16 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
         except (HTTPException, ValueError):
             raise HTTPException(404, "Not found")
 
-    def create_project(self, form: dict, contact_id=None) -> Project:
+    def create_project(self, form: dict, contact_id=None, board_id=None) -> Project:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
             raise HTTPException(400, "A project needs a title.")
         self._prune_projects()
         now = utcnow()
-        p = Project(user_id=self.user.id, contact_id=self._valid_contact_id(contact_id),
-                    stage="open", rank=self._end_rank("open"), created_at=now, updated_at=now, **vals)
+        bdef = self.board_def(board_id)
+        first = bdef["stages"][0]["key"]
+        p = Project(user_id=self.user.id, contact_id=self._valid_contact_id(contact_id), board_id=bdef["id"],
+                    stage=first, rank=self._end_rank(first, bdef["id"]), created_at=now, updated_at=now, **vals)
         self.db.add(p)
         self.db.commit()
         return p
@@ -1051,15 +1057,16 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
         return e
 
     def move_project(self, project_id: int, stage: str, outcome=None, before_id=None) -> ProjectEdit:
-        """Move to a stage (at the end, or just before another project of that stage)."""
-        if stage not in projects_mod.STAGE_KEYS:
-            raise HTTPException(404, "Not found")
+        """Move to a stage of the project's own board (at the end, or just before another project of that stage)."""
         p = self.project(project_id)
+        bdef = self.board_def(p.board_id)
+        if stage not in bdef["keys"]:
+            raise HTTPException(404, "Not found")
         before = None
         if str(before_id or "").isdecimal():
             before = self.project(int(before_id))
         e = self._record_project(p, {"stage", "outcome", "rank", "closed_at"})
-        rows = [x for x in self.projects_board().get(stage, []) if x.id != p.id]
+        rows = [x for x in self.projects_board(board_id=bdef["id"]).get(stage, []) if x.id != p.id]
         if before is not None and before not in rows:
             before = None
         if before is None:
@@ -1067,13 +1074,15 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
         else:
             i = rows.index(before)
             p.rank = (rows[i - 1].rank + before.rank) / 2 if i else before.rank - 1.0
-        if stage == "closed" and p.stage != "closed":
+        final = bdef["final"]
+        if stage == final and p.stage != final:
             p.closed_at = utcnow()
-        elif stage != "closed":
+        elif stage != final:
             p.closed_at = None
+        was_final = p.stage == final
         p.stage = stage
-        keep = p.outcome if (outcome is None and stage == "closed") else (outcome or "")
-        p.outcome = projects_mod.fix_outcome(stage, keep)
+        keep = p.outcome if (outcome is None and stage == final and was_final) else (outcome or "")
+        p.outcome = self.fix_outcome(bdef, stage, keep)
         p.updated_at = utcnow()
         self.db.commit()
         return e
@@ -1191,18 +1200,23 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
     def next_steps_due(self, now) -> list:
         """Projects whose next step is due today or earlier (not closed, archived or deleted)."""
         today = now.strftime("%Y-%m-%d")
+        finals = self.final_keys()
         rows = [p for p in self.db.scalars(self._projects_q())
-                if p.stage != "closed" and p.due and p.due <= today and p.next_step]
+                if p.stage not in finals and p.due and p.due <= today and p.next_step]
         return sorted(rows, key=lambda p: (p.due, p.id))
 
     def project_book(self) -> list:
         names = self.project_contact_names()
+        defs = self.board_defs()
+        stage_names = {s["key"]: s["name"] for d in defs for s in d["stages"]}
+        out_names = {o["key"]: o["name"] for d in defs for o in d["outcomes"]}
+        board_names = {d["id"]: d["name"] for d in defs}
         out = []
         for p in self.db.scalars(select(Project).where(Project.user_id == self.user.id,
                                                        Project.deleted.is_(False)).order_by(Project.id)):
             out.append({"title": p.title, "contact": names.get(p.contact_id, ""),
-                        "organisation": p.org_name, "stage": projects_mod.STAGE_NAMES.get(p.stage, p.stage),
-                        "outcome": projects_mod.OUTCOME_NAMES.get(p.outcome, ""), "next_step": p.next_step,
+                        "organisation": p.org_name, "stage": stage_names.get(p.stage, p.stage),
+                        "outcome": out_names.get(p.outcome, ""), "board": board_names.get(p.board_id, ""), "next_step": p.next_step,
                         "due": p.due, "notes": p.notes, "archived": p.archived,
                         "created": p.created_at.isoformat(),
                         "closed": p.closed_at.isoformat() if p.closed_at else ""})
@@ -1281,6 +1295,8 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
         self.sync_contacts()
         return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
                 "contact_book": self.contact_book(), "project_book": self.project_book(),
+                "boards": [{"name": d["name"], "stages": [s["name"] for s in d["stages"]],
+                            "outcomes": [o["name"] for o in d["outcomes"]]} for d in self.board_defs()],
                 "corrections": corrections, "rules": rules, "categories": cats, "conversations": conv,
                 "tags": self.tags_json(), "contact_fields": self.fields_json(),
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
@@ -1324,7 +1340,7 @@ class TenantScope(ImportMixin, CategoryMixin, TagMixin):
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

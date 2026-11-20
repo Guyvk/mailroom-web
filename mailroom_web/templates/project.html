@@ -11,7 +11,7 @@
 <p><a href="/projects">Back to Projects</a></p>
 <h1>{{ p.title }}</h1>
 {{ undo_bar(note) }}
-<p class="hint">{% for k, l in stages %}{% if k == p.stage %}{{ l }}{% endif %}{% endfor %}{% if p.outcome %}: {{ {'won':'Won','lost':'Lost','not_now':'Not now'}[p.outcome] }}{% endif %}{% if p.archived %} &middot; Archived{% endif %}
+<p class="hint">{% for k, l in stages %}{% if k == p.stage %}{{ l }}{% endif %}{% endfor %}{% if p.outcome %}: {{ outcome_names.get(p.outcome, '') }}{% endif %}{% if p.archived %} &middot; Archived{% endif %}
   {% if contact %}&middot; <a href="/contacts/{{ contact.id }}">{{ contact.name or contact.email }}</a>{% endif %}</p>
 
 <h2>Stage</h2>
