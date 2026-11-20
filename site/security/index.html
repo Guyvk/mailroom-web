@@ -61,21 +61,20 @@
 </ul></div>
 </div><figcaption>What Mailroom stores about you, and what it does not.</figcaption></figure>
 <h2>What Mailroom can do in your mailbox</h2>
-<p>It reads. It opens your folders read-only and fetches messages without marking them as read. It never moves, labels, deletes or archives anything, and it does not create or rename folders.</p>
-<p>It writes only three things, and only from one place in the code:</p>
+<p>It reads. It opens your folders read-only and fetches messages without marking them as read. It never moves, labels, deletes or archives anything. It writes only three things, and only from one place in the code:</p>
 <ol>
 <li>A reply you wrote and confirmed, sent through your mailbox's own mail server.</li>
 <li>One copy of that reply, saved in your Sent folder after it went out.</li>
 <li>The welcome mail of the contact form, if you switched that on. See below.</li>
 </ol>
-<p>There is no mark as read, no drafts folder, no archive. Each of these rules has its own automated test, and adding a fourth write would be a decision for the owner, not a quiet change.</p>
+<p>Each of these rules has its own automated test.</p>
 <h2>How you connect</h2>
-<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access at once. Other providers and your own domain connect by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up and is not ready.</p>
-<p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again. Its pages say only that a password is set and how many characters it has, and an empty password box when you edit a mailbox means keep the old one. The password is decrypted on the server only when Mailroom checks your mail, tests a connection or sends a reply you confirmed. Because the server has to log in for you, it holds the key it needs to do that.</p>
+<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up.</p>
+<p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
 <p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 15 minutes. There is no Mailroom password to forget or leak.</p>
 <h2>What is stored, and what is not</h2>
 <p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
-<p>Mailroom's logs hold ids, counts and the names of error types. They never hold a subject, a message, an address or a password. Every record in the database belongs to one account, and every page reads only the records of the account that is signed in. Asking for someone else's page gets a plain not found.</p>
+<p>Mailroom's logs hold ids, counts and the names of error types, never a subject, a message, an address or a password. Every record belongs to one account, and a page reads only the records of the account that is signed in.</p>
 <h2>Where your data lives</h2>
 <p>Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision.</p>
 <p>Backups are encrypted. They are kept for 30 days, so after you delete everything your data is gone from the backups within 30 days.</p>
@@ -87,20 +86,20 @@
 <ul>
 <li>A reply goes to the person who wrote to you. No form field can set or add a recipient, and you can only untick people on Cc.</li>
 <li>You see a review page with the whole message, the mailbox it goes from and every recipient. You tick a box and press Send.</li>
-<li>You then have 10 seconds to undo. A reply goes out at most once. If a crash happens mid-send, the reply is marked uncertain and is never retried, so it is never sent twice.</li>
+<li>You then have 10 seconds to undo. A reply goes out at most once: after a crash mid-send it is marked uncertain and never retried.</li>
 <li>There is no bulk sending and no scheduled sending.</li>
-<li>The exception is the welcome mail of the contact form. It is off until you switch it on, it goes to one address, once per address, and at most 30 a day.</li>
-<li>When a message has gone out, its text, subject and recipients are wiped. Mailroom keeps only the status, the times and a count.</li>
+<li>The exception is the welcome mail of the contact form: off until you switch it on, one address, once per address, at most 30 a day.</li>
+<li>Once a message has gone out, its text, subject and recipients are wiped. Mailroom keeps only the status and the times.</li>
 </ul>
 <h2 id="ai">AI drafts</h2>
-<p>AI is optional and does one thing: it writes a first draft in the reply box. It is off until you switch it on in Settings, under AI drafts. It runs only when you press the button. Only the newest message is used, with the quoted history left out, and numbers, codes and other private details are removed first. A message that mentions passwords, codes or keys, or that holds a card number, is not sent at all. A draft is never sent as mail by itself: you still review it and press Send. Mailroom stores neither the message nor the draft.</p>
+<p>AI is optional and does one thing: it writes a first draft in the reply box. It is off until you switch it on in Settings, under AI drafts. It runs only when you press the button. Only the newest message is used, with numbers, codes and other private details removed first. A message that mentions passwords, codes or keys, or holds a card number, is not sent at all. A draft only fills the reply box, and you still review it and press Send. Mailroom stores neither the message nor the draft.</p>
 <p>You choose where the text goes:</p>
 <ul>
 <li><b>Mailroom's AI</b>: up to 100 drafts a month. The text goes to Anthropic's API, which does not train on it.</li>
 <li><b>Your own AI</b>: your own account at Anthropic or OpenAI. You paste your key, it is checked with them, kept encrypted and never shown again. There is no monthly limit. What is sent then goes to your provider, under your agreement with them. If your key fails you are told, and Mailroom's AI is never used instead.</li>
 </ul>
 <h2>The contact form and the people who fill it in</h2>
-<p>The form is off until you switch it on. A guest sees only your name and your line. Mailroom stores what they typed and no trace of the guest, keeps uncollected entries for 90 days at most and nothing is added to your CRM without your press, unless you switched on adding straight away. <a href="/lets-stay-in-contact/">The contact form</a> has the details.</p>
+<p>The form is off until you switch it on. A guest sees only your name and your line. Mailroom stores what they typed and no trace of the guest, deletes uncollected entries after 90 days, and adds nothing to your CRM without your press unless you switched that on. <a href="/lets-stay-in-contact/">The contact form</a> has the details.</p>
 <h2>Your way out</h2>
 <p>Everything can leave, and everything can be deleted, from inside the app.</p>
 <ul>
