@@ -221,8 +221,8 @@ button:disabled { opacity: 1; background: var(--border); border-color: var(--bor
 .actions > a:not(.button) { display: flex; align-items: center; justify-content: center; min-height: var(--tap); }
 .actions > label { margin: 0; }
 .card form > button, .card > p > .button { width: 100%; margin-top: var(--s3); }
-.google-btn { display: flex; align-items: center; justify-content: center; gap: var(--s3); width: 100%; min-height: var(--tap); margin-top: var(--s3); padding: 0 var(--s4); border: 1px solid #747775; border-radius: var(--r); background: #fff; color: #1f1f1f; font: 500 var(--t-body)/1.2 var(--font-body); text-decoration: none; }
-.google-btn:hover { background: #f8f9fa; }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: var(--s3); width: 100%; min-height: var(--tap); margin-top: var(--s3); padding: 0 var(--s4); border: 1px solid var(--btn-line); border-radius: var(--r); background: var(--surface); color: var(--ink); font: 500 var(--t-body)/1.2 var(--font-body); text-decoration: none; }
+.google-btn:hover { background: var(--surface-high); }
 .card > p > .button + .button { margin-top: var(--s2); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s3); }
 .pair > *, .pair button { width: 100%; }
