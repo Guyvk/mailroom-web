@@ -67,7 +67,8 @@
 {% block content %}{% endblock %}
 </main>
 {% if user and not user.is_demo %}<a class="feedback-fab" href="/feedback?from={{ path|urlencode }}">Feedback</a>{% endif %}
-<footer class="foot"><a href="/help">Help</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/subprocessors">Sub-processors</a> <a href="/dpa">Data processing</a></footer>
+<footer class="foot"><a href="/help">Help</a> <a href="/subprocessors">Sub-processors</a> <a href="/dpa">Data processing</a> <a href="/security">Security</a>
+  {% include "_legal_line.html" %}</footer>
 <script src="/static/dates.js"></script>
 <script src="/static/app.js"></script>
 </body>

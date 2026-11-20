@@ -1,0 +1,23 @@
+{% extends "legal/_base.html" %}
+{% block title %}Security - Mailroom{% endblock %}
+{% block legal %}
+<h1>Security</h1>
+<p>How Mailroom protects your data today, and what it does not do yet. A short summary; a full description of the technical and organisational measures will replace it. Last changed 20 November 2026.</p>
+
+<h2>What is in place today</h2>
+<ul>
+  <li><strong>Where:</strong> one server in Switzerland (Infomaniak), with a firewall and automatic security updates. Connections are encrypted (HTTPS) only.</li>
+  <li><strong>Secrets encrypted:</strong> mailbox passwords, Microsoft sign-in tokens, CardDAV app passwords and your own AI key are encrypted on the server (AES-GCM, bound to your account) and never shown again, not even to you.</li>
+  <li><strong>Kept apart:</strong> every query for customer data is limited to the signed-in customer; someone else's data answers "not found".</li>
+  <li><strong>Your mailbox:</strong> Mailroom opens folders read-only and never marks, moves or deletes mail. It writes only a reply you pressed Send on (or your own welcome mail) and its copy in Sent.</li>
+  <li><strong>Store less:</strong> the full text of a message is never stored, only headers and a preview of at most 200 characters; mail details are deleted after {{ limits.retention_months }} months.</li>
+  <li><strong>Signing in:</strong> single-use sign-in links, valid 15 minutes and stored as hashes; sessions held on the server; every form is protected against cross-site requests.</li>
+  <li><strong>Logs:</strong> the app logs ids, counts and error types only, never mail content, addresses or passwords.</li>
+  <li><strong>Backups:</strong> nightly, encrypted before they are stored, kept {{ limits.backup_days }} days, and restored into a scratch database to check they work.</li>
+</ul>
+
+<h2>What is not in place yet</h2>
+<p>Message headers, previews, contacts, notes, projects and form entries are not yet encrypted per person in the database. No screen, export or admin page in Mailroom shows them to anyone but you, and the admin page shows counts only (plus feedback you chose to send). But the person who runs the server could technically read them in the database. Encryption per person, a log of every staff access shown to you, and support access only with your yes are being built. This page will change when they are done.</p>
+
+<p>Found a security problem? Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>.</p>
+{% endblock %}

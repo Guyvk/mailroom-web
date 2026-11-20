@@ -45,7 +45,7 @@ def test_payment_and_hosting_wording():
 
 
 def test_app_legal_pages_use_the_same_hosting_wording(site=None):
-    for name in ("privacy", "subprocessors"):
+    for name in ("privacy_text", "subprocessors"):       # privacy_text.html: the one source of both privacy pages
         t = (ROOT / "mailroom_web/templates/legal" / f"{name}.html").read_text()
         assert "Switzerland (Infomaniak)" in t and "EU adequacy decision" in t
         assert "servers in the EU" not in t and "(EU)" not in t
@@ -203,8 +203,10 @@ def test_nothing_is_loaded_from_another_domain_and_only_join_js_runs():
             assert sc.get("type") == "application/ld+json" or sc.get("src", "").startswith("/assets/join.js"), (rel, sc)
         for h in pg.hrefs:
             if re.match(r"https?://", h):
-                # the one outside link: Portugal's official complaints book (legal duty, a link only, nothing loaded)
-                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio", "https://www.livroreclamacoes.pt/Inicio/")) , (rel, h)
+                # the one outside link: Portugal's official complaints book (legal duty, a link only, nothing loaded);
+                # the privacy page also names the data protection authority and Anthropic's processing terms
+                extra = ("https://www.cnpd.pt", "https://www.anthropic.com/legal/") if rel == "privacy/index.html" else ()
+                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio", "https://www.livroreclamacoes.pt/Inicio/") + extra), (rel, h)
         if 'id="joinForm"' not in (SITE / rel).read_text():
             assert not any(sc.get("src") for sc in pg.scripts), rel
     text = "\n".join(p.read_text() for p in pages())
@@ -267,11 +269,14 @@ def test_copy_rules_no_hype_no_em_dash_no_exclamation_no_invented_proof():
             assert bad not in text, (rel, bad)
 
 
-def test_the_legal_footer_line_and_the_privacy_page_are_left_alone():
-    for rel in ("index.html", "pricing/index.html", "faq/index.html"):
-        t = re.sub(r' data-e="[^"]+"', "", (SITE / rel).read_text())
-        assert '<div><b>Mailroom</b> · made by Guy van Koolwijk<br>\n<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>' in t
-        assert '<li><a href="/privacy/">Privacy</a></li><li><a href="https://app.mailroom.studio/terms">Terms</a></li>' in t
+def test_the_legal_footer_line_is_on_every_page():
+    """Slice 66: "Mailroom by GvK · NIF/VAT PT304692778 · Terms · Privacy · Livro de Reclamações" on every page."""
+    for p in pages():
+        t = re.sub(r' data-e="[^"]+"', "", p.read_text()).split("<footer", 1)[1]
+        assert '<div><b>Mailroom by GvK</b> · NIF/VAT PT304692778<br>\n<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>' in t, p
+        assert ('<li><a href="https://app.mailroom.studio/terms">Terms</a></li><li><a href="/privacy/">Privacy</a></li>'
+                '<li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>') in t, p
+        assert "Guy van Koolwijk" not in t, p
     assert "Join the waitlist" in (SITE / "pricing/index.html").read_text()
     # links to pages that later chunks build are not drawn yet
     home = (SITE / "index.html").read_text()

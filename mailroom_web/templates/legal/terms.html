@@ -2,18 +2,49 @@
 {% block title %}Terms - Mailroom{% endblock %}
 {% block legal %}
 <h1>Terms</h1>
+<p>The agreement between you and the seller of Mailroom. Last changed 20 November 2026.</p>
+
+<h2>Who sells Mailroom</h2>
+<div class="callout seller">
+<p>Guy Quirinus Martinus van Koolwijk, self-employed (trabalhador independente) in Portugal, trading as "Mailroom by GvK"<br>
+NIF 304692778 &middot; EU VAT ID PT304692778<br>
+Estrada do Penedo, Casa Shanti, Penedo do Lexim, 2640-362 Igreja Nova (Mafra), Portugal<br>
+<a href="mailto:hello@mailroom.studio">hello@mailroom.studio</a> &middot; support and complaints: <a href="mailto:support@mailroom.studio">support@mailroom.studio</a></p>
+</div>
+<p>In these terms "we" means the seller above and "you" means the person or business that uses Mailroom.</p>
+
 <h2>The service</h2>
-<p>Mailroom shows you who you owe a reply to, across your mailboxes. You pay EUR 50 excluding VAT once, for lifetime access with fair use: up to {{ limits.mailbox_limit }} mailboxes, {{ limits.retention_months }} months of mail details kept, and {{ limits.ai_limit }} AI drafts a month. The sale is made by Stripe as merchant of record, under its own checkout terms; VAT is added at checkout. [Owner: confirm the price and payment terms before launch.]</p>
+<p>Mailroom is a web app that reads the mailboxes you connect and gives you one page each morning with who waits for an answer, plus a simple CRM (contacts, tags, notes, imports), projects on your own boards, a "Let's stay in contact" form and, if you switch it on, AI drafts and AI sorting. The <a href="/privacy">privacy page</a> describes what it does with your data.</p>
+
+<h2>Price and payment</h2>
+<p>Mailroom costs EUR {{ price }} plus VAT, once. There is no subscription. The sale is handled by Stripe (Stripe Managed Payments) as merchant of record: Stripe takes the payment, collects the VAT of your country and handles refunds. Before you pay, Stripe's checkout shows your total including your country's VAT. Stripe's own checkout terms also apply to the payment.</p>
+<p>You buy from the Unlock page after signing in. Pressing Buy takes you to Stripe's checkout; the purchase is made when you pay there, and these terms apply to it. Your account unlocks by itself a moment after the payment arrives.</p>
+
+<h2>Refund: 14 days, no questions asked</h2>
+<p>If Mailroom is not for you, ask for a refund within 14 days of buying, at <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>, and you get the full price back, no questions asked. This includes and goes beyond the legal right of withdrawal a consumer has for 14 days. After a refund your account is locked again; your data stays until you delete it.</p>
+
+<h2>Lifetime, with fair use</h2>
+<p>"Lifetime" means for as long as Mailroom runs. Fair use keeps it fast and fair for everyone: up to {{ limits.mailbox_limit }} mailboxes, {{ limits.retention_months }} months of mail details kept, and {{ limits.ai_limit }} AI drafts a month with Mailroom's AI (with your own AI key there is no monthly limit). Using Mailroom to send bulk mail, scheduled mail or automatic replies is not allowed, and the product cannot do it.</p>
+
 <h2>You are in charge of what is sent</h2>
-<p>Mailroom only sends a reply when you write it, review it and press Send. You own what you send and you are responsible for it. An AI draft is only a suggestion; you read and change it before sending.</p>
-<h2>Your mailbox</h2>
-<p>You may connect only mailboxes you are allowed to use. An app password opens the whole mailbox, so keep it safe and remove it at your provider if you want to cut Mailroom off.</p>
-<h2>Fair use</h2>
-<p>The limits above keep the service fast and fair for everyone. Using Mailroom to send bulk mail, scheduled mail or automatic replies is not allowed and is not possible in the product.</p>
+<p>Mailroom only sends a reply when you write it, review it and press Send. The one exception is the welcome mail of your "Let's stay in contact" form, which you write and switch on yourself. You own what you send and you are responsible for it. An AI draft is only a suggestion; you read and change it before sending.</p>
+
+<h2>Your mailbox and the people in it</h2>
+<p>Connect only mailboxes you are allowed to use. An app password opens the whole mailbox, so keep it safe; removing it at your provider cuts Mailroom off. If you use Mailroom for your work, you are the controller of the personal data of the people in your mail, your contacts and your form entries, and we process it for you under the <a href="/dpa">data processing agreement</a>, which is part of these terms.</p>
+
+<h2>If Mailroom ever closes</h2>
+<p>We will tell you by email at least 90 days before Mailroom closes. Until then everything keeps working and you can download a full, final export of your data. Anyone who bought Mailroom less than 12 months before that notice gets a full refund.</p>
+
 <h2>Liability</h2>
-<p>We work carefully, but mail services can fail and mistakes happen. Our liability is limited to the price you paid. We are not liable for lost opportunities caused by a missed reply.</p>
-<h2>If the service ends</h2>
-<p>If we stop offering Mailroom we will tell you at least 90 days before, and you can download a final export of your data before it closes.</p>
-<h2>Changes and law</h2>
-<p>We will tell you about important changes to these terms by email. [Owner: governing law and company details to be added.]</p>
+<p>We work carefully, but mail services can fail and mistakes happen.</p>
+<p>If you are a consumer, you keep all the rights the law gives you, and nothing in these terms limits them.</p>
+<p>If you use Mailroom for your business, our liability is limited to the price you paid, and we are not liable for lost profit or lost opportunities, for example from a missed reply.</p>
+<p>For everyone, nothing in these terms limits liability for intent, gross negligence, or harm to life, body or health, or any liability that the law does not allow to be limited.</p>
+
+<h2>Changes</h2>
+<p>We tell you by email about important changes to these terms at least 30 days before they apply. A change never takes away what you already paid for.</p>
+
+<h2>Law, courts and complaints</h2>
+<p>Portuguese law applies. If you use Mailroom for your business, the courts of Lisbon decide disputes. If you are a consumer, you may also go to the courts where you live, and the protective rules of the law of your country still apply to you.</p>
+<p>Something wrong? Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a> first; we answer quickly. Consumers can also file a complaint in the electronic complaints book, the <a href="https://www.livroreclamacoes.pt/Inicio/" rel="noopener">Livro de Reclamações Eletrónico</a>, and can turn to the consumer dispute resolution body CNIACC (Centro Nacional de Informação e Arbitragem de Conflitos de Consumo, <a href="https://www.cniacc.pt" rel="noopener">www.cniacc.pt</a>).</p>
 {% endblock %}

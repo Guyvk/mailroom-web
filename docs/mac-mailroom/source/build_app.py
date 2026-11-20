@@ -8638,7 +8638,7 @@ let current=null;
 let draft={};
 
 /* ---- phone numbers -----------------------------------------------------
-   They arrive as whatever was typed: "+351 910 892 792", "+351966031024",
+   They arrive as whatever was typed: "+351 900 000 001", "+351900000002",
    "06-12345678". One shape means they sort, dedupe and dial, and that two
    records holding the same number look like it.
 

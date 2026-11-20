@@ -43,6 +43,14 @@ class Locked(Exception):
     pass
 
 
+def legal_limits(settings: Settings) -> dict:
+    """The numbers the legal pages quote, from the real settings. The website's privacy page
+    (docs/site/build.py SITE_LIMITS) must equal these for the default settings (tests/test_legal.py)."""
+    return dict(retention_months=round(settings.retention_days / 30.4), backup_days=settings.backup_days,
+                ai_limit=settings.ai_monthly_limit, mailbox_limit=settings.mailbox_limit,
+                session_days=settings.session_days)
+
+
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
                ai_client=None, google_client=None, dav_transport=None, own_ai_http=None) -> FastAPI:
@@ -122,7 +130,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/join", "/auth/", "/privacy", "/terms",
-                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
+                     "/subprocessors", "/dpa", "/security", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
                      "/feedback", "/checkin", "/hi")
 
     def paywall(request: Request, db=Depends(get_db)):
@@ -140,7 +148,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # delete, AI, contact form or admin.
     DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
-                    "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
+                    "/subprocessors", "/dpa", "/security", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
 
     def demo_guard(request: Request, db=Depends(get_db)):
         if not request.cookies.get(auth.SESSION_COOKIE):
@@ -1546,14 +1554,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/unlock")
     def unlock_page(request: Request, user=Depends(require_user), db=Depends(get_db)):
-        if payments.is_unlocked(db, settings, user):
+        # An admin may look at the Buy page even when unlocked (?preview=1): the Buy button is shown disabled.
+        preview = request.query_params.get("preview") == "1" and user.email.lower() in settings.admin_emails
+        if payments.is_unlocked(db, settings, user) and not preview:
             return RedirectResponse("/", status_code=303)
         buy = settings.checkout_url
-        if buy:                                   # prefill the buyer's email and carry the account id
+        if buy and not preview:                   # prefill the buyer's email and carry the account id
             from urllib.parse import urlencode
             buy += ("&" if "?" in buy else "?") + urlencode({"prefilled_email": user.email,
                                                               "client_reference_id": user.id})
-        return render(request, "unlock.html", user=user, checkout_url=buy,
+        return render(request, "unlock.html", user=user, checkout_url=buy, preview=preview,
                       price=f"{settings.price_cents / 100:.0f}", bad=request.query_params.get("bad") == "1")
 
     @app.post("/unlock")
@@ -1705,14 +1715,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def admin_slash():
         raise HTTPException(404, "Not Found")          # the same page as any unknown address
 
-    # --- Legal pages (drafts, public) --------------------------------------------
+    # --- Legal pages (public) -----------------------------------------------------
     def legal_page(name):
         def page(request: Request, user=Depends(current_user)):
-            limits = dict(retention_months=round(settings.retention_days / 30.4), backup_days=settings.backup_days,
-                          ai_limit=settings.ai_monthly_limit, mailbox_limit=settings.mailbox_limit)
-            return render(request, f"legal/{name}.html", user=user, limits=limits)
+            return render(request, f"legal/{name}.html", user=user, limits=legal_limits(settings),
+                          price=f"{settings.price_cents / 100:.0f}")
         return page
-    for _name in ("privacy", "terms", "subprocessors", "dpa"):
+    for _name in ("privacy", "terms", "subprocessors", "dpa", "security"):
         app.add_api_route(f"/{_name}", legal_page(_name), methods=["GET"])
 
     # --- Your data ---------------------------------------------------------------

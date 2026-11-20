@@ -270,47 +270,9 @@ def faq_html(items):
 
 
 # ---------------- page frame ----------------
-def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
-    """legacy=True gives the header, footer and tags exactly as before the sweep: only the privacy page (owned by
-    another team, kept byte for byte) uses it."""
+def head(title, desc, path, robots="index,follow", jsonld=None):
     url = BASE + path
-    ld = "".join('<script type="application/ld+json">%s</script>\n' % json.dumps(j, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") for j in ([ORG] + (jsonld or []) if not legacy else (jsonld or [])))
-    if legacy:
-        return f'''<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title>
-<meta name="description" content="{E(desc)}">
-<meta name="robots" content="{robots}">
-<link rel="canonical" href="{url}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#2563eb">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Mailroom">
-<meta property="og:title" content="{E(title)}">
-<meta property="og:description" content="{E(desc)}">
-<meta property="og:url" content="{url}">
-<meta property="og:image" content="{BASE}/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Mailroom: get through your mail, manage your contacts and track new projects">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{E(title)}">
-<meta name="twitter:description" content="{E(desc)}">
-<meta name="twitter:image" content="{BASE}/og.png">
-<link rel="stylesheet" href="/assets/style.css?v=2">
-{ld}</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap">
-<a class="brand" href="/">{LOGO}Mailroom</a>
-<div class="top-actions"><a class="login" href="{APP}/login">Log in</a>
-<a class="btn" href="/#join">Join the waitlist</a></div>
-</div></header>
-<main id="main">
-'''
+    ld = "".join('<script type="application/ld+json">%s</script>\n' % json.dumps(j, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") for j in [ORG] + (jsonld or []))
     links = [(h, t) for h, t in feature_links() if h]
     desk = "".join(f'<a href="{h}">{t}</a>' for h, t in links)
     mob = "".join(f'<a href="{h}">{t}</a>' for h, t in links)
@@ -355,19 +317,16 @@ def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
 '''
 
 
-def foot(script=False, legacy=False):
-    s = '<script src="/assets/join.js?v=1" defer></script>\n' if script else ""
-    if legacy:
-        links = "".join(f'<li><a href="{h}">{E(t)}</a></li>' for h, t in NAV)
-        return f'''</main>
-<footer><div class="wrap">
-<div><b>Mailroom</b> · made by Guy van Koolwijk<br>
+# The legal line in every page's footer (slice 66), the same words as the app's footer.
+LEGAL_LINE = f'''<div><b>Mailroom by GvK</b> · NIF/VAT PT304692778<br>
 <a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
-<ul>{links}<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li></ul>
-</div></footer>
-{s}</body>
-</html>
-'''
+<ul>
+<li><a href="{APP}/terms">Terms</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>
+</ul>'''
+
+
+def foot(script=False):
+    s = '<script src="/assets/join.js?v=1" defer></script>\n' if script else ""
     cols = [
         ("Product", [("/multiple-inboxes-one-view/", "The morning view"), ("/simple-crm-for-freelancers/", "CRM"),
                      (href("/project-pipeline-for-freelancers/", "/#pipeline"), "Pipeline"),
@@ -392,11 +351,7 @@ def foot(script=False, legacy=False):
 <div class="fcols">
 {out}</div>
 <div class="legal">
-<div><b>Mailroom</b> · made by Guy van Koolwijk<br>
-<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
-<ul>
-<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>
-</ul>
+{LEGAL_LINE}
 </div>
 </div></footer>
 {s}</body>
@@ -738,7 +693,7 @@ def pricing():
 <h2>Refund</h2>
 <p>Ask within 14 days of paying and you get your money back, no questions asked. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>.</p>
 <h2>VAT and who you buy from</h2>
-<p>The price is EUR 50 plus VAT. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout, depending on where you live. You buy from Mailroom by GvK, in Portugal. Mailroom is made by Guy van Koolwijk.</p>
+<p>The price is EUR 50 plus VAT. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout, depending on where you live. You buy from Mailroom by GvK, in Portugal.</p>
 <h2>How to get in today</h2>
 {access}
 <h2>Why a single payment</h2>
@@ -1198,7 +1153,7 @@ def security_page():
 </ul>'''),
      ("Payment", '''<p>Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout. You enter your card at Stripe, not at Mailroom. Mailroom is told that an order is paid and never sees your card number. If you delete your account, the email on your order is blanked and only the order number, amount and status are kept for accounting.</p>'''),
      ("This website", '''<p>This website has no trackers, sets no cookies, shows no cookie banner and loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>'''),
-     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person, Guy van Koolwijk. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
+     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person at GvK. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
 <p>Last checked 20 November 2026.</p>'''),
     ]
     who = ('<p>You are deciding whether to connect your mail to a service run by one person, and you want the facts without the marketing. '
@@ -1623,26 +1578,25 @@ def compare_hub():
 
 
 
+# The privacy page is made from the same file as the app's /privacy (one source). Only {{ limits.NAME }} and {{ app }}
+# may appear in it; SITE_LIMITS must equal the app's legal_limits() for the default settings (tests/test_legal.py).
+PRIVACY_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mailroom_web", "templates", "legal", "privacy_text.html")
+SITE_LIMITS = {"retention_months": 12, "backup_days": 30, "ai_limit": 100, "mailbox_limit": 5, "session_days": 30}
+
+
+def privacy_text():
+    import re
+    src = re.sub(r"\{#.*?#\}\n?", "", open(PRIVACY_SOURCE, encoding="utf-8").read(), flags=re.S)
+    src = re.sub(r"\{\{\s*limits\.(\w+)\s*\}\}", lambda m: str(SITE_LIMITS[m.group(1)]), src)
+    src = re.sub(r"\{\{\s*app\s*\}\}", APP, src)
+    if "{{" in src or "{%" in src:
+        raise SystemExit("privacy_text.html uses template code build.py cannot fill")
+    return src
+
+
 def privacy():
-    body = head("Privacy note for the Mailroom waitlist", "What happens to the email address you leave on the Mailroom waitlist: what is kept, why, for how long, and your rights.", "/privacy/", legacy=True) + '''<div class="wrap narrow prose">
-<p class="crumbs"><a href="/">Mailroom</a> / Privacy</p>
-<span class="label">Privacy note · waitlist · 17 November 2026</span>
-<h1>What happens to the address you leave</h1>
-<p>This note covers the waitlist only. The full privacy policy for the Mailroom app will be published before anyone connects a mailbox.</p>
-<h2>What is kept</h2>
-<p>Your email address, and if you filled them in: your name, how many mailboxes you use and what you use today. Also the time you signed up. Your IP address is not stored; a one-way hash of it is kept to stop abuse and removed at the first signup after an hour.</p>
-<h2>Why</h2>
-<p>To email you about Mailroom's launch and an early place, which you agreed to by ticking the box. The answers help decide what to build first. Nothing else.</p>
-<h2>Where, and who sees it</h2>
-<p>In a file on the web server that hosts mailroom.studio, outside the public web folder. A copy of each signup is also emailed to the hello@mailroom.studio mailbox. Only Guy van Koolwijk reads it. It is not sold, shared or used for advertising, and this site sets no cookies and has no trackers.</p>
-<h2>How long</h2>
-<p>Until launch plus six months, or until you ask for it to be removed, whichever comes first.</p>
-<h2>Your rights</h2>
-<p>You can ask to see, correct or delete what is kept, or withdraw your consent, at any time: email <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a>. You can also complain to the Dutch data protection authority, the Autoriteit Persoonsgegevens.</p>
-<h2>Who is responsible</h2>
-<p>Guy van Koolwijk, the Netherlands.</p>
-</div>
-''' + foot(legacy=True)
+    body = head("Privacy policy of Mailroom", "How Mailroom treats your data and the data of the people in your mail: what is kept, where, why, for how long, who can see it and your rights.", "/privacy/") + \
+        '<div class="wrap narrow prose">\n<p class="crumbs"><a href="/">Mailroom</a> / Privacy</p>\n' + privacy_text() + "</div>\n" + foot()
     write("privacy/index.html", body)
 
 
