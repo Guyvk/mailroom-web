@@ -25,16 +25,16 @@ LIVE = {
     "/project-pipeline-for-freelancers/": True,
     "/lets-stay-in-contact/": True,
     "/security/": True,
-    "/for/creatives/": False,
-    "/for/consultants/": False,
-    "/for/pr/": False,
-    "/for/founders/": False,
-    "/compare/": False,
-    "/compare/streak/": False,
-    "/compare/folk/": False,
-    "/compare/honeybook-dubsado/": False,
-    "/compare/superhuman-fyxer/": False,
-    "/compare/spreadsheet-notion/": False,
+    "/for/creatives/": True,
+    "/for/consultants/": True,
+    "/for/pr/": True,
+    "/for/founders/": True,
+    "/compare/": True,
+    "/compare/streak/": True,
+    "/compare/folk/": True,
+    "/compare/honeybook-dubsado/": True,
+    "/compare/superhuman-fyxer/": True,
+    "/compare/spreadsheet-notion/": True,
 }
 
 
@@ -338,7 +338,7 @@ def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
 <meta name="twitter:title" content="{E(title)}">
 <meta name="twitter:description" content="{E(desc)}">
 <meta name="twitter:image" content="{BASE}/og.png">
-<link rel="stylesheet" href="/assets/style.css?v=5">
+<link rel="stylesheet" href="/assets/style.css?v=6">
 {ld}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -854,8 +854,21 @@ PAGES = [
 ]
 
 
+def segment_links():
+    items = [(href("/for/creatives/"), "A CRM for musicians and creatives"), (href("/for/consultants/"), "A CRM for independent consultants"),
+             (href("/for/pr/"), "Contact management for PR freelancers"), (href("/for/founders/"), "A simple CRM for solo founders"),
+             (href("/compare/"), "Mailroom and the alternatives")]
+    items = [(h, t) for h, t in items if h]
+    if not items:
+        return ""
+    return ('<h2>For your kind of work</h2>\n<p>Four pages describe a week in a particular trade, and the last compares Mailroom with the other kinds of tool.</p>\n<ul>'
+            + "".join(f'<li><a href="{h}">{t}</a></li>' for h, t in items) + "</ul>")
+
+
 def support_pages():
     for p in PAGES:
+        if p["path"] == "/email-for-freelancers/" and "For your kind of work" not in p["body"]:
+            p["body"] += "\n" + segment_links()
         EDITABLE[p["path"].strip("/") + "/index.html"] = p["path"].strip("/")
         others = " · ".join(f'<a href="{h}">{E(t)}</a>' for h, t in NAV if h != p["path"])
         crumbs = [(p["h1"], None)]
@@ -959,7 +972,8 @@ def digest_page():
         shot("digest"), sections, who, faq,
         [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
          ("/who-have-i-not-replied-to/", "Who haven't I replied to?"), ("/email-follow-up-reminders/", "Follow-up reminders"),
-         ("/email-for-freelancers/", "Email for freelancers")], editable=True)
+         ("/email-for-freelancers/", "Email for freelancers"), (href("/for/creatives/"), "A CRM for musicians and creatives"),
+         (href("/for/consultants/"), "A CRM for independent consultants")], editable=True)
 
 
 # ---- B. the CRM ----
@@ -1010,7 +1024,8 @@ def crm_page():
         "Mailroom keeps a card for every person you have really been in touch with, and fills most of them in from your mail. It is made for one person: no team, no campaigns, no deals to forecast.",
         shot("crm-list"), sections, who, faq,
         [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
-         ("/lets-stay-in-contact/", "A QR code contact form"), ("/email-for-freelancers/", "Email for freelancers")], editable=True)
+         ("/lets-stay-in-contact/", "A QR code contact form"), ("/email-for-freelancers/", "Email for freelancers"),
+         (href("/for/pr/"), "Contact management for PR freelancers"), (href("/for/creatives/"), "A CRM for musicians and creatives")], editable=True)
 
 
 # ---- C. the pipeline ----
@@ -1051,7 +1066,8 @@ def pipeline_page():
         "Press + Opp on a mail and it becomes a card on a board, with a person, a next step and a date. The board shows what is waiting, what is moving and what is done, and it is made for one person.",
         shot("pipeline"), sections, who, faq,
         [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/simple-crm-for-freelancers/", "A simple CRM for freelancers"),
-         ("/lets-stay-in-contact/", "A QR code contact form"), ("/email-for-freelancers/", "Email for freelancers")])
+         ("/lets-stay-in-contact/", "A QR code contact form"), ("/email-for-freelancers/", "Email for freelancers"),
+         (href("/for/founders/"), "A simple CRM for solo founders"), (href("/for/consultants/"), "A CRM for independent consultants")])
 
 
 # ---- D. the contact form ----
@@ -1115,7 +1131,8 @@ def form_page():
         "After a gig, at a conference or at a market stall, you hold out your phone or show the QR code. The other person types their own details, and they land in your CRM for you to approve.",
         shot_phone("form"), sections, who, faq,
         [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
-         ("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/email-for-freelancers/", "Email for freelancers")])
+         ("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/email-for-freelancers/", "Email for freelancers"),
+         (href("/for/creatives/"), "A CRM for musicians and creatives")])
 
 
 # ---- E. privacy and security, in plain words ----
@@ -1206,6 +1223,407 @@ def security_page():
          ("/privacy/", "Waitlist privacy note")])
 
 
+# ---------------- chunk 3: the four use-case pages ----------------
+FOR_YOU = ("For you", "/email-for-freelancers/")
+COMPARE_CRUMB = ("Compare", "/compare/")
+PACK_UNDO = "You see what a pack adds before you accept it, and you can undo a pack."
+MORE_LANGS = "The word lists include Dutch, German, French, Spanish and Portuguese."
+
+
+def seg_page(path, crumbs, title, desc, h1, label, lead, fig, secs, faq, more, top="", bottom=""):
+    """A use-case or compare page: breadcrumb (BreadcrumbList), label, H1, lead, optional top block and picture, H2 sections,
+    a FAQ with FAQPage data, the call to action, links, and an optional closing block. Text is written per page below."""
+    ld_items = [(n, p or path) for n, p in crumbs]
+    body_secs = "".join(f"<h2>{h2}</h2>\n{b}\n" for h2, b in secs)
+    links = list(more) + [("/pricing/", "Pricing"), ("/security/", "Privacy and security"), ("/faq/", "All questions")]
+    rel = " · ".join(f'<a href="{h}">{t}</a>' for h, t in links if h and h != path)
+    body = head(title, desc, path, jsonld=[faqld(faq), crumb_ld(ld_items)]) + f'''<div class="wrap narrow prose">
+{crumbs_html(crumbs)}
+<span class="label">{label}</span>
+<h1>{E(h1)}</h1>
+<p class="lead">{lead}</p>
+{top}{fig}
+{body_secs}<h2>Questions</h2>
+<div class="faq">{faq_html(faq)}</div>
+{cta_box()}
+<p class="related">Keep reading: {rel}</p>
+{bottom}</div>
+''' + foot()
+    write(path + "index.html", body)
+
+
+def ul(items):
+    return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+
+def creatives_page():
+    secs = [
+     ("Your week, without Mailroom", ul([
+        "You play on Friday. On Saturday three people say they would love to book you. You keep two phone numbers and one name you will never find again.",
+        "A booker writes on Monday to the band address. You were in your personal mailbox that day, and the studio mailbox still holds a brief from last week.",
+        "The label's release mail sits between a streaming notification and a receipt.",
+        "By Thursday your contacts are spread over your phone, a notes app and three inboxes, and none of them knows about the others."])),
+     ("What changes", ul([
+        "<b>At the gig.</b> Show the QR code, or hold out your phone. The person types their name, how to reach them and when you should catch up, on their own phone. At your desk they wait in your CRM as New people, and you press Add. See <a href=\"/lets-stay-in-contact/\">the QR code contact form</a>.",
+        "<b>On Monday.</b> Open the Digest. The band, studio and personal mailboxes (up to five) are one page, and a booker you have answered before is in Needs you. See <a href=\"/multiple-inboxes-one-view/\">multiple email accounts in one view</a>.",
+        "<b>For each enquiry.</b> Press + Opp on the mail. It becomes a card on a Gigs board, with a next step such as send the rider, and a date. See <a href=\"/project-pipeline-for-freelancers/\">a project pipeline for freelancers</a>.",
+        "<b>For each person.</b> A card with a tag such as Booker or Press, a note about the room, and a reminder date, so you write to the festival again after the summer. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>."])),
+     ("The starter pack for your trade", f'''<p>Music &amp; creative adds three categories to the Digest: Bookings &amp; gigs, Labels &amp; releases and Clients &amp; briefs. Each one sorts by words in the subject, such as booking, gig, festival, release, label, brief and proposal. {MORE_LANGS} It adds four tags (Booker, Label, Client and Press) and a Gigs board with the stages Enquiry, Talking, Waiting on them, Confirmed and Done, and the outcomes Played, Lost and Not now. {PACK_UNDO}</p>'''),
+     ("What it does not do for you", '''<p>It is not a calendar, so a gig is a card with a date, not an entry in a diary. It does not write contracts or riders, send invoices or keep track of money. It has no mailing list for fans and sends no campaigns. Musicians and designers usually keep a calendar app, an invoicing tool or a spreadsheet for the money, and a newsletter service for their fans, next to a tool like this.</p>
+<p>If one of your mailboxes is Outlook or Microsoft 365, Mailroom cannot connect it yet. Sign-in for those is being set up.</p>'''),
+    ]
+    faq = [("Can I use it for my band address, my studio address and my personal one?",
+            "Yes. Connect up to five mailboxes. Gmail, iCloud, Yahoo and Fastmail connect with an app password, and any other provider or your own domain connects by IMAP and SMTP."),
+           ("Does a person need an app to fill in the QR form?",
+            "No. The QR code opens a web page on their own phone, where they type their details. It is a form, not a digital business card, and you can switch it off at any time."),
+           ("What if the same person fills in the form twice?",
+            "Mailroom compares email address, phone number and full name, and says Might already be in your CRM. You choose Add, Merge into them, Not the same person or Dismiss."),
+           ("Does it keep a list of my gigs by date?",
+            "No. A gig is a card on the Gigs board with a next step and a date. Mailroom is not a calendar, so keep your gig dates in the calendar app you use now.")]
+    seg_page("/for/creatives/", [FOR_YOU, ("Musicians and creatives", None)],
+        "CRM for musicians and creatives | Mailroom",
+        "A CRM for musicians and creatives: all your mailboxes on one page, plus a QR code form that puts the people you meet after a gig or a shoot into your CRM.",
+        "A CRM for musicians and creatives, filled in by the people you meet", "For musicians, designers, photographers and illustrators",
+        "A CRM for musicians and creatives has to start where your contacts do: at the merch table, in the studio, after a shoot. Mailroom puts your mailboxes on one page and lets the people you meet type their own details.",
+        shot("people"), secs, faq,
+        [("/lets-stay-in-contact/", "A QR code contact form"), ("/multiple-inboxes-one-view/", "Multiple email accounts in one view"),
+         ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"), ("/email-for-freelancers/", "Email for freelancers")])
+
+
+def consultants_page():
+    secs = [
+     ("Your week, without Mailroom", ul([
+        "On Tuesday a prospect answers your proposal. They used the address you gave them for the project, not the one on your website.",
+        "You have three proposals out. You know the amounts, but not which one you meant to chase on Thursday.",
+        "A request for a discovery call, sent through your website, sits in a mailbox you check twice a week.",
+        "A client from last spring writes again. You remember it was a good project, but not what you agreed."])),
+     ("What changes", ul([
+        "<b>Each morning.</b> The Digest lists all your mailboxes on one page, with a line that counts what needs you, such as 7 threads need you. If you cannot answer today, press Remind me and it returns tomorrow or next week. See <a href=\"/multiple-inboxes-one-view/\">multiple email accounts in one view</a>.",
+        "<b>Each proposal.</b> Press + Opp on the enquiry. It becomes a card on your Clients board with the person, the company, a next step such as call on Thursday, and a date. See <a href=\"/project-pipeline-for-freelancers/\">a project pipeline for freelancers</a>.",
+        "<b>Each client.</b> A contact card with company, job title, notes from the call and a tag. It appears after you have written to each other, and you can set a reminder for the follow-up in March. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>.",
+        "<b>Each week.</b> The Reminders column of your board gathers contact reminders and the mail you put off, so nothing waits in a place you forgot to look. See <a href=\"/project-pipeline-for-freelancers/\">the pipeline</a>."])),
+     ("The starter pack for your trade", f'''<p>Consultant or coach adds three categories to the Digest: Leads &amp; calls, Proposals &amp; contracts and Invoices. They sort by words in the subject, such as enquiry, discovery call, proposal, quote, contract and invoice. {MORE_LANGS} The Invoices category lists mail about invoices. It does not make any. The pack adds three tags (Lead, Client and Partner) and a Clients board with the stages Lead, Discovery call, Proposal, Signed and Closed, and the outcomes Won, Lost and Not now. It also renames Projects to Deals, so the tab reads in your words. {PACK_UNDO}</p>'''),
+     ("What it does not do for you", '''<p>It does not write proposals, hold contracts or ask for a signature, and it sends no invoices. It has no time tracking, and no deal values or forecasts, so nothing adds up what your pipeline is worth. It has no team sharing, so an associate or an assistant cannot work in your account.</p>
+<p>Mailroom sends replies to mail you received. It cannot start a new mail to a prospect, so you write your proposals in your mail app. Independent consultants usually keep a document tool for proposals and contracts, an invoicing tool and a calendar for calls next to a tool like this. If a client gave you a Microsoft 365 mailbox, Mailroom cannot connect it yet.</p>'''),
+    ]
+    faq = [("Can I write a new email to a prospect from Mailroom?",
+            "No. Mailroom sends replies only, to the person who wrote to you, after a review page and with 10 seconds to undo. You start a new mail in your mail app."),
+           ("Where do I note what was said on a call?",
+            "In the notes on the person's contact card. The card also lists your conversations with them and the pipeline card linked to them."),
+           ("Is the Invoices category an invoicing tool?",
+            "No. It is a category in your Digest that lists mail whose subject mentions invoices or payments. Mailroom makes no invoices."),
+           ("Can an assistant see my pipeline?",
+            "No. Mailroom is for one person and has no team sharing.")]
+    seg_page("/for/consultants/", [FOR_YOU, ("Consultants and coaches", None)],
+        "CRM for independent consultants | Mailroom",
+        "A CRM for independent consultants and coaches: every mailbox on one page, open proposals on a board with a next step and a date. EUR 50 once, no subscription.",
+        "A CRM for independent consultants, without the sales team", "For consultants and coaches",
+        "A CRM for independent consultants has to be small enough to open every morning. Mailroom shows who is waiting on you across your mailboxes and keeps each open proposal on a board, with the next step and a date.",
+        shot("digest"), secs, faq,
+        [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
+         ("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/email-follow-up-reminders/", "Follow-up reminders")])
+
+
+def pr_page():
+    secs = [
+     ("Your week, without Mailroom", ul([
+        "Your media list is a spreadsheet from your last job, one from a client and a column of notes only you can read.",
+        "A journalist you pitched in March answers in November, from a new address. Nothing tells you who she is or what you pitched.",
+        "You want every food journalist who also writes for a weekly, and your columns say it three different ways.",
+        "Twelve pitches go out on Tuesday. The answers arrive in three mailboxes."])),
+     ("What changes", ul([
+        "<b>Tags per beat, client and outlet.</b> Up to 100 tags, each with a colour, and a contact can carry several. Rename, merge or delete a tag when your naming drifts, and undo it. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>.",
+        "<b>Fields of your own.</b> Up to 10: a choice for the beat, text for the outlet, a date for the last pitch, a link for the portfolio. See <a href=\"/simple-crm-for-freelancers/\">the CRM</a>.",
+        "<b>Import the list you have.</b> A CSV or Excel file of up to 5,000 rows, a LinkedIn connections export file or a vCard. You see a preview first, people are matched by email address only, and you can undo the whole import for 30 days. See <a href=\"/simple-crm-for-freelancers/\">how import works</a>.",
+        "<b>Answers in one place.</b> A journalist who writes back lands in Needs you in the Digest, and her card lists your conversations. Follow each pitch on a Pitches board. See <a href=\"/multiple-inboxes-one-view/\">the Digest</a> and <a href=\"/project-pipeline-for-freelancers/\">the pipeline</a>."])),
+     ("The starter pack for your trade", f'''<p>PR or agency adds two categories to the Digest: Press &amp; pitches and Clients. They sort by words in the subject, such as press, pitch, embargo, interview and campaign. {MORE_LANGS} It adds four tags (Journalist, Outlet, Client and Freelancer) and a Pitches board with the stages Idea, Pitched, Follow-up, Interested and Closed, and the outcomes Covered, Declined and Not now. {PACK_UNDO}</p>'''),
+     ("What it does not do for you", '''<p>It is not a media database. It holds the people you enter, import or write to, and it finds no journalists and no addresses for you. It does not send a pitch to a list: there is no mail merge, no campaign and no bulk sending. Each reply is one message that you review. It does not follow coverage or report to clients, and it has no team sharing, so a second person at your agency cannot use your account.</p>
+<p>PR freelancers usually keep a media database or monitoring service, a mail merge or newsletter tool for sending, and a shared document for client reports next to a contact tool like this.</p>'''),
+    ]
+    faq = [("Can one journalist have several tags?",
+            "Yes. A contact can carry several tags, such as a beat and an outlet. You can rename, recolour, merge or delete a tag whenever you like, and undo it."),
+           ("Can I import my media list from a spreadsheet?",
+            "Yes. Save it as CSV or Excel (.xlsx, up to 5 MB and 5,000 rows). You see a preview before anything is saved, people are matched by email address only, and you can undo the whole import for 30 days."),
+           ("Can I send a pitch to my whole list?",
+            "No. Mailroom has no mail merge, campaigns or bulk sending. It sends one reply at a time, after you review it."),
+           ("Does it find journalists' email addresses?",
+            "No. It adds no data from outside sources. Contacts come from your mail, your imports, your contact form and what you type.")]
+    seg_page("/for/pr/", [FOR_YOU, ("PR and small agencies", None)],
+        "Contact management for PR freelancers | Mailroom",
+        "Contact management for PR freelancers: tags per beat, client and outlet, fields of your own and a careful import with undo. EUR 50 once, no subscription.",
+        "Contact management for PR freelancers: tags, fields and import", "For PR freelancers and small agencies",
+        "In PR the contact book is the business. Mailroom keeps one card for each journalist and client, with tags you name and fields you add, and it fills in people from your mail as you write to each other.",
+        shot("crm-list"), secs, faq,
+        [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/multiple-inboxes-one-view/", "Multiple email accounts in one view"),
+         ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers")])
+
+
+def founders_page():
+    secs = [
+     ("Your week, without Mailroom", ul([
+        "An investor says to send the deck when you have the March numbers. You mean to. The thread is three weeks down.",
+        "A pilot customer asks a question on the address you use for the product. You are in your personal inbox, answering an advisor.",
+        "Investors are in one spreadsheet and customers in another, and you remember the rest.",
+        "You are alone, so nobody asks whether you followed up with her."])),
+     ("What changes", ul([
+        "<b>Two boards.</b> The pack brings an Investors board with the stages Intro, Pitch, Diligence, Term sheet and Closed. Add a second board for customers with stages you name, such as Trial, Pilot and Paying. You can have up to 10 boards. See <a href=\"/project-pipeline-for-freelancers/\">a project pipeline for freelancers</a>.",
+        "<b>A next step on every card.</b> Each card holds a next step and a date, such as send the March numbers on 3 December. The Reminders column collects the rest. See <a href=\"/project-pipeline-for-freelancers/\">the pipeline</a>.",
+        "<b>Mail that matters first.</b> The Digest has an Investors category and a Customers category. An investor you have written to before who writes back is in Needs you. See <a href=\"/multiple-inboxes-one-view/\">multiple email accounts in one view</a>.",
+        "<b>A card for each person.</b> Tag them Investor, Customer or Advisor, keep notes on what they asked, and set a reminder date. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>."])),
+     ("The starter pack for your trade", f'''<p>Founder fundraising adds two categories to the Digest: Investors, which sorts by words such as investor, term sheet, pitch deck, due diligence and fundraising, and Customers, which sorts by words such as customer, demo, trial and pilot. {MORE_LANGS} It adds three tags (Investor, Customer and Advisor) and one board, Investors, with the outcomes Invested, Passed and Later. The customer board is yours to make. {PACK_UNDO}</p>'''),
+     ("What it does not do for you", '''<p>It has no cap table. It has no deal values or forecasts, so the pipeline does not add up what you are raising, and Invested is a label, not an amount. It stores no documents, so a data room or a shared deck lives somewhere else. It sends no investor updates: there are no campaigns and no bulk sending. It has no billing for customers.</p>
+<p>It has no team sharing, so when you hire your first colleague, they cannot use your account. Solo founders usually keep a spreadsheet for the cap table and the numbers, a document-sharing tool for the deck and a billing tool for customers next to a tool like this.</p>'''),
+    ]
+    faq = [("Can I keep investors and customers apart?",
+            "Yes. Each has its own board, and the pack adds a category for each in the Digest. You can have up to 10 boards, each with 2 to 12 stages that you name."),
+           ("Does it track how much I have raised?",
+            "No. There are no deal values or forecasts. A card has a next step, a date and notes, and a final outcome such as Invested, Passed or Later."),
+           ("Can a co-founder use it too?",
+            "Not in the same account. Mailroom is for one person and has no team sharing."),
+           ("What happens to a card that moves to another board?",
+            "It goes to the stage in the same position on the other board, and you can undo the move.")]
+    seg_page("/for/founders/", [FOR_YOU, ("Solo founders", None)],
+        "Simple CRM for solo founders | Mailroom",
+        "A simple CRM for solo founders: one board for investors, one for customers, and one page for the mail from both. EUR 50 once, no subscription.",
+        "A simple CRM for solo founders: investors on one board, customers on another", "For solo founders",
+        "A simple CRM for solo founders has to hold two kinds of conversation without mixing them: the investors you are courting and the customers you are winning. Mailroom gives each its own board, and one morning page for the mail from both.",
+        shot("pipeline"), secs, faq,
+        [("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"), ("/multiple-inboxes-one-view/", "Multiple email accounts in one view"),
+         ("/simple-crm-for-freelancers/", "A simple CRM for freelancers")])
+
+
+# ---------------- chunk 3: the compare hub and five compare pages ----------------
+# Facts about other tools come only from the list in docs/site/GROWTH-PLAN.md (their makers' own public pages, 20 Nov 2026).
+# No competitor prices in numbers, no claims beyond that list. Tools are named in plain text only.
+CHECKED = "Checked on 20 November 2026 from the makers' own public pages. Tools change: look at their site for today's features and prices."
+WRONG = 'Something here wrong or out of date? Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a> and it gets fixed.'
+CHECK = "Check their site"
+
+
+def tm_line(names):
+    return " ".join(f"{n} is a trademark of its owner. Mailroom is not affiliated with it." for n in names)
+
+
+def sbs(caption, heads, rows):
+    """Side by side. A table on a wide screen; on a phone every row becomes a stacked card (see .sbs in style.css)."""
+    th = "".join(f'<th scope="col">{E(h)}</th>' for h in heads)
+    trs = ""
+    for r in rows:
+        cells = "".join(f'<td data-label="{E(heads[i])}">{c}</td>' for i, c in enumerate(r[1:], 1))
+        trs += f'<tr><th scope="row">{r[0]}</th>{cells}</tr>\n'
+    return f'<table class="sbs"><caption>{caption}</caption><thead><tr>{th}</tr></thead>\n<tbody>\n{trs}</tbody></table>'
+
+
+def mr_is(extra=""):
+    return ('<p>Mailroom is a web app for one person. It reads up to five mailboxes and puts them on one page, sorted into your own categories, with the mail that needs you first. '
+            'Beside that it has a simple CRM, a pipeline for your projects and a contact form for the people you meet. You keep your mail app. '
+            'It costs EUR 50 plus VAT, once, with a 14-day refund. It is new and in an invite-only beta, and the tools on this page have been on sale longer.</p>' + extra)
+
+
+def compare_page(path, title, desc, h1, crumb, lead, tool, tool_html, mr_html, table, pick_tool, pick_mr, both, faq, more, tms):
+    secs = [(f"What {tool} is", tool_html), ("What Mailroom is", mr_html), ("Side by side", table),
+            (f"Pick {tool} if", ul(pick_tool)), ("Pick Mailroom if", ul(pick_mr)), ("Can you use both?", both)]
+    top = f'<div class="datebox"><p>{CHECKED}</p></div>\n'
+    bottom = f'<p class="wrong">{WRONG}</p>\n<p class="small">{tm_line(tms)}</p>\n'
+    seg_page(path, [COMPARE_CRUMB, (crumb, None)], title, desc, h1, "Compare", lead, "", secs, faq, more, top=top, bottom=bottom)
+
+
+def streak_page():
+    compare_page("/compare/streak/", "Mailroom and Streak: which fits a freelancer?",
+        "Streak is a CRM inside Gmail. Mailroom is a page of its own for one person and many kinds of mailbox. When to pick which. Checked 20 Nov 2026.",
+        "A Streak alternative for mail that is not Gmail", "Mailroom and Streak",
+        "Streak is a CRM that lives inside Gmail. Mailroom is a separate page that reads up to five mailboxes of several kinds, for one person. If you use Gmail and want your pipeline inside your inbox, Streak is built for that, and if your mail is not only Gmail or you want to pay once, Mailroom may fit.",
+        "Streak",
+        '<p>Streak is a CRM that works inside Gmail as a browser extension. It needs a Gmail or Google Workspace account. It has pipelines and mail merge, and it is made for teams as well as individuals. Paid plans are a subscription per user, and a free plan exists. Their pricing page has today\'s plans.</p>',
+        mr_is("<p>It connects Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP. It does not connect Outlook or Microsoft 365 mailboxes yet.</p>"),
+        sbs("Streak and Mailroom, side by side. Streak facts are from its makers' public pages.", ["Topic", "Streak", "Mailroom"], [
+            ("Where it works", "Inside Gmail, as a browser extension", "On a web page of its own, beside whichever mail app you use"),
+            ("Mailboxes", "A Gmail or Google Workspace account", "Up to 5: Gmail, iCloud, Yahoo, Fastmail or any provider with IMAP and SMTP. Not Outlook or Microsoft 365 yet"),
+            ("Made for", "Teams as well as individuals", "One person. No team sharing"),
+            ("Pipelines", "Yes", "Yes: up to 10 boards with stages you name"),
+            ("Mail to many people", "Mail merge", "None. One reply at a time, each one reviewed"),
+            ("Price", "A subscription per user, and a free plan exists. See their pricing page", "EUR 50 plus VAT, once, with a 14-day refund")]),
+        ["You live in Gmail or Google Workspace and want the pipeline inside it.",
+         "You work with other people who need to see the same pipeline.",
+         "You want mail merge.",
+         "You would like to start on a free plan."],
+        ["You are one person and have no use for team features.",
+         "Your mail is not only Gmail: you also use iCloud, Yahoo, Fastmail or your own domain.",
+         "You prefer a page of its own to a browser extension.",
+         "You want to pay once."],
+        "<p>Possibly. Mailroom reads your Gmail mailbox and changes nothing in it, so you could keep Streak for a shared pipeline and use Mailroom for the morning page. The two would hold separate lists of people, and you would pay for both.</p>",
+        [("Does Mailroom work inside Gmail like Streak?", "No. Mailroom is a separate web page, not a browser extension. It connects to your Gmail mailbox with an app password and reads it from there."),
+         ("Does Mailroom work with iCloud or Fastmail?", "Yes. iCloud, Yahoo and Fastmail connect with an app password, and any provider with IMAP and SMTP works too. Outlook and Microsoft 365 mailboxes are not ready yet."),
+         ("Does Mailroom have mail merge?", "No. It has no mail merge, campaigns or bulk sending. Replies go out one at a time, after you review them.")],
+        [("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"), ("/compare/", "Mailroom and the alternatives")],
+        ["Streak"])
+
+
+def folk_page():
+    compare_page("/compare/folk/", "Mailroom and folk: which fits one person?",
+        "folk is a CRM aimed at teams. Mailroom is a simple CRM for one person that starts from your mail. What each does and when to pick which. Checked 20 Nov 2026.",
+        "A folk alternative for one person", "Mailroom and folk",
+        "folk is a CRM aimed at teams. Mailroom is a simple CRM for one person that starts from your mail. If you want to add people from LinkedIn and send email sequences with a team, folk is built for that, and if you work alone and your people come from your mail and from meeting them, Mailroom is sized for it.",
+        "folk",
+        "<p>folk is a CRM aimed at teams, sold as a subscription per member. It has a browser extension, folkX, to add people from LinkedIn and the web, contact enrichment, email sequences and campaigns, and pipelines. Their site has today's plans and features.</p>",
+        mr_is("<p>People become contacts after a real two-way exchange in your mail, by hand, from an import file or from your own contact form. Nothing is fetched about them from outside.</p>"),
+        sbs("folk and Mailroom, side by side. folk facts are from its makers' public pages.", ["Topic", "folk", "Mailroom"], [
+            ("Made for", "Teams", "One person. No team sharing"),
+            ("Adding people", "A browser extension (folkX) for LinkedIn and the web, and contact enrichment", "From your mail after a two-way exchange, by hand, from an import file or from your contact form. No enrichment"),
+            ("Email to many people", "Sequences and campaigns", "None. One reply at a time, each one reviewed"),
+            ("Pipelines", "Yes", "Yes: up to 10 boards with stages you name"),
+            ("Mail that needs you", CHECK, "The Digest: up to 5 mailboxes on one page, with the people waiting on you first"),
+            ("Price", "A subscription per member", "EUR 50 plus VAT, once, with a 14-day refund")]),
+        ["You work in a team that shares one list of people.",
+         "You want to add people straight from LinkedIn and the web with an extension.",
+         "You want contact enrichment.",
+         "You want to send email sequences or campaigns."],
+        ["You work alone and have no use for team features.",
+         "Your people come from your mail and from meeting them, not from a list.",
+         "You do not want sequences or campaigns, and you like that every reply is reviewed.",
+         "You want one page for the mail from several mailboxes.",
+         "You want to pay once."],
+        "<p>If folk lets you export your people as a CSV file (check their site), Mailroom can import it. You see a preview first, nothing you already wrote is overwritten unless you tick it, and you can undo the whole import for 30 days. A LinkedIn connections export file works the same way.</p>",
+        [("Does Mailroom find or enrich contact details?", "No. It adds no data from outside sources. People come from your mail, your imports, your contact form and what you type."),
+         ("Can Mailroom send email sequences?", "No. There are no sequences, campaigns or bulk sending. Replies go out one at a time, after you review them."),
+         ("Can I add people from LinkedIn?", "Not by connecting to it. Mailroom reads the export file of your LinkedIn connections, shows a preview and saves nothing until you press Import.")],
+        [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/compare/", "Mailroom and the alternatives")],
+        ["folk"])
+
+
+def honeybook_page():
+    compare_page("/compare/honeybook-dubsado/", "Mailroom and HoneyBook or Dubsado: what do you need?",
+        "HoneyBook and Dubsado run client work with proposals, contracts and invoices. Mailroom is a simple CRM with none. When to pick which. Checked 20 Nov 2026.",
+        "HoneyBook, Dubsado, or a simple CRM without invoices", "Mailroom and HoneyBook or Dubsado",
+        "HoneyBook and Dubsado are client-management platforms, with proposals, contracts and invoices. Mailroom has none of those: it is a morning page for your mail with a simple CRM and a pipeline. If you need to propose, sign and bill in one tool, pick one of them. If you only need to know who is waiting on you, Mailroom is enough.",
+        "HoneyBook or Dubsado",
+        "<p>HoneyBook is a client-management platform for service businesses, with proposals, contracts with e-signature, invoices, online payments, scheduling and automations. It is a monthly or yearly subscription, plus payment processing fees. It is offered to businesses in a limited list of countries, so check that it is offered in your country.</p>"
+        "<p>Dubsado is a client-management platform with forms, proposals, contracts, invoices with payment plans, a scheduler, automated workflows and a client portal. It is a monthly or yearly subscription.</p>",
+        mr_is(),
+        sbs("HoneyBook, Dubsado and Mailroom, side by side. Facts about the other two are from their makers' public pages.", ["Topic", "HoneyBook and Dubsado", "Mailroom"], [
+            ("Proposals and contracts", "Both: proposals and contracts. HoneyBook has e-signature", "No proposals, no contracts"),
+            ("Invoices and payments", "Both: invoices. HoneyBook has online payments, Dubsado has payment plans", "No invoices, no payments"),
+            ("Scheduling and workflows", "HoneyBook: scheduling and automations. Dubsado: a scheduler and automated workflows", "None. Moving a card never sends or changes any mail"),
+            ("Clients and forms", "Dubsado has forms and a client portal", "A contact form for people you meet, with a QR code. No client portal"),
+            ("Your mail", CHECK, "Reads up to 5 mailboxes and shows who needs you on one page"),
+            ("Price", "A monthly or yearly subscription. HoneyBook adds payment processing fees", "EUR 50 plus VAT, once, with a 14-day refund")]),
+        ["You want proposals, contracts and invoices in the same tool as your client records.",
+         "You want clients to pay online, or to sign a contract with e-signature.",
+         "You want scheduling and automated workflows, or a client portal.",
+         "You want to use HoneyBook and it is offered in your country."],
+        ["You already have a way to write proposals, sign contracts and send invoices.",
+         "You want to see the mail that needs you, from several mailboxes, on one page.",
+         "You want contacts to come from your mail instead of from a form you set up.",
+         "You do not want a monthly or yearly subscription."],
+        "<p>Yes, because they do different jobs. Mailroom reads mail and never touches invoices, contracts or payments. Whether two tools are worth it is for you to judge, and many people will find one of them is enough.</p>",
+        [("Does Mailroom send invoices or contracts?", "No. It has no invoices, quotes, contracts, payments, scheduling or automations."),
+         ("Can a client log in to Mailroom?", "No. There is no client portal. The contact form is for people you meet: they type their details and you decide what to do with them."),
+         ("Is HoneyBook offered where I live?", "HoneyBook is offered to businesses in a limited list of countries, so check that it is offered in your country. Mailroom is sold by Mailroom by GvK in Portugal, and Stripe adds the VAT at checkout.")],
+        [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/compare/", "Mailroom and the alternatives")],
+        ["HoneyBook", "Dubsado"])
+
+
+def superhuman_page():
+    compare_page("/compare/superhuman-fyxer/", "Mailroom, Superhuman Mail and Fyxer: which fits?",
+        "Superhuman Mail is an email app, Fyxer an AI assistant on Gmail and Outlook. Mailroom is a page beside your mail app. When to pick which. Checked 20 Nov 2026.",
+        "Superhuman or Fyxer, or a page beside your mail app?", "Mailroom, Superhuman and Fyxer",
+        "Superhuman Mail replaces the app you read mail in, and Fyxer is an AI assistant on top of Gmail and Outlook. Mailroom replaces nothing: it is a page beside your mail app that shows who needs you. If you use Gmail or Microsoft 365 and want AI to sort and draft, pick one of them. If some mailboxes are of other kinds, Mailroom connects them.",
+        "Superhuman Mail or Fyxer",
+        "<p>Superhuman Mail is an email app: it replaces the app you read mail in. It works with Gmail and Microsoft 365 or Outlook accounts only, has AI features for writing and triage, and is a subscription per person with no free plan.</p>"
+        "<p>Fyxer is an AI assistant that works on top of Gmail and Outlook. It sorts mail into categories, drafts replies in your tone for you to review, and takes meeting notes. It is a subscription.</p>",
+        mr_is("<p>It does not connect Outlook or Microsoft 365 mailboxes yet. If that is your mail, it is a real reason to pick one of the other two.</p>"),
+        sbs("Superhuman Mail, Fyxer and Mailroom, side by side. Facts about the other two are from their makers' public pages.", ["Topic", "Superhuman Mail", "Fyxer", "Mailroom"], [
+            ("What it is", "An email app that replaces the one you read mail in", "An AI assistant on top of Gmail and Outlook", "A page beside your mail app, with a CRM and a pipeline"),
+            ("Mailboxes", "Gmail and Microsoft 365 or Outlook accounts only", "Gmail and Outlook", "Gmail, iCloud, Yahoo, Fastmail, any IMAP. Not Outlook or Microsoft 365 yet"),
+            ("Sorting", "AI features for triage", "Sorts mail into categories", "Your own categories, by rules you write. Not sorted by AI"),
+            ("Writing", "AI features for writing", "Drafts replies in your tone for you to review", "An optional AI draft when you press the button, newest message only. You review it"),
+            ("Meetings", CHECK, "Takes meeting notes", "None"),
+            ("Price", "A subscription per person, no free plan", "A subscription", "EUR 50 plus VAT, once, with a 14-day refund")]),
+        ["Your mail is Gmail or Microsoft 365 or Outlook.",
+         "You want your mail app replaced by a faster one with AI built in (Superhuman Mail).",
+         "You want AI to sort your mail and draft replies in your tone (Fyxer).",
+         "You want meeting notes (Fyxer)."],
+        ["You want to keep the mail app you have.",
+         "Some of your mailboxes are iCloud, Yahoo, Fastmail or your own domain.",
+         "You want to write your own sorting rules, and use AI only when you press a button.",
+         "You want a CRM and a pipeline on the same page.",
+         "You want to pay once."],
+        "<p>Yes. Mailroom connects to your mailbox, not to your mail app, so it does not matter which app you read in. It reads the mailbox and changes nothing. You would pay for both.</p>",
+        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Not yet. Sign-in for them is being set up. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work now."),
+         ("Does Mailroom sort my mail with AI?", "No. It sorts into categories by rules you write, and Wrong bucket? teaches it. The only AI is an optional reply draft that you ask for, and you review it before sending."),
+         ("Do I have to stop using my mail app?", "No. Mailroom sits beside the app you read mail in.")],
+        [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/compare/", "Mailroom and the alternatives")],
+        ["Superhuman Mail", "Fyxer"])
+
+
+def spreadsheet_page():
+    compare_page("/compare/spreadsheet-notion/", "Spreadsheet or Notion as a CRM: is it enough?",
+        "For many freelancers a spreadsheet or a Notion template is enough. When it is, when Mailroom starts to earn its place, and how to move. Checked 20 Nov 2026.",
+        "When a spreadsheet or a Notion template is enough, and when it is not", "A spreadsheet or Notion",
+        "For many freelancers a spreadsheet is all the CRM they need. A Notion template is the same idea with more room. This page says when to stay with one, and when Mailroom starts to earn its place.",
+        "a spreadsheet or Notion template",
+        "<p>A spreadsheet or a Notion template is free or nearly free, and endlessly flexible. You type everything in yourself, and nothing arrives from your mail. You get no reminders unless you build them. Your data stays in a tool you already use.</p>",
+        mr_is("<p>It is less flexible than a blank sheet. It gives you contact cards with up to 10 fields of your own, and boards with stages you name.</p>"),
+        sbs("A spreadsheet or Notion template and Mailroom, side by side.", ["Topic", "Spreadsheet or Notion template", "Mailroom"], [
+            ("Cost", "Free or nearly free", "EUR 50 plus VAT, once"),
+            ("Shape", "Whatever you build, endlessly flexible", "Fixed shapes: contact cards with up to 10 fields of your own, and boards with stages you name"),
+            ("Getting people in", "You type everything in", "From your mail after a two-way exchange, from an import, from a QR code form, or by hand"),
+            ("Reminders", "None unless you build them", "Reminder dates, Remind me on a mail, and an optional morning mail"),
+            ("Your mail", "Nothing arrives from it, and the tool needs no access to it", "Reads up to 5 mailboxes, never changing them, with an app password for each"),
+            ("Where the data sits", "In a tool you already use", "On Mailroom's server in Switzerland. One download exports everything")]),
+        ["You have a few dozen people and you know most of them.",
+         "You enjoy building a sheet that fits the way you work.",
+         "You do not want to give any tool access to your mail.",
+         "You want to spend nothing, and your data is already in a tool you use."],
+        ["You have lost a reply since you last updated the sheet.",
+         "Typing people in has become a chore, so the sheet is out of date.",
+         "You want people to arrive from your mail, and reminders without building them.",
+         "You use several mailboxes and want them on one page."],
+        "<p>Yes. Save your sheet as a CSV or Excel file (.xlsx, up to 5 MB and 5,000 rows) and import it. You see a preview first, people are matched by email address only, and you can undo the whole import for 30 days. Keep the sheet until you trust the result.</p>",
+        [("Is a spreadsheet really enough?", "For many people, yes. If you have a few dozen contacts, you remember to update them and you rarely lose track of a reply, you do not need a CRM."),
+         ("Can I import my spreadsheet into Mailroom?", "Yes, as a CSV or Excel file. You see a preview before anything is saved, and you can undo the whole import for 30 days."),
+         ("What do I give up by moving from a spreadsheet?", "Some flexibility, and some privacy: Mailroom has fixed shapes, and it needs an app password for each mailbox you connect. You get contacts from your mail, reminders and a morning page, and you can export everything in one download.")],
+        [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/compare/", "Mailroom and the alternatives")],
+        ["Notion"])
+
+
+def compare_hub():
+    path = "/compare/"
+    secs = [
+     ("Mail apps", '''<p>A mail app replaces the one you read and write mail in. Superhuman Mail is one: it works with Gmail and Microsoft 365 or Outlook accounts, has AI features for writing and triage, and is a subscription per person. Mailroom does not replace your mail app. It sits beside it and shows who needs you across up to five mailboxes. <a href="/compare/superhuman-fyxer/">Mailroom, Superhuman Mail and Fyxer</a></p>'''),
+     ("AI layers on Gmail or Outlook", '''<p>Fyxer is an AI assistant on top of Gmail and Outlook. It sorts mail into categories, drafts replies in your tone for you to review and takes meeting notes. Pick one if you want AI to do the sorting and the first drafts. Mailroom sorts by rules you write, not by AI, and drafts only when you press the button.</p>'''),
+     ("Team CRMs", '''<p>Streak works inside Gmail, and folk is aimed at teams. Both are subscriptions, per user or per member. Pick one if more than one person needs the same list. Mailroom is for one person, with no team sharing. <a href="/compare/streak/">Mailroom and Streak</a> · <a href="/compare/folk/">Mailroom and folk</a></p>'''),
+     ("Client-management suites", '''<p>HoneyBook and Dubsado run client work: proposals, contracts, invoices and more, for a monthly or yearly subscription. Pick one if you need to propose, sign and bill in one place. Mailroom has none of that. It fits if you already have a way to bill. <a href="/compare/honeybook-dubsado/">Mailroom and HoneyBook or Dubsado</a></p>'''),
+     ("A spreadsheet or a Notion template", '''<p>Free or nearly free, and endlessly flexible. For many freelancers it is enough, and if it is working for you, keep it. Mailroom starts to earn its place when typing people in becomes a chore and replies get lost between mailboxes. <a href="/compare/spreadsheet-notion/">When a spreadsheet or Notion is enough</a></p>'''),
+     ("Spark and HEY", '''<p>Spark is an email app with a combined inbox for several accounts. HEY is an email service with its own address and its own way of screening mail. Both are where you read mail. Mailroom sits beside the mail app you keep, so it has no page against them.</p>'''),
+     ("What Mailroom has and does not have", sbs("Mailroom only, with no other tool in the table.", ["What", "Mailroom"], [
+        ("Works beside any mail app", "Yes"),
+        ("Gmail, iCloud, Yahoo, Fastmail, any IMAP provider", "Yes, up to 5 mailboxes"),
+        ("Outlook and Microsoft 365 mailboxes", "Not yet. Sign-in is being set up"),
+        ("Simple CRM, pipeline and contact form", "Yes"),
+        ("AI reply drafts", "Optional, when you press the button. You review every draft"),
+        ("Sharing with a team", "No. It is for one person"),
+        ("Invoices, contracts and payments", "No"),
+        ("Scheduling, automations, sequences and campaigns", "No"),
+        ("Contact enrichment, meeting notes", "No"),
+        ("Price", "EUR 50 plus VAT, once, with a 14-day refund"),
+        ("Age", "New, in an invite-only beta")]) + "<p>Prices of the other tools are not printed here. Their own sites have the numbers.</p>"),
+    ]
+    top = f'<div class="datebox"><p>{CHECKED}</p></div>\n'
+    bottom = f'<p class="wrong">{WRONG}</p>\n<p class="small">{tm_line(["Superhuman Mail", "Fyxer", "Streak", "folk", "HoneyBook", "Dubsado", "Notion", "Spark", "HEY"])}</p>\n'
+    faq = [("Is Mailroom the right tool for everyone?", "No. It is for one person who has several mailboxes. If you work in a team, need invoices and contracts, or use an Outlook or Microsoft 365 mailbox, one of the other kinds of tool may fit you."),
+           ("Why are there no prices of the other tools here?", "They change, so a number printed here would soon be out of date. Their own sites have today's prices."),
+           ("Can I use Mailroom with a tool on this page?", "Mailroom connects to your mailbox, not to your mail app, so it sits beside most of them. Each page says more.")]
+    seg_page(path, [("Compare", None)], "Mailroom and the alternatives, by kind of tool",
+        "Mailroom and the alternatives: mail apps, AI layers, team CRMs, client suites and a spreadsheet. When each fits, and when Mailroom does. Checked 20 Nov 2026.",
+        "Mailroom and the alternatives", "Compare",
+        "Five kinds of tool do jobs that overlap with Mailroom. Each is the right choice for some people, and Mailroom is not the right choice for everyone. This page says which is which.",
+        "", secs, faq,
+        [("/compare/streak/", "Streak"), ("/compare/folk/", "folk"), ("/compare/honeybook-dubsado/", "HoneyBook and Dubsado"),
+         ("/compare/superhuman-fyxer/", "Superhuman and Fyxer"), ("/compare/spreadsheet-notion/", "A spreadsheet or Notion")], top=top, bottom=bottom)
+
+
+
 def privacy():
     body = head("Privacy note for the Mailroom waitlist", "What happens to the email address you leave on the Mailroom waitlist: what is kept, why, for how long, and your rights.", "/privacy/", legacy=True) + '''<div class="wrap narrow prose">
 <p class="crumbs"><a href="/">Mailroom</a> / Privacy</p>
@@ -1232,6 +1650,7 @@ def privacy():
 def notfound():
     pages = [("/multiple-inboxes-one-view/", "The morning view"), ("/simple-crm-for-freelancers/", "A simple CRM for freelancers"),
              (href("/project-pipeline-for-freelancers/"), "The pipeline"), (href("/lets-stay-in-contact/"), "The contact form"),
+             (href("/compare/"), "Mailroom and the alternatives"), ("/email-for-freelancers/", "Email for freelancers"),
              ("/pricing/", "Pricing"), ("/faq/", "Questions and answers")]
     lis = "".join(f'<li><a href="{h}">{t}</a></li>' for h, t in pages if h)
     body = head("Page not found | Mailroom", "This page does not exist. Go to the Mailroom home page, or pick one of the pages below to find what you were looking for.", "/404.html", robots="noindex,follow").replace('<link rel="canonical" href="https://mailroom.studio/404.html">\n', "") + f'''<div class="wrap narrow prose">
@@ -1285,7 +1704,7 @@ def upload_list():
 
 
 def build_pages():
-    home(); pricing(); faq_page(); support_pages(); digest_page(); crm_page(); pipeline_page(); form_page(); security_page(); privacy(); notfound(); sitemap_robots()
+    home(); pricing(); faq_page(); support_pages(); digest_page(); crm_page(); pipeline_page(); form_page(); security_page(); creatives_page(); consultants_page(); pr_page(); founders_page(); compare_hub(); streak_page(); folk_page(); honeybook_page(); superhuman_page(); spreadsheet_page(); privacy(); notfound(); sitemap_robots()
 
 
 if __name__ == "__main__":
