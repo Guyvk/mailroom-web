@@ -28,3 +28,20 @@ def test_same_seed_same_mail():
 def test_every_pack_a_persona_picks_exists():
     from mailroom_web import packs
     assert {p["pack"] for p in PERSONAS} <= set(packs.load_all())
+
+
+def test_round1_phone_rules_stay_in_the_stylesheet():
+    """Persona round 1: the board must not set a six-column width on a phone (inline style wins without !important),
+    and the Digest keeps its search and Fetch button on the phone."""
+    css = (__import__("pathlib").Path(__file__).resolve().parent.parent / "mailroom_web/static/m/web.css").read_text()
+    assert "grid-template-columns:1fr!important" in css
+    assert "body[data-view=today] header .hslot{display:flex" in css
+
+
+def test_pipeline_page_uses_the_users_own_word(site):
+    c = site.login("owner@example.com")
+    assert "<p class=\"lede\">Pipeline</p>" in c.get("/m/pipeline").text and "+ New opportunity</button>" in c.get("/m/pipeline").text
+    from .test_prefs import save
+    save(site, c, w_projects="Deals", w_project="Deal")
+    page = c.get("/m/pipeline").text
+    assert "<p class=\"lede\">Deals</p>" in page and "+ New deal</button>" in page

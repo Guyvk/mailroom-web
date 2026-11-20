@@ -1,9 +1,9 @@
 {% extends "m/base.html" %}
-{% block title %}Pipeline - Mailroom{% endblock %}
-{% block hslot %}<label class="sr" for="pdisc">Show one tag</label><select id="pdisc" class="hsel" title="Show one tag"><option value="">Any tag</option></select><label class="sr" for="pq">Search</label><input type="search" id="pq" class="hsearch" placeholder="Search…" aria-label="Search"><button class="btn" id="pArch" type="button" aria-pressed="false" title="Opportunities taken off the board. Open one to put it back.">Archived</button><button class="btn" id="newOpp" type="button" title="A piece of work that might happen. It goes into Open.">+ New opportunity</button>{% endblock %}
+{% block title %}{{ words_projects }} - Mailroom{% endblock %}
+{% block hslot %}<label class="sr" for="pdisc">Show one tag</label><select id="pdisc" class="hsel" title="Show one tag"><option value="">Any tag</option></select><label class="sr" for="pq">Search</label><input type="search" id="pq" class="hsearch" placeholder="Search…" aria-label="Search"><button class="btn" id="pArch" type="button" aria-pressed="false" title="Opportunities taken off the board. Open one to put it back.">Archived</button><button class="btn" id="newOpp" type="button" title="A piece of work that might happen. It goes into Open.">+ New {{ words_project|lower }}</button>{% endblock %}
 {% block content %}
 <section class="view on" id="view-pipeline">
-  <p class="lede">Pipeline</p>
+  <p class="lede">{{ words_projects }}</p>
   <p class="sub" id="pipeSub"></p>
   <div class="boardtabs" id="boardTabs" hidden></div>
   <div class="board" id="board"></div>
