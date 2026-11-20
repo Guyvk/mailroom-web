@@ -284,7 +284,7 @@ h1{font:700 22px/1 var(--font-display);letter-spacing:-0.04em;margin:0}
 h1 span{color:var(--accent)}
 .chip{color:var(--muted);border:1px solid var(--border);border-radius:var(--r-pill);
   padding:6px 11px;background:var(--surface)}
-.chip.live{color:var(--accent);border-color:transparent;background:var(--accent-fill)}
+.chip.live{color:var(--accent-bright);border-color:transparent;background:var(--accent-fill)}
 .spacer{margin-left:auto;color:var(--muted);font-size:13px;
   font-family:var(--font-mono);letter-spacing:0}
 
@@ -542,7 +542,7 @@ main{max-width:1100px;margin:0 auto;padding:38px 28px 90px}
   color:var(--muted)}
 .tag.acct{background:var(--indigo-fill);color:var(--indigo-ink)}
 .tag.red{background:var(--error-fill);color:var(--error)}
-.tag.unread{background:var(--accent-fill);color:var(--accent)}
+.tag.unread{background:var(--accent-fill);color:var(--accent-bright)}
 .subj{margin-top:4px;color:var(--ink)}
 .snip{color:var(--muted);font-size:14px;margin-top:3px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -781,11 +781,11 @@ input[type=checkbox]:focus-visible{outline:none;
 }
 .edited{background:var(--indigo-fill);color:var(--indigo-ink);border-radius:var(--r-pill);
   padding:4px 9px;flex:none}
-.met{background:var(--accent-fill);color:var(--accent);border-radius:var(--r-pill);
+.met{background:var(--accent-fill);color:var(--accent-bright);border-radius:var(--r-pill);
   padding:4px 9px;flex:none}
 .new-tag{background:rgba(198,198,199,.14);color:var(--muted-bright);
   border-radius:var(--r-pill);padding:4px 9px;flex:none}
-.phone-tag{background:var(--accent-fill);color:var(--accent);
+.phone-tag{background:var(--accent-fill);color:var(--accent-bright);
   border-radius:var(--r-pill);padding:4px 9px;flex:none}
 .dup-tag{background:rgba(var(--warn-rgb),.16);color:var(--warn);
   border-radius:var(--r-pill);padding:4px 9px;flex:none}
@@ -1075,7 +1075,7 @@ body.docked .bulk{right:calc(min(480px,92vw) + 18px)}
 .act.later.on{border-color:rgba(var(--warn-rgb),.5);color:var(--warn);
   background:rgba(var(--warn-rgb),.08)}
 .tag.later{background:rgba(var(--warn-rgb),.14);color:var(--warn)}
-.tag.back{background:var(--accent-fill);color:var(--accent)}
+.tag.back{background:var(--accent-fill);color:var(--accent-bright)}
 
 /* The five answers that cover most of "not now". Each says the day it
    means, so pressing one and reading the grid are the same act. */
@@ -1347,7 +1347,7 @@ details.cred[open] summary{border-bottom:1px solid var(--border);
 .cstate{font-family:var(--font-mono);font-size:11px;font-weight:600;
   letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;
   border-radius:var(--r-pill)}
-.cstate.ready{background:var(--accent-fill);color:var(--accent)}
+.cstate.ready{background:var(--accent-fill);color:var(--accent-bright)}
 .cstate.part{background:rgba(var(--warn-rgb),.12);color:var(--warn)}
 .cstate.none{background:var(--error-fill);color:var(--error)}
 
