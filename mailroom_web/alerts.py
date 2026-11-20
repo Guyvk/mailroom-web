@@ -419,7 +419,12 @@ def send_weekly(session_factory, settings, secretbox, mailer, now, al=None) -> b
     if not weekly_due(al.state, now):
         return False
     _weekly_try[settings.state_dir] = now
-    from . import admin
+    from . import admin, payments
+    from .models import User
+    from sqlalchemy import select
+    with session_factory() as db:          # "oldest waiting" is worked out per user by their own job (slice 67)
+        uids = set(db.scalars(select(User.id).where(User.is_demo.is_(False)))) - set(payments.locked_user_ids(db, settings))
+    admin.measure(session_factory, settings, secretbox, uids, now)
     with session_factory() as db:
         counts = measure_counts(admin.collect(db, settings, secretbox, now))
     problems = al.open_problems()

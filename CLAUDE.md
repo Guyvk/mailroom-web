@@ -36,7 +36,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    `user_id`. `app.py` must not query models directly (a test checks). Since slice 67 this is also cryptographic
    (invariant 30): only `TenantScope` (the signed-in user) and the worker running that user's own job unlock a
    user's data key; the admin page holds none (the "oldest waiting" measure is computed by the worker per user and
-   stored as a number, `User.waiting_days_measure`). The only staff paths to content are the support view (only while
+   stored as a number, `User.waiting_days_measure`). The only staff paths to content are the support view (`supportview.py`, only while
    the user switched on support access, 24 h) and a feedback screenshot the user ticked to attach; both write the
    user's staff access log (`access_log`, shown under Your data).
 4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted

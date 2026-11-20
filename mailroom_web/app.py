@@ -24,7 +24,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
-from . import security, datefmt, crypto
+from . import security, datefmt, crypto, supportview
 from .security import SecretBox, csrf_ok, csrf_token_for
 from . import prefs as prefs_mod
 from .tenant import MailboxLimitReached, TenantScope
@@ -1735,7 +1735,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         for them. Otherwise exactly the page an unknown address gets."""
         if user is None or user.email.lower() not in settings.admin_emails:
             raise HTTPException(404, "Not Found")
-        view = admin.support_view(db, settings, secretbox, user_id, user.id, utcnow())
+        view = supportview.support_view(db, settings, secretbox, user_id, user.id, utcnow())
         if view is None:
             raise HTTPException(404, "Not Found")
         return render(request, "admin_support.html", user=user, view=view)
