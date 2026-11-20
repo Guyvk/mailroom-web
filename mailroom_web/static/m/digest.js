@@ -122,6 +122,10 @@
     if (!D.mailboxes) {
       bold(lede, "Add your first mailbox.");
       sub.textContent = "Mailroom reads your mail and changes nothing in it.";
+      var add = el("a", "btn primary addbox", "Add a mailbox");
+      add.href = "/mailboxes/new";
+      sub.appendChild(document.createElement("br"));
+      sub.appendChild(add);
       return;
     }
     var all = [];
@@ -170,6 +174,7 @@
   function pills() {
     var box = document.getElementById("pills");
     box.textContent = "";
+    if (!D.mailboxes) return;
     D.buckets.forEach(function (b) {
       var n = live(b.items).length;
       if (!n) return;

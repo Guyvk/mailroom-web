@@ -112,7 +112,7 @@ def questions(sales_open):
         "You can change this with your own rules. If a message is in the wrong place, press Wrong bucket? and Mailroom learns from it."),
      "mailboxes": ("Which mailboxes can I connect?",
         "Up to 5. Gmail, iCloud, Yahoo and Fastmail connect with an app password, a separate password you can revoke at any time. "
-        "Any other provider or your own domain connects by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up and is not ready yet."),
+        "Any other provider or your own domain connects by IMAP and SMTP. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password."),
      "changes": ("Does it change anything in my mailbox?",
         "No. It reads your mail without marking anything as read, and it never moves, labels, deletes or archives. "
         "It writes only three things: a reply you wrote and confirmed, the copy of that reply in your Sent folder, "
@@ -653,7 +653,7 @@ def home():
 <li>No invoices, quotes or contracts, and no deal values or forecasts.</li>
 <li>No team sharing. It is for one person.</li>
 <li>No email campaigns and no bulk sending.</li>
-<li>No Outlook or Microsoft 365 mailboxes yet. Sign-in for them is being set up.</li>
+<li>Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</li>
 <li>No Google sign-in for mail. You connect with an app password.</li>
 </ul>
 </div></section>
@@ -949,7 +949,7 @@ def digest_page():
      ("Which mailboxes connect, and how", '''<ul>
 <li><b>Gmail, iCloud, Yahoo and Fastmail</b> connect with an app password: a separate password you create in your provider's settings and can revoke at any time.</li>
 <li><b>Any other provider or your own domain</b> connects by IMAP and SMTP.</li>
-<li><b>Outlook, Hotmail and Microsoft 365</b>: sign-in is being set up and is not ready yet. There is no Google sign-in for mail.</li>
+<li><b>Outlook, Hotmail and Microsoft 365</b>: connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. There is no Google sign-in for mail.</li>
 </ul>
 <p>Mailroom only reads. It opens folders read-only and never marks mail as read, moves, labels, deletes or archives it. It writes only a reply you confirmed, its copy in Sent, and the welcome mail of the <a href="/lets-stay-in-contact/">contact form</a> if you switch that on. If one mailbox has a problem, the others carry on.</p>'''),
     ]
@@ -964,7 +964,7 @@ def digest_page():
            ("Does Mailroom mark my mail as read?",
             "No. It opens your folders read-only and fetches messages without setting the read flag. It never moves, labels, deletes or archives mail."),
            ("Does it work with Outlook and Microsoft 365?",
-            "Not yet. Sign-in for Outlook, Hotmail and Microsoft 365 mailboxes is being set up and is not ready. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work now.")]
+            "Yes. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work too.")]
     pillar_page("/multiple-inboxes-one-view/", "Multiple email accounts in one view | Mailroom",
         "See up to five mailboxes on one page, sorted into your own categories, with the mail that needs you first. Mailroom only reads. EUR 50 once, no subscription.",
         "Multiple email accounts in one view", "Several inboxes, one view", "The morning view",
@@ -1165,7 +1165,7 @@ def security_page():
 <li>The welcome mail of the contact form, if you switched that on. See below.</li>
 </ol>
 <p>Each of these rules has its own automated test.</p>'''),
-     ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up.</p>
+     ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
 <p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
 <p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 15 minutes. There is no Mailroom password to forget or leak.</p>'''),
      ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
@@ -1269,7 +1269,7 @@ def creatives_page():
         "<b>For each person.</b> A card with a tag such as Booker or Press, a note about the room, and a reminder date, so you write to the festival again after the summer. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>."])),
      ("The starter pack for your trade", f'''<p>Music &amp; creative adds three categories to the Digest: Bookings &amp; gigs, Labels &amp; releases and Clients &amp; briefs. Each one sorts by words in the subject, such as booking, gig, festival, release, label, brief and proposal. It adds four tags (Booker, Label, Client and Press) and a Gigs board with the stages Enquiry, Talking, Waiting on them, Confirmed and Done, and the outcomes Played, Lost and Not now. {PACK_UNDO}</p>'''),
      ("What it does not do for you", '''<p>It is not a calendar, so a gig is a card with a date, not an entry in a diary. It does not write contracts or riders, send invoices or keep track of money. It has no mailing list for fans and sends no campaigns. Musicians and designers usually keep a calendar app, an invoicing tool or a spreadsheet for the money, and a newsletter service for their fans, next to a tool like this.</p>
-<p>If one of your mailboxes is Outlook or Microsoft 365, Mailroom cannot connect it yet. Sign-in for those is being set up.</p>'''),
+<p>Outlook, Hotmail and Microsoft 365 mailboxes connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</p>'''),
     ]
     faq = [("Can I use it for my band address, my studio address and my personal one?",
             "Yes. Connect up to five mailboxes. Gmail, iCloud, Yahoo and Fastmail connect with an app password, and any other provider or your own domain connects by IMAP and SMTP."),
@@ -1548,7 +1548,7 @@ def superhuman_page():
          "You want a CRM and a pipeline on the same page.",
          "You want to pay once."],
         "<p>Yes. Mailroom connects to your mailbox, not to your mail app, so it does not matter which app you read in. It reads the mailbox and changes nothing. You would pay for both.</p>",
-        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Not yet. Sign-in for them is being set up. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work now."),
+        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Yes. They work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work too."),
          ("Does Mailroom sort my mail with AI?", "No. It sorts into categories by rules you write, and Wrong bucket? teaches it. The only AI is an optional reply draft that you ask for, and you review it before sending."),
          ("Do I have to stop using my mail app?", "No. Mailroom sits beside the app you read mail in.")],
         [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/compare/", "Mailroom and the alternatives")],
@@ -1598,7 +1598,7 @@ def compare_hub():
      ("What Mailroom has and does not have", sbs("Mailroom only, with no other tool in the table.", ["What", "Mailroom"], [
         ("Works beside any mail app", "Yes"),
         ("Gmail, iCloud, Yahoo, Fastmail, any IMAP provider", "Yes, up to 5 mailboxes"),
-        ("Outlook and Microsoft 365 mailboxes", "Not yet. Sign-in is being set up"),
+        ("Outlook and Microsoft 365 mailboxes", "Yes, with a Microsoft sign-in"),
         ("Simple CRM, pipeline and contact form", "Yes"),
         ("AI reply drafts", "Optional, when you press the button. You review every draft"),
         ("Sharing with a team", "No. It is for one person"),

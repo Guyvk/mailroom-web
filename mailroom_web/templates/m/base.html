@@ -27,6 +27,27 @@
     {% endif %}
   </nav>
   <div class="hslot" id="hslot">{% block hslot %}{% endblock %}</div>
+  {% if user %}
+  <details class="mmore" id="mmore">
+    <summary class="tab">More</summary>
+    <div class="mpanel">
+      {% if not user.is_demo %}
+      <a href="/mailboxes">Mailboxes</a>
+      <a href="/data">Your data</a>
+      <a href="/help">Help</a>
+      {% if is_admin %}<a href="/admin">Admin</a>{% endif %}
+      <a href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>
+      {% endif %}
+      <button type="button" class="mlink" id="theme-toggle">Switch light or dark</button>
+      <p class="macct">{% if user.is_demo %}Demo account{% else %}Signed in as {{ user.email }}{% endif %}</p>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="mlink">{{ 'Leave the demo' if user.is_demo else 'Log out' }}</button>
+      </form>
+      <button type="button" class="mlink" id="mmoreClose" hidden>Close</button>
+    </div>
+  </details>
+  {% endif %}
 </header>
 <main id="main">
 {% block content %}{% endblock %}
@@ -55,6 +76,7 @@
   </div>
 </aside>
 <script src="/static/dates.js"></script>
+<script src="/static/m/more.js"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
