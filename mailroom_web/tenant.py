@@ -8,6 +8,7 @@ checks this).
 """
 
 import json
+import time
 import re
 from datetime import datetime, timedelta
 
@@ -516,6 +517,12 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         self.db.refresh(self.user)
 
     # --- bring your own AI (slice 61): the user's own key, encrypted, never returned ----------
+    def _ai_throttle(self, bucket, limit, window):
+        """Per-user sliding window (limiter lives on the app; none when used directly)."""
+        lim = getattr(self, "ai_limiter", None)
+        if lim is not None and not lim.allow((self.user.id, bucket), limit, window, time.monotonic()):
+            raise ai_mod.AiError(ai_mod.ERROR_TEXT["slow_down"], "slow_down")
+
     def own_ai(self):
         return self.db.scalar(select(AiKey).where(AiKey.user_id == self.user.id))
 
@@ -536,7 +543,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         try:
             key = self.box.decrypt(row.key_enc, self.user.id)
         except DecryptError:
-            raise ai_mod.AiError("Your saved AI key can no longer be read. Please paste it again.")
+            raise ai_mod.AiError(ai_mod.ERROR_TEXT["unreadable"], "unreadable")
         return ai_mod.make_provider(row.provider, key, row.model if model is None else model, http,
                                     self.settings.allow_private_hosts)
 
@@ -545,11 +552,12 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         Raises AiError (safe to show); a key that fails is not stored."""
         if self.user.is_demo:
             raise HTTPException(403)
+        self._ai_throttle("check", 10, 3600)
         key = ai_mod.clean_key(raw_key)
         if provider not in ai_mod.PROVIDERS:
-            raise ai_mod.AiError("Choose Anthropic or OpenAI.")
+            raise ai_mod.AiError(ai_mod.ERROR_TEXT["bad_provider"], "bad_provider")
         if key is None:
-            raise ai_mod.AiError("That does not look like an API key. Paste the whole key, without spaces.")
+            raise ai_mod.AiError(ai_mod.ERROR_TEXT["bad_key"], "bad_key")
         models = ai_mod.make_provider(provider, key, "", http, self.settings.allow_private_hosts).list_models()
         row = self.own_ai()
         if row is None:
@@ -557,7 +565,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             self.db.add(row)
         keep = row.model if row.provider == provider and row.model in models else ""
         row.provider, row.key_enc = provider, self.box.encrypt(key, self.user.id)
-        row.last4, row.models_json, row.model = key[-4:], json.dumps(models), keep or models[0]
+        # Never silently "first in the list": a known good default, else the user picks.
+        row.last4, row.models_json, row.model = key[-4:], json.dumps(models), keep or ai_mod.default_model(provider, models)
         row.active, row.updated_at = True, utcnow()
         self.db.commit()
 
@@ -566,10 +575,11 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         row = self.own_ai()
         if row is None:
             raise HTTPException(404)
+        self._ai_throttle("check", 10, 3600)
         models = self._own_provider(row, http).list_models()
         row.models_json = json.dumps(models)
         if row.model not in models:
-            row.model = models[0]
+            row.model = ai_mod.default_model(row.provider, models)
         self.db.commit()
 
     def set_own_model(self, model):
@@ -577,14 +587,14 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if row is None:
             raise HTTPException(404)
         if model not in json.loads(row.models_json or "[]"):
-            raise ai_mod.AiError("Pick a model from your provider's list.")
+            raise ai_mod.AiError(ai_mod.ERROR_TEXT["bad_model"], "bad_model")
         row.model, row.updated_at = model, utcnow()
         self.db.commit()
 
     def set_ai_source(self, own: bool):
         row = self.own_ai()
         if own and (row is None or not row.key_enc):
-            raise ai_mod.AiError("Paste your API key first.")
+            raise ai_mod.AiError(ai_mod.ERROR_TEXT["no_key"], "no_key")
         if row is not None:
             row.active = own
             self.db.commit()
@@ -607,7 +617,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             raise ai_mod.AiError("AI drafts are switched off. Turn them on under Settings.")
         if own is not None:
             if own.model not in json.loads(own.models_json or "[]"):
-                raise ai_mod.AiError("Pick a model under Settings > AI first.")
+                raise ai_mod.AiError("Pick a model under Settings > AI first.", "bad_model")
+            self._ai_throttle("draft", 20, 60)
             client = self._own_provider(own, own_http)
         else:
             client = ai

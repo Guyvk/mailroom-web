@@ -171,13 +171,13 @@
       <select id="ai_enabled" name="ai_enabled"><option value="no" {% if not user.ai_enabled %}selected{% endif %}>Off</option><option value="yes" {% if user.ai_enabled %}selected{% endif %}>On</option></select></div>
       <div class="cf"><label for="ai_source">Which AI</label>
       <select id="ai_source" name="ai_source">
-        {% if mailroom_ai %}<option value="mailroom" {% if not own_on %}selected{% endif %}>Mailroom's AI ({{ ai_limit }} drafts a month, Anthropic)</option>{% endif %}
+        {% if mailroom_ai %}<option value="mailroom" {% if not own_on %}selected{% endif %}>Mailroom's AI ({{ mailroom_limit }} drafts a month, Anthropic)</option>{% endif %}
         <option value="own" {% if own_on %}selected{% endif %}>My own AI (your key, no monthly limit)</option>
       </select></div>
       <p><button class="btn primary" type="submit">Save</button></p>
     </form>
-    {% if own_on %}<p class="hint show">Drafts go to {{ own_ai.name }} with your key and model {{ own_ai.model }}. {{ ai_used }} written this month. If your key fails you will be told; Mailroom's AI is never used instead.</p>
-    {% elif mailroom_ai %}<p class="hint show">{{ ai_used }} of {{ ai_limit }} drafts used this month. Mailroom's AI is Anthropic, which does not train on it.</p>{% endif %}
+    {% if own_on %}<p class="hint show">Drafts go to {{ own_ai.name }} with your key and model {{ own_ai.model }}. If your key fails you will be told; Mailroom's AI is never used instead.</p>
+    {% elif mailroom_ai %}<p class="hint show">{{ ai_used }} of {{ mailroom_limit }} drafts used this month. Mailroom's AI is Anthropic, which does not train on it.</p>{% endif %}
     {% if not mailroom_ai %}<p class="hint show">Mailroom's AI is not available yet. You can already use your own AI below.</p>{% endif %}
     <h3>My own AI</h3>
     <p>Use your own account at Anthropic or OpenAI. Your key is checked with them, then kept encrypted and never shown again. What is sent to them is handled under their terms and your agreement with them, not as Mailroom's sub-processor.</p>
@@ -186,7 +186,7 @@
     <form method="post" action="/settings/ai/model">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="cf"><label for="ai_model">Model</label>
-      <select id="ai_model" name="model">{% for m in own_ai.models %}<option value="{{ m }}" {% if m == own_ai.model %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+      <select id="ai_model" name="model">{% if not own_ai.model %}<option value="" selected>Pick a model</option>{% endif %}{% for m in own_ai.models %}<option value="{{ m }}" {% if m == own_ai.model %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
       <p><button class="btn" type="submit">Use this model</button></p>
     </form>
     <form method="post" action="/settings/ai/test"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><p><button class="btn" type="submit">Test the key</button></p></form>

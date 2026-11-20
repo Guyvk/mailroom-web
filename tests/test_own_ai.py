@@ -153,7 +153,7 @@ def test_openai_models_are_filtered_and_drafts_use_chat_completions():
     assert "Thanks, I will send it Friday." in r.text
     (m, url, headers, payload), = http.drafts()
     assert url == "https://api.openai.com/v1/chat/completions" and headers["authorization"] == f"Bearer {OKEY}"
-    assert payload["model"] == "gpt-5" and payload["messages"][0]["role"] == "system"
+    assert payload["model"] == "gpt-5-mini" and payload["max_completion_tokens"] >= 4000 and payload["messages"][0]["role"] == "system"
 
 
 def test_anthropic_draft_uses_messages_api_with_own_key_and_not_mailroom_s():
@@ -401,3 +401,83 @@ def test_post_routes_need_csrf():
     c = site.login("a@example.com")
     for url in ("/settings/ai/key", "/settings/ai/model", "/settings/ai/test", "/settings/ai/key/remove"):
         assert c.post(url, data={}).status_code == 403
+
+
+def test_ai_error_is_a_fixed_code_and_no_free_text_is_reflected():
+    site, c, mid, http, _ = setup()
+    r = save_key(site, c, key="x" * 3)
+    assert r.headers["location"] == "/settings?ai_error=bad_key"
+    assert "does not look like an API key" in c.get("/settings?ai_error=bad_key").text
+    evil = c.get("/settings?ai_error=%3Cb%3EPay+us+now%3C%2Fb%3E").text
+    assert "Pay us now" not in evil and 'role="alert"' not in evil.split("My own AI")[0].split("Which AI")[0]
+    http.fail = ProviderHttpError(429)
+    assert save_key(site, c).headers["location"] == "/settings?ai_error=rate"
+    http.fail = ProviderHttpError(401)
+    assert save_key(site, c).headers["location"] == "/settings?ai_error=key_rejected"
+
+
+def test_label_shows_the_real_monthly_limit_even_with_own_key():
+    site, c, mid, http, _ = setup(limit=77)
+    save_key(site, c)
+    page = c.get("/settings").text
+    assert "Mailroom's AI (77 drafts a month" in page and "(0 drafts" not in page
+    assert "written this month" not in page
+
+
+def test_key_checks_and_own_drafts_are_rate_limited_per_user():
+    site, c, mid, http, _ = setup()
+    for _ in range(10):
+        assert "ai_error" not in save_key(site, c).headers["location"]
+    n = len(http.calls)
+    assert save_key(site, c).headers["location"] == "/settings?ai_error=slow_down"
+    assert site.post(c, "/settings/ai/test").headers["location"] == "/settings?ai_error=slow_down"
+    assert len(http.calls) == n                                           # no provider call when throttled
+    cb = site.login("b@example.com")
+    assert "ai_error" not in save_key(site, cb).headers["location"]       # per user
+    site2, c2, mid2, http2, _ = setup()
+    save_key(site2, c2)
+    http2.calls.clear()
+    texts = [draft(site2, c2, mid2).text for _ in range(22)]
+    assert len(http2.drafts()) == 20 and "Too many tries" in texts[-1]
+
+
+def test_invalid_source_applies_nothing():
+    site, c, mid, http, _ = setup(turn_on=False)
+    r = site.post(c, "/settings/ai", {"ai_enabled": "yes", "ai_source": "own"})
+    assert r.headers["location"] == "/settings?ai_error=no_key"
+    with site.factory() as db:
+        assert db.scalar(select(User)).ai_enabled is False
+
+
+def test_default_model_is_a_preferred_one_or_the_user_must_pick():
+    assert ai_mod.default_model("anthropic", ["claude-opus-9", "claude-haiku-5-20270101", "claude-haiku-5-20260101"]) == "claude-haiku-5-20270101"
+    assert ai_mod.default_model("anthropic", ["claude-a", "claude-b"]) == ""
+    site, c, mid, http, _ = setup()
+    orig = http.__call__
+    def odd(method, url, headers, payload=None):
+        if url.startswith("https://api.anthropic.com/v1/models"):
+            return {"data": [{"id": "claude-aaa"}, {"id": "claude-zzz"}]}
+        return orig(method, url, headers, payload)
+    site2, c2, mid2, _, _ = setup(http=odd)
+    save_key(site2, c2)
+    assert row(site2).model == ""
+    assert "Pick a model" in draft(site2, c2, mid2).text
+    assert "Pick a model" in c2.get("/settings").text
+    site2.post(c2, "/settings/ai/test")
+    assert row(site2).model == ""                                         # Test never picks alphabetical-first
+
+
+def test_openai_list_drops_pro_and_other_non_chat_ids_and_long_ids():
+    class P(FakeProviders):
+        def __call__(self, method, url, headers, payload=None):
+            if url == "https://api.openai.com/v1/models":
+                return {"data": [{"id": i} for i in ("gpt-5", "gpt-5-pro", "o3-deep-research", "gpt-4o-audio-preview",
+                                                     "gpt-5-codex", "gpt-4o-mini", "gpt-" + "x" * 120)]}
+            return super().__call__(method, url, headers, payload)
+    site, c, mid, http, _ = setup(http=P())
+    save_key(site, c, "openai", OKEY)
+    assert json.loads(row(site).models_json) == ["gpt-4o-mini", "gpt-5"]
+    assert row(site).model == "gpt-4o-mini"
+    p = ai_mod.OpenAIProvider("k", "gpt-4o-mini", http=http)._chat_payload("x")
+    assert p["max_completion_tokens"] == 700
+    assert ai_mod.OpenAIProvider("k", "o3", http=http)._chat_payload("x")["max_completion_tokens"] >= 4000

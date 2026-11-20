@@ -31,7 +31,58 @@ SYSTEM = (
 
 
 class AiError(Exception):
-    """The message is safe to show the user."""
+    """The message is safe to show the user. `code` (own-AI settings) is one of ERROR_TEXT's keys."""
+
+    def __init__(self, message="", code=""):
+        super().__init__(message)
+        self.code = code
+
+
+# Settings > AI shows only these fixed sentences, chosen by code (the redirect carries the code, never text).
+ERROR_TEXT = {
+    "key_rejected": "Your AI provider did not accept your API key. Check it and paste it again.",
+    "rate": "Your AI provider says your account is out of credit or over its rate limit.",
+    "unreachable": "Could not reach your AI provider with your key. Try again in a moment.",
+    "bad_key": "That does not look like an API key. Paste the whole key, without spaces.",
+    "bad_provider": "Choose Anthropic or OpenAI.",
+    "no_key": "Paste your API key first.",
+    "bad_model": "Pick a model from your provider's list.",
+    "no_models": "Your provider accepted the key but lists no models Mailroom can use.",
+    "unreadable": "Your saved AI key can no longer be read. Please paste it again.",
+    "slow_down": "Too many tries. Please wait a while and try again.",
+}
+
+# First available wins (exact id, else the newest id starting with it); otherwise the user must pick.
+PREFERRED_MODELS = {
+    "anthropic": ("claude-haiku-5", "claude-haiku-4-5", "claude-sonnet-5-5", "claude-sonnet-4-5"),
+    "openai": ("gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"),
+}
+
+
+def default_model(kind, models):
+    for pref in PREFERRED_MODELS.get(kind, ()):
+        if pref in models:
+            return pref
+        later = sorted(m for m in models if m.startswith(pref))
+        if later:
+            return later[-1]
+    return ""
+
+
+class RateLimiter:
+    """Sliding window per key, in this process. Good enough to stop a loop; not a billing control."""
+
+    def __init__(self):
+        self.hits = {}
+
+    def allow(self, key, limit, window, now):
+        recent = [t for t in self.hits.get(key, []) if now - t < window]
+        if len(recent) >= limit:
+            self.hits[key] = recent
+            return False
+        recent.append(now)
+        self.hits[key] = recent
+        return True
 
 
 _HEADER_WORDS = ("from", "van", "von", "de", "da", "från", "fra", "od", "lähettäjä", "от", "kimden")
@@ -167,7 +218,9 @@ PROVIDERS = {
     "openai": {"label": "OpenAI", "name": "OpenAI", "host": "api.openai.com"},
 }
 _OPENAI_SKIP = ("embedding", "whisper", "tts", "dall-e", "image", "audio", "realtime", "moderation",
-                "transcribe", "search", "instruct", "codex", "davinci", "babbage")
+                "transcribe", "search", "instruct", "codex", "davinci", "babbage", "-pro", "deep-research",
+                "computer-use", "omni-moderation")
+_REASONING = ("o1", "o3", "o4", "gpt-5")
 
 
 class ProviderHttpError(Exception):
@@ -230,13 +283,13 @@ class Provider:
     def _fail(self, e, what):
         status = getattr(e, "status", 0)
         if status in (401, 403):
-            msg = f"{self.name} did not accept your API key."
+            msg, code = f"{self.name} did not accept your API key.", "key_rejected"
         elif status == 429:
-            msg = f"{self.name} says your account is out of credit or over its rate limit."
+            msg, code = f"{self.name} says your account is out of credit or over its rate limit.", "rate"
         else:
-            msg = f"{self.name} could not {what} with your key right now."
+            msg, code = f"{self.name} could not {what} with your key right now.", "unreachable"
         # No exception text, no key: only this fixed wording reaches the user.
-        return AiError(msg + " Mailroom did not use its own AI instead.")
+        return AiError(msg + " Mailroom did not use its own AI instead.", code)
 
     def _call(self, method, path, payload, what):
         try:
@@ -250,14 +303,14 @@ class Provider:
             ids = sorted({str(m["id"]) for m in out["data"] if isinstance(m.get("id"), str)})
         except (KeyError, TypeError, AttributeError):
             raise self._fail(ValueError(), "list models") from None
-        ids = [i for i in ids if self._wanted(i)][:200]
+        ids = [i for i in ids if len(i) <= 100 and self._wanted(i)][:200]
         if not ids:
-            raise AiError(f"{self.name} accepted your key but lists no models Mailroom can use.")
+            raise AiError(f"{self.name} accepted your key but lists no models Mailroom can use.", "no_models")
         return ids
 
     def draft(self, subject, text) -> str:
         if not self.model:
-            raise AiError("Pick a model under Settings > AI first.")
+            raise AiError("Pick a model under Settings > AI first.", "bad_model")
         out = self._call("POST", self._chat_path, self._chat_payload(f"Subject: {subject}\n\n{text}"),
                          "write a draft")
         try:
@@ -302,7 +355,9 @@ class OpenAIProvider(Provider):
         return (i.startswith(("gpt", "o1", "o3", "o4", "chatgpt")) and not any(w in i for w in _OPENAI_SKIP))
 
     def _chat_payload(self, user):
-        return {"model": self.model, "max_completion_tokens": 700,
+        # Reasoning models spend the budget thinking first; 700 can leave no visible text.
+        return {"model": self.model,
+                "max_completion_tokens": 4000 if self.model.startswith(_REASONING) else 700,
                 "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]}
 
     @staticmethod
@@ -313,5 +368,5 @@ class OpenAIProvider(Provider):
 def make_provider(kind, key, model="", http=None, allow_private=False):
     cls = {"anthropic": AnthropicProvider, "openai": OpenAIProvider}.get(kind)
     if cls is None:
-        raise AiError("Choose Anthropic or OpenAI.")
+        raise AiError("Choose Anthropic or OpenAI.", "bad_provider")
     return cls(key, model, http, allow_private)

@@ -85,7 +85,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Anthropic or OpenAI, pasted key checked with GET /v1/models on save, model chosen only from that fetched list, validated again before
     use). Provider hosts are fixed in `ai.py` (no user URL), https only, no redirects, private/loopback refused (invariant 10). Everything above
     still applies (redact first, fail closed, newest message only, never sent on its own, nothing logged or stored); with an own key there is
-    no monthly cap; a provider failure says plainly that THEIR key failed and Mailroom's key is never used instead; demo accounts cannot set a key; the key
+    no monthly cap, but key checks/Test are limited to 10 an hour and own-key drafts to 20 a minute per user; Settings errors travel as fixed codes (`?ai_error=<code>`, wording chosen server-side, no free text); the default model is a preferred one from the fetched list or the user must pick; a provider failure says plainly that THEIR key failed and Mailroom's key is never used instead; demo accounts cannot set a key; the key
     is not Mailroom's sub-processor data flow (privacy page and sub-processors say so). Tests: `tests/test_own_ai.py`.
     Tests: `tests/test_ai.py`, `tests/test_redact.py`.
 13. **Payment.** Off unless `PAYMENT_REQUIRED=1`; then an account needs a verified

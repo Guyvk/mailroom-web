@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
     imap_connect = imap_connect or sync.real_connect(settings)
     ai_available_global = ai is not None
+    ai_limiter = ai_mod.RateLimiter()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def scope_for(user=Depends(require_user), db=Depends(get_db)) -> TenantScope:
         scope = TenantScope(db, user, settings, secretbox)
         scope.ms = ms
+        scope.ai_limiter = ai_limiter
         return scope
 
     # --- middleware / handlers ---------------------------------------------
@@ -1233,7 +1235,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         used, limit = scope.ai_usage(utcnow())
         intake_info = scope.intake_state()
         return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
-                      ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=request.query_params.get("ai_error", "")[:300],
+                      ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit,
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
@@ -1353,12 +1355,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/settings/ai")
     def settings_ai(ai_enabled: str = Form(""), ai_source: str = Form(""), scope=Depends(scope_for)):
-        scope.set_ai(ai_enabled == "yes")
-        if ai_source in ("mailroom", "own"):
+        if ai_source in ("mailroom", "own"):         # validate first: nothing is half-applied
             try:
                 scope.set_ai_source(ai_source == "own")
             except ai_mod.AiError as e:
-                return RedirectResponse("/settings?ai_error=" + quote(str(e)), status_code=303)
+                return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
+        scope.set_ai(ai_enabled == "yes")
         return RedirectResponse("/settings?saved=1", status_code=303)
 
     # Bring your own AI (slice 61). The key is checked with the provider, kept encrypted and never shown
@@ -1367,13 +1369,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         try:
             fn()
         except ai_mod.AiError as e:
-            return RedirectResponse("/settings?ai_error=" + quote(str(e)), status_code=303)
+            return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
         except HTTPException:
             raise
         except Exception as e:
             log.warning("own ai failed error_type=%s", type(e).__name__)
-            return RedirectResponse("/settings?ai_error=" + quote("Could not reach the AI provider. Try again in a moment."),
-                                    status_code=303)
+            return RedirectResponse("/settings?ai_error=unreachable", status_code=303)
         return RedirectResponse("/settings?saved=1", status_code=303)
 
     @app.post("/settings/ai/key")
