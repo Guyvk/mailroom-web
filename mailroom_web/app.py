@@ -43,7 +43,7 @@ class Locked(Exception):
 
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
-               ai_client=None, google_client=None, dav_transport=None) -> FastAPI:
+               ai_client=None, google_client=None, dav_transport=None, own_ai_http=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -58,6 +58,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
     google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
     imap_connect = imap_connect or sync.real_connect(settings)
+    ai_available_global = ai is not None
+    ai_limiter = ai_mod.RateLimiter()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
@@ -164,6 +166,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def scope_for(user=Depends(require_user), db=Depends(get_db)) -> TenantScope:
         scope = TenantScope(db, user, settings, secretbox)
         scope.ms = ms
+        scope.ai_limiter = ai_limiter
         return scope
 
     # --- middleware / handlers ---------------------------------------------
@@ -211,6 +214,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
+        if user is not None and not user.is_demo and not ai_available_global:
+            try:                                    # "My own AI" makes drafts available even without Mailroom's key
+                with session_factory() as adb:
+                    ctx["ai_available"] = TenantScope(adb, user, settings, secretbox).own_ai_active() is not None
+            except Exception as e:
+                log.warning("ai availability failed error_type=%s", type(e).__name__)
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others
@@ -462,7 +471,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             ctx = scope.reply_context(message_id)
             used, limit = scope.ai_usage(utcnow())
             reply = {"to": ctx["to"], "from": ctx["mailbox"].username, "cc": ctx["cc_options"],
-                     "can_send": ctx["can_send"], "ai": bool(scope.user.ai_enabled and ai is not None),
+                     "can_send": ctx["can_send"], "ai": bool(scope.user.ai_enabled and (ai is not None or scope.own_ai_active())),
                      "ai_used": used, "ai_limit": limit}
         except HTTPException:
             pass                                   # a sent message has no reply box
@@ -473,7 +482,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         """Draft a reply: same rules as the old reply page (invariant 12). It only returns text for
         the reply box; nothing is sent, stored or logged, and Review + confirm + undo still follow."""
         try:
-            out = scope.ai_draft(message_id, imap_connect, ai, utcnow())
+            out = scope.ai_draft(message_id, imap_connect, ai, utcnow(), own_ai_http)
         except ai_mod.AiError as e:
             return JSONResponse({"error": str(e)})
         except HTTPException:
@@ -1226,7 +1235,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         used, limit = scope.ai_usage(utcnow())
         intake_info = scope.intake_state()
         return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
-                      ai_used=used, ai_limit=limit, api_tokens=scope.tokens(),
+                      ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit,
+                      ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
                       later=scope.later_reminders(), followups=scope.follow_up_contacts(),
@@ -1344,8 +1354,44 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return thanks
 
     @app.post("/settings/ai")
-    def settings_ai(ai_enabled: str = Form(""), scope=Depends(scope_for)):
+    def settings_ai(ai_enabled: str = Form(""), ai_source: str = Form(""), scope=Depends(scope_for)):
+        if ai_source in ("mailroom", "own"):         # validate first: nothing is half-applied
+            try:
+                scope.set_ai_source(ai_source == "own")
+            except ai_mod.AiError as e:
+                return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
         scope.set_ai(ai_enabled == "yes")
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
+    # Bring your own AI (slice 61). The key is checked with the provider, kept encrypted and never shown
+    # again; errors are fixed wording (no provider text, no key). Demo accounts are refused by demo_guard.
+    def _own_ai_done(fn):
+        try:
+            fn()
+        except ai_mod.AiError as e:
+            return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("own ai failed error_type=%s", type(e).__name__)
+            return RedirectResponse("/settings?ai_error=unreachable", status_code=303)
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
+    @app.post("/settings/ai/key")
+    def settings_ai_key(provider: str = Form(""), api_key: str = Form(""), scope=Depends(scope_for)):
+        return _own_ai_done(lambda: scope.save_own_key(provider, api_key, own_ai_http))
+
+    @app.post("/settings/ai/model")
+    def settings_ai_model(model: str = Form(""), scope=Depends(scope_for)):
+        return _own_ai_done(lambda: scope.set_own_model(model))
+
+    @app.post("/settings/ai/test")
+    def settings_ai_test(scope=Depends(scope_for)):
+        return _own_ai_done(lambda: scope.test_own_key(own_ai_http))
+
+    @app.post("/settings/ai/key/remove")
+    def settings_ai_key_remove(scope=Depends(scope_for)):
+        scope.remove_own_key()
         return RedirectResponse("/settings?saved=1", status_code=303)
 
     # The unsubscribe link in each morning mail: opening it changes nothing,
@@ -2106,7 +2152,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def reply_ai_draft(request: Request, message_id: int, body: str = Form(""),
                        cc: list[str] = Form([]), scope=Depends(scope_for)):
         try:
-            out = scope.ai_draft(message_id, imap_connect, ai, utcnow())
+            out = scope.ai_draft(message_id, imap_connect, ai, utcnow(), own_ai_http)
         except ai_mod.AiError as e:
             return reply_page(request, scope, message_id, body=body, cc=cc,
                               errors=[str(e)], status=200)

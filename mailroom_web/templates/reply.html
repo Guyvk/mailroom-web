@@ -31,7 +31,7 @@
       {% if ai_available and user.ai_enabled %}<button type="submit" formnovalidate formaction="/messages/{{ ctx.message.id }}/reply/ai-draft">Write a first draft with AI</button>{% endif %}
       <a href="/">Cancel</a>
     </div>
-    {% if ai_available and user.ai_enabled %}<p class="hint">{{ ai_used }} of {{ ai_limit }} drafts used this month. Only the newest message (not the earlier ones quoted in it) is sent to the AI, with private details taken out. Anything you already typed stays; the draft is added below it.</p>{% endif %}
+    {% if ai_available and user.ai_enabled %}<p class="hint">{% if ai_limit %}{{ ai_used }} of {{ ai_limit }} drafts used this month.{% else %}Using your own AI key, no monthly limit.{% endif %} Only the newest message (not the earlier ones quoted in it) is sent to the AI, with private details taken out. Anything you already typed stays; the draft is added below it.</p>{% endif %}
   </form>
 </div>
 {% endblock %}
