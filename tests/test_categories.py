@@ -468,3 +468,63 @@ def test_migration_seeds_existing_users_and_downgrades_cleanly(tmp_path):
     with eng.connect() as conn:
         assert conn.execute(text("select count(*) from categories")).scalar() == 14
     eng.dispose()
+
+
+# --- review fixes: input size, undo guards ------------------------------------------------------
+
+def test_long_rule_values_are_refused_fast_and_big_bodies_are_capped(site):
+    c, u, mb = setup(site)
+    cid = mk(site, c, "A")
+    t0 = time.time()
+    for f in ("from_address", "to_address", "from_domain", "subject_contains", "contact_tag", "list_mail"):
+        assert rule(site, c, cid, f, "a@" + "a." * 2500).status_code == 400
+    assert rule(site, c, cid, "from_address", "x@" + "." * 400).status_code == 400
+    assert time.time() - t0 < 2
+    assert rule(site, c, cid, "from_address", "ok@sub.example.com").status_code == 200
+    assert rule(site, c, cid, "from_address", "bad@nodot").status_code == 400
+    assert api(site, c, f"/m/api/categories/{cid}", {"note": "x" * 70000}).status_code == 413
+
+
+def test_undo_rename_refused_when_name_is_taken_now(site):
+    c, u, mb = setup(site)
+    cid = mk(site, c, "Old")
+    r = api(site, c, f"/m/api/categories/{cid}", {"name": "New"})
+    mk(site, c, "Old")
+    assert api(site, c, r.json()["undo"]).status_code == 409
+    assert by_name(c, "New")["id"] == cid
+
+
+def test_undo_rule_delete_refuses_duplicates_and_the_rule_limit(site):
+    c, u, mb = setup(site)
+    cid = mk(site, c, "A")
+    r = rule(site, c, cid, "from_domain", "a.example")
+    d = api(site, c, f"/m/api/category-rules/{r.json()['id']}/delete")
+    rule(site, c, cid, "from_domain", "a.example")
+    assert api(site, c, d.json()["undo"]).status_code == 409
+    assert len(by_name(c, "A")["rules"]) == 1
+    r = rule(site, c, cid, "from_domain", "b.example")
+    d = api(site, c, f"/m/api/category-rules/{r.json()['id']}/delete")
+    with site.factory() as db:
+        for i in range(cm.MAX_RULES):
+            db.add(CategoryRule(user_id=u, category_id=cid, position=100 + i, field="subject_contains", value=f"word{i}"))
+        db.commit()
+    assert api(site, c, d.json()["undo"]).status_code == 409
+    # and deleting a category with rules, then undoing at the limit, is refused too
+    e = api(site, c, f"/m/api/categories/{cid}/delete")
+    other = mk(site, c, "B")
+    with site.factory() as db:
+        for i in range(cm.MAX_RULES):
+            db.add(CategoryRule(user_id=u, category_id=other, position=i, field="subject_contains", value=f"w{i}"))
+        db.commit()
+    assert api(site, c, e.json()["undo"]).status_code == 409
+
+
+def test_undo_correction_refused_when_a_newer_one_exists(site):
+    c, u, mb = setup(site)
+    mid = add(site, u, mb, "who@x.org", 1, "hi")
+    one, two = mk(site, c, "One"), mk(site, c, "Two")
+    r1 = api(site, c, f"/m/api/messages/{mid}/pile", {"pile": f"c{one}"})
+    api(site, c, f"/m/api/messages/{mid}/pile", {"pile": f"c{two}"})
+    assert api(site, c, r1.json()["undo"]).status_code == 409
+    with site.factory() as db:
+        assert db.scalar(select(PileRule.pile).where(PileRule.user_id == u)) == f"c{two}"

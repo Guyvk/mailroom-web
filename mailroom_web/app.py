@@ -90,6 +90,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             declared = request.headers.get("content-length", "")
             if not (declared.isascii() and declared.isdecimal()) or int(declared) > cap:
                 raise HTTPException(413, "That upload is too large.")
+        if request.url.path.startswith(("/m/api/categor", "/m/api/category-")):
+            declared = request.headers.get("content-length", "")      # category forms are tiny
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > categories_mod.MAX_REQUEST_BYTES:
+                raise HTTPException(413, "That request is too large.")
         form = await request.form()
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):

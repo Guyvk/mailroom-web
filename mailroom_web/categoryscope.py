@@ -236,7 +236,8 @@ class CategoryMixin:
         if msg.direction != "inbox" or not addr or c.kind == "needs_you":
             raise HTTPException(404, "Not found")
         row = self.db.scalar(select(PileRule).where(PileRule.user_id == self.user.id, PileRule.address == addr))
-        e = self._edit("correction", row.id if row else 0, {"address": addr, "was": row.pile if row else None})
+        e = self._edit("correction", row.id if row else 0, {"address": addr, "was": row.pile if row else None,
+                                                          "now": cat_mod.bid(c)})
         if row is None:
             row = PileRule(user_id=self.user.id, address=addr, pile=cat_mod.bid(c))
             self.db.add(row)
@@ -263,6 +264,8 @@ class CategoryMixin:
                 self._drop(c)
         elif e.action == "update":
             c = self.category(e.target_id)
+            if "name" in before and self._name_taken(before["name"], c.id):
+                raise HTTPException(409, "Another category now has that name; rename one of them first.")
             for k, v in before.items():
                 if k in EDITABLE:
                     setattr(c, k, v)
@@ -280,10 +283,16 @@ class CategoryMixin:
                 self._drop(r)
         elif e.action == "rule_delete":
             self.category(before["category_id"])             # 404 if the category is gone
+            self._check_rules_room(1)
+            if any(r.field == before["field"] and r.value == before["value"]
+                   for r in self.category_rules().get(before["category_id"], [])):
+                raise HTTPException(409, "That rule is already there.")
             self.db.add(CategoryRule(user_id=uid, category_id=before["category_id"], position=before["position"],
                                      field=before["field"], value=before["value"]))
         elif e.action == "correction":
             row = self.db.scalar(select(PileRule).where(PileRule.user_id == uid, PileRule.address == before.get("address")))
+            if row is not None and "now" in before and row.pile != before["now"]:
+                raise HTTPException(409, "A newer correction exists for this sender, so this one cannot be undone.")
             if before.get("was") is None:
                 if row is not None:
                     self._drop(row)
@@ -296,17 +305,30 @@ class CategoryMixin:
         e.undone = True
         self.db.commit()
 
+    def _check_rules_room(self, extra):
+        total = self.db.scalar(select(func.count()).select_from(CategoryRule).where(CategoryRule.user_id == self.user.id)) or 0
+        if total + extra > cat_mod.MAX_RULES:
+            raise HTTPException(409, f"You are at the limit of {cat_mod.MAX_RULES} rules; remove one first.")
+
     def _restore_category(self, b):
         uid = self.user.id
         if len(self.categories()) >= cat_mod.MAX_CATEGORIES:
             raise HTTPException(409, "You are at the limit of categories; remove one first.")
-        taken_id = self.db.scalar(select(Category.id).where(Category.id == b["id"]))
+        self._check_rules_room(len(b["rules"]))
+        taken_id = self.db.scalar(select(Category.id).where(Category.id == b["id"], Category.user_id == uid))
         c = Category(user_id=uid, key=b.get("key"), name=b["name"], color=b["color"], note=b["note"],
                      position=b["position"], hidden=b["hidden"], kind="normal")
         if taken_id is None:
             c.id = b["id"]
-        self.db.add(c)
-        self.db.flush()
+        try:
+            with self.db.begin_nested():       # the id may belong to someone else's row: then take a fresh one
+                self.db.add(c)
+                self.db.flush()
+        except IntegrityError:
+            c = Category(user_id=uid, key=b.get("key"), name=b["name"], color=b["color"], note=b["note"],
+                         position=b["position"], hidden=b["hidden"], kind="normal")
+            self.db.add(c)
+            self.db.flush()
         for r in b["rules"]:
             self.db.add(CategoryRule(user_id=uid, category_id=c.id, position=r["position"], field=r["field"], value=r["value"]))
         new_bid = cat_mod.bid(c)

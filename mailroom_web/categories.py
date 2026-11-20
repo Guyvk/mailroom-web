@@ -14,6 +14,7 @@ from . import classify
 
 MAX_CATEGORIES = 30
 MAX_RULES = 300
+MAX_REQUEST_BYTES = 64 * 1024
 NAME_MAX, NOTE_MAX, VALUE_MAX = 60, 200, 100
 KINDS = ("needs_you", "normal", "catch_all")
 FIELDS = ("from_address", "from_domain", "to_address", "mailbox", "subject_contains",
@@ -79,7 +80,7 @@ def clean_color(text):
     return t
 
 
-_EMAIL = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
+_EMAIL = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;.]+(\.[^@\s<>\"',;.]+)+$")   # no '.' in two classes: linear
 _DOMAIN = re.compile(r"^[a-z0-9¡-￿]([a-z0-9¡-￿.-]*[a-z0-9¡-￿])?$")
 
 
@@ -87,10 +88,14 @@ def clean_rule(field, value):
     """(field, value) as stored, or ValueError with words for the user. `mailbox` is checked by the scope."""
     if field not in FIELDS:
         raise ValueError("That kind of rule does not exist.")
+    if len(value or "") > 400:               # before any normalising or matching
+        raise ValueError("That is too long.")
     v = unicodedata.normalize("NFKC", value or "").strip()
+    if len(v) > 320:
+        raise ValueError("That is too long.")
     if field in ("from_address", "to_address"):
         v = v.lower()
-        if not _EMAIL.match(v) or len(v) > 320:
+        if not _EMAIL.match(v):
             raise ValueError("Type a full email address.")
         return field, v
     if field == "from_domain":
