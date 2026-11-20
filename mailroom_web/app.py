@@ -1125,27 +1125,32 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def start_page(request: Request, scope=Depends(scope_for)):
         return render(request, "start.html", user=scope.user, packs=scope.pack_list(), runs=scope.pack_runs(),
                       first=request.query_params.get("first") == "1", preview=None, chosen=[],
-                      kept=request.query_params.get("kept", ""))
+                      kept=", ".join(x for x in request.query_params.get("kept", "").split(",") if x in ("category", "tag", "board")))
 
     @app.post("/start/preview")
     async def start_preview(request: Request, scope=Depends(scope_for)):
-        ids = _pack_ids(await request.form())
+        f = await request.form()
+        ids, first = _pack_ids(f), f.get("first") == "1"
         try:
             pv = scope.pack_preview(ids)
         except ValueError as e:
             return render(request, "start.html", user=scope.user, packs=scope.pack_list(), runs=scope.pack_runs(),
-                          first=False, preview=None, chosen=[], kept="", error=str(e), status=400)
+                          first=f.get("first") == "1", preview=None, chosen=[], kept="", error=str(e), status=400)
         return render(request, "start.html", user=scope.user, packs=scope.pack_list(), runs=scope.pack_runs(),
-                      first=False, preview=pv, chosen=ids, kept="")
+                      first=first, preview=pv, chosen=ids, kept="")
 
     @app.post("/start/apply")
     async def start_apply(request: Request, scope=Depends(scope_for)):
-        ids = _pack_ids(await request.form())
+        f = await request.form()
+        ids = _pack_ids(f)
         try:
             scope.pack_apply(ids)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        return RedirectResponse("/start?done=1", status_code=303)
+        if f.get("first") == "1":                      # first sign-in: on to connecting a mailbox
+            return RedirectResponse("/mailboxes/new", status_code=303)
+        return RedirectResponse("/start?done=1" + (f"&skipped={min(scope.skipped, 99)}" if scope.skipped else ""),
+                                status_code=303)
 
     @app.post("/start/runs/{run_id}/undo")
     def start_undo(run_id: int, scope=Depends(scope_for)):

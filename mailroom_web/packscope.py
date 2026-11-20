@@ -5,7 +5,7 @@ Settings pages use; it imports no mail-server code and logs nothing."""
 import json
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import categories as cat_mod, packs as packs_mod, prefs as prefs_mod
 from .models import PackRun, utcnow
@@ -30,47 +30,62 @@ class PackMixin:
         boards = {cat_mod.norm(b.name) for b in self.boards()}
         words = self.prefs()["words"]
         out = []
+        seen_tags, seen_words = set(), set()
         for p in chosen:
+            new_tags = [t for t in p["tags"] if cat_mod.norm(t) not in tagnames and cat_mod.norm(t) not in seen_tags]
+            new_words = {k: v for k, v in p["words"].items() if k not in words and k not in seen_words}
+            seen_tags |= {cat_mod.norm(t) for t in new_tags}
+            seen_words |= set(new_words)
             out.append({
                 "id": p["id"], "name": p["name"],
                 "categories": [c["name"] for c in p["categories"] if cat_mod.norm(c["name"]) not in cats],
-                "tags": [t for t in p["tags"] if cat_mod.norm(t) not in tagnames],
+                "tags": new_tags,
                 "boards": [b["name"] for b in p["boards"] if cat_mod.norm(b["name"]) not in boards],
-                "words": {k: v for k, v in p["words"].items() if k not in words},
+                "words": new_words,
                 "existing": [c["name"] for c in p["categories"] if cat_mod.norm(c["name"]) in cats]})
         return out
 
     def pack_apply(self, ids) -> PackRun:
         chosen = self._chosen(ids)
         made = {"categories": [], "tags": [], "boards": [], "words": {}}
+        self.skipped = 0
         existing_cats = {cat_mod.norm(c.name) for c in self.categories()}
+        used_rules = sum(len(v) for v in self.category_rules().values())
         for p in chosen:
             for c in p["categories"]:
                 if cat_mod.norm(c["name"]) in existing_cats:
                     continue
+                if used_rules + len(c["subject_contains"]) > cat_mod.MAX_RULES:
+                    self.skipped += 1                 # no room for all its rules: skipped whole, never left empty
+                    continue
                 try:
                     row, _ = self.create_category(c["name"], c["color"], c["note"])
                 except ValueError:
-                    continue                      # limit reached: the rest is skipped, never half-hidden
+                    self.skipped += 1
+                    continue
                 existing_cats.add(cat_mod.norm(c["name"]))
-                made["categories"].append(row.id)
+                rule_ids = []
                 for w in c["subject_contains"]:
                     try:
-                        self.add_rule(row.id, "subject_contains", w)
+                        rule_ids.append(self.add_rule(row.id, "subject_contains", w)[0].id)
                     except ValueError:
                         break
+                used_rules += len(rule_ids)
+                made["categories"].append({"id": row.id, "name": row.name, "rules": rule_ids})
             for t in p["tags"]:
                 try:
                     row, _ = self.create_tag(t)
                     made["tags"].append(row.id)
-                except ValueError:
-                    pass
+                except ValueError as e:
+                    if "at most" in str(e):
+                        self.skipped += 1
             for b in p["boards"]:
                 try:
                     row, _ = self.create_board(b["name"], b["stages"], b["outcomes"])
-                    made["boards"].append(row.id)
+                    made["boards"].append({"id": row.id, "name": row.name,
+                                           "stages": [x["name"] for x in self.board_def(row.id)["stages"]]})
                 except HTTPException:
-                    pass
+                    self.skipped += 1
             have = self.prefs()["words"]
             new = {k: v for k, v in p["words"].items() if k not in have and k not in made["words"]}
             if new:
@@ -95,26 +110,42 @@ class PackMixin:
             raise HTTPException(409, "Already undone.")
         j = json.loads(run.journal)
         kept = []
-        for cid in j["categories"]:
+        rules = self.category_rules()
+        from .models import PileRule
+        for c in j["categories"]:
             try:
-                self.delete_category(cid)
+                cat = self.category(c["id"])
             except HTTPException:
-                pass                               # already gone
-            except ValueError:
-                kept.append("category")
+                continue                              # already gone
+            fixes = self.db.scalar(select(func.count()).select_from(PileRule).where(
+                PileRule.user_id == self.user.id, PileRule.pile == cat_mod.bid(cat)))
+            if cat.name != c["name"] or [r.id for r in rules.get(cat.id, [])] != c["rules"] or fixes:
+                kept.append("category")               # the user has made it their own
+                continue
+            self.delete_category(cat.id)
         counts = self.tag_counts()
+        used_in_rules = {cat_mod.norm(r.value) for rs in rules.values() for r in rs if r.field == "contact_tag"}
         for tid in j["tags"]:
             try:
                 t = self.tag(tid)
-                if counts.get(t.name_key, 0):
-                    kept.append("tag")                 # already on a contact: it stays
-                    continue
-                self.delete_tag(tid)
             except HTTPException:
-                pass
-        for bid in j["boards"]:
+                continue
+            if counts.get(t.name_key, 0) or t.name_key in used_in_rules or any(
+                    t.name_key == cat_mod.norm(x) for rr in self.pack_runs() if rr.id != run.id and rr.undone_at is None
+                    for pid in rr.pack_ids.split(",") for x in packs_mod.load_all().get(pid, {}).get("tags", [])):
+                kept.append("tag")
+                continue
+            self.delete_tag(tid)
+        for b in j["boards"]:
             try:
-                self.delete_board(bid)
+                bd = self.board_def(b["id"])
+            except HTTPException:
+                continue
+            if bd["name"] != b["name"] or [x["name"] for x in bd["stages"]] != b["stages"]:
+                kept.append("board")
+                continue
+            try:
+                self.delete_board(b["id"])
             except HTTPException:
                 kept.append("board")
         words = self.prefs()["words"]
