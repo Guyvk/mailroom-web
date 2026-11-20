@@ -74,3 +74,24 @@ def test_script_wires_the_discipline_colour_and_filter():
     js = (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/pipeline.js").read_text()
     assert "discOf(o)" in js and "oppOk(o, dq)" in js and "data-odisc" in js and "opp_disc" in js
 
+
+
+def test_discipline_is_in_the_export(site):
+    c = setup(site)
+    p = new_card(site, c)
+    post(site, c, f"/m/api/projects/{p['id']}/edit", {"discipline": "PR", "set_discipline": "1"})
+    with site.factory() as db:
+        from mailroom_web.tenant import TenantScope
+        from mailroom_web.models import User
+        s = TenantScope(db, db.scalar(select(User).where(User.email == "owner@example.com")), site.settings, site.box)
+        assert s.project_book()[0]["discipline"] == "PR"
+
+
+def test_undo_of_a_rename_also_carries_back_cards_renamed_since(site):
+    c = setup(site)
+    p = new_card(site, c)
+    tid = next(t["id"] for t in c.get("/m/api/tags").json()["tags"] if t["name"] == "Music")
+    r = post(site, c, f"/m/api/tags/{tid}", {"name": "Audio"}).json()
+    post(site, c, f"/m/api/projects/{p['id']}/edit", {"discipline": "Audio", "set_discipline": "1"})
+    post(site, c, r["undo"])
+    assert pipe(c)["projects"][0]["discipline"] == "Music"

@@ -1244,7 +1244,7 @@ class TenantScope(SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, Cat
             out.append({"title": p.title, "contact": names.get(p.contact_id, ""),
                         "organisation": p.org_name, "stage": stage_names.get(p.stage, p.stage),
                         "outcome": out_names.get(p.outcome, ""), "board": board_names.get(p.board_id, ""), "next_step": p.next_step,
-                        "due": p.due, "notes": p.notes, "archived": p.archived,
+                        "due": p.due, "notes": p.notes, "archived": p.archived, "discipline": p.discipline or "",
                         "created": p.created_at.isoformat(),
                         "closed": p.closed_at.isoformat() if p.closed_at else ""})
         return out

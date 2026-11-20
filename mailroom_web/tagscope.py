@@ -366,8 +366,10 @@ class TagMixin:
                     CategoryRule.user_id == uid, CategoryRule.id.in_(rids or [0]), CategoryRule.field == "contact_tag")):
                 if tg.norm(r.value) == old_key:
                     r.value = before["name"]
-            oids = [i for i in before.get("opps", []) if isinstance(i, int)]
-            for o in self.db.scalars(select(Project).where(Project.user_id == uid, Project.id.in_(oids or [0]))):
+            oids = {i for i in before.get("opps", []) if isinstance(i, int)}
+            for o in self._opps_with(old_key):            # cards given the new name since are carried back too
+                oids.add(o.id)
+            for o in self.db.scalars(select(Project).where(Project.user_id == uid, Project.id.in_(list(oids) or [0]))):
                 if tg.norm(o.discipline) == old_key:
                     o.discipline = before["name"]
             t.name, t.name_key = before["name"], tg.norm(before["name"])

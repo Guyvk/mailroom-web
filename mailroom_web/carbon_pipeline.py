@@ -64,7 +64,7 @@ def board_json(scope, now, board_id=None, opp_id=None):
             "boards": [{"id": d["id"], "name": d["name"], "count": counts.get(d["id"], 0),
                         "stages": [[x["key"], x["name"]] for x in d["stages"]]} for d in defs],
             "names": {"stages": names[0], "outcomes": names[1]}, "finals": [d["final"] for d in defs],
-            "disc_colors": {tags_mod.norm(p["discipline"]): tags_mod.default_color(p["discipline"])
+            "disc_colors": {p["discipline"].lower(): tags_mod.default_color(p["discipline"])
                             for p in live + archived if p["discipline"]},    # the Mac rule: an unknown word keeps a hashed colour
             "projects": live, "archived": archived, "contacts": contacts, "tag_list": scope.tags_json(),
             "reminders": {"contacts": [c["id"] for c in contacts if c["follow_up"] and not c["hidden"]],

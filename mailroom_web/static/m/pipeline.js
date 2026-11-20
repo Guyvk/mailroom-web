@@ -451,7 +451,7 @@
     if (!cur && contact && !value) { var f = (contact.tags || []).filter(function (t) { return names.indexOf(t) > -1; })[0]; cur = f || ""; }
     var opts = names.slice();
     if (cur && opts.map(function (n) { return n.toLowerCase(); }).indexOf(cur.toLowerCase()) < 0) opts.push(cur);
-    return '<div class="cf"><label for="' + id + '">Discipline</label><select id="' + id + '" class="mlink"><option value="">None</option>' +
+    return '<div class="cf"><label for="' + id + '">Discipline</label><select id="' + id + '" class="mlink" data-dtouch><option value="">None</option>' +
       opts.map(function (n) { return '<option value="' + esc(n) + '"' + (n.toLowerCase() === cur.toLowerCase() ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></div>";
   }
   function oppDialog(seed) {
@@ -459,6 +459,7 @@
     if (isFinal(SEED.stage) || D.stages.every(function (s) { return s[0] !== SEED.stage; })) SEED.stage = liveFirst();
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
     var who = sc ? pickLabel(sc) : (SEED.who || "");
+    if (!SEED.discipline && sc) { var dn = discList(), df = (sc.tags || []).filter(function (t) { return dn.indexOf(t) > -1; })[0]; SEED.discipline = df || ""; }   // what the server would pick too
     if (!SEED.base) SEED.base = dialogState(SEED, who);        // what the dialog opened with, to tell a typed draft from an untouched one
     askModal("New opportunity",
       field("opp_title", "Title", SEED.title, "What it is, in one line") +
@@ -482,7 +483,7 @@
     var v = function (id) { var e = $(id); return e ? e.value : ""; };
     var who = v("opp_who").trim();
     return Object.assign({}, SEED, { title: v("opp_title").trim(), org: v("opp_org").trim(), next_step: v("opp_next").trim(), due: v("opp_due"),
-      notes: v("opp_notes"), who: who, contact_id: pickId(who), discipline: v("opp_disc") });
+      notes: v("opp_notes"), who: who, contact_id: pickId(who), discipline: v("opp_disc"), discTouched: SEED.discTouched || false });
   }
   /* Scrim click or Escape on the new-opportunity dialog: a typed draft is never dropped without asking. */
   function dismissModal() {
@@ -509,7 +510,8 @@
     };
     if (!seed.title) return complain("Say what it is", "An opportunity needs a title before it goes on the board.", "opp_title");
     if (!seed.contact_id) return complain("Who is it with?", seed.who ? seed.who + "\nis not a contact in the CRM. Pick one from the list." : "Pick a contact from the list.", "opp_who");
-    var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || liveFirst(), board_id: String(D.board), discipline: seed.discipline || "", set_discipline: "1" };
+    var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || liveFirst(), board_id: String(D.board) };
+    if (seed.discTouched) { data.discipline = seed.discipline || ""; data.set_discipline = "1"; }      // untouched: the server picks the contact's tag
     if (seed.message_id) data.message_id = String(seed.message_id);
     post("/m/api/projects", data).then(function (r) {
       var p = r.project, undo = [r.undo];
@@ -812,6 +814,7 @@
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "pdisc") { renderPipeline(); return; }
+    if (t.id === "opp_disc") { SEED.discTouched = true; return; }
     if (t.matches("[data-moveto]")) {
       var id = parseInt(t.getAttribute("data-moveto"), 10), to = t.value;
       t.value = "";

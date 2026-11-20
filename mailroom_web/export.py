@@ -102,9 +102,9 @@ def make_zip(data) -> bytes:
         projects = data.get("project_book", [])
         z.writestr("projects.csv", _csv(
             [(r["title"], r["contact"], r["organisation"], r["board"], r["stage"], r["outcome"], r["next_step"], r["due"],
-              r["notes"], "yes" if r["archived"] else "", r["created"], r["closed"]) for r in projects],
+              r["notes"], "yes" if r["archived"] else "", r["created"], r["closed"], r.get("discipline", "")) for r in projects],
             ["title", "contact", "organisation", "board", "stage", "outcome", "next_step", "due", "notes", "archived",
-             "created", "closed"]))
+             "created", "closed", "discipline"]))
         z.writestr("preferences.json", json.dumps(data.get("preferences", {}), indent=1, ensure_ascii=False))
         z.writestr("boards.json", json.dumps(data.get("boards", []), indent=1, ensure_ascii=False))
         z.writestr("projects.json", json.dumps(projects, indent=1, ensure_ascii=False))
