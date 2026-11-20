@@ -29,6 +29,7 @@ from .categoryscope import CategoryMixin
 from .tagscope import TagMixin
 from .boardscope import BoardMixin
 from .prefscope import PrefMixin
+from .setupscope import SetupMixin
 from .packscope import PackMixin
 from . import tags as tags_mod
 
@@ -44,7 +45,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, TagMixin):
+class TenantScope(SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, TagMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
