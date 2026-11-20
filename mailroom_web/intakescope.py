@@ -7,6 +7,7 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import delete as sql_delete, func, select, update as sql_update
 
+from . import crypto
 from . import contacts as contacts_mod, intake as intake_mod
 from .security import DecryptError
 from .models import Contact, ContactEmail, IntakeEntry, IntakeSetting, utcnow
@@ -125,7 +126,8 @@ class IntakeMixin:
         if e.email:
             addr = e.email.lower()
             ids = {x.contact_id for x in self.db.scalars(select(ContactEmail).where(
-                ContactEmail.user_id == self.user.id, ContactEmail.email == addr))}
+                ContactEmail.user_id == self.user.id,
+                ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr)))}
             for c in rows:
                 if c.id in ids or (c.email or "").lower() == addr:
                     return c
@@ -193,9 +195,11 @@ class IntakeMixin:
         if not addr:
             return None
         cid = self.db.scalar(select(ContactEmail.contact_id).where(
-            ContactEmail.user_id == self.user.id, ContactEmail.email == addr))
+            ContactEmail.user_id == self.user.id,
+            ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr)))
         if cid is None:
-            cid = self.db.scalar(select(Contact.id).where(Contact.user_id == self.user.id, Contact.email == addr))
+            cid = self.db.scalar(select(Contact.id).where(
+                Contact.user_id == self.user.id, Contact.email_bidx == crypto.bidx(self.db, self.user.id, "contacts.email", addr)))
         return self.db.scalar(select(Contact).where(Contact.id == cid, Contact.user_id == self.user.id)) if cid else None
 
     def add_person(self, entry_id: int, now=None, auto=False) -> Contact:

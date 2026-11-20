@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 
-from . import imap_client, msauth, normalize
+from . import crypto, imap_client, msauth, normalize
 from .config import Settings
 from .imap_client import ImapError
 from .models import Mailbox, Message, utcnow
@@ -139,6 +139,7 @@ def wipe_stored_bodies(db, batch=200) -> int:
         if not rows:
             return total
         for m in rows:
+            crypto.unlock(db, m.user_id)            # a one-off pass on that user's own rows
             if not m.preview:
                 m.preview = normalize.make_preview(m.body_text)
             m.body_text = ""
@@ -163,6 +164,7 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
         mb = db.get(Mailbox, mailbox_id)
         if mb is None:
             return False
+        crypto.unlock(db, mb.user_id)           # this user's own background job (slice 67)
         mb.last_attempt_at = now
         mb.sync_requested = False
         snap = dict(user_id=mb.user_id, host=mb.imap_host, port=mb.imap_port,
@@ -193,6 +195,7 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
             mb = db.get(Mailbox, mailbox_id)
             if mb is None:
                 return False
+            crypto.unlock(db, mb.user_id)
             _store(db, mb, "inbox", inbox, now)
             _store(db, mb, "sent", sent, now)
             mb.sent_folder = sent_folder

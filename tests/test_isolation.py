@@ -5,13 +5,14 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from mailroom_web.models import Mailbox, Message, utcnow
+from .helpers import first, first_id, rows, the  # noqa: F401
 
 
 def seed(site, email, username):
     c = site.login(email)
     site.add_mailbox(c, username=username, label=f"box-{username}")
     with site.factory() as db:
-        mb = db.scalars(select(Mailbox).where(Mailbox.username == username)).one()
+        mb = the(db, Mailbox, username=username)
         db.add(Message(user_id=mb.user_id, mailbox_id=mb.id, direction="inbox", uid=1,
                        from_addr="friend@x.org", subject=f"secret-subject-{username}",
                        date=utcnow() - timedelta(days=1), thread_id="t1"))
@@ -69,7 +70,7 @@ def test_password_encrypted_for_one_owner_only(site):
     import pytest
     from mailroom_web.security import DecryptError
     with site.factory() as db:
-        a = db.scalars(select(Mailbox).where(Mailbox.username == "a@a.org")).one()
+        a = the(db, Mailbox, username="a@a.org")
         with pytest.raises(DecryptError):
             site.box.decrypt(a.password_enc, b_user)
 

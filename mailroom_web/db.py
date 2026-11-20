@@ -49,15 +49,16 @@ def make_engine(url):
     return engine
 
 
-def make_session_factory(engine):
-    return sessionmaker(bind=engine, expire_on_commit=False)
+def make_session_factory(engine, kek=None):
+    """`kek`: the key-encryption key (slice 67, crypto.load_kek); sessions without it cannot seal or open content."""
+    return sessionmaker(bind=engine, expire_on_commit=False, info={"mr_kek": kek} if kek else {})
 
 
 class SchemaNotReady(RuntimeError):
     pass
 
 
-def init_db(engine, managed=None):
+def init_db(engine, managed=None, kek=None):
     """Development: create tables and apply the small in-place upgrades.
     Production (SCHEMA_MANAGED=alembic): Alembic owns the schema, so nothing is
     created or altered here (that would race the migration); the app only
@@ -73,7 +74,7 @@ def init_db(engine, managed=None):
         _check_at_head(engine)
         return
     Base.metadata.create_all(engine)
-    _store_less_cleanup(engine)
+    _store_less_cleanup(engine, kek)
     _add_freshness_columns(engine)
     _add_morning_columns(engine)
     _add_login_token_columns(engine)
@@ -81,7 +82,7 @@ def init_db(engine, managed=None):
     _add_contact_columns(engine)
 
 
-def _store_less_cleanup(engine):
+def _store_less_cleanup(engine, kek=None):
     """Databases made before "store less": add the preview column, then wipe
     stored full bodies. A no-op on a fresh or already-clean database."""
     from sqlalchemy import inspect, text
@@ -95,7 +96,7 @@ def _store_less_cleanup(engine):
             if "preview" not in {c["name"] for c in inspect(engine).get_columns("messages")}:
                 raise
     from . import sync
-    with make_session_factory(engine)() as db:
+    with make_session_factory(engine, kek)() as db:
         sync.wipe_stored_bodies(db)
 
 

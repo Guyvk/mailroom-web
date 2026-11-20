@@ -40,7 +40,7 @@ from email.utils import formatdate, make_msgid
 
 from sqlalchemy import select, update
 
-from . import imap_client
+from . import crypto, imap_client
 from .imap_client import ImapError
 from .models import IntakeEntry, Mailbox, Outbox, utcnow
 from .security import DecryptError
@@ -305,6 +305,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
         if res.rowcount != 1:
             return False
         row = db.get(Outbox, outbox_id)
+        crypto.unlock(db, row.user_id)          # the user's own send, handed over by their own background job
         mb = db.scalar(select(Mailbox).where(
             Mailbox.id == row.mailbox_id, Mailbox.user_id == row.user_id))
         snap = dict(user_id=row.user_id, body=row.body_text, subject=row.subject,

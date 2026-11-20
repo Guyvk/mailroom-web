@@ -126,6 +126,10 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
             if not invite_hash or res.rowcount != 1:
                 db.rollback()
                 raise InviteRequired()
+        if db.info.get("mr_kek"):          # slice 67: the new account's own data key, made with the account
+            from . import crypto
+            db.flush()
+            crypto.ring_for(db, user.id)
     db.commit()
     return user
 

@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
+from . import crypto
 from . import categories as cat_mod, contacts as contacts_mod
 from .models import AiSort, Category, CategoryEdit, CategoryRule, ContactEmail, Contact, Message, PileRule, utcnow
 
@@ -17,6 +18,14 @@ EDITABLE = ("name", "color", "note", "hidden")
 
 class CategoryMixin:
     # --- reading ------------------------------------------------------------------
+    def _pile_rule_for(self, addr):
+        """This user's correction for a sender address (looked up by its blind index, slice 67), or None."""
+        if not addr:
+            return None
+        return self.db.scalar(select(PileRule).where(
+            PileRule.user_id == self.user.id,
+            PileRule.address_bidx == crypto.bidx(self.db, self.user.id, "pile_rules.address", addr)))
+
     def categories(self) -> list:
         """This user's categories in display order: Needs you, the normal ones, the catch-all.
         A user who has none yet (a new account) gets the starter set here."""
@@ -241,7 +250,7 @@ class CategoryMixin:
         c = self.category_by_bid(b)
         if msg.direction != "inbox" or not addr or c.kind == "needs_you":
             raise HTTPException(404, "Not found")
-        row = self.db.scalar(select(PileRule).where(PileRule.user_id == self.user.id, PileRule.address == addr))
+        row = self._pile_rule_for(addr)
         e = self._edit("correction", row.id if row else 0, {"address": addr, "was": row.pile if row else None,
                                                           "now": cat_mod.bid(c)})
         if row is None:
@@ -297,7 +306,7 @@ class CategoryMixin:
             self.db.add(CategoryRule(user_id=uid, category_id=before["category_id"], position=before["position"],
                                      field=before["field"], value=before["value"]))
         elif e.action == "correction":
-            row = self.db.scalar(select(PileRule).where(PileRule.user_id == uid, PileRule.address == before.get("address")))
+            row = self._pile_rule_for(before.get("address"))
             if row is not None and "now" in before and row.pile != before["now"]:
                 raise HTTPException(409, "A newer correction exists for this sender, so this one cannot be undone.")
             if before.get("was") is None:
@@ -345,7 +354,7 @@ class CategoryMixin:
         new_bid = cat_mod.bid(c)
         self._forget_ai_picks(new_bid)
         for addr in b["corrections"]:
-            row = self.db.scalar(select(PileRule).where(PileRule.user_id == uid, PileRule.address == addr))
+            row = self._pile_rule_for(addr)
             if row is None:                    # a correction made since stays as it is
                 self.db.add(PileRule(user_id=uid, address=addr, pile=new_bid))
         self.db.flush()

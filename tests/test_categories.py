@@ -14,7 +14,7 @@ from mailroom_web.digest import Row
 from mailroom_web.models import Category, CategoryEdit, CategoryRule, Contact, ContactEmail, PileRule, User, utcnow
 from mailroom_web.tenant import TenantScope
 
-from .helpers import make_mailbox
+from .helpers import first, first_id, make_mailbox, rows, the
 from .test_demo import start_demo
 from .test_hosting import alembic_cfg
 from .test_today import add as _add, build
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def scope_of(site, db, email="owner@example.com"):
-    user = db.scalar(select(User).where(User.email == email))
+    user = first(db, User, email=email)
     return TenantScope(db, user, site.settings, site.box)
 
 
@@ -268,7 +268,7 @@ def test_deleting_a_category_with_rules_and_corrections_undoes_completely(site):
     assert r.status_code == 200 and "Clients" not in [x["name"] for x in cats(c)]
     assert [x.from_addr for x in build(site)["pile_rows"]["newsletters"]] == ["boss@elsewhere.org"]     # sorted by what is left
     with site.factory() as db:
-        assert db.scalar(select(PileRule).where(PileRule.address == "boss@elsewhere.org")) is None
+        assert first(db, PileRule, address="boss@elsewhere.org") is None
     assert api(site, c, r.json()["undo"]).status_code == 200
     back = by_name(c, "Clients")
     assert [x["text"] for x in back["rules"]] == ["Sender's domain is client.example", "Subject contains quote"]
@@ -527,4 +527,4 @@ def test_undo_correction_refused_when_a_newer_one_exists(site):
     api(site, c, f"/m/api/messages/{mid}/pile", {"pile": f"c{two}"})
     assert api(site, c, r1.json()["undo"]).status_code == 409
     with site.factory() as db:
-        assert db.scalar(select(PileRule.pile).where(PileRule.user_id == u)) == f"c{two}"
+        assert first(db, PileRule, user_id=u).pile == f"c{two}"

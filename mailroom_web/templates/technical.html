@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Technical settings - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <p><a href="/settings">&lsaquo; Settings</a></p>
+  <h1>Technical settings</h1>
+  {% if saved %}<p class="hint ok" role="status">Saved.</p>{% endif %}
+
+  <h2>Support access</h2>
+  {% if support.on %}
+  <p><strong>On until {{ support.until.strftime("%d %B %Y, %H:%M") }} UTC.</strong> Mailroom support can look at your account (mailbox sync state and the newest message headers) to help you. Every look is listed below. It ends by itself.</p>
+  <form method="post" action="/settings/support">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="on" value="no">
+    <div class="actions"><button type="submit">End support access now</button></div>
+  </form>
+  {% else %}
+  <p>Off. Mailroom staff cannot see your mail, contacts or notes. If you need help with something only visible in your account, you can let support look for 24 hours. It ends by itself, and every look is listed below.</p>
+  <form method="post" action="/settings/support">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="on" value="yes">
+    <div class="actions"><button type="submit">Let Mailroom support see my account for 24 hours</button></div>
+  </form>
+  {% endif %}
+
+  <h2>Mailroom staff access</h2>
+  {% set staff = access_log|selectattr("staff")|list %}
+  {% if not staff %}<p><strong>Mailroom staff access: none.</strong></p>{% endif %}
+  {% if access_log %}
+  <ul class="rows">{% for r in access_log %}<li class="row plain"><span>{{ r.at.strftime("%d %B %Y, %H:%M") }} UTC &middot; {{ r.words }}</span></li>{% endfor %}</ul>
+  {% endif %}
+
+  <h2>How your data is protected</h2>
+  <p>What Mailroom stores from your mail, your contacts, projects, notes and form entries is encrypted with a key of your own, which is itself locked by a key kept apart from the database. Copies of the database and backups cannot be read without it. The admin page shows counts only. <a href="/security">Read the security page</a>.</p>
+</div>
+{% endblock %}

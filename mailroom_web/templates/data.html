@@ -21,6 +21,12 @@
   <h2>What Mailroom changed in your mailboxes</h2>
   <p>Mailroom never marks, moves or deletes anything. The only changes are replies you sent and the copy filed in Sent. <a href="/data/changes">See the list</a>.</p>
   <hr>
+  <h2>Mailroom staff access</h2>
+  {% set staff = access_log|selectattr("staff")|list %}
+  {% if not staff %}<p><strong>Mailroom staff access: none.</strong> Your content is encrypted with your own key; Mailroom staff have no screen, export or query that shows it.</p>
+  {% else %}<ul class="rows">{% for r in staff %}<li class="row plain"><span>{{ r.at.strftime("%d %B %Y, %H:%M") }} UTC &middot; {{ r.words }}</span></li>{% endfor %}</ul>{% endif %}
+  <p>Support access is {% if support.on %}<strong>on until {{ support.until.strftime("%d %B %Y, %H:%M") }} UTC</strong>{% else %}off{% endif %}. <a href="/settings/technical">Technical settings</a>.</p>
+  <hr>
   <h2>Disconnect and delete everything</h2>
   {% if payment_on %}<p class="hint">Deleting your account does not carry your purchase over: signing up again needs a new purchase or an invite code.</p>{% endif %}
   <p>This deletes your account, your mailboxes (the saved passwords and sign-ins), everything stored from your mail, your reminders and rules. Your real mailboxes are not touched. Backups of the deleted data are gone after {{ backup_days }} days, by {{ gone_by }}.</p>

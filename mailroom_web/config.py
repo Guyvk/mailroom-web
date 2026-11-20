@@ -77,6 +77,9 @@ class Settings:
     # (dev and tests only): a hosted app that dials any host:port a customer
     # types is otherwise a way into the private network.
     allow_private_hosts: bool = False
+    # Slice 67: the key-encryption key lives in its own file (never in the env file, the repo or a backup).
+    kek_file: str = "/etc/mailroom/kek"     # KEK_FILE
+    allow_dev_kek: bool = False             # ALLOW_DEV_KEK=1: development/tests only, derive the KEK from the secret
     extra: dict = field(default_factory=dict)
 
     @property
@@ -146,4 +149,6 @@ def load_settings(env=None) -> Settings:
         support_email=env.get("SUPPORT_EMAIL", "").strip() or Settings.support_email,
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
+        kek_file=env.get("KEK_FILE", Settings.kek_file).strip(),
+        allow_dev_kek=_bool(env.get("ALLOW_DEV_KEK")),
     )

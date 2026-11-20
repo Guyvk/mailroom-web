@@ -8,7 +8,12 @@ from sqlalchemy import func, select
 from mailroom_web import admin, demo, payments, worker
 from mailroom_web.models import Mailbox, Message, Outbox, Session, User, utcnow
 
-from .helpers import make_mailbox
+from .helpers import first_id, make_mailbox, rows
+
+
+def the_id(found):
+    assert len(found) == 1
+    return found[0].id
 
 
 def start_demo(site):
@@ -38,7 +43,7 @@ def test_demo_data_is_invented_and_uses_no_real_domains():
 def test_open_message_shows_text_without_any_mail_server(site):
     c = start_demo(site)
     with site.factory() as db:
-        mid = db.scalars(select(Message.id).where(Message.subject.like("Quote%"))).one()
+        mid = the_id([m for m in rows(db, Message) if m.subject.startswith("Quote")])
     site.imap = None            # any IMAP use would crash
     r = c.get(f"/messages/{mid}")
     assert r.status_code == 200 and "twelve pages" in r.text.lower()
@@ -47,7 +52,7 @@ def test_open_message_shows_text_without_any_mail_server(site):
 def test_reply_in_demo_goes_nowhere(site):
     c = start_demo(site)
     with site.factory() as db:
-        mid = db.scalars(select(Message.id).where(Message.subject.like("Quote%"))).one()
+        mid = the_id([m for m in rows(db, Message) if m.subject.startswith("Quote")])
     r = site.post(c, f"/messages/{mid}/reply/review", {"body": "Sure, quote follows."})
     assert r.status_code == 200
     r = site.post(c, f"/messages/{mid}/reply/send", {"body": "Sure, quote follows.", "confirm": "yes"})
@@ -59,7 +64,7 @@ def test_reply_in_demo_goes_nowhere(site):
 def test_later_works_in_demo(site):
     c = start_demo(site)
     with site.factory() as db:
-        mid = db.scalars(select(Message.id).where(Message.subject.like("Quote%"))).one()
+        mid = the_id([m for m in rows(db, Message) if m.subject.startswith("Quote")])
     r = site.post(c, f"/messages/{mid}/later", {"choice": "tomorrow"})
     assert r.status_code == 303
 
@@ -67,7 +72,7 @@ def test_later_works_in_demo(site):
 def test_demo_cannot_connect_change_export_delete_ask_ai_or_contact(site):
     c = start_demo(site)
     with site.factory() as db:
-        mid = db.scalars(select(Message.id).where(Message.subject.like("Quote%"))).one()
+        mid = the_id([m for m in rows(db, Message) if m.subject.startswith("Quote")])
     for url in ("/mailboxes", "/mailboxes/new", "/settings", "/data", "/data/export.zip",
                 "/admin", "/help/contact", "/unlock"):
         assert c.get(url).status_code == 403, url
@@ -86,8 +91,7 @@ def test_each_visitor_gets_their_own_demo(site):
     a, b = start_demo(site), start_demo(site)
     with site.factory() as db:
         assert db.scalar(select(func.count()).select_from(User).where(User.is_demo.is_(True))) == 2
-        ids = list(db.scalars(select(Message.id).join(User, User.id == Message.user_id)
-                              .where(Message.subject.like("Quote%")).order_by(Message.id)))
+        ids = [m.id for m in rows(db, Message) if m.subject.startswith("Quote")]
     assert a.get(f"/messages/{ids[0]}").status_code == 200
     assert a.get(f"/messages/{ids[1]}").status_code == 404      # the other visitor's demo
     assert b.get(f"/messages/{ids[0]}").status_code == 404
@@ -100,7 +104,7 @@ def test_demo_cannot_reach_a_real_users_data(site):
         db.add(Message(user_id=uid, mailbox_id=db.scalar(select(Mailbox.id)), direction="inbox",
                        uid=1, from_addr="x@y.org", subject="REAL-SECRET", date=utcnow()))
         db.commit()
-        real_id = db.scalar(select(Message.id).where(Message.subject == "REAL-SECRET"))
+        real_id = first_id(db, Message, subject="REAL-SECRET")
     d = start_demo(site)
     assert d.get(f"/messages/{real_id}").status_code == 404
     assert "REAL-SECRET" not in d.get("/").text

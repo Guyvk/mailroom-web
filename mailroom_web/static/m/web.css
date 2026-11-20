@@ -184,3 +184,6 @@ a.fixb{text-decoration:none}
 }
 .addbox{display:inline-flex;margin-top:4px}
 .logoutrow{margin:28px 0 0}
+.techline{margin:18px 0 0;font-size:12px}
+.techline a{color:var(--muted, #6b7280);text-decoration:none}
+.techline a:hover{text-decoration:underline}

@@ -62,7 +62,7 @@ class WelcomeMixin:
         ids = {r.entry_id for r in rows if r.kind == "welcome" and r.entry_id}
         if not ids:
             return {}
-        return {i: n for i, n in self.db.execute(select(IntakeEntry.id, IntakeEntry.name).where(
+        return {e.id: e.name for e in self.db.scalars(select(IntakeEntry).where(
             IntakeEntry.user_id == self.user.id, IntakeEntry.id.in_(ids)))}
 
     def welcome_log_count(self) -> int:

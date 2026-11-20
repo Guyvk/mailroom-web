@@ -12,6 +12,7 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import delete, func, select, update
 
+from . import crypto
 from . import contacts as contacts_mod, importer, projects as projects_mod, security
 from .models import (Contact, ContactAccount, ContactEdit, ContactEmail, ContactMerge, ImportDraft,
                      ImportRun, Project, ProjectEdit, ProjectThread, User, utcnow)
@@ -360,7 +361,7 @@ class ImportMixin:
             for e in entry["emails"]:
                 self.db.execute(delete(ContactEmail).where(
                     ContactEmail.user_id == self.user.id, ContactEmail.contact_id == c.id,
-                    ContactEmail.email == e))
+                    ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", e)))
             self._link_org(c)
         run.undone_at = utcnow()
         run.kept_json = json.dumps(kept)

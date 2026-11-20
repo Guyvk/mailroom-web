@@ -7,6 +7,7 @@ from sqlalchemy import (Boolean, Float, LargeBinary, ForeignKey, Index, Integer,
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, UTCDateTime
+from .crypto import BlindIndex, SealedBytes, SealedText
 
 
 def utcnow():
@@ -43,6 +44,12 @@ class User(Base):
     checkin7_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     checkin21_sent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     checkin_optout: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Slice 67: "Let Mailroom support see my account for 24 hours" (None/past = off; ends by itself).
+    support_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Slice 67: the admin page's "oldest waiting" measure, worked out by the user's own background job
+    # (the admin page never opens anyone's mail to compute it).
+    waiting_days_measure: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    measured_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class LoginToken(Base):
@@ -73,10 +80,10 @@ class Mailbox(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    label: Mapped[str] = mapped_column(String(100))
+    label: Mapped[str] = mapped_column(SealedText)
     imap_host: Mapped[str] = mapped_column(String(255))
     imap_port: Mapped[int] = mapped_column(Integer)
-    username: Mapped[str] = mapped_column(String(320))
+    username: Mapped[str] = mapped_column(SealedText)
     password_enc: Mapped[str] = mapped_column(Text)
     password_len: Mapped[int] = mapped_column(Integer, default=0)
     smtp_host: Mapped[str] = mapped_column(String(255), default="")
@@ -123,20 +130,20 @@ class Message(Base):
     direction: Mapped[str] = mapped_column(String(8))        # inbox | sent
     uid: Mapped[int] = mapped_column(Integer)
     # Kept exactly as the sender wrote it (case matters when handing it back).
-    message_id_raw: Mapped[str | None] = mapped_column(String(998), nullable=True)
-    in_reply_to: Mapped[str | None] = mapped_column(Text, nullable=True)
-    references: Mapped[str | None] = mapped_column(Text, nullable=True)
-    thread_id: Mapped[str | None] = mapped_column(String(998), index=True, nullable=True)
-    from_addr: Mapped[str] = mapped_column(String(320), default="")
-    from_name: Mapped[str] = mapped_column(String(320), default="")
-    to_json: Mapped[str] = mapped_column(Text, default="[]")
-    cc_json: Mapped[str] = mapped_column(Text, default="[]")
-    reply_to_json: Mapped[str] = mapped_column(Text, default="[]")
-    subject: Mapped[str] = mapped_column(Text, default="")
+    message_id_raw: Mapped[str | None] = mapped_column(SealedText, nullable=True)
+    in_reply_to: Mapped[str | None] = mapped_column(SealedText, nullable=True)
+    references: Mapped[str | None] = mapped_column(SealedText, nullable=True)
+    thread_id: Mapped[str | None] = mapped_column(SealedText, index=True, nullable=True)
+    from_addr: Mapped[str] = mapped_column(SealedText, default="")
+    from_name: Mapped[str] = mapped_column(SealedText, default="")
+    to_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    cc_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    reply_to_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    subject: Mapped[str] = mapped_column(SealedText, default="")
     date: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
     # Stored: a short preview only (max 200 chars). Full text is fetched live
     # over IMAP when a message is opened and never stored.
-    preview: Mapped[str] = mapped_column(String(200), default="")
+    preview: Mapped[str] = mapped_column(SealedText, default="")
     # Legacy column from before "store less": always "" now; wiped at startup.
     body_text: Mapped[str] = mapped_column(Text, default="")
     unread: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -178,12 +185,12 @@ class Outbox(Base):
     to_count: Mapped[int] = mapped_column(Integer, default=0)
     cc_count: Mapped[int] = mapped_column(Integer, default=0)
     # Content: wiped when the row is final.
-    body_text: Mapped[str] = mapped_column(Text, default="")
-    to_json: Mapped[str] = mapped_column(Text, default="[]")
-    cc_json: Mapped[str] = mapped_column(Text, default="[]")
-    subject: Mapped[str] = mapped_column(Text, default="")
-    in_reply_to: Mapped[str] = mapped_column(Text, default="")
-    references: Mapped[str] = mapped_column(Text, default="")
+    body_text: Mapped[str] = mapped_column(SealedText, default="")
+    to_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    cc_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    subject: Mapped[str] = mapped_column(SealedText, default="")
+    in_reply_to: Mapped[str] = mapped_column(SealedText, default="")
+    references: Mapped[str] = mapped_column(SealedText, default="")
     # slice 59: 'reply' (the user pressed Send) or 'welcome' (the one automatic send); entry_id = the intake entry
     kind: Mapped[str] = mapped_column(String(10), default="reply", server_default="reply")
     entry_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -203,11 +210,13 @@ class ConversationRule(Base):
 class SenderRule(Base):
     """"Mail from this sender never needs a reply": remembered per user until undone."""
     __tablename__ = "sender_rules"
-    __table_args__ = (UniqueConstraint("user_id", "address"),)
+    __table_args__ = (UniqueConstraint("user_id", "address"),
+                      UniqueConstraint("user_id", "address_bidx", name="uq_sender_rules_user_bidx"))
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    address: Mapped[str] = mapped_column(String(320))
+    address: Mapped[str] = mapped_column(SealedText)
+    address_bidx: Mapped[str | None] = mapped_column(BlindIndex(64), nullable=True)    # slice 67: equality lookups
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -229,11 +238,13 @@ class Reminder(Base):
 class PileRule(Base):
     """A correction: "mail from this sender goes in Money". Per user, undoable."""
     __tablename__ = "pile_rules"
-    __table_args__ = (UniqueConstraint("user_id", "address"),)
+    __table_args__ = (UniqueConstraint("user_id", "address"),
+                      UniqueConstraint("user_id", "address_bidx", name="uq_pile_rules_user_bidx"))
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    address: Mapped[str] = mapped_column(String(320))
+    address: Mapped[str] = mapped_column(SealedText)
+    address_bidx: Mapped[str | None] = mapped_column(BlindIndex(64), nullable=True)    # slice 67: equality lookups
     pile: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -248,10 +259,10 @@ class Category(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     key: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    name: Mapped[str] = mapped_column(String(60))
+    name: Mapped[str] = mapped_column(SealedText)
     color: Mapped[str] = mapped_column(String(7), default="#94a3b8")
     position: Mapped[int] = mapped_column(Integer, default=0)
-    note: Mapped[str] = mapped_column(String(200), default="")
+    note: Mapped[str] = mapped_column(SealedText, default="")
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     kind: Mapped[str] = mapped_column(String(12), default="normal", server_default="normal")
 
@@ -266,7 +277,7 @@ class CategoryRule(Base):
         ForeignKey("categories.id", ondelete="CASCADE"), index=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
     field: Mapped[str] = mapped_column(String(24))
-    value: Mapped[str] = mapped_column(String(200))
+    value: Mapped[str] = mapped_column(SealedText)
 
 
 class CategoryEdit(Base):
@@ -277,7 +288,7 @@ class CategoryEdit(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     action: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[int] = mapped_column(Integer, default=0)
-    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    before_json: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -290,8 +301,8 @@ class Tag(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(40))
-    name_key: Mapped[str] = mapped_column(String(160))        # NFKC + casefold of the name: one tag per name
+    name: Mapped[str] = mapped_column(SealedText)
+    name_key: Mapped[str] = mapped_column(BlindIndex(160))    # NFKC + casefold of the name in memory; stored only as its blind index (slice 67)
     color: Mapped[str] = mapped_column(String(7), default="#94a3b8")
     position: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -322,7 +333,7 @@ class ContactFieldValue(Base):
         ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
     field_id: Mapped[int] = mapped_column(
         ForeignKey("contact_fields.id", ondelete="CASCADE"), index=True)
-    value: Mapped[str] = mapped_column(String(500))
+    value: Mapped[str] = mapped_column(SealedText)
 
 
 class TagEdit(Base):
@@ -333,7 +344,7 @@ class TagEdit(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     action: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[int] = mapped_column(Integer, default=0)
-    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    before_json: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -403,9 +414,9 @@ class Feedback(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     screen: Mapped[str] = mapped_column(String(200), default="")
-    text: Mapped[str] = mapped_column(Text, default="")
+    text: Mapped[str] = mapped_column(SealedText, default="")
     shot_type: Mapped[str] = mapped_column(String(16), default="")
-    shot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    shot: Mapped[bytes | None] = mapped_column(SealedBytes, nullable=True)     # only when the user ticked "attach a screenshot"; gone after 30 days
 
 
 class Contact(Base):
@@ -417,18 +428,19 @@ class Contact(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(320), default="")
+    name: Mapped[str] = mapped_column(SealedText, default="")
     kind: Mapped[str] = mapped_column(String(16), default="unknown")   # person | organisation | unknown
-    email: Mapped[str] = mapped_column(String(320), default="")        # primary address
-    org_name: Mapped[str] = mapped_column(String(320), default="")
+    email: Mapped[str] = mapped_column(SealedText, default="")        # primary address
+    email_bidx: Mapped[str | None] = mapped_column(BlindIndex(64), nullable=True, index=True)   # slice 67
+    org_name: Mapped[str] = mapped_column(SealedText, default="")
     org_contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    job_title: Mapped[str] = mapped_column(String(200), default="")
-    phone: Mapped[str] = mapped_column(String(100), default="")
-    links: Mapped[str] = mapped_column(Text, default="")               # one per line
-    location: Mapped[str] = mapped_column(String(200), default="")
-    tags: Mapped[str] = mapped_column(String(500), default="")         # comma separated
-    notes: Mapped[str] = mapped_column(Text, default="")
-    follow_up: Mapped[str] = mapped_column(Text, default="")
+    job_title: Mapped[str] = mapped_column(SealedText, default="")
+    phone: Mapped[str] = mapped_column(SealedText, default="")
+    links: Mapped[str] = mapped_column(SealedText, default="")               # one per line
+    location: Mapped[str] = mapped_column(SealedText, default="")
+    tags: Mapped[str] = mapped_column(SealedText, default="")         # comma separated
+    notes: Mapped[str] = mapped_column(SealedText, default="")
+    follow_up: Mapped[str] = mapped_column(SealedText, default="")
     first_contact: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_contact: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     msg_in: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -440,7 +452,7 @@ class Contact(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)   # last push applied (slice 33)
-    imported_from: Mapped[str] = mapped_column(String(300), default="", server_default="")   # slice 37
+    imported_from: Mapped[str] = mapped_column(SealedText, default="", server_default="")   # slice 37
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())   # slice 42: "I checked this person" (only the user sets it)
 
 
@@ -448,13 +460,15 @@ class ContactEmail(Base):
     """An address that belongs to a contact. One address belongs to one contact per user;
     an address of a hidden ("Not a contact") contact is never auto-added again."""
     __tablename__ = "contact_emails"
-    __table_args__ = (UniqueConstraint("user_id", "email"),)
+    __table_args__ = (UniqueConstraint("user_id", "email"),
+                      UniqueConstraint("user_id", "email_bidx", name="uq_contact_emails_user_bidx"))
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     contact_id: Mapped[int] = mapped_column(
         ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
-    email: Mapped[str] = mapped_column(String(320))
+    email: Mapped[str] = mapped_column(SealedText)
+    email_bidx: Mapped[str | None] = mapped_column(BlindIndex(64), nullable=True)   # slice 67: one address per contact, looked up by this
 
 
 class ContactEdit(Base):
@@ -464,7 +478,7 @@ class ContactEdit(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     contact_id: Mapped[int] = mapped_column(Integer)
-    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    before_json: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -480,8 +494,8 @@ class ContactMerge(Base):
     merged_id: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    kept_before_json: Mapped[str] = mapped_column(Text, default="{}")
-    moved_emails_json: Mapped[str] = mapped_column(Text, default="[]")
+    kept_before_json: Mapped[str] = mapped_column(SealedText, default="{}")
+    moved_emails_json: Mapped[str] = mapped_column(SealedText, default="[]")
 
 
 class Project(Base):
@@ -492,11 +506,11 @@ class Project(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    title: Mapped[str] = mapped_column(String(300), default="")
+    title: Mapped[str] = mapped_column(SealedText, default="")
     contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    org_name: Mapped[str] = mapped_column(String(320), default="")
-    notes: Mapped[str] = mapped_column(Text, default="")
-    next_step: Mapped[str] = mapped_column(String(500), default="")
+    org_name: Mapped[str] = mapped_column(SealedText, default="")
+    notes: Mapped[str] = mapped_column(SealedText, default="")
+    next_step: Mapped[str] = mapped_column(SealedText, default="")
     due: Mapped[str] = mapped_column(String(10), default="")          # YYYY-MM-DD or ""
     stage: Mapped[str] = mapped_column(String(12), default="open")    # open|talking|waiting|active|closed
     outcome: Mapped[str] = mapped_column(String(8), default="")       # won|lost|not_now, only when closed
@@ -534,7 +548,7 @@ class ProjectEdit(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     project_id: Mapped[int] = mapped_column(Integer)
-    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    before_json: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -564,7 +578,7 @@ class SyncConflict(Base):
     kind: Mapped[str] = mapped_column(String(12))              # contact | project
     record_id: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(32), default="")
-    incoming_json: Mapped[str] = mapped_column(Text, default="{}")
+    incoming_json: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -579,12 +593,12 @@ class ImportDraft(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     kind: Mapped[str] = mapped_column(String(10), default="contacts")      # contacts | projects
-    source_label: Mapped[str] = mapped_column(String(200), default="")
+    source_label: Mapped[str] = mapped_column(SealedText, default="")
     stage: Mapped[str] = mapped_column(String(8), default="preview")       # map | preview
-    headers_json: Mapped[str] = mapped_column(Text, default="[]")
-    rows_json: Mapped[str] = mapped_column(Text, default="[]")             # raw table, while mapping
-    mapping_json: Mapped[str] = mapped_column(Text, default="[]")
-    records_json: Mapped[str] = mapped_column(Text, default="[]")
+    headers_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    rows_json: Mapped[str] = mapped_column(SealedText, default="[]")             # raw table, while mapping
+    mapping_json: Mapped[str] = mapped_column(SealedText, default="[]")
+    records_json: Mapped[str] = mapped_column(SealedText, default="[]")
     no_replace: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -596,14 +610,14 @@ class ImportRun(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    source_label: Mapped[str] = mapped_column(String(200), default="")
+    source_label: Mapped[str] = mapped_column(SealedText, default="")
     kind: Mapped[str] = mapped_column(String(10), default="contacts")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_contacts_json: Mapped[str] = mapped_column(Text, default="[]")
     created_projects_json: Mapped[str] = mapped_column(Text, default="[]")
-    fills_json: Mapped[str] = mapped_column(Text, default="{}")            # {contact id: {fields, emails}}
-    kept_json: Mapped[str] = mapped_column(Text, default="{}")             # what undo left alone
+    fills_json: Mapped[str] = mapped_column(SealedText, default="{}")            # {contact id: {fields, emails}}
+    kept_json: Mapped[str] = mapped_column(SealedText, default="{}")             # what undo left alone
     n_new: Mapped[int] = mapped_column(Integer, default=0)
     n_filled: Mapped[int] = mapped_column(Integer, default=0)
     n_skipped: Mapped[int] = mapped_column(Integer, default=0)
@@ -616,9 +630,9 @@ class ContactAccount(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    label: Mapped[str] = mapped_column(String(100), default="")
-    url: Mapped[str] = mapped_column(String(300))
-    username: Mapped[str] = mapped_column(String(320))
+    label: Mapped[str] = mapped_column(SealedText, default="")
+    url: Mapped[str] = mapped_column(SealedText)
+    username: Mapped[str] = mapped_column(SealedText)
     password_enc: Mapped[str] = mapped_column(Text)
     password_len: Mapped[int] = mapped_column(Integer, default=0)
     last_import_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -667,7 +681,7 @@ class BoardEdit(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     board_id: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(8), default="def")      # def | create | delete
-    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    before_json: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -701,8 +715,8 @@ class IntakeSetting(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     token_enc: Mapped[str] = mapped_column(Text, default="")
-    display_name: Mapped[str] = mapped_column(String(60), default="")
-    intro: Mapped[str] = mapped_column(String(200), default="")
+    display_name: Mapped[str] = mapped_column(SealedText, default="")
+    intro: Mapped[str] = mapped_column(SealedText, default="")
     auto_add: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())   # slice 58
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -715,12 +729,12 @@ class IntakeEntry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    name: Mapped[str] = mapped_column(String(100), default="")
-    email: Mapped[str] = mapped_column(String(254), default="")
-    phone: Mapped[str] = mapped_column(String(20), default="")
-    company: Mapped[str] = mapped_column(String(100), default="")
-    role: Mapped[str] = mapped_column(String(100), default="")
-    note: Mapped[str] = mapped_column(Text, default="")
+    name: Mapped[str] = mapped_column(SealedText, default="")
+    email: Mapped[str] = mapped_column(SealedText, default="")
+    phone: Mapped[str] = mapped_column(SealedText, default="")
+    company: Mapped[str] = mapped_column(SealedText, default="")
+    role: Mapped[str] = mapped_column(SealedText, default="")
+    note: Mapped[str] = mapped_column(SealedText, default="")
     catch_up_on: Mapped[str] = mapped_column(String(10), default="")
     collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # slice 58: worked out once on arrival; ids only (a contact of the same user), no text
@@ -738,8 +752,8 @@ class WelcomeSetting(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     mailbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    subject: Mapped[str] = mapped_column(String(150), default="")
-    body: Mapped[str] = mapped_column(Text, default="")
+    subject: Mapped[str] = mapped_column(SealedText, default="")
+    body: Mapped[str] = mapped_column(SealedText, default="")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -783,3 +797,65 @@ class AiKey(Base):
     models_json: Mapped[str] = mapped_column(Text, default="[]")
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class UserKey(Base):
+    """Slice 67: the user's data key (DEK), only ever stored wrapped by the key-encryption key (KEK), which lives
+    in a separate file and never in the database or a backup. Deleted with the account (crypto-shredding)."""
+    __tablename__ = "user_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    wrapped: Mapped[str] = mapped_column(Text)
+    kek_id: Mapped[str] = mapped_column(String(16), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AccessLog(Base):
+    """Slice 67: every admin action and every opening of a user's data not made by that user or their own
+    background jobs (support access while the user allowed it). Fixed codes and ids only, never content.
+    `user_id` = whose data or account it concerns (NULL for a site-wide admin action); shown to that user
+    under Your data. `actor_id` = the admin's own user id."""
+    __tablename__ = "access_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    actor: Mapped[str] = mapped_column(String(12))            # user | support | admin
+    actor_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    action: Mapped[str] = mapped_column(String(40))           # a fixed code, see accesslog.py
+
+
+# --- slice 67: which columns are sealed with the owner's data key (crypto.py) ------------------------------------
+def _register_encryption():
+    from . import crypto, tags as _tags
+    reg = crypto.register
+    reg(Mailbox, text=("label", "username"))
+    reg(Message, text=("message_id_raw", "in_reply_to", "references", "thread_id", "from_addr", "from_name",
+                       "to_json", "cc_json", "reply_to_json", "subject", "preview"))
+    reg(Outbox, text=("body_text", "to_json", "cc_json", "subject", "in_reply_to", "references"))
+    reg(SenderRule, text=("address",), blind={"address": "address_bidx"})
+    reg(PileRule, text=("address",), blind={"address": "address_bidx"})
+    reg(Category, text=("name", "note"))
+    reg(CategoryRule, text=("value",))
+    reg(CategoryEdit, text=("before_json",))
+    reg(Tag, text=("name",), derived={"name_key": ("name", _tags.norm)})
+    reg(ContactFieldValue, text=("value",))
+    reg(TagEdit, text=("before_json",))
+    reg(Feedback, text=("text",), binary=("shot",))
+    reg(Contact, text=("name", "email", "org_name", "job_title", "phone", "links", "location", "tags", "notes",
+                       "follow_up", "imported_from"), blind={"email": "email_bidx"})
+    reg(ContactEmail, text=("email",), blind={"email": "email_bidx"})
+    reg(ContactEdit, text=("before_json",))
+    reg(ContactMerge, text=("kept_before_json", "moved_emails_json"))
+    reg(Project, text=("title", "org_name", "notes", "next_step"))
+    reg(ProjectEdit, text=("before_json",))
+    reg(SyncConflict, text=("incoming_json",))
+    reg(ImportDraft, text=("source_label", "headers_json", "rows_json", "mapping_json", "records_json"))
+    reg(ImportRun, text=("source_label", "fills_json", "kept_json"))
+    reg(ContactAccount, text=("label", "url", "username"))
+    reg(BoardEdit, text=("before_json",))
+    reg(IntakeSetting, text=("display_name", "intro"))
+    reg(IntakeEntry, text=("name", "email", "phone", "company", "role", "note"))
+    reg(WelcomeSetting, text=("subject", "body"))
+
+
+_register_encryption()

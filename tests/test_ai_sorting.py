@@ -15,7 +15,7 @@ from mailroom_web.tenant import TenantScope
 
 from .conftest import Site, NOW, d
 from .fakeimap import FakeServer, make_raw
-from .helpers import make_mailbox
+from .helpers import first, first_id, make_mailbox, rows, the
 from .test_own_ai import FakeProviders, KEY
 from .test_demo import start_demo
 from .test_today import add as _add
@@ -56,7 +56,7 @@ def add(site, u, mb, n, subject="Your parcel", preview="It is on its way", addr=
     """A message that would land in the catch-all (automated sender, not list mail, not waiting)."""
     mid = _add(site, u, mb, addr or f"noreply@acme{n}.example", 1, subject, **kw)
     with site.factory() as db:
-        db.execute(update(Message).where(Message.id == mid).values(preview=preview))
+        db.get(Message, mid).preview = preview         # sealed on write (slice 67), so through the ORM
         db.commit()
     return mid
 
@@ -77,7 +77,7 @@ def setup(limit=200, ai=None, http=None, email="owner@example.com", turn_on=True
 
 def run(site, ai, http=None, now=None, email="owner@example.com"):
     with site.factory() as db:
-        user = db.scalar(select(User).where(User.email == email))
+        user = first(db, User, email=email)
         return TenantScope(db, user, site.settings, site.box).ai_sort_run(ai, http, now or utcnow())
 
 
@@ -88,7 +88,7 @@ def sorts(site):
 
 def pile_of(site, mid, email="owner@example.com"):
     with site.factory() as db:
-        user = db.scalar(select(User).where(User.email == email))
+        user = first(db, User, email=email)
         s = TenantScope(db, user, site.settings, site.box)
         from mailroom_web import digest
         rows = digest.build_digest(s, utcnow())["recent"]
@@ -98,7 +98,7 @@ def pile_of(site, mid, email="owner@example.com"):
 
 def user(site, email="owner@example.com"):
     with site.factory() as db:
-        return db.scalar(select(User).where(User.email == email))
+        return first(db, User, email=email)
 
 
 # --- off by default, who may use it ---------------------------------------------------------
@@ -246,7 +246,7 @@ def test_precedence_corrections_then_rules_then_ai_then_catch_all():
         s.set_category(mid, "people")
     assert pile_of(site, mid) == "People"                                      # a correction beats both
     with site.factory() as db:
-        assert db.scalar(select(PileRule.pile).where(PileRule.address == "noreply@who.example")) == "people"
+        assert first(db, PileRule, address="noreply@who.example").pile == "people"
 
 
 def test_correcting_an_ai_pick_is_an_ordinary_correction_and_undoable():

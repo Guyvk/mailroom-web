@@ -13,6 +13,9 @@ from mailroom_web.worker import sweep  # noqa: F401
 
 from .fakeimap import FakeServer
 
+from mailroom_web import crypto
+crypto.TEST_READER = True          # test code (never app code) may read sealed rows without unlocking first
+
 SECRET = "test-secret-key-0123456789abcdef"
 NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 
@@ -20,7 +23,7 @@ NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 def make_settings(**kw):
     base = dict(secret_key=SECRET, database_url="sqlite://",
                 base_url="http://testserver", allow_private_hosts=True,
-                signup_mode="open")
+                signup_mode="open", kek_file="", allow_dev_kek=True)
     base.update(kw)
     return Settings(**base)
 

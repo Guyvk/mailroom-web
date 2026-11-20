@@ -12,6 +12,7 @@ from mailroom_web.models import Mailbox, Message, Outbox, utcnow
 from mailroom_web.sender import RealTransport, SendRefused, SendUncertain
 
 from .conftest import NOW
+from .helpers import first, first_id, rows, the  # noqa: F401
 from .fakeimap import FakeServer
 from .fakesend import FakeTransport
 
@@ -20,7 +21,7 @@ def seed(site, email="a@example.com", username="me@example.com", **msg):
     c = site.login(email)
     site.add_mailbox(c, username=username)
     with site.factory() as db:
-        mb = db.scalars(select(Mailbox).where(Mailbox.username == username)).one()
+        mb = the(db, Mailbox, username=username)
         fields = dict(
             user_id=mb.user_id, mailbox_id=mb.id, direction="inbox", uid=1,
             message_id_raw="orig1@x.org", references="<root@x.org>",

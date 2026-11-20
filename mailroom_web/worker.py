@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import alerts, beta, demo, ending, exports_mail, intake, morning, msauth, notify, payments, sender, sync
+from . import admin, alerts, beta, demo, ending, exports_mail, intake, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -45,8 +45,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
     with session_factory() as db:
         # Accounts that are not unlocked (payment on): nothing is read, sent or mailed for them.
         locked = payments.locked_user_ids(db, settings)
-        ids = [mb.id for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
+        due = [mb for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
                if mb.user_id not in locked and (force or is_due(mb, settings, now))]
+        ids = [mb.id for mb in due]
+        synced_users = {mb.user_id for mb in due}
     if transport is not None:      # replies whose undo window has passed
         sender.process_due(session_factory, settings, secretbox, transport, now, ms=ms,
                            skip_users=locked)
@@ -63,6 +65,8 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
     # timeout per call, one time budget for the whole sweep, a heartbeat per call, and a breaker across users.
     if ids:
         _ai_sort(session_factory, settings, secretbox, ids, locked, ai, own_ai_http, now)
+        # the admin page's "oldest waiting" number, worked out here as each user's own job (slice 67)
+        admin.measure(session_factory, settings, secretbox, synced_users, now)
     if mailer is not None:
         try:
             notify.check_health(session_factory, settings, mailer, now)
@@ -96,9 +100,12 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         removed = sync.purge_expired(db, settings, now)
         stale = intake.purge_uncollected(db, now)     # "Let's stay in contact" entries nobody collected in 90 days
         old_orders = payments.purge_old(db, now)      # orders of deleted accounts, after the 10 years tax law asks
+        shots = beta.purge_screenshots(db, now)       # feedback screenshots after 30 days (slice 67)
         db.commit()
         if old_orders:
             log.info("payment retention removed=%d", old_orders)
+        if shots:
+            log.info("screenshot retention removed=%d", shots)
         if stale:
             log.info("intake retention removed=%d", stale)
     if removed:
@@ -143,8 +150,10 @@ def main(argv=None):
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = load_settings()
     engine = make_engine(settings.database_url)
-    init_db(engine)
-    factory = make_session_factory(engine)
+    from . import crypto
+    kek = crypto.load_kek(settings)
+    init_db(engine, kek=kek)
+    factory = make_session_factory(engine, kek)
     box = SecretBox(settings.secret_key)
     connect = sync.real_connect(settings)
     transport = sender.RealTransport(settings)
