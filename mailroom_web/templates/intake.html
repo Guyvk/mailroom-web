@@ -34,7 +34,7 @@
     </fieldset>
     <label for="when_date">Or pick a day</label>
     <input id="when_date" name="when_date" type="date" min="{{ today }}" max="{{ max_day }}" value="{{ form.when_date or '' }}">
-    <div class="hp"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <div class="hp"><label for="hp_check_field">Leave this empty</label><input id="hp_check_field" name="hp_check_field" tabindex="-1" autocomplete="off"></div>
     <button class="primary" type="submit">Send my details</button>
   </form>
   <p class="hint">What you type here goes only to {{ row.display_name }}.</p>

@@ -150,7 +150,7 @@ def test_thank_you_screen(site):
 # --- guards -----------------------------------------------------------------------------------------
 def test_honeypot_stores_nothing_and_looks_like_success(site):
     c, link = turn_on(site)
-    r = send(site, link, website="http://spam.example")
+    r = send(site, link, hp_check_field="http://spam.example")
     assert r.status_code == 303 and entries(site) == []
 
 
@@ -287,3 +287,85 @@ def test_intake_modules_import_no_mail_code_and_log_nothing():
     for name in ("intake.py", "intakescope.py"):
         src = (pathlib.Path(intake.__file__).parent / name).read_text()
         assert not re.search(r"imap|smtp|sender|logging|log\.", src, re.I), name
+
+
+# --- review fixes ----------------------------------------------------------------------------------
+def test_phone_unicode_and_country_code_zero():
+    p = intake.clean_phone
+    assert p("+31 (0)6 25084017", "NL") == "+31625084017"
+    assert p("0031 (0) 6 25084017", "NL") == "+31625084017"
+    assert p("\uff0b31 6 25084017", "NL") == "+31625084017"                      # full-width plus counts as a typed +
+    assert p("\uff10\uff16\uff12\uff15\uff10\uff18\uff14\uff10\uff11\uff17", "NL") == "+31625084017"   # full-width digits
+    for arabic in ("\u0660\u0666\u0662\u0665\u0660\u0668\u0664\u0660\u0661\u0667", "06 \u0662\u0665\u0660\u0668\u0664\u0660\u0661\u0667"):
+        with pytest.raises(intake.IntakeError):                                 # never silently dropped digits
+            p(arabic, "NL")
+
+
+def test_exemption_is_only_for_post_to_the_exact_link_route(site):
+    c, link = turn_on(site)
+    assert intake.POST_RE.fullmatch(link) and not intake.POST_RE.fullmatch(link + "/thanks")
+    for resp in (site.client().post(link + "/thanks", data=GOOD), site.client().post(link + "/x", data=GOOD),
+                 site.client().put(link, data=GOOD)):
+        assert resp.status_code in (403, 404, 405)
+    assert entries(site) == []
+
+
+def test_a_file_part_in_the_form_does_not_500_or_get_stored(site):
+    c, link = turn_on(site)
+    r = site.client().post(link, files={"name": ("n.txt", b"file bytes"), "note": ("n.txt", b"x")},
+                           data={"email": "a@example.org"})
+    assert r.status_code == 400 and entries(site) == []                          # name is empty: a file is no text
+    r = site.client().post(link, files={"company": ("c.txt", b"file bytes")}, data=GOOD)
+    assert r.status_code == 303 and entries(site)[0].company == ""
+
+
+def test_error_page_keeps_the_whole_note(site):
+    c, link = turn_on(site)
+    r = send(site, link, email="nope", phone="", note="n" * 1000)
+    assert "n" * 1000 in r.text
+
+
+def test_off_then_on_mints_a_fresh_link(site):
+    c, old = turn_on(site)
+    site.post(c, "/settings/intake", {"intake_enabled": "no", "display_name": "Guy", "intro": ""})
+    site.post(c, "/settings/intake", {"intake_enabled": "yes", "display_name": "Guy", "intro": ""})
+    new = re.search(r"/hi/[A-Za-z0-9_-]{22,}", c.get("/settings").text).group(0)
+    assert new != old and site.client().get(old).status_code == 404 and site.client().get(new).status_code == 200
+
+
+def test_unreadable_link_shows_make_a_new_link_not_a_500(site):
+    c, link = turn_on(site)
+    with site.factory() as db:
+        row = db.scalar(select(IntakeSetting))
+        row.token_enc = site.box.encrypt("x", row.user_id + 999)                  # wrong owner: cannot be decrypted
+        db.commit()
+    r = c.get("/settings")
+    assert r.status_code == 200 and "Make a new link" in r.text and "<svg" not in r.text.split('id="sc-intake"')[1].split("</div>")[0]
+    assert site.post(c, "/settings/intake/regenerate").status_code == 303
+    assert "/hi/" in c.get("/settings").text
+
+
+def test_key_rotation_reencrypts_the_intake_link(tmp_path):
+    from mailroom_web import rotate
+    from mailroom_web.security import SecretBox
+    from .conftest import Site
+    db_file = tmp_path / "r.db"
+    url = f"sqlite:///{db_file}"
+    site = Site(database_url=url)
+    c, link = turn_on(site)
+    token = link.rsplit("/", 1)[1]
+    new_key = "a-brand-new-secret-key-0123456789"
+    assert rotate.rotate(url, site.settings.secret_key, "x" * 5 + new_key, check_only=True)["unreadable"] == 0
+    rotate.rotate(url, site.settings.secret_key, new_key)
+    with site.factory() as db:
+        row = db.scalar(select(IntakeSetting))
+        assert SecretBox(new_key).decrypt(row.token_enc, row.user_id) == token
+    assert site.client().get(link).status_code == 200                              # the hash is key-independent
+    # an unreadable link makes the whole pass change nothing
+    with site.factory() as db:
+        row = db.scalar(select(IntakeSetting))
+        before = row.token_enc
+    out = rotate.rotate(url, "not-the-old-key-at-all-xxxxxxxx", "another-new-secret-key-0123456789ab")
+    assert out["unreadable"] >= 1 and out["changed"] == 0
+    with site.factory() as db:
+        assert db.scalar(select(IntakeSetting.token_enc)) == before

@@ -81,7 +81,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return
         if request.url.path.startswith("/api/v1/"):
             return          # bearer-token API: no cookie is involved, the token is its authentication
-        if request.url.path.startswith(intake_mod.PATH):
+        if request.method == "POST" and intake_mod.POST_RE.fullmatch(request.url.path):
             # The intake form: a guest with no cookie posts it; the private link token (and a honeypot, a
             # per-IP limit and the flood guard in the route) is its authentication. Refuse a big body unread.
             declared = request.headers.get("content-length", "")
@@ -1273,15 +1273,17 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return _intake_page(request, row, status=429, error="Too many tries. Please wait a few minutes.")
         f = await request.form()
         thanks = RedirectResponse(f"/hi/{token}/thanks", status_code=303)
-        if (f.get("website") or "").strip():          # the honeypot: people leave it empty, scripts fill it
+        data = {k: (f.get(k) if isinstance(f.get(k), str) else "") for k in    # an uploaded file part is no text: ''
+                ("name", "email", "phone", "country", "company", "role", "note", "when", "when_date", "hp_check_field")}
+        if data["hp_check_field"].strip():          # the honeypot: people leave it empty, scripts fill it
             return thanks
         try:
-            entry = intake_mod.clean_entry(f, now.date())
+            entry = intake_mod.clean_entry(data, now.date())
         except intake_mod.IntakeError as e:
-            keep = {k: intake_mod._text(f.get(k), 300, multiline=True) for k in
+            keep = {k: intake_mod._text(data[k], 1000 if k == "note" else 300, multiline=True) for k in
                     ("name", "email", "phone", "company", "role", "note", "when", "when_date")}
             return _intake_page(request, row, status=400, error=str(e), form=keep,
-                                country=str(f.get("country") or "NL")[:2].upper())
+                                country=(data["country"] or "NL")[:2].upper())
         res = TenantScope(db, user, settings, secretbox).add_intake_entry(entry, now)
         if res != "ok":
             return _intake_page(request, row, status=429, error=(

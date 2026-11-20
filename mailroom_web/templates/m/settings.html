@@ -126,7 +126,10 @@
       <div class="cf"><label for="intake_intro">One line to say hello (optional)</label><input id="intake_intro" name="intro" maxlength="200" value="{{ intake.intro }}"></div>
       <p><button class="btn primary" type="submit">Save</button></p>
     </form>
-    {% if intake.enabled %}
+    {% if intake.enabled and not intake.link %}
+    <p class="error" role="alert">Your link cannot be shown any more. Make a new one.</p>
+    <form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button></form>
+    {% elif intake.enabled %}
     <div class="cf"><label for="intake_link">Your private link. Anyone who has it can send you their details.</label>
     <input id="intake_link" type="text" readonly value="{{ intake.link }}"></div>
     <p><a class="btn" href="{{ intake.link }}" target="_blank" rel="noopener">Open on my phone</a></p>

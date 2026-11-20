@@ -14,6 +14,7 @@ from .models import IntakeSetting, User
 from .security import hash_token
 
 PATH = "/hi/"
+POST_RE = re.compile(r"/hi/[A-Za-z0-9_-]{22,64}")   # the one route whose POST needs no CSRF token
 MAX_BODY = 16 * 1024            # a form is a few hundred bytes; refuse anything bigger before it is read
 FLOOD_WINDOW = timedelta(minutes=10)
 FLOOD_MAX = 30                  # entries per user per window
@@ -64,23 +65,28 @@ def clean_note(value):
 
 
 def clean_phone(typed, country):
-    """Phone as '+' and digits. A typed '+' or '00' wins over the picked country; a national leading 0 is dropped
-    (except Italy). Returns '' for an empty box; raises IntakeError for something that cannot be a number."""
-    raw = str(typed or "").strip()[:40]
-    if not re.search(r"\d", raw):
+    """Phone as '+' and digits. A typed '+' (also full-width) or '00' wins over the picked country; a '(0)' after a
+    country code and a national leading 0 are dropped (Italy keeps its 0). Only ASCII digits count: other scripts'
+    digits are refused rather than silently dropped. '' for an empty box; IntakeError for what cannot be a number."""
+    raw = unicodedata.normalize("NFKC", str(typed or "")).strip()[:40]
+    if any(ch.isdigit() and not "0" <= ch <= "9" for ch in raw):
+        raise IntakeError("Please type the phone number with the digits 0 to 9.")
+    if not re.search(r"[0-9]", raw):
         if raw:
             raise IntakeError("That phone number does not look right.")
         return ""
-    digits = re.sub(r"\D", "", raw)
-    compact = re.sub(r"[\s().-]", "", raw)
-    if compact.startswith("+") or compact.startswith("00"):
-        number = digits[2:] if compact.startswith("00") and not compact.startswith("+") else digits
+    compact = re.sub(r"[\s().\u2010-\u2015-]", "", raw.replace("(0)", "").replace("( 0 )", "")) \
+        if re.match(r"\s*(\+|00)", raw) else re.sub(r"[\s().\u2010-\u2015-]", "", raw)
+    digits = re.sub(r"[^0-9]", "", compact)
+    if compact.startswith("+"):
+        number = digits
+    elif compact.startswith("00"):
+        number = digits[2:]
     else:
         code = DIAL.get(str(country or "").upper())
         if code is None:
             raise IntakeError("Pick the country of the phone number.")
-        national = digits if country.upper() in KEEP_ZERO else digits.lstrip("0")
-        number = code + national
+        number = code + (digits if country.upper() in KEEP_ZERO else digits.lstrip("0"))
     if not 8 <= len(number) <= 15 or number[0] == "0":
         raise IntakeError("That phone number does not look right.")
     return "+" + number

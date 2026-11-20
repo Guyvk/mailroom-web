@@ -53,7 +53,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    exceptions, all called with no cookie: the payment provider's webhook (`/webhooks/stripe`, Stripe: its HMAC signature
    over the raw body is its authentication) and the connected-app sync API (`/api/v1/`, invariant 25: a Bearer token is its authentication);
    that test asserts both answer 401 without valid credentials. The third is the public intake form
-   (`POST /hi/<token>`, invariant 29): a guest has no cookie, the private link token is its authentication (a made-up
+   (exactly `POST /hi/<token>`, matched by the full route pattern and no other path or method, invariant 29): a guest has no cookie, the private link token is its authentication (a made-up
    token is a plain 404, asserted by the same test), backed by a honeypot, a per-IP limit, the flood guard and a 16 KB body cap. New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
 7. **Sign-in links:** random, stored hashed, single use, 15 minutes. Sessions
@@ -216,7 +216,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     nearest Monday after today, or a date from today to 3 years). Entries (`intake_entries`) hold only what the guest typed, no address or
     other trace of the guest, and wait uncollected for the CRM (slice 58); the form never sends, schedules or touches mail, neither module
     imports IMAP/SMTP code or logs, and no content is logged. The QR code is made on the server (`segno`, inline SVG, nothing goes to a QR
-    service). Entries and settings are in the export (never the link) and in delete-everything; demo accounts get 403 on Settings.
+    service). Entries are in the export (never the link or the settings) and, with the settings, in delete-everything; key rotation (`rotate.py`) re-encrypts the stored link in the same all-or-nothing pass, and a link that cannot be read shows "Make a new link"; switching off then on mints a fresh link; the web server's access log of a `GET /hi/<token>` holds the token (accepted: it is a link the owner hands out, and regenerate ends it); demo accounts get 403 on Settings.
     Tests: `tests/test_intake.py`.
 
 ## Working notes

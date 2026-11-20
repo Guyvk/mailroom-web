@@ -4,6 +4,7 @@ Every query filters by user_id. No mailbox code is imported and nothing is logge
 from sqlalchemy import delete as sql_delete, func, select
 
 from . import intake as intake_mod
+from .security import DecryptError
 from .models import IntakeEntry, IntakeSetting, utcnow
 from .security import hash_token
 
@@ -16,7 +17,11 @@ class IntakeMixin:
         row = row or self._intake_row()
         if row is None or not row.token_enc:
             return ""
-        return f"{self.settings.base_url.rstrip('/')}{intake_mod.PATH}{self.box.decrypt(row.token_enc, self.user.id)}"
+        try:
+            token = self.box.decrypt(row.token_enc, self.user.id)
+        except DecryptError:                  # e.g. after a key change: Settings offers "Make a new link" instead
+            return ""
+        return f"{self.settings.base_url.rstrip('/')}{intake_mod.PATH}{token}"
 
     def intake_state(self) -> dict:
         row = self._intake_row()
@@ -40,6 +45,8 @@ class IntakeMixin:
             row = IntakeSetting(user_id=self.user.id, token_hash="", token_enc="")
             self._put_token(row)
             self.db.add(row)
+        if enabled and not row.enabled:       # off, then on again: a fresh link (the old one stays dead)
+            self._put_token(row)
         row.enabled, row.display_name, row.intro, row.updated_at = enabled, name, intro, utcnow()
         self.db.commit()
 

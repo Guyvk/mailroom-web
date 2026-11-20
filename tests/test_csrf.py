@@ -27,13 +27,13 @@ def test_every_post_route_requires_csrf(site):
     routes = [r for r in site.app.routes if isinstance(r, APIRoute) and "POST" in r.methods]
     assert len(routes) >= 8
     for r in routes:
-        path = r.path.replace("{mailbox_id}", "1")
+        path = r.path.replace("{mailbox_id}", "1").replace("{token}", "a" * 32)
         resp = c.post(path, data={"email": "a@example.com"})   # no csrf_token
         if path in ("/webhooks/stripe", "/api/v1/sync/push"):
             # The one documented exception: a server calls it, the HMAC signature authenticates it.
             assert resp.status_code == 401, path
             continue
-        if path == "/hi/{token}":
+        if path == "/hi/" + "a" * 32:
             # The intake form: a guest with no cookie posts it, the private link token is its authentication,
             # so a made-up token is a plain 404 (never a CSRF 403, never an entry).
             assert resp.status_code == 404, path
