@@ -296,6 +296,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         target = auth.safe_next(next)
         if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
             target = "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
+        if not target:                         # the user's own start tab, at sign-in only
+            start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
+            target = {"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
+                      "pipeline": "/m/pipeline" if "pipeline" in settings.carbon_views else "/projects"}.get(start)
         resp = RedirectResponse(target or "/", status_code=303)
         resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
                         samesite="lax", secure=settings.secure_cookies, path="/",
@@ -368,10 +372,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def home(request: Request, user=Depends(current_user), db=Depends(get_db)):
         if user is None:
             return RedirectResponse("/login", status_code=303)
-        start = prefs_mod.clean({}) ["start_tab"] if user.is_demo else TenantScope(db, user, settings, secretbox).prefs()["start_tab"]
-        if start != "today" and not request.url.query:
-            return RedirectResponse({"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
-                                     "pipeline": "/m/pipeline" if "pipeline" in settings.carbon_views else "/projects"}[start], status_code=303)
         if "today" in settings.carbon_views:           # CARBON_VIEWS=today: the carbon-copy Digest replaces this page
             q = request.url.query
             return RedirectResponse("/m/today" + ("?" + q if q else ""), status_code=303)
@@ -1087,13 +1087,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     async def settings_prefs(request: Request, scope=Depends(scope_for)):
         f = await request.form()
         g = lambda k: str(f.get(k, ""))[:400]
+        num = lambda x: str(x)[:6].isascii() and str(x)[:6].isdecimal() and len(str(x)) <= 6
         order = []
         for k in prefs_mod.TABS:
             raw = g(f"order_{k}").strip()
-            order.append((int(raw) if raw.isdigit() else 99, prefs_mod.TABS.index(k), k))
+            order.append((int(raw) if num(raw) else 99, prefs_mod.TABS.index(k), k))
         wd = g("waiting_days").strip()
         try:
-            if wd and not wd.isdigit():
+            if wd and not num(wd):
                 raise prefs_mod.PrefError("Waiting days is a number from 1 to 90.")
             scope.set_prefs({
                 "words": {k: g(f"w_{k}") for k in prefs_mod.WORD_KEYS},
@@ -1101,9 +1102,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 "tab_hidden": [k for k in ("crm", "pipeline") if g(f"hide_{k}") == "yes"],
                 "start_tab": g("start_tab"),
                 "waiting_days": int(wd) if wd else None,
-                "morning_days": sorted({int(x) for x in f.getlist("mday") if str(x).isdigit() and int(x) <= 6}),
+                "morning_days": sorted({int(x) for x in f.getlist("mday")[:7] if num(x) and int(x) <= 6}),
                 "vip": [a for a in str(f.get("vip", ""))[:6000].replace(",", "\n").split() if a][:60],
-                "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox") if str(x).isdigit()]
+                "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox")[:20] if num(x)]
                 if len(f.getlist("needs_mailbox")) != len(scope.mailboxes()) else [],
             })
         except prefs_mod.PrefError as e:

@@ -59,6 +59,8 @@ def build_today(scope, now: datetime):
     reminders = scope.reminders()
     # A conversation set to Later must not age out of view while it sleeps.
     data = digest.build_digest(scope, now, keep_keys=frozenset(reminders))
+    prefs = scope.prefs()
+    waiting_days, vip = prefs["waiting_days"] or scope.settings.waiting_days, set(prefs["vip"])
     sorter = scope.sorter()
     names = scope.bucket_names()
     waiting, back, later = [], [], 0
@@ -71,7 +73,7 @@ def build_today(scope, now: datetime):
             r.reminder_id = rem.id
             back.append(r)
             continue
-        if r.days > scope.settings.waiting_days:
+        if r.days > waiting_days and (r.from_addr or '').lower() not in vip:
             continue                    # too old, and not a postponed one
         waiting.append(r)
     piles = {}

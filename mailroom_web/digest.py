@@ -61,6 +61,7 @@ def build_digest(scope, now: datetime, keep_keys=frozenset()):
     waiting_days = prefs["waiting_days"] or s.waiting_days
     vip, only_boxes = frozenset(prefs["vip"]), set(prefs["needs_mailboxes"])
     mailboxes = scope.mailboxes()
+    only_boxes &= {mb.id for mb in mailboxes}       # a mailbox since deleted no longer filters anything
     labels = {mb.id: mb.label for mb in mailboxes}
     sent = scope.messages("sent")
     inbound = scope.messages("inbox", since=now - timedelta(days=max(waiting_days, s.digest_days)))

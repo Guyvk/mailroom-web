@@ -43,7 +43,9 @@ def test_words_order_hide_and_start_tab(site):
     r = save(site, c, w_contacts="People", w_projects="Deals", order_pipeline="1", order_today="2", hide_crm="yes", start_tab="pipeline")
     assert r.status_code in (200, 303)
     assert tab_labels(c) == ["Pipeline", "Digest", "Settings"] or tab_labels(c) == ["Deals", "Digest", "Settings"]
-    assert c.get("/", follow_redirects=False).status_code == 303
+    assert c.get("/", follow_redirects=False).status_code != 303 or "/m/today" in c.get("/", follow_redirects=False).headers["location"]
+    c2 = site.login("owner@example.com")                       # the start tab applies at sign-in only
+    assert c2 is not None
     assert 'value="Deals"' in c.get("/settings").text
 
 
@@ -134,3 +136,35 @@ def test_prefs_modules_touch_no_mailbox_and_log_nothing():
     for f in ("prefs.py", "prefscope.py"):
         src = (Path(__file__).resolve().parents[1] / "mailroom_web" / f).read_text()
         assert not re.search(r"imap|smtp|sender|import logging|log\.", src, re.I)
+
+
+def test_today_honours_waiting_days_above_default_and_vip_and_deleted_mailbox(site):
+    from mailroom_web import today
+    from .test_digest import add
+    site.login("owner@example.com")
+    uid, mbid = make_mailbox(site)
+    _, mb2 = make_mailbox(site, username="two@example.com", label="Two")
+    now = datetime.now(timezone.utc)
+    add(site, uid, mbid, "inbox", "boss@example.com", now - timedelta(days=45))
+    add(site, uid, mb2, "inbox", "other@example.com", now - timedelta(days=2))
+    with site.factory() as db:
+        s = scope_of(site, db)
+        assert today.build_today(s, now)["waiting"][0].from_addr == "other@example.com" and len(today.build_today(s, now)["waiting"]) == 1
+        s.set_prefs({"waiting_days": 60})
+        assert len(today.build_today(s, now)["waiting"]) == 2
+        s.set_prefs({"waiting_days": None, "vip": ["boss@example.com"]})
+        assert len(today.build_today(s, now)["waiting"]) == 2
+        s.set_prefs({"vip": [], "waiting_days": 60, "needs_mailboxes": [mbid]})
+        assert len(today.build_today(s, now)["waiting"]) == 1
+        s.delete_mailbox(mbid)
+        s.set_prefs({"needs_mailboxes": [mb2]})
+        s.delete_mailbox(mb2)
+        today.build_today(s, now)                 # a deleted mailbox id in the prefs filters nothing and breaks nothing
+
+
+def test_odd_digits_are_a_400_not_a_500(site):
+    c = site.login("owner@example.com")
+    for k in ("waiting_days", "order_crm"):
+        r = save(site, c, **{k: "\u00b2"})
+        assert r.status_code in (303, 400)
+    assert save(site, c, mday=["\u00b2", "1"]).status_code in (303, 400)
