@@ -12,7 +12,7 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import delete, func, select, update
 
-from . import contacts as contacts_mod, importer, security
+from . import contacts as contacts_mod, importer, projects as projects_mod, security
 from .models import (Contact, ContactAccount, ContactEdit, ContactEmail, ContactMerge, ImportDraft,
                      ImportRun, Project, ProjectEdit, ProjectThread, User, utcnow)
 
