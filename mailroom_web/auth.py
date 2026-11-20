@@ -104,6 +104,17 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
         return None
     email, invite_hash = db.execute(select(LoginToken.email, LoginToken.invite_hash).where(
         LoginToken.token_hash == h)).one()
+    return admit(db, email, invite_hash, now, allow_new, exempt, invite_required)
+
+
+def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_required: bool = False):
+    """The one decision on who may have an account, shared by the magic link and Google sign-in.
+
+    An existing address (as stored, already cleaned) logs in. A new one is made only if the service
+    is not closing (admins excepted) and, in invite mode, a valid unused invite code is spent in the
+    same transaction (admins and buyers need none). Returns the User, or None if two sign-ins for
+    one new address raced. Raises SignupClosed / InviteRequired (nothing is saved then).
+    """
     user = db.scalar(select(User).where(User.email == email))
     if user is None and not allow_new and email.lower() not in exempt:
         db.rollback()                      # no new accounts while the service is closing (admins excepted)

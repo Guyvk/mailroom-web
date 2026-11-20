@@ -1,10 +1,12 @@
 """The web app: pages, forms, and the plumbing that protects them."""
 
+import hmac
 import json
 import logging
 import smtplib
 import re
 import secrets
+import time
 from datetime import timedelta
 from fastapi.responses import Response
 from urllib.parse import unquote
@@ -19,13 +21,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
 from . import security, datefmt
-from .security import SecretBox, csrf_ok, csrf_token_for
+from .security import SecretBox, csrf_ok, csrf_token_for, hash_token
 from . import prefs as prefs_mod
 from .tenant import MailboxLimitReached, TenantScope
 
@@ -53,7 +55,8 @@ def legal_limits(settings: Settings) -> dict:
 
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
-               ai_client=None, google_client=None, dav_transport=None, own_ai_http=None) -> FastAPI:
+               ai_client=None, google_client=None, dav_transport=None, own_ai_http=None,
+               google_login_http=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -67,6 +70,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ai = ai_client or (ai_mod.AnthropicClient(settings) if settings.ai_configured else None)
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
     google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
+    glogin = googlelogin.GoogleLogin(settings, google_login_http) if settings.google_configured and settings.google_login else None
     imap_connect = imap_connect or sync.real_connect(settings)
     ai_available_global = ai is not None
     ai_limiter = ai_mod.RateLimiter()
@@ -229,7 +233,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "UTC")
 
     def render(request, name, user=None, status=200, **ctx):
-        ctx.update(user=user, csrf_token=csrf_token_for(
+        ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
             ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
@@ -322,6 +326,79 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         # Same answer whether or not the address is known, or rate limited.
         return render(request, "link_sent.html", minutes=settings.magic_link_minutes)
 
+    def signed_in(db, user, next_path):
+        """Start a session and go to the right first screen (shared by magic link and Google)."""
+        session_token = auth.start_session(db, settings, user)
+        target = auth.safe_next(next_path)
+        if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
+            fresh = (utcnow() - user.created_at).total_seconds() < 900
+            target = "/start?first=1" if fresh and not user.is_demo else "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
+        if not target:                         # the user's own start tab, at sign-in only
+            start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
+            target = {"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
+                      "pipeline": "/m/pipeline" if "pipeline" in settings.carbon_views else "/projects"}.get(start)
+        resp = RedirectResponse(target or "/", status_code=303)
+        resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
+                        samesite="lax", secure=settings.secure_cookies, path="/",
+                        max_age=settings.session_days * 86400)
+        return resp
+
+    @app.get("/login/google/start")
+    def google_start(request: Request, next: str = "", code: str = "", invite_code: str = ""):
+        if glogin is None:
+            return RedirectResponse("/login", status_code=303)
+        state = secrets.token_urlsafe(32)
+        verifier, challenge = googlelogin.pkce_pair()
+        code = (code or invite_code).strip()
+        pending = {"s": state, "v": verifier, "n": auth.safe_next(next),
+                   "i": hash_token(code) if code and len(code) <= 100 else ""}
+        resp = RedirectResponse(glogin.authorize_url(state, challenge), status_code=303)
+        resp.set_cookie(googlelogin.COOKIE, googlelogin.pack(settings.secret_key, pending),
+                        max_age=googlelogin.MAX_AGE, httponly=True, samesite="lax",
+                        secure=settings.secure_cookies, path=googlelogin.COOKIE_PATH)
+        return resp
+
+    @app.get("/login/google/callback")
+    def google_callback(request: Request, code: str = "", state: str = "", error: str = "",
+                        db=Depends(get_db)):
+        def refuse(message, status=400):
+            r = render(request, "login.html", status=status, error=message)
+            r.delete_cookie(googlelogin.COOKIE, path=googlelogin.COOKIE_PATH)
+            return r
+        if glogin is None:
+            return RedirectResponse("/login", status_code=303)
+        ip = request.client.host if request.client else "?"
+        if not ai_limiter.allow(("glogin", ip), 20, 600, time.time()):
+            return refuse("Too many tries. Please wait a few minutes.", 429)
+        pending = googlelogin.unpack(settings.secret_key, request.cookies.get(googlelogin.COOKIE))
+        if (pending is None or not state or not code
+                or not hmac.compare_digest(str(pending.get("s", "")), state)):
+            if error and pending is not None:
+                return refuse("Google sign-in was cancelled. You can try again or use the email link.")
+            return refuse("This Google sign-in expired or was already used. Please try again.")
+        try:
+            raw_email = glogin.email_for(code, str(pending.get("v", "")))
+        except googlelogin.GoogleLoginError as e:
+            return refuse(str(e))
+        email = auth.clean_email(raw_email)
+        if email is None:
+            return refuse("Google gave us an address we cannot use. Use the email link instead.")
+        try:
+            user = auth.admit(db, email, pending.get("i") or None, utcnow(),
+                              allow_new=ending.load(settings) is None, exempt=settings.admin_emails,
+                              invite_required=settings.signup_mode == "invite")
+        except auth.InviteRequired:
+            r = render(request, "invite_only.html", status=403, waitlist_url=settings.waitlist_url)
+            r.delete_cookie(googlelogin.COOKIE, path=googlelogin.COOKIE_PATH)
+            return r
+        except auth.SignupClosed:
+            return refuse("Mailroom is closing and no longer accepts new accounts.")
+        if user is None:
+            return refuse("Something went wrong. Please try again.")
+        resp = signed_in(db, user, pending.get("n", ""))
+        resp.delete_cookie(googlelogin.COOKIE, path=googlelogin.COOKIE_PATH)
+        return resp
+
     @app.get("/auth/verify")
     def verify_page(request: Request, token: str = "", next: str = ""):
         # A GET never spends the link (mail scanners prefetch links); the
@@ -344,20 +421,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is None:
             return render(request, "verify.html", status=400, token="",
                           error="This link has expired or was already used. Ask for a new one.")
-        session_token = auth.start_session(db, settings, user)
-        target = auth.safe_next(next)
-        if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
-            fresh = (utcnow() - user.created_at).total_seconds() < 900
-            target = "/start?first=1" if fresh and not user.is_demo else "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
-        if not target:                         # the user's own start tab, at sign-in only
-            start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
-            target = {"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
-                      "pipeline": "/m/pipeline" if "pipeline" in settings.carbon_views else "/projects"}.get(start)
-        resp = RedirectResponse(target or "/", status_code=303)
-        resp.set_cookie(auth.SESSION_COOKIE, session_token, httponly=True,
-                        samesite="lax", secure=settings.secure_cookies, path="/",
-                        max_age=settings.session_days * 86400)
-        return resp
+        return signed_in(db, user, next)
 
     # --- the try-it demo ---------------------------------------------------
     @app.get("/demo")
