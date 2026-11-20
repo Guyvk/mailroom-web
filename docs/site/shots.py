@@ -13,6 +13,11 @@ MemoryMailer, nothing leaves 127.0.0.1) and takes real screens of it with Chromi
   crm-contact-*   /m/crm?sort=name&open=1   > the made-up fixtures tenant of tests/visual/ (example.* addresses)
   pipeline-*      /m/pipeline              /
   form-phone      /hi/<token>: the "Let's stay in contact" guest form, switched on for that tenant with a made-up name
+  people-*        /m/crm after two made-up guests filled in that form: "New people", one of them flagged as
+                  possibly already in the CRM (an example.* address of a fixtures contact)
+
+Give names to take only those pictures (the others are left byte for byte as they are):
+    venv/bin/python docs/site/shots.py people
 
 `-desktop` is 1280 px wide (taken at 1280x800, scale 2, shrunk to 1280), `-phone` is 780 px wide (390x844, scale 2).
 Light colour scheme. The server clock is frozen at 19 Nov 2026 like tests/visual/compare.py so ages read the same.
@@ -88,7 +93,10 @@ def grab(page, name, width):
     save(page.screenshot(full_page=False), name, width)
 
 
-def main():
+def main(only=()):
+    def want(*names):
+        return not only or any(n in only for n in names)
+
     OUT.mkdir(parents=True, exist_ok=True)
     tmp_obj = tempfile.TemporaryDirectory()
     tmp = pathlib.Path(tmp_obj.name)
@@ -106,33 +114,61 @@ def main():
         browser = p.chromium.launch(args=["--no-sandbox"], executable_path=exe) if exe else p.chromium.launch(args=["--no-sandbox"])
         for kind, view, width in (("desktop", DESKTOP, 1280), ("phone", PHONE, 780)):
             touch = kind == "phone"
-            # 1. the demo's Digest
-            ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=touch, color_scheme="light")
+            if want("digest"):
+                # 1. the demo's Digest
+                ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=touch, color_scheme="light")
+                page = ctx.new_page()
+                page.goto(web.url + "/demo")
+                page.get_by_role("button", name="Start the demo").click()
+                page.wait_for_url(re.compile(r"/m/today"), timeout=15000)
+                page.wait_for_selector(".msg", timeout=15000)
+                grab(page, f"digest-{kind}", width)
+                ctx.close()
+            if want("crm-list", "crm-contact", "pipeline"):
+                # 2. the fixtures tenant: CRM list, one open contact, Pipeline
+                ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=touch, color_scheme="light")
+                page = ctx.new_page()
+                web.sign_in(page)
+                for name, path, wait in (("crm-list", "/m/crm?sort=name", None),
+                                         ("crm-contact", "/m/crm?sort=name&open=1", None),
+                                         ("pipeline", "/m/pipeline", ".pcard")):
+                    if not want(name):
+                        continue
+                    page.goto(web.url + path)
+                    if wait:
+                        page.wait_for_selector(wait, timeout=15000)
+                    grab(page, f"{name}-{kind}", width)
+                ctx.close()
+        if want("form-phone"):
+            # 3. the guest form, phone size
+            ctx = browser.new_context(viewport=PHONE, device_scale_factor=2, has_touch=True, color_scheme="light")
             page = ctx.new_page()
-            page.goto(web.url + "/demo")
-            page.get_by_role("button", name="Start the demo").click()
-            page.wait_for_url(re.compile(r"/m/today"), timeout=15000)
-            page.wait_for_selector(".msg", timeout=15000)
-            grab(page, f"digest-{kind}", width)
+            page.goto(form_url)
+            grab(page, "form-phone", 780)
             ctx.close()
-            # 2. the fixtures tenant: CRM list, one open contact, Pipeline
-            ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=touch, color_scheme="light")
-            page = ctx.new_page()
-            web.sign_in(page)
-            for name, path, wait in (("crm-list", "/m/crm?sort=name", None),
-                                     ("crm-contact", "/m/crm?sort=name&open=1", None),
-                                     ("pipeline", "/m/pipeline", ".pcard")):
-                page.goto(web.url + path)
-                if wait:
-                    page.wait_for_selector(wait, timeout=15000)
-                grab(page, f"{name}-{kind}", width)
-            ctx.close()
-        # 3. the guest form, phone size
-        ctx = browser.new_context(viewport=PHONE, device_scale_factor=2, has_touch=True, color_scheme="light")
-        page = ctx.new_page()
-        page.goto(form_url)
-        grab(page, "form-phone", 780)
-        ctx.close()
+        if want("people"):
+            # 4. two made-up guests fill in the form; the owner opens the CRM (the second one is a fixtures contact)
+            for who in (dict(name="Sam Sample", email="sam.sample@example.org", company="Sample Sound", role="Sound engineer",
+                             note="We met after the gig. Let's talk about the autumn tour.", when="when-week"),
+                        dict(name="Ana Lopes", email="ana.lopes@studio-norte.example", company="Studio Norte", role="",
+                             note="New phone number, call me.", when="when-none")):
+                ctx = browser.new_context(viewport=PHONE, color_scheme="light")
+                page = ctx.new_page()
+                page.goto(form_url)
+                for field in ("name", "email", "company", "role", "note"):
+                    page.fill(f"#{field}", who[field])
+                page.check("#" + who["when"], force=True)
+                page.get_by_role("button", name="Send my details").click()
+                page.wait_for_load_state("load")
+                ctx.close()
+            for kind, view, width in (("desktop", DESKTOP, 1280), ("phone", PHONE, 780)):
+                ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=kind == "phone", color_scheme="light")
+                page = ctx.new_page()
+                web.sign_in(page)
+                page.goto(web.url + "/m/crm?sort=name")
+                page.wait_for_selector("#people:not([hidden])", timeout=15000)
+                grab(page, f"people-{kind}", width)
+                ctx.close()
         browser.close()
     web.server.should_exit = True
     time.sleep(0.3)
@@ -142,4 +178,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(tuple(sys.argv[1:]))

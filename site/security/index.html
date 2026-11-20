@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mailroom privacy and security, in plain words</title>
+<meta name="description" content="What Mailroom can do in your mailbox, what it stores, where it lives and what is not finished yet, written for people deciding whether to connect their mail.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://mailroom.studio/security/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2563eb">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mailroom">
+<meta property="og:title" content="Mailroom privacy and security, in plain words">
+<meta property="og:description" content="What Mailroom can do in your mailbox, what it stores, where it lives and what is not finished yet, written for people deciding whether to connect their mail.">
+<meta property="og:url" content="https://mailroom.studio/security/">
+<meta property="og:image" content="https://mailroom.studio/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mailroom: open one page each morning and know who needs you">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mailroom privacy and security, in plain words">
+<meta name="twitter:description" content="What Mailroom can do in your mailbox, what it stores, where it lives and what is not finished yet, written for people deciding whether to connect their mail.">
+<meta name="twitter:image" content="https://mailroom.studio/og.png">
+<link rel="stylesheet" href="/assets/style.css?v=5">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Mailroom by GvK","url":"https://mailroom.studio/","logo":"https://mailroom.studio/favicon.svg","email":"support@mailroom.studio","address":{"@type":"PostalAddress","addressCountry":"PT"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can the person who runs Mailroom read my mail?","acceptedAnswer":{"@type":"Answer","text":"Not the full text, because it is not stored. But headers, previews, contacts and notes sit in the database, and technically the operator can see them. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet."}},{"@type":"Question","name":"What can Mailroom do in my mailbox?","acceptedAnswer":{"@type":"Answer","text":"It reads, without marking anything as read. It never moves, labels, deletes or archives. It writes only a reply you confirmed, its copy in your Sent folder and, if you switch it on, the welcome mail of the contact form."}},{"@type":"Question","name":"What is an app password, and can I take it back?","acceptedAnswer":{"@type":"Answer","text":"It is a separate password that your mail provider lets you make for one app. You can revoke it in your provider's settings at any time, and Mailroom's access ends at once. Mailroom stores it encrypted and never shows it again."}},{"@type":"Question","name":"Where is my data, and for how long?","acceptedAnswer":{"@type":"Answer","text":"Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision. Mail details are deleted after 12 months, and backups are encrypted and kept for 30 days."}},{"@type":"Question","name":"How do I leave and take my data with me?","acceptedAnswer":{"@type":"Answer","text":"Download everything in one zip from inside the app, and delete everything when you are ready. Backups are gone after 30 days."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Mailroom","item":"https://mailroom.studio/"},{"@type":"ListItem","position":2,"name":"Privacy and security","item":"https://mailroom.studio/security/"}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top new"><div class="wrap">
+<a class="brand" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 9l8 5.5L21 9" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Mailroom</a>
+<nav class="links" aria-label="Main"><a href="/multiple-inboxes-one-view/">Morning view</a><a href="/simple-crm-for-freelancers/">CRM</a><a href="/project-pipeline-for-freelancers/">Pipeline</a><a href="/lets-stay-in-contact/">Contact form</a><a href="/pricing/">Pricing</a><a href="/security/">Privacy &amp; security</a></nav>
+<div class="top-actions"><a class="login" href="https://app.mailroom.studio/login">Log in</a>
+<a class="btn" href="/#join">Join the waitlist</a></div>
+<details class="menu"><summary>Menu</summary>
+<nav class="panel" aria-label="Menu"><a href="/multiple-inboxes-one-view/">Morning view</a><a href="/simple-crm-for-freelancers/">CRM</a><a href="/project-pipeline-for-freelancers/">Pipeline</a><a href="/lets-stay-in-contact/">Contact form</a><a href="/pricing/">Pricing</a><a href="/security/">Privacy &amp; security</a><a href="https://app.mailroom.studio/demo">Try the demo</a>
+<a class="btn" href="/#join">Join the waitlist</a></nav></details>
+</div></header>
+<main id="main">
+<div class="wrap narrow prose">
+<p class="crumbs"><a href="/">Mailroom</a> / Privacy and security</p>
+<span class="label">Privacy and security</span>
+<h1>Mailroom privacy and security, in plain words</h1>
+<p class="lead">This page is for you if you are deciding whether to connect your mail. It says what Mailroom can do in your mailbox, what it keeps, where it lives and what is still not finished.</p>
+<figure class="facts"><div class="cols">
+<div class="col"><h3>Mailroom keeps</h3><ul>
+<li>Headers: who, when, subject.</li>
+<li>A preview of at most 200 characters per message, for 12 months.</li>
+<li>Your contacts, notes, projects, categories and settings.</li>
+<li>Your mailbox passwords, encrypted.</li>
+<li>What a guest typed on your contact form, until you act on it.</li>
+</ul></div>
+<div class="col"><h3>Mailroom does not keep</h3><ul>
+<li>The full text of any message. It is fetched from your mailbox when you open it.</li>
+<li>The messages or drafts used for AI drafts.</li>
+<li>Your card number. You enter it at Stripe.</li>
+<li>An IP address or other trace of a guest, with their form entry.</li>
+<li>The content of a reply, once it has been sent.</li>
+</ul></div>
+</div><figcaption>What Mailroom stores about you, and what it does not.</figcaption></figure>
+<h2>What Mailroom can do in your mailbox</h2>
+<p>It reads. It opens your folders read-only and fetches messages without marking them as read. It never moves, labels, deletes or archives anything. It writes only three things, and only from one place in the code:</p>
+<ol>
+<li>A reply you wrote and confirmed, sent through your mailbox's own mail server.</li>
+<li>One copy of that reply, saved in your Sent folder after it went out.</li>
+<li>The welcome mail of the contact form, if you switched that on. See below.</li>
+</ol>
+<p>Each of these rules has its own automated test.</p>
+<h2>How you connect</h2>
+<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up.</p>
+<p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
+<p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 15 minutes. There is no Mailroom password to forget or leak.</p>
+<h2>What is stored, and what is not</h2>
+<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
+<p>Mailroom's logs hold ids, counts and the names of error types, never a subject, a message, an address or a password. Every record belongs to one account, and a page reads only the records of the account that is signed in.</p>
+<h2>Where your data lives</h2>
+<p>Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision.</p>
+<p>Backups are encrypted. They are kept for 30 days, so after you delete everything your data is gone from the backups within 30 days.</p>
+<h2 id="not-finished">What is not finished</h2>
+<div class="callout"><p><b>This is the honest part.</b> Today the person who runs Mailroom could technically see headers, previews, contacts and notes in the database. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet.</p>
+<p>Your mailbox passwords are encrypted in the database, but the server holds the key it needs to use them. If that is a deal-breaker for you, it is better to know now.</p></div>
+<h2>Sending safeguards</h2>
+<p>Nothing is sent without you, with one exception that you switch on yourself.</p>
+<ul>
+<li>A reply goes to the person who wrote to you. No form field can set or add a recipient, and you can only untick people on Cc.</li>
+<li>You see a review page with the whole message, the mailbox it goes from and every recipient. You tick a box and press Send.</li>
+<li>You then have 10 seconds to undo. A reply goes out at most once: after a crash mid-send it is marked uncertain and never retried.</li>
+<li>There is no bulk sending and no scheduled sending.</li>
+<li>The exception is the welcome mail of the contact form: off until you switch it on, one address, once per address, at most 30 a day.</li>
+<li>Once a message has gone out, its text, subject and recipients are wiped. Mailroom keeps only the status and the times.</li>
+</ul>
+<h2 id="ai">AI drafts</h2>
+<p>AI is optional and does one thing: it writes a first draft in the reply box. It is off until you switch it on in Settings, under AI drafts. It runs only when you press the button. Only the newest message is used, with numbers, codes and other private details removed first. A message that mentions passwords, codes or keys, or holds a card number, is not sent at all. A draft only fills the reply box, and you still review it and press Send. Mailroom stores neither the message nor the draft.</p>
+<p>You choose where the text goes:</p>
+<ul>
+<li><b>Mailroom's AI</b>: up to 100 drafts a month. The text goes to Anthropic's API, which does not train on it.</li>
+<li><b>Your own AI</b>: your own account at Anthropic or OpenAI. You paste your key, it is checked with them, kept encrypted and never shown again. There is no monthly limit. What is sent then goes to your provider, under your agreement with them. If your key fails you are told, and Mailroom's AI is never used instead.</li>
+</ul>
+<h2>The contact form and the people who fill it in</h2>
+<p>The form is off until you switch it on. A guest sees only your name and your line. Mailroom stores what they typed and no trace of the guest, deletes uncollected entries after 90 days, and adds nothing to your CRM without your press unless you switched that on. <a href="/lets-stay-in-contact/">The contact form</a> has the details.</p>
+<h2>Your way out</h2>
+<p>Everything can leave, and everything can be deleted, from inside the app.</p>
+<ul>
+<li><b>Export:</b> one zip with your contacts (vCard, CSV, JSON), projects (CSV, JSON), boards, categories, tags, custom fields, reminders, settings and the entries from your contact form.</li>
+<li><b>Delete everything:</b> your account and all its data go, and backups are gone after 30 days.</li>
+<li><b>If Mailroom ever closes:</b> at least 90 days of notice and a full export before anything is deleted.</li>
+</ul>
+<h2>Payment</h2>
+<p>Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout. You enter your card at Stripe, not at Mailroom. Mailroom is told that an order is paid and never sees your card number. If you delete your account, the email on your order is blanked and only the order number, amount and status are kept for accounting.</p>
+<h2>This website</h2>
+<p>This website has no trackers, sets no cookies, shows no cookie banner and loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>
+<h2>Who is behind it</h2>
+<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person, Guy van Koolwijk. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
+<p>Last checked 20 November 2026.</p>
+<h2>Who this is for</h2>
+<p>You are deciding whether to connect your mail to a service run by one person, and you want the facts without the marketing. Read the part called What is not finished first, because it is the part most pages leave out.</p>
+<h2>Questions</h2>
+<div class="faq"><details><summary>Can the person who runs Mailroom read my mail?</summary><p>Not the full text, because it is not stored. But headers, previews, contacts and notes sit in the database, and technically the operator can see them. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet.</p></details><details><summary>What can Mailroom do in my mailbox?</summary><p>It reads, without marking anything as read. It never moves, labels, deletes or archives. It writes only a reply you confirmed, its copy in your Sent folder and, if you switch it on, the welcome mail of the contact form.</p></details><details><summary>What is an app password, and can I take it back?</summary><p>It is a separate password that your mail provider lets you make for one app. You can revoke it in your provider&#x27;s settings at any time, and Mailroom&#x27;s access ends at once. Mailroom stores it encrypted and never shows it again.</p></details><details><summary>Where is my data, and for how long?</summary><p>Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision. Mail details are deleted after 12 months, and backups are encrypted and kept for 30 days.</p></details><details><summary>How do I leave and take my data with me?</summary><p>Download everything in one zip from inside the app, and delete everything when you are ready. Backups are gone after 30 days.</p></details></div>
+<div class="cta-box"><p><b>Mailroom is not open yet.</b> Join the waitlist and I will write once, when your place is ready.</p>
+<a class="btn" href="/#join">Join the waitlist</a> <a class="btn ghost" href="https://app.mailroom.studio/demo">Try the demo</a>
+<p class="note" style="margin:10px 0 0">The demo is open now, with made-up mail.</p></div>
+<p class="related">Keep reading: <a href="/multiple-inboxes-one-view/">Multiple email accounts in one view</a> · <a href="/simple-crm-for-freelancers/">A simple CRM for freelancers</a> · <a href="/project-pipeline-for-freelancers/">A project pipeline for freelancers</a> · <a href="/lets-stay-in-contact/">A QR code contact form</a> · <a href="/privacy/">Waitlist privacy note</a> · <a href="/pricing/">Pricing</a> · <a href="/faq/">All questions</a></p>
+</div>
+</main>
+<footer class="new"><div class="wrap">
+<div class="fcols">
+<div><span class="fh">Product</span><ul><li><a href="/multiple-inboxes-one-view/">The morning view</a></li><li><a href="/simple-crm-for-freelancers/">CRM</a></li><li><a href="/project-pipeline-for-freelancers/">Pipeline</a></li><li><a href="/lets-stay-in-contact/">Contact form</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/security/">Privacy and security</a></li><li><a href="/faq/">Questions</a></li><li><a href="https://app.mailroom.studio/demo">Try the demo</a></li></ul></div>
+<div><span class="fh">Guides</span><ul><li><a href="/who-have-i-not-replied-to/">Who haven&#x27;t I replied to?</a></li><li><a href="/email-follow-up-reminders/">Follow-up reminders</a></li><li><a href="/multiple-inboxes-one-view/">Several inboxes, one view</a></li></ul></div>
+<div><span class="fh">For you</span><ul><li><a href="/email-for-freelancers/">Freelancers</a></li></ul></div>
+</div>
+<div class="legal">
+<div><b>Mailroom</b> · made by Guy van Koolwijk<br>
+<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
+<ul>
+<li><a href="/privacy/">Privacy</a></li><li><a href="https://app.mailroom.studio/terms">Terms</a></li>
+</ul>
+</div>
+</div></footer>
+</body>
+</html>

@@ -10,6 +10,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
 
+PILLARS = ["multiple-inboxes-one-view/index.html", "simple-crm-for-freelancers/index.html", "project-pipeline-for-freelancers/index.html",
+           "lets-stay-in-contact/index.html", "security/index.html"]
+GUIDES = ["who-have-i-not-replied-to/index.html", "email-follow-up-reminders/index.html", "email-for-freelancers/index.html"]
+
+
 def pages():
     return [p for p in SITE.rglob("*.html") if "backup-coming-soon" not in p.parts]
 
@@ -60,7 +65,8 @@ def test_home_has_the_new_headline_sections_and_claims_only_what_is_built():
     assert "Log in" in home and "/login" in home                        # the Log in link stays
     assert "https://app.mailroom.studio/demo" in home
     low = home.lower()
-    for not_built in ("own ai key", "your own key", "ai sorting", "staff cannot", "testimonial", "trusted by",
+    assert "your own AI" in home and "Anthropic or OpenAI" in home and "no monthly limit" in home   # slice 61 is built
+    for not_built in ("ai sorting", "staff cannot", "testimonial", "trusted by",
                       "team sharing is", "invoicing is included", "sync with google", "who you are waiting on", "off by default"):
         assert not_built not in low
     assert "being set up" in low                                        # Microsoft sign-in is still not live
@@ -250,12 +256,13 @@ def test_json_ld_is_present_where_the_plan_wants_it():
 
 
 def test_copy_rules_no_hype_no_em_dash_no_exclamation_no_invented_proof():
-    for rel in ("index.html", "pricing/index.html", "faq/index.html"):
+    for rel in ("index.html", "pricing/index.html", "faq/index.html", *PILLARS, *GUIDES):
         body = (SITE / rel).read_text().split("<main", 1)[1].split("</main>")[0]
         text = re.sub(r"<[^>]+>", " ", body).lower()
         assert "\u2014" not in text and "!" not in text, rel
         for bad in ("revolutionary", "seamless", "supercharge", "effortless", "game-changing", "unlock", "cutting-edge",
-                    "trusted by", "testimonial", "own ai key", "ai sorting", "staff cannot", "limited time", "seats left"):
+                    "trusted by", "testimonial", "ai sorting", "staff cannot", "limited time", "seats left",
+                    "who you are waiting on", "off by default", "digital business card is"):
             assert bad not in text, (rel, bad)
 
 
@@ -279,3 +286,92 @@ def test_pricing_page_states_the_numbers_and_the_promises():
                  "Mailroom by GvK", "Portugal", "Most tools in this space charge every month, per person"):
         assert must in t, must
     assert not re.search(r"(\$|€|EUR )\s?\d+\s*(/|a|per) ?(month|mo|user|seat)", t)
+
+
+# ---------- chunk 2: the pillars, /security/ and the guides ----------
+
+def _blocks(rel):
+    t = (SITE / rel).read_text()
+    return [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', t)]
+
+
+def _body_words(rel):
+    """Words of the main text, without the questions, the call to action and the links line at the end."""
+    import html as h
+    main = (SITE / rel).read_text().split("<main", 1)[1].split("</main>")[0]
+    main = re.sub(r'<div class="faq">.*?</div>', " ", main, flags=re.S)
+    main = re.sub(r'<div class="cta-box">.*?</div>', " ", main, flags=re.S)
+    main = re.sub(r'<p class="related">.*?</p>', " ", main, flags=re.S)
+    main = re.sub(r"<figure.*?</figure>", " ", main, flags=re.S)
+    return len(h.unescape(re.sub(r"<[^>]+>", " ", main)).split())
+
+
+def test_the_pillar_pages_and_security_exist_and_are_listed():
+    sm = (SITE / "sitemap.xml").read_text()
+    listed = (ROOT / "docs/site/upload-list.txt").read_text().split()
+    for rel in PILLARS:
+        assert (SITE / rel).is_file(), rel
+        assert "/" + rel.removesuffix("index.html") in sm, rel
+        assert rel in listed, rel
+    home = (SITE / "index.html").read_text()
+    for path in ("/project-pipeline-for-freelancers/", "/lets-stay-in-contact/", "/security/"):
+        assert f'href="{path}"' in home, path           # the "read more" links appear through LIVE
+    assert 'href="/#pipeline"' not in home and 'href="/#form"' not in home
+
+
+def test_each_pillar_has_breadcrumb_figure_caption_faq_data_and_enough_words():
+    import html as h
+    for rel in PILLARS:
+        t = (SITE / rel).read_text()
+        assert 'class="crumbs"' in t and "BreadcrumbList" in t, rel
+        assert re.search(r"<figure[^>]*>.*?<figcaption[^>]*>[^<]+</figcaption></figure>", t, re.S), rel
+        visible = [h.unescape(x) for m in re.findall(r"<summary[^>]*>(.*?)</summary><p[^>]*>(.*?)</p>", t) for x in m]
+        faq = [b for b in _blocks(rel) if b["@type"] == "FAQPage"][0]["mainEntity"]
+        assert 4 <= len(faq) <= 6, rel
+        for q in faq:
+            assert q["name"] in visible and q["acceptedAnswer"]["text"] in visible, (rel, q["name"])
+        assert len(faq) * 2 == len(visible), rel
+        words = _body_words(rel)
+        assert 500 <= words <= (1200 if rel == "security/index.html" else 1000), (rel, words)
+        for must in ("/pricing/", "/security/") if rel != "security/index.html" else ("/pricing/", "/privacy/"):
+            assert f'href="{must}"' in t, (rel, must)
+
+
+def test_guides_link_up_to_their_pillar_and_stay_short():
+    up = {"who-have-i-not-replied-to/index.html": ["/multiple-inboxes-one-view/"],
+          "email-follow-up-reminders/index.html": ["/multiple-inboxes-one-view/"],
+          "email-for-freelancers/index.html": ["/multiple-inboxes-one-view/", "/simple-crm-for-freelancers/",
+                                               "/project-pipeline-for-freelancers/", "/lets-stay-in-contact/"]}
+    for rel in GUIDES:
+        t = (SITE / rel).read_text()
+        for path in up[rel]:
+            assert f'href="{path}"' in t, (rel, path)
+        assert 250 <= _body_words(rel) <= 600, (rel, _body_words(rel))
+
+
+def test_security_page_is_honest_about_what_is_not_finished_and_makes_no_big_claims():
+    t = (SITE / "security/index.html").read_text()
+    low = re.sub(r"<[^>]+>", " ", t).lower()
+    assert "What is not finished" in t and 'id="not-finished"' in t
+    assert "Today the person who runs Mailroom could technically see headers, previews, contacts and notes in the database." in t
+    assert "Encryption per person, which would end that, is being built. There is no date yet." in t
+    for bad in ("bank-grade", "military", "100% secure", "cannot read your", "certified", "iso 27001", "soc 2"):
+        assert bad not in low, bad
+    assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in t
+    assert "support@mailroom.studio" in t and "20 November 2026" in t
+    assert 'href="/privacy/"' in t and 'href="https://app.mailroom.studio/privacy"' in t
+    assert "Anthropic or OpenAI" in t and "no monthly limit" in t
+
+
+def test_every_page_links_to_pricing():
+    for rel, pg in parsed().items():
+        if rel in ("404.html", "privacy/index.html", "pricing/index.html"):
+            continue
+        assert "/pricing/" in pg.hrefs, rel
+
+
+def test_the_editable_page_ids_are_kept_and_new_pages_are_not_editable():
+    for rel in ("multiple-inboxes-one-view/index.html", "simple-crm-for-freelancers/index.html", *GUIDES):
+        assert 'data-e="' in (SITE / rel).read_text(), rel          # still editable in the browser editor
+    for rel in PILLARS[2:]:
+        assert 'data-e="' not in (SITE / rel).read_text(), rel      # new pages are not editable
