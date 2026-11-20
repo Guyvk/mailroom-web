@@ -57,13 +57,15 @@ a.btn{text-decoration:none;display:inline-block}
 .opp .orow select{width:100%}
 @media (max-width:899px){
   /* the board is a grouped list on the phone: one column per stage, stacked, with Move to... on every card */
-  .board{grid-template-columns:1fr;overflow-x:visible}
+  .board{grid-template-columns:1fr!important;overflow-x:visible}   /* !important: pipeline.js sets the six-column width inline, which made the phone page 1700 px wide */
   body.boardwide.docked .board{padding-right:0}
   .pcard .pact .moveto,.pcard .pact .moveto:focus{position:static;width:auto;height:auto;clip:auto;min-height:44px;
     font:inherit;font-size:13px;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);
     border-radius:var(--r);padding:5px 8px}
   .pcard .pact .btn{min-height:44px}
   .pcard[draggable=true]{cursor:pointer}
+  body[data-view=today] header .hslot{display:flex;flex:1 1 100%;margin:8px 0 0;flex-wrap:wrap}   /* search and Fetch new mail stay reachable on the phone */
+  body[data-view=today] .hslot .hsearch{flex:1 1 140px;min-width:0}
   body[data-view=pipeline] header .hslot{display:flex;flex:1 1 100%;margin:8px 0 0;flex-wrap:wrap}   /* + New opportunity stays reachable */
   body[data-view=pipeline] .hslot .hsearch{flex:1 1 140px;min-width:0}
   body[data-view=crm] header .hslot{display:flex;flex:1 1 100%;margin:8px 0 0;flex-wrap:wrap}   /* + New contact and search stay reachable */

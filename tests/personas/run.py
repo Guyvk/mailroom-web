@@ -302,7 +302,7 @@ def task_later(rec, p, lab):
 
 def task_search(rec, p, lab):
     """Find the mail from one particular person with the search box."""
-    name = p["people"][0][0].split()[-1]
+    name = next(n for n, e, _ in p["people"] if e == lab.mail["owed"][0]).split()[-1]   # someone who has written
     rec.tab("/m/today")
     box = rec.page.locator('header input[type="search"], .hslot input').first
     rec.need(box.count() > 0, "no search box")
@@ -332,6 +332,8 @@ def plan(p):
     ids = list(COMMON) + EXTRA.get(p["id"], [])
     if p["id"] == "family":                      # the family persona hides Projects: do that before looking at other things
         ids = ["owed", "start", "hide", "words", "digest_category", "category", "morning", "reply", "later"]
+    if p["id"] != "family":                      # hiding a tab last: the other tasks need all tabs
+        ids = [i for i in ids if i != "hide"] + ["hide"]
     return ids
 
 

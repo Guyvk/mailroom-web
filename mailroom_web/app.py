@@ -205,12 +205,17 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
+        ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others
         if user is not None and not user.is_demo and not ctx.get("is_error"):
             try:                                    # numbers on the tabs; a failure only hides them
                 with session_factory() as ndb:
                     nscope = TenantScope(ndb, user, settings, secretbox)
                     ctx["nav_counts"] = nscope.nav_counts()
-                    ctx["nav_tabs"] = prefs_mod.tabs(nscope.prefs())
+                    npr = nscope.prefs()
+                    ctx["nav_tabs"] = prefs_mod.tabs(npr)
+                    own = npr.get("words", {})
+                    ctx["words_projects"] = own.get("projects") or "Pipeline"
+                    ctx["words_project"] = own.get("project") or "opportunity"
             except Exception as e:
                 log.warning("nav counts failed error_type=%s", type(e).__name__)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
