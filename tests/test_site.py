@@ -562,3 +562,25 @@ def test_copy_rules_cover_the_new_pages_and_the_new_pages_are_wired_in():
     assert header.count('<nav class="links"') == 1 and "/compare/" not in header and "/for/" not in header
     sm = (SITE / "sitemap.xml").read_text()
     assert sm.count("<loc>") == len(set(re.findall(r"<loc>[^<]+</loc>", sm)))
+
+
+def test_privacy_copy_in_docs_site_equals_the_app_source():
+    """The autopilot builds from docs/site only; its copy of the privacy text must match the app's (run build.py)."""
+    app = (ROOT / "mailroom_web/templates/legal/privacy_text.html").read_text(encoding="utf-8")
+    copy = (ROOT / "docs/site/privacy_text.html").read_text(encoding="utf-8")
+    assert copy == app, "run python3 docs/site/build.py to refresh docs/site/privacy_text.html"
+
+
+def test_site_builds_from_site_and_docs_site_only(tmp_path):
+    """Same as the server autopilot: `git archive HEAD site docs/site`, then docs/site/build.py (20 Nov failure)."""
+    archive = subprocess.run(["git", "-C", str(ROOT), "ls-files", "site", "docs/site"], capture_output=True, text=True, check=True)
+    import shutil
+    for rel in archive.stdout.split():
+        src = ROOT / rel
+        if src.is_file():
+            dst = tmp_path / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src, dst)
+    run = subprocess.run([sys.executable, "-I", str(tmp_path / "docs/site/build.py")], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert (tmp_path / "site/privacy/index.html").read_text(encoding="utf-8") == (SITE / "privacy/index.html").read_text(encoding="utf-8")

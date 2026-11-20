@@ -1581,12 +1581,21 @@ def compare_hub():
 # The privacy page is made from the same file as the app's /privacy (one source). Only {{ limits.NAME }} and {{ app }}
 # may appear in it; SITE_LIMITS must equal the app's legal_limits() for the default settings (tests/test_legal.py).
 PRIVACY_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mailroom_web", "templates", "legal", "privacy_text.html")
+# The server's autopilot builds the site from `git archive HEAD site docs/site` only, so mailroom_web/ is not there.
+# A full checkout refreshes this copy on every build; the autopilot reads it. tests/test_site.py keeps the two equal.
+PRIVACY_COPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "privacy_text.html")
 SITE_LIMITS = {"retention_months": 12, "backup_days": 30, "ai_limit": 100, "mailbox_limit": 5, "session_days": 30}
 
 
 def privacy_text():
     import re
-    src = re.sub(r"\{#.*?#\}\n?", "", open(PRIVACY_SOURCE, encoding="utf-8").read(), flags=re.S)
+    if os.path.exists(PRIVACY_SOURCE):
+        raw = open(PRIVACY_SOURCE, encoding="utf-8").read()
+        if not os.path.exists(PRIVACY_COPY) or open(PRIVACY_COPY, encoding="utf-8").read() != raw:
+            open(PRIVACY_COPY, "w", encoding="utf-8").write(raw)
+    else:
+        raw = open(PRIVACY_COPY, encoding="utf-8").read()
+    src = re.sub(r"\{#.*?#\}\n?", "", raw, flags=re.S)
     src = re.sub(r"\{\{\s*limits\.(\w+)\s*\}\}", lambda m: str(SITE_LIMITS[m.group(1)]), src)
     src = re.sub(r"\{\{\s*app\s*\}\}", APP, src)
     if "{{" in src or "{%" in src:

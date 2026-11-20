@@ -1,0 +1,93 @@
+{# One source: the app's /privacy and the website's /privacy/ (docs/site/build.py) are both made from this file.
+   Only {{ limits.NAME }} and {{ app }} may be used here; build.py fills them for the website. #}
+<!-- privacy:start -->
+<h1>Privacy</h1>
+<p>How Mailroom treats your data and the data of the people in your mail, in plain words. Last changed 20 November 2026.</p>
+
+<div class="callout glance">
+<h2>At a glance</h2>
+<ul>
+  <li><strong>What we keep:</strong> your email address and settings; for each mailbox you connect, its server details and an encrypted password or sign-in token; for each message, the headers (who, to whom, date, subject) and a preview of at most 200 characters, never the full text; the contacts, projects, notes, tags, categories and reminders you make; entries people send through your "Let's stay in contact" form; payment records.</li>
+  <li><strong>Where it is stored:</strong> on our server in Switzerland (Infomaniak), a country with an EU adequacy decision. The nightly backups are encrypted before they leave the server and are kept at our host or, if an off-site copy is switched on, in an EU storage service (only ever the encrypted files).</li>
+  <li><strong>Who can see it:</strong> you, in the app. No screen in Mailroom shows your mail, contacts or projects to anyone else, and the admin page shows only counts (and any feedback you chose to send). To be honest about today: only passwords and keys are encrypted, so the person who runs Mailroom could technically read headers, previews, contacts, notes, projects and form entries in the database. Our rule is that nobody does. Encryption per person, which would end that, is being built; this page will say so when it is done.</li>
+  <li><strong>How long:</strong> mail details {{ limits.retention_months }} months, then deleted by themselves; everything else until you delete it or your account; backups {{ limits.backup_days }} days; payment records until the end of the 10th year after the year of the sale (tax law). The table below gives every period.</li>
+  <li><strong>Your rights:</strong> see, download, correct and delete your data yourself under Your data, or write to <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a>. You can complain to the Portuguese authority, the CNPD.</li>
+  <li><strong>How we comply:</strong> with the GDPR. For the people in your mail and your CRM you decide and we process for you, under our <a href="{{ app }}/dpa">data processing agreement</a>; the companies that help us are on the <a href="{{ app }}/subprocessors">sub-processors page</a>; our technical and organisational measures are summed up on the <a href="{{ app }}/security">security page</a>.</li>
+</ul>
+</div>
+
+<h2>How Mailroom works for you</h2>
+<p><strong>Your morning page.</strong> Mailroom reads the mailboxes you connect (with an app password, or a Microsoft sign-in for Outlook and Microsoft 365) and shows one page each morning: who wrote to you and waits for an answer, sorted into categories. You can make your own categories and rules; they only decide where mail is listed. Mailroom reads your mail and changes nothing in it: it never marks mail read, moves, deletes or files it. The full text of a message is read from your mailbox only while you have it open and is not saved.</p>
+<p><strong>Replies from your own mailbox.</strong> When you write a reply, review it and press Send, Mailroom sends it through your own mailbox's mail server and puts a copy in your Sent folder. A reply, its copy in Sent, and the welcome mail below (with its copy) if you switch it on are the only things Mailroom ever writes to your mailbox. The text, recipients and subject are held only until the reply has gone (or you undid it), then erased.</p>
+<p><strong>A simple CRM.</strong> People you have really written with (they wrote and you answered, or the other way round; never newsletters or automated mail) become contacts. You can add names, organisation, phone, links, tags, your own contact fields, notes and a follow-up date. You can import contacts from a CSV or Excel file, a vCard, a pasted list or a CardDAV account (iCloud, Fastmail, Nextcloud): files are read in memory and never stored, and a CardDAV app password is kept encrypted and used only to read. People who filled in your form arrive as "New people" and are added only when you press Add (or straight away, if you switched that on).</p>
+<p><strong>Projects and pipelines.</strong> Projects hold what you type: a title, the next step and its date, notes, a stage and an outcome, a link to a contact and to conversations. You can have several boards with your own stages, reminders and colours per discipline. Projects never send or schedule mail.</p>
+<p><strong>"Let's stay in contact".</strong> If you switch it on, you get a private link to a short form where people you meet can leave their name, email address, phone, company, role, a note and a day to catch up. For those people, you are the controller and Mailroom processes their details for you. The form keeps only what they typed (no IP address or other trace of them). If you switch on the welcome mail, one mail you wrote is sent once to the address they typed, from your own mailbox; to send it only once we keep a keyed fingerprint (hash) of the address, not the address.</p>
+<p><strong>AI, only if you switch it on.</strong> AI is off until you switch it on in Settings. Then you can ask for a first draft of a reply (it only fills the reply box; you still review and press Send), and you can switch on AI sorting, which suggests one of your categories for mail none of your rules sorted. Before anything goes to the AI, Mailroom removes passwords, codes, account and card numbers, ID numbers, keys, long numbers and private links, and a message that looks private is not sent at all. Names, email addresses and the rest of the text are still sent. The AI is Mailroom's (Anthropic) or, if you chose it, your own account at Anthropic or OpenAI with your own key: then that provider is your processor under your own contract with them, not ours, and we never fall back to Mailroom's AI.</p>
+<p><strong>Mail we send you.</strong> Sign-in links, the weekday morning mail (on unless you switch it off, with an unsubscribe link in every mail), a notice when a mailbox cannot be read for an hour, the monthly export link if you switch it on, and during the beta two short check-in mails if you used an invite code (with a one-click stop link).</p>
+<p><strong>Export and delete.</strong> Under Your data you can download everything Mailroom holds about you in one file (contacts, projects, boards, categories, tags, reminders, form entries, the list of your conversations and more) and delete your account and all of it yourself, at once.</p>
+
+<h2>What we keep, why, on what legal basis and for how long</h2>
+<table class="sbs">
+<caption>Each purpose, the data it needs, the legal basis under Article 6(1) GDPR, how long it is kept and who receives it.</caption>
+<thead><tr><th scope="col">Purpose</th><th scope="col">Data</th><th scope="col">Legal basis</th><th scope="col">How long</th><th scope="col">Who receives it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Your account and signing in</th><td data-label="Data">Email address, sessions, sign-in links (stored as one-way hashes), settings.</td><td data-label="Legal basis">(b) contract</td><td data-label="How long">Until you delete your account. A session ends after {{ limits.session_days }} days; a sign-in link works once, for 15 minutes.</td><td data-label="Who receives it">Our host; the mail service that delivers the sign-in link.</td></tr>
+<tr><th scope="row">Reading your mailboxes</th><td data-label="Data">Server details, the encrypted password or Microsoft sign-in token; per message the headers (sender, recipients incl. Cc and Reply-To, date, subject, ids, read and list flags) and a preview of at most 200 characters.</td><td data-label="Legal basis">(b) contract</td><td data-label="How long">Mail details {{ limits.retention_months }} months after the message date, then deleted automatically. Passwords and tokens until you remove the mailbox.</td><td data-label="Who receives it">Our host. Nobody else.</td></tr>
+<tr><th scope="row">Replies you send</th><td data-label="Data">Text, recipients and subject while it is being sent; afterwards a record: time, status, number of recipients, length and a fingerprint (hash) of the text.</td><td data-label="Legal basis">(b) contract</td><td data-label="How long">The content is erased as soon as the reply is sent or undone. The record stays until you delete your account.</td><td data-label="Who receives it">Your own mailbox's mail server, and the people you wrote to.</td></tr>
+<tr><th scope="row">Contacts, projects and your organisation</th><td data-label="Data">Contacts (names, addresses, organisation, title, phone, links, place, tags, your own fields, notes, follow-up), projects, boards, categories and rules, reminders, imports (a record of each one, for undo).</td><td data-label="Legal basis">(b) contract</td><td data-label="How long">Until you delete them or your account. An import can be undone for 30 days; its preview waits at most 1 hour.</td><td data-label="Who receives it">Our host; the apps you connect yourself (Settings, Connected apps).</td></tr>
+<tr><th scope="row">"Let's stay in contact" form (for you)</th><td data-label="Data">What the guest typed: name, email, phone, company, role, note, catch-up day; a keyed hash of addresses that got the welcome mail.</td><td data-label="Legal basis">(b) contract with you; you are the controller towards the guest</td><td data-label="How long">Entries you added or merged stay until you delete your account. Entries nobody took care of are deleted after 90 days; dismissed ones 30 days after you dismissed them. The hashes until you delete your account.</td><td data-label="Who receives it">Our host; the welcome mail goes from your own mailbox.</td></tr>
+<tr><th scope="row">AI drafts and AI sorting</th><td data-label="Data">For a draft: the subject and the newest message, cleaned. For sorting: sender address, subject and the stored preview, cleaned, plus your category names and notes. Mailroom stores only which category was picked.</td><td data-label="Legal basis">(a) consent: you switch it on and can switch it off at any time</td><td data-label="How long">Mailroom stores nothing of the text or the answer. Anthropic deletes API data within 30 days.</td><td data-label="Who receives it">Anthropic (USA), only on Mailroom's AI; with your own key, the provider you chose.</td></tr>
+<tr><th scope="row">Mail we send you</th><td data-label="Data">Your email address, the names and subjects in the morning mail.</td><td data-label="Legal basis">(b) contract; beta check-ins (f) legitimate interest, with a stop link</td><td data-label="How long">Nothing extra is stored beyond a mark that a mail was sent.</td><td data-label="Who receives it">Our transactional mail service.</td></tr>
+<tr><th scope="row">Feedback you send</th><td data-label="Data">Your note (up to 2000 characters), the screen it came from, a screenshot if you added one.</td><td data-label="Legal basis">(b) contract (answering you)</td><td data-label="How long">Until you delete your account.</td><td data-label="Who receives it">The person who runs Mailroom (admin page and the support mailbox).</td></tr>
+<tr><th scope="row">Payment</th><td data-label="Data">Order number, amount, currency, status, the email you paid with. Never your card.</td><td data-label="Legal basis">(b) contract; (c) legal duty to keep accounting records</td><td data-label="How long">While your account exists. When you delete it the email is blanked; order number, amount and status are kept until the end of the 10th year after the year of the sale (Portuguese tax law), then deleted.</td><td data-label="Who receives it">Stripe, which sells Mailroom to you as merchant of record and is its own controller for payment data.</td></tr>
+<tr><th scope="row">Security and keeping the service running</th><td data-label="Data">Application logs (ids, counts and error types only, never mail content, addresses or passwords); the web server's access log (IP address, time, the address of the page asked for, the answer code).</td><td data-label="Legal basis">(f) legitimate interest in a safe, working service</td><td data-label="How long">At most one month: the server's log journal is set to delete older entries.</td><td data-label="Who receives it">Our host.</td></tr>
+<tr><th scope="row">Backups</th><td data-label="Data">An encrypted copy of the whole database, made every night.</td><td data-label="Legal basis">(b) contract; (f) legitimate interest in not losing your data</td><td data-label="How long">{{ limits.backup_days }} days, then deleted. Data you deleted is gone from backups after at most {{ limits.backup_days }} days.</td><td data-label="Who receives it">Our host in Switzerland; the backup is encrypted before it leaves the server.</td></tr>
+<tr><th scope="row">The waitlist on mailroom.studio</th><td data-label="Data">Email address and, if filled in, name, number of mailboxes and what you use today; the time; a one-way hash of your IP address against abuse, removed at the first signup after an hour.</td><td data-label="Legal basis">(a) consent: the box you ticked</td><td data-label="How long">Until launch plus six months, or until you ask us to remove it.</td><td data-label="Who receives it">Kept on the web server of mailroom.studio; a copy of each signup goes to our own mailbox.</td></tr>
+</tbody>
+</table>
+<p>We do not sell data, do not use it for advertising and do not make decisions about you by automated means. Giving us your data is not a legal duty; without an email address and a mailbox, Mailroom cannot work for you.</p>
+
+<h2>Who is responsible</h2>
+<p>The controller for your account, payment and the waitlist is Guy Quirinus Martinus van Koolwijk, self-employed (trabalhador independente) in Portugal, trading as "Mailroom by GvK", NIF 304692778, VAT ID PT304692778, Estrada do Penedo, Casa Shanti, Penedo do Lexim, 2640-362 Igreja Nova (Mafra), Portugal.</p>
+<p>Privacy questions: <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a>. Anything else: <a href="mailto:hello@mailroom.studio">hello@mailroom.studio</a>.</p>
+<p>For the people in your mail, your contacts and your form entries you are the controller and Mailroom is your processor; our <a href="{{ app }}/dpa">data processing agreement</a> is part of the terms. If you use Mailroom only for private purposes, the GDPR may not apply to you for that data.</p>
+
+<h2>Your rights</h2>
+<p>You have the right to:</p>
+<ul>
+  <li>access your data and get a copy (Article 15);</li>
+  <li>have it corrected (Article 16);</li>
+  <li>have it deleted (Article 17);</li>
+  <li>have its use restricted (Article 18);</li>
+  <li>take it with you in a common format (Article 20);</li>
+  <li>object to use based on legitimate interest (Article 21);</li>
+  <li>not be subject to a decision based only on automated processing (Article 22; Mailroom makes none);</li>
+  <li>withdraw your consent at any time, for the future (Article 7(3)), for example by switching AI off.</li>
+</ul>
+<p>Most of this you can do yourself under Your data: download everything, correct it in the app, delete your account. For anything else write to <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a>; we answer within one month. When we correct, delete or restrict data at your request, we tell the recipients listed above (Article 19).</p>
+<p>You can also complain to a data protection authority: in Portugal the Comissão Nacional de Proteção de Dados (CNPD, <a href="https://www.cnpd.pt" rel="noopener">www.cnpd.pt</a>), or the authority where you live or work.</p>
+<p>Someone who filled in a user's form, or whose mail is in a user's mailbox, should first ask that user, who decides about their data. We help the user answer.</p>
+
+<h2>Data outside Switzerland and the EU</h2>
+<p>The database is stored in Switzerland, which has an EU adequacy decision (encrypted off-site backup copies, if switched on, are kept in the EU). Data goes elsewhere only in these cases:</p>
+<ul>
+  <li><strong>Anthropic (USA)</strong>, only when AI runs on Mailroom's AI. The transfer is covered by Anthropic's Data Processing Addendum with the EU Standard Contractual Clauses (Modules 2 and 3), which is part of Anthropic's Commercial Terms automatically (<a href="https://www.anthropic.com/legal/data-processing-addendum" rel="noopener">anthropic.com/legal/data-processing-addendum</a>). Anthropic does not use API data for training and deletes it within 30 days.</li>
+  <li><strong>Your own AI provider</strong>, if you chose one: under your own contract with them.</li>
+  <li><strong>Stripe</strong>, for payment, as its own controller under its own privacy policy.</li>
+</ul>
+
+<h2>Cookies</h2>
+<p>The app sets only what it needs, and no trackers, analytics or advertising cookies:</p>
+<ul>
+  <li><code>mr_session</code>: keeps you signed in, for at most {{ limits.session_days }} days or until you log out.</li>
+  <li><code>mr_csrf</code>: a security cookie for every visitor, so that forms can only be sent from Mailroom itself.</li>
+  <li><code>mr_tz</code>: your time zone, so dates show in your local time (one year).</li>
+</ul>
+<p>Your browser also remembers, on your own device only, whether you chose light or dark and which settings sections you left open. These are strictly necessary for what you asked for, so no consent banner is needed. The website mailroom.studio sets no cookies at all.</p>
+
+<h2>Security</h2>
+<p>Connections are encrypted (HTTPS). Mailbox passwords, sign-in tokens, CardDAV app passwords and your own AI key are encrypted on the server and never shown again. Every customer's data is kept apart from everyone else's in every query. Sign-in links are single use and stored as hashes. Logs hold no mail content. Backups are encrypted. More on the <a href="{{ app }}/security">security page</a>.</p>
+
+<h2>Changes</h2>
+<p>When we change this page we change the date at the top, and we tell you by email before an important change takes effect. Last changed 20 November 2026.</p>
+<!-- privacy:end -->
