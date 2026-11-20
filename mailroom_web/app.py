@@ -1358,6 +1358,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if found is None or not payments.is_unlocked(db, settings, found[1]):
             intake_bad_ip.allow(ip, intake_mod.IP_BAD_MAX, utcnow())
             raise HTTPException(404, "Not found")
+        TenantScope(db, found[1], settings, secretbox)    # the owner's scope: opens the name and intro they chose to show
         return found
 
     @app.get("/hi/{token}")

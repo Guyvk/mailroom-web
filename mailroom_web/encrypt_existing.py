@@ -40,9 +40,25 @@ def _needs_seal(row, spec) -> list:
     return cols
 
 
+def _ready(factory, cls, out) -> bool:
+    """A table this database does not have (yet), or not with every column, has nothing to do: skipped, said so."""
+    from sqlalchemy import inspect
+    with factory() as db:
+        insp = inspect(db.get_bind())
+        if cls.__tablename__ not in insp.get_table_names():
+            return False
+        have = {c["name"] for c in insp.get_columns(cls.__tablename__)}
+    if set(cls.__table__.columns.keys()) - have:
+        out(f"{cls.__tablename__}: skipped (not migrated: run alembic upgrade head first)")
+        return False
+    return True
+
+
 def seal(factory, dry_run=False, batch=BATCH, out=print) -> dict:
     counts = {}
     for cls, spec in crypto.SPECS.items():
+        if not _ready(factory, cls, out):
+            continue
         last, n = 0, 0
         while True:
             with factory() as db:
@@ -75,6 +91,8 @@ def rollback(factory, dry_run=False, batch=BATCH, out=print) -> dict:
     """Write every sealed value back as plain text (raw UPDATEs that skip the guard), blind indexes emptied."""
     counts = {}
     for cls, spec in crypto.SPECS.items():
+        if not _ready(factory, cls, out):
+            continue
         tbl = cls.__table__
         last, n = 0, 0
         while True:

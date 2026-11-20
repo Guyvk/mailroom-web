@@ -120,6 +120,18 @@ if [ ! -f "$ENV_FILE" ]; then
   chown "root:$APP_USER" "$ENV_FILE.new"; chmod 640 "$ENV_FILE.new"
   mv "$ENV_FILE.new" "$ENV_FILE"
 fi
+# --- the key-encryption key (slice 67): its own file, root:mailroom 0640, never in the env file or a backup ---
+KEK_FILE="${KEK_FILE:-$ETC_DIR/mailroom/kek}"; export KEK_FILE
+ensure_kek() {
+  [ -s "$KEK_FILE" ] && return 0
+  mkdir -p "$(dirname "$KEK_FILE")"
+  ( umask 077; openssl rand -hex 32 > "$KEK_FILE.new" ) || return 1
+  chown "root:$APP_USER" "$KEK_FILE.new" && chmod 640 "$KEK_FILE.new" && mv "$KEK_FILE.new" "$KEK_FILE" || return 1
+  say "NEW KEY FILE $KEK_FILE: copy it OFFLINE now (password manager + a printed copy, docs/OPERATIONS.md)."
+  say "Without it nobody, including you, can read any stored data; backups do not contain it."
+}
+ensure_kek || die "Could not create the key file $KEK_FILE."
+
 DB_PASSWORD="$(sed -n 's#^DATABASE_URL=[^:]*://[^:]*:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -n 1)"
 [ -n "$DB_PASSWORD" ] || die "$ENV_FILE has no DATABASE_URL with a password."
 

@@ -52,11 +52,12 @@ def load_into(factory, settings, box, email="visual@example.com", fx=None):
         for r in fx["rows"]:
             if r["bucket"] != "needsyou" and r["email"] not in seen:
                 seen.add(r["email"])
-                m = db.scalar(select(Message).where(Message.user_id == user.id, Message.message_id_raw == r["mail_id"]))
+                m = next(x for x in db.scalars(select(Message).where(Message.user_id == user.id)) if x.message_id_raw == r["mail_id"])
                 scope.never_reply_sender(m.id)
                 scope.set_pile(m.id, pile[r["bucket"]])
         for rem in fx.get("reminders", []):
-            m = db.scalar(select(Message).where(Message.user_id == user.id, Message.message_id_raw == f"<{rem['message_id']}@x.example>"))
+            m = next((x for x in db.scalars(select(Message).where(Message.user_id == user.id))
+                      if x.message_id_raw == f"<{rem['message_id']}@x.example>"), None)
             if m is not None:
                 scope.set_reminder(m.id, _dt(rem["due"], "09:00"))
         cids = {}

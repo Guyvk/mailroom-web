@@ -59,6 +59,9 @@ psql -h 127.0.0.1 -p "$PGPORT" -U mailroom -d postgres -qc 'CREATE DATABASE mail
 export DATABASE_URL="postgresql+psycopg://mailroom@127.0.0.1:$PGPORT/mailroom"
 export SCHEMA_MANAGED=alembic
 export MAILROOM_SECRET_KEY="stack-check-secret-key-0123456789abcdef"
+export KEK_FILE="$TMP/kek"                     # a throwaway key file in the temp dir (slice 67)
+( umask 077; openssl rand -hex 32 > "$KEK_FILE" ) || fail "could not make a key file"
+unset ALLOW_DEV_KEK
 WEBPORT=$(free_port)
 export BASE_URL="http://127.0.0.1:$WEBPORT"
 export MAIL_BACKEND=console

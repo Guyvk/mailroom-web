@@ -557,6 +557,10 @@ def test_rotation_refuses_weak_or_same_keys_and_takes_keys_from_the_environment(
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setenv("OLD_SECRET_KEY", site.settings.secret_key)
     monkeypatch.setenv("NEW_SECRET_KEY", "a-brand-new-secret-key-0123456789")
+    monkeypatch.setenv("KEK_FILE", str(tmp_path / "no-kek-file"))
+    monkeypatch.delenv("ALLOW_DEV_KEK", raising=False)
+    assert rotate.main(["--check"]) == 2          # slice 67: no key file and no dev KEK: refused, nothing changed
+    monkeypatch.setenv("ALLOW_DEV_KEK", "1")      # the KEK is derived from the secret, so the data keys are re-wrapped too
     assert rotate.main(["--check"]) == 0 and rotate.main([]) == 0
     assert "a-brand-new" not in capsys.readouterr().out
     assert rotate.main([]) == 1                                                  # old key is no longer the right one
@@ -648,9 +652,14 @@ def test_the_app_starts_and_works_with_nothing_but_its_own_settings(tmp_path):
     """No ~/Mailroom, no .env, no other project: a bare environment is enough."""
     code = ("from mailroom_web.app import create_app; from mailroom_web.config import load_settings;"
             "from fastapi.testclient import TestClient;"
-            "app=create_app(load_settings({'MAILROOM_SECRET_KEY':'k'*32,'DATABASE_URL':'sqlite://'}));"
+            "app=create_app(load_settings({'MAILROOM_SECRET_KEY':'k'*32,'DATABASE_URL':'sqlite://','KEK_FILE':'kek'}));"
             "r=TestClient(app).get('/health'); assert r.json()=={'status':'ok'}; print('ok')")
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "PYTHONPATH": str(ROOT)}
+    r = subprocess.run([sys.executable, "-c", code], env=env, cwd=str(tmp_path), capture_output=True, text=True)
+    assert r.returncode != 0 and "No key file" in r.stderr          # slice 67: never starts without its key file
+    kek = tmp_path / "kek"
+    kek.write_text(os.urandom(32).hex())
+    kek.chmod(0o600)
     r = subprocess.run([sys.executable, "-c", code], env=env, cwd=str(tmp_path), capture_output=True, text=True)
     assert r.returncode == 0 and "ok" in r.stdout, r.stderr
 

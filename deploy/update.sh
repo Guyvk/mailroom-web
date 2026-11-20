@@ -34,6 +34,17 @@ load_env() {
 say() { printf '==> %s\n' "$*"; }
 fail() { printf 'STOP: %s\n' "$*" >&2; }
 
+# --- the key-encryption key (slice 67): its own file, root:mailroom 0640, never in the env file or a backup ---
+KEK_FILE="${KEK_FILE:-$ETC_DIR/mailroom/kek}"; export KEK_FILE
+ensure_kek() {
+  [ -s "$KEK_FILE" ] && return 0
+  mkdir -p "$(dirname "$KEK_FILE")"
+  ( umask 077; openssl rand -hex 32 > "$KEK_FILE.new" ) || return 1
+  chown "root:$APP_USER" "$KEK_FILE.new" && chmod 640 "$KEK_FILE.new" && mv "$KEK_FILE.new" "$KEK_FILE" || return 1
+  say "NEW KEY FILE $KEK_FILE: copy it OFFLINE now (password manager + a printed copy, docs/OPERATIONS.md)."
+  say "Without it nobody, including you, can read any stored data; backups do not contain it."
+}
+
 [[ "$TAG" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-[0-9]+)?$ ]] || { fail "Give a release tag like v2026.11.17."; exit 2; }
 [ -f "$ENV_FILE" ] || { fail "$ENV_FILE not found. Run deploy/setup.sh first."; exit 2; }
 
@@ -100,6 +111,9 @@ $RUN_AS "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements.txt" || rol
 
 say "5/6 Migrate and start"
 ( cd "$APP_DIR" && $RUN_AS "$APP_DIR/venv/bin/alembic" upgrade head ) || rollback "The database migration failed."
+ensure_kek || rollback "Could not create the key file $KEK_FILE."
+# Seal rows stored before field encryption (slice 67): batched, resumable, a no-op once done.
+( cd "$APP_DIR" && $RUN_AS "$PY" -m mailroom_web.encrypt_existing ) || rollback "Encrypting the stored data failed."
 start_all
 
 say "6/6 Health check"
