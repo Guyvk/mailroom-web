@@ -27,7 +27,7 @@ TYPE_WORDS = {"text": "Text", "date": "Date", "link": "Link", "phone": "Phone", 
 PALETTE = ("#00e599", "#f5c563", "#a78bfa", "#6366f1", "#94a3b8", "#86efac", "#6b7280",
            "#f87171", "#38bdf8", "#fb923c", "#f472b6", "#2dd4bf")
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
-_LINK = re.compile(r"^https?://[^\s]+$", re.I)
+_LINK = re.compile(r"^https://[^\s]+$", re.I)
 _PHONE = re.compile(r"^[0-9+()./ -]+$")
 
 

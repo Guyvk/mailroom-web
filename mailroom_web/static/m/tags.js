@@ -6,7 +6,8 @@
   var tagRoot = document.getElementById("tagroot"), fieldRoot = document.getElementById("fieldroot");
   if (!tagRoot && !fieldRoot) return;
   var csrf = document.body.getAttribute("data-csrf") || "";
-  var D = null, meta = null, busy = false;
+  var D = null, meta = null, busy = false, queue = [];
+  function next() { var f = queue.shift(); if (f) f(); }
   var tagStatus = document.createElement("div"), fieldStatus = document.createElement("div");
   [tagStatus, fieldStatus].forEach(function (s) { s.className = "catstatus"; s.setAttribute("role", "status"); });
 
@@ -44,15 +45,17 @@
   }
   /* One change: send it, then redraw from the server's answer. On failure nothing is redrawn, so drafts stay. */
   function change(status, url, data, said, field) {
-    if (busy) return Promise.resolve();
+    if (busy) {                                   /* a request is in flight: run this one right after it */
+      return new Promise(function (resolve) { queue.push(function () { resolve(change(status, url, data, said, field)); }); });
+    }
     busy = true;
     return api(url, data).then(function (x) {
-      busy = false;
+      busy = false; next();
       if (x.ok) { D = { tags: x.tags, fields: x.fields }; draw(); say(status, said, x.undo); return x; }
       if (field) { field.setAttribute("aria-invalid", "true"); field.title = x.error || ""; }
       say(status, x.error || "That did not work. Nothing was changed.");
     }).catch(function () {
-      busy = false;
+      busy = false; next();
       if (field) field.setAttribute("aria-invalid", "true");
       say(status, "That did not work. Your text is still here; nothing was changed.");
     });
@@ -177,8 +180,23 @@
     return f;
   }
 
+  /* Unsubmitted typing in the "new" boxes survives a redraw. */
+  var DRAFTS = ["tag-new-name", "tag-new-color", "fld-new-label", "fld-new-type", "fld-new-choices"];
+  function saveDrafts() {
+    var o = {};
+    DRAFTS.forEach(function (id) { var e = document.getElementById(id); if (e) o[id] = e.value; });
+    return o;
+  }
+  function restoreDrafts(o) {
+    DRAFTS.forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e && o[id] !== undefined) e.value = o[id];
+    });
+    var ty = document.getElementById("fld-new-type"), ch = document.getElementById("fld-new-choices");
+    if (ty && ch) ch.hidden = ty.value !== "choice";
+  }
   function draw() {
-    var keep = document.activeElement && document.activeElement.id;
+    var keep = document.activeElement && document.activeElement.id, drafts = saveDrafts();
     if (tagRoot) {
       tagRoot.textContent = "";
       tagRoot.appendChild(tagStatus);
@@ -195,6 +213,7 @@
       if (D.fields.length < meta.max_fields) fieldRoot.appendChild(fieldNew());
       else fieldRoot.appendChild(el("p", "hint show", "You have " + meta.max_fields + " fields, the most there can be."));
     }
+    restoreDrafts(drafts);
     if (keep) { var k = document.getElementById(keep); if (k && k.focus) k.focus(); }
   }
 

@@ -170,7 +170,7 @@ class TagMixin:
         pos = max([t.position for t in self._tag_rows()] + [0]) + 1
         t = self._add_tag_row(name, color, pos)
         self.db.flush()
-        e = self._tag_edit("create", t.id, {})
+        e = self._tag_edit("create", t.id, {"name": t.name})
         self.db.commit()
         return t, e
 
@@ -189,6 +189,36 @@ class TagMixin:
                 seen.add(k2)
                 out.append(n)
         return ", ".join(out)
+
+    def _plan_texts(self, pairs) -> list:
+        """[(contact, new text)] for the contacts whose text changes. All or nothing: when any result does not fit the
+        500-character column the whole operation is refused (409, a count only), never cut mid-name."""
+        plan = [(c, t) for c, t in pairs if t != c.tags]
+        bad = sum(1 for _, t in plan if len(t) > 500)
+        if bad:
+            raise HTTPException(409, f"That would make the tags too long on {bad} "
+                                     f"{'contact' if bad == 1 else 'contacts'}, so nothing was changed.")
+        return plan
+
+    def _apply_texts(self, plan) -> dict:
+        """Write a plan; returns {"orig": {id: old text}, "new": {id: new text}} for the journal. Each contact counts
+        as edited on the web (updated_at), so a later app sync meets a conflict instead of undoing it."""
+        orig, new, now = {}, {}, utcnow()
+        for c, t in plan:
+            orig[str(c.id)], new[str(c.id)] = c.tags, t
+            c.tags = t
+            c.updated_at = now
+        return {"orig": orig, "new": new}
+
+    def _undo_texts(self, j, ids, name_level):
+        """Undo for contacts: exactly the text that was there before when the contact still holds what the change left,
+        else the same change by name. All or nothing."""
+        orig, new = j.get("orig", {}), j.get("new", {})
+        pairs = []
+        for c in ids:
+            k = str(c.id)
+            pairs.append((c, orig[k] if k in orig and c.tags == new.get(k) else name_level(c)))
+        self._apply_texts(self._plan_texts(pairs))
 
     def _rule_rows_for_tag(self, key) -> list:
         return [r for r in self.db.scalars(select(CategoryRule).where(
@@ -212,16 +242,16 @@ class TagMixin:
             old_key = t.name_key
             contacts = self._contacts_with(old_key)
             rules = self._rule_rows_for_tag(old_key)
+            plan = self._plan_texts([(c, self._rename_in_text(c.tags, old_key, new_name)) for c in contacts])
             before.update({"name": t.name, "contacts": [c.id for c in contacts], "rules": [r.id for r in rules]})
+            before.update(self._apply_texts(plan))
             after["name"] = new_name
-            for c in contacts:
-                c.tags = self._rename_in_text(c.tags, old_key, new_name)[:500]
             for r in rules:
                 r.value = new_name
             t.name, t.name_key = new_name, tg.norm(new_name)
         if "color" in after:
             t.color = after["color"]
-        e = self._tag_edit("update", t.id, {"before": before, "after": after})
+        e = self._tag_edit("update", t.id, {"before": before, "after": after, "tag": t.name})
         self.db.commit()
         return t, e
 
@@ -248,10 +278,11 @@ class TagMixin:
         (they simply match nothing until the tag is back)."""
         t = self.tag(tag_id)
         contacts = self._contacts_with(t.name_key)
-        e = self._tag_edit("delete", t.id, {"id": t.id, "name": t.name, "color": t.color, "position": t.position,
-                                            "contacts": [c.id for c in contacts]})
-        for c in contacts:
-            c.tags = ", ".join(n for n in tg.split(c.tags) if tg.norm(n) != t.name_key)
+        plan = self._plan_texts([(c, ", ".join(n for n in tg.split(c.tags) if tg.norm(n) != t.name_key))
+                                 for c in contacts])
+        j = {"id": t.id, "name": t.name, "color": t.color, "position": t.position, "contacts": [c.id for c in contacts]}
+        j.update(self._apply_texts(plan))
+        e = self._tag_edit("delete", t.id, j)
         self.db.execute(delete(Tag).where(Tag.id == t.id, Tag.user_id == self.user.id))
         self.db.commit()
         return e
@@ -264,11 +295,12 @@ class TagMixin:
         had = self._contacts_with(a.name_key)
         added = [c.id for c in had if b.name_key not in {tg.norm(n) for n in tg.split(c.tags)}]
         rules = self._rule_rows_for_tag(a.name_key)
-        e = self._tag_edit("merge", a.id, {"id": a.id, "name": a.name, "color": a.color, "position": a.position,
-                                           "into": b.id, "into_name": b.name, "had": [c.id for c in had],
-                                           "added": added, "rules": [r.id for r in rules]})
-        for c in had:
-            c.tags = self._rename_in_text(c.tags, a.name_key, b.name)[:500]
+        plan = self._plan_texts([(c, self._rename_in_text(c.tags, a.name_key, b.name)) for c in had])
+        j = {"id": a.id, "name": a.name, "color": a.color, "position": a.position,
+             "into": b.id, "into_name": b.name, "had": [c.id for c in had],
+             "added": added, "rules": [r.id for r in rules]}
+        j.update(self._apply_texts(plan))
+        e = self._tag_edit("merge", a.id, j)
         for r in rules:
             r.value = b.name
         self.db.execute(delete(Tag).where(Tag.id == a.id, Tag.user_id == self.user.id))
@@ -297,6 +329,8 @@ class TagMixin:
         t = self.db.scalar(select(Tag).where(Tag.id == e.target_id, Tag.user_id == uid))
         if t is None:
             return
+        if "name" in j and t.name != j["name"]:
+            raise HTTPException(409, "This tag is not the one that was made, so this cannot be undone.")
         if self._contacts_with(t.name_key):
             raise HTTPException(409, "Contacts use this tag now, so it cannot be taken back.")
         self.db.execute(delete(Tag).where(Tag.id == t.id, Tag.user_id == uid))
@@ -304,6 +338,8 @@ class TagMixin:
     def _undo_tag_update(self, e, j, uid):
         t = self.tag(e.target_id)
         before, after = j.get("before", {}), j.get("after", {})
+        if "tag" in j and t.name != j["tag"]:
+            raise HTTPException(409, "This tag has changed since, so this change cannot be undone.")
         if "name" in after and t.name != after["name"]:
             raise HTTPException(409, "This tag was renamed again since, so this change cannot be undone.")
         if "color" in after and t.color != after["color"]:
@@ -312,9 +348,10 @@ class TagMixin:
             raise HTTPException(409, "Another tag now has that name; rename one of them first.")
         if "name" in before:
             old_key = t.name_key
-            ids = [i for i in before.get("contacts", []) if isinstance(i, int)]
-            for c in self.db.scalars(select(Contact).where(Contact.user_id == uid, Contact.id.in_(ids or [0]))):
-                c.tags = self._rename_in_text(c.tags, old_key, before["name"])[:500]
+            seen = {c.id: c for c in self._contacts_by_ids(before.get("contacts", []))}
+            seen.update({c.id: c for c in self._contacts_with(old_key)})      # tagged with the new name since: too
+            self._undo_texts(before, list(seen.values()),
+                             lambda c: self._rename_in_text(c.tags, old_key, before["name"]))
             rids = [i for i in before.get("rules", []) if isinstance(i, int)]
             for r in self.db.scalars(select(CategoryRule).where(
                     CategoryRule.user_id == uid, CategoryRule.id.in_(rids or [0]), CategoryRule.field == "contact_tag")):
@@ -364,13 +401,11 @@ class TagMixin:
             r.position = pos
         return t
 
-    def _add_name(self, c, name):
-        """Add a tag name to a contact's text if it is not there and still fits the column."""
-        if tg.norm(name) in {tg.norm(n) for n in tg.split(c.tags)}:
-            return
-        joined = ", ".join(tg.split(c.tags) + [name])
-        if len(joined) <= 500:
-            c.tags = joined
+    def _with_name(self, text, name) -> str:
+        """The tag text with the name added if it is not there (the caller checks the length)."""
+        if tg.norm(name) in {tg.norm(n) for n in tg.split(text)}:
+            return text
+        return ", ".join(tg.split(text) + [name])
 
     def _contacts_by_ids(self, ids):
         ids = [i for i in ids if isinstance(i, int)][:20000]
@@ -381,22 +416,26 @@ class TagMixin:
         return out
 
     def _undo_tag_delete(self, e, j, uid):
+        cs = self._contacts_by_ids(j.get("contacts", []))
+        self._plan_texts([(c, self._with_name(c.tags, j["name"])) for c in cs])      # refuse before restoring anything
         t = self._restore_tag(j, uid)
-        for c in self._contacts_by_ids(j.get("contacts", [])):
-            self._add_name(c, t.name)
+        self._undo_texts(j, cs, lambda c: self._with_name(c.tags, t.name))
 
     def _undo_tag_merge(self, e, j, uid):
         b = self.db.scalar(select(Tag).where(Tag.id == j["into"], Tag.user_id == uid))
         if b is None or b.name != j["into_name"]:
             raise HTTPException(409, "The tag these were merged into has changed since, so the merge cannot be undone.")
-        t = self._restore_tag(j, uid)
         added = set(j.get("added", []))
-        for c in self._contacts_by_ids(j.get("had", [])):
+
+        def back(c, name):
             names = tg.split(c.tags)
             if c.id in added:                      # it only got the target because of the merge: take it off again
                 names = [n for n in names if tg.norm(n) != b.name_key]
-            c.tags = ", ".join(names)
-            self._add_name(c, t.name)
+            return self._with_name(", ".join(names), name)
+        cs = self._contacts_by_ids(j.get("had", []))
+        self._plan_texts([(c, back(c, j["name"])) for c in cs])
+        t = self._restore_tag(j, uid)
+        self._undo_texts(j, cs, lambda c: back(c, t.name))
         rids = [i for i in j.get("rules", []) if isinstance(i, int)]
         for r in self.db.scalars(select(CategoryRule).where(
                 CategoryRule.user_id == uid, CategoryRule.id.in_(rids or [0]), CategoryRule.field == "contact_tag")):
@@ -438,7 +477,7 @@ class TagMixin:
                          choices_json=json.dumps(ch), position=pos)
         self.db.add(f)
         self.db.flush()
-        e = self._tag_edit("field_create", f.id, {})
+        e = self._tag_edit("field_create", f.id, {"label": f.label})
         self.db.commit()
         return f, e
 
@@ -467,7 +506,7 @@ class TagMixin:
             f.choices_json = json.dumps(after["choices"])
         if "column" in after:
             f.show_column = after["column"]
-        e = self._tag_edit("field_update", f.id, {"before": before, "after": after})
+        e = self._tag_edit("field_update", f.id, {"before": before, "after": after, "field": f.label})
         self.db.commit()
         return f, e
 
@@ -506,6 +545,8 @@ class TagMixin:
         f = self.db.scalar(select(ContactField).where(ContactField.id == e.target_id, ContactField.user_id == uid))
         if f is None:
             return
+        if "label" in j and f.label != j["label"]:
+            raise HTTPException(409, "This field is not the one that was made, so this cannot be undone.")
         if self.db.scalar(select(ContactFieldValue.id).where(ContactFieldValue.user_id == uid,
                                                              ContactFieldValue.field_id == f.id)):
             raise HTTPException(409, "Contacts have a value in this field now, so it cannot be taken back.")
@@ -514,6 +555,8 @@ class TagMixin:
     def _undo_field_update(self, e, j, uid):
         f = self.contact_field(e.target_id)
         before, after = j.get("before", {}), j.get("after", {})
+        if "field" in j and f.label != j["field"]:
+            raise HTTPException(409, "This field has changed since, so this change cannot be undone.")
         cur = {"label": f.label, "choices": tg.loads(f.choices_json), "column": bool(f.show_column)}
         if any(cur[k] != v for k, v in after.items()):
             raise HTTPException(409, "This field was changed again since, so this change cannot be undone.")
@@ -611,8 +654,9 @@ class TagMixin:
     def check_values_unchanged(self, contact_id, after: dict):
         """409 when a value this change set has been changed since (a newer change exists)."""
         cur = self.field_values(contact_id)
+        mine = {f.id for f in self.contact_fields()}
         for k, v in after.items():
-            if cur.get(int(k)) != v:
+            if int(k) in mine and cur.get(int(k)) != v:      # a deleted field has nothing left to be changed
                 raise HTTPException(409, "This was changed again since, so it cannot be undone.")
 
     def revert_field_values(self, contact_id, before: dict):
@@ -627,7 +671,9 @@ class TagMixin:
             self.apply_field_values(c, vals)
 
     def _undo_values(self, e, j, uid):
-        self.contact(e.target_id, hidden_ok=True)
+        c = self.contact(e.target_id, hidden_ok=True)
+        if "contact" in j and c.created_at.isoformat() != j["contact"]:
+            raise HTTPException(409, "This is not the contact that was changed, so this cannot be undone.")
         self.check_values_unchanged(e.target_id, j.get("after", {}))
         self.revert_field_values(e.target_id, j.get("before", {}))
 
@@ -637,6 +683,7 @@ class TagMixin:
         changed = self.apply_field_values(c, vals)
         if not changed["before"]:
             return None
+        changed["contact"] = c.created_at.isoformat()
         e = self._tag_edit("values", c.id, changed)
         c.updated_at = utcnow()
         self.db.commit()

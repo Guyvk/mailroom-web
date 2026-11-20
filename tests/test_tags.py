@@ -627,3 +627,100 @@ def test_default_colour_matches_the_pages_old_hash():
     for name in ("Press", "music", "Zed", "VIP"):
         assert tg.js_hue(name) == js(name)
         assert re.fullmatch(r"#[0-9a-f]{6}", tg.default_color(name))
+
+
+# --- review fixes: web edits count, all-or-nothing text, exact undo, stale ids ------------------------
+def _contact_row(site, cid):
+    with site.factory() as db:
+        c = db.get(Contact, cid)
+        return c.tags, c.updated_at
+
+
+def test_tag_rename_delete_merge_and_their_undo_bump_updated_at(site):
+    c = site.login("owner@example.com")
+    cid = contact_id(site, c)
+    edit(site, c, cid, {"tags": "Press, VIP"})
+    with site.factory() as db:
+        db.get(Contact, cid).updated_at = utcnow() - timedelta(days=2)
+        db.commit()
+    stamp = lambda: _contact_row(site, cid)[1]
+    press = next(t["id"] for t in state(c)["tags"] if t["name"] == "Press")
+    vip = next(t["id"] for t in state(c)["tags"] if t["name"] == "VIP")
+    old = stamp()
+    r = api(site, c, f"/m/api/tags/{press}", {"name": "Media"})
+    s1 = stamp(); assert s1 > old
+    api(site, c, r.json()["undo"]); s2 = stamp(); assert s2 > s1
+    r = api(site, c, f"/m/api/tags/{vip}/delete")
+    s3 = stamp(); assert s3 > s2
+    api(site, c, r.json()["undo"]); s4 = stamp(); assert s4 > s3
+    r = api(site, c, f"/m/api/tags/{vip}/merge", {"into": press})
+    s5 = stamp(); assert s5 > s4
+
+
+def test_rename_that_does_not_fit_is_refused_whole_and_undo_is_exact(site):
+    c = site.login("owner@example.com")
+    cid = contact_id(site, c)
+    names = ["ab"] + [("n%02d" % i) + "x" * 37 for i in range(11)]  # 464 characters; "ab" grown to 40 would not fit
+    with site.factory() as db:
+        db.get(Contact, cid).tags = ", ".join(names)
+        db.commit()
+    ids = {t["name"]: t["id"] for t in state(c)["tags"]}
+    before = _contact_row(site, cid)[0]
+    r = api(site, c, f"/m/api/tags/{ids[names[0]]}", {"name": "Z" * 40})
+    assert r.status_code == 409 and "1 contact" in r.text
+    assert _contact_row(site, cid)[0] == before and names[0] in tag_names(c)
+    r = api(site, c, f"/m/api/tags/{ids[names[0]]}", {"name": "ok"})            # shorter: fine, and undo is exact
+    assert r.status_code == 200
+    assert api(site, c, r.json()["undo"]).status_code == 200
+    assert _contact_row(site, cid)[0] == before
+
+
+def test_undo_rename_covers_contacts_tagged_with_the_new_name_since(site):
+    c = site.login("owner@example.com")
+    cid = contact_id(site, c)
+    edit(site, c, cid, {"tags": "Press"})
+    press = next(t["id"] for t in state(c)["tags"] if t["name"] == "Press")
+    r = api(site, c, f"/m/api/tags/{press}", {"name": "Media"})
+    edit(site, c, cid, {"tags": "Media, Extra"})                                   # changed since
+    assert api(site, c, r.json()["undo"]).status_code == 200
+    assert sorted(contact(c, cid)["tags"]) == ["Extra", "Press"] and "Media" not in tag_names(c)
+
+
+def test_undo_values_survives_a_deleted_other_field_and_link_must_be_https(site):
+    c = site.login("owner@example.com")
+    cid = contact_id(site, c)
+    a, b = mkf(site, c, "Alpha"), mkf(site, c, "Beta")
+    with site.factory() as db:
+        sc = scope_of(site, db)
+        e = sc.set_field_values(cid, {a: "x", b: "y"})
+        eid = e.id
+    api(site, c, f"/m/api/contact-fields/{b}/delete")
+    with site.factory() as db:
+        sc = scope_of(site, db)
+        sc.undo_tag_edit(eid)
+        assert sc.field_values(cid).get(a) != "x"
+    assert tg.clean_value("link", [], "https://a.example/x") == "https://a.example/x"
+    try:
+        tg.clean_value("link", [], "http://a.example/x")
+        assert False
+    except ValueError:
+        pass
+
+
+def test_undo_by_id_refuses_a_row_that_is_not_the_recorded_one(site):
+    c = site.login("owner@example.com")
+    t = mkt(site, c, "Temp")
+    r = api(site, c, "/m/api/tags", {"name": "Second"})
+    undo_create = r.json()["undo"]
+    sid = r.json()["id"]
+    with site.factory() as db:
+        db.get(Tag, sid).name = "Imposter"
+        db.get(Tag, sid).name_key = "imposter"
+        db.commit()
+    assert api(site, c, undo_create).status_code == 409
+    assert "Imposter" in tag_names(c)
+
+
+def test_tags_js_queues_a_second_edit_and_keeps_unsent_text():
+    js = (ROOT / "mailroom_web/static/m/tags.js").read_text()
+    assert "queue.push" in js and "saveDrafts" in js and "restoreDrafts" in js
