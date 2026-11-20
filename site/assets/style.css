@@ -85,7 +85,7 @@ input[type=email],input[type=text],select{width:100%;min-height:46px;padding:10p
 .faq summary::after{content:"+";font-family:var(--mono);color:var(--muted)}
 .faq details[open] summary::after{content:"–"}
 .faq p{margin:10px 0 0;color:var(--ink-2);max-width:44em}
-.prose{padding:48px 0 56px}
+.prose{padding-top:48px;padding-bottom:56px}
 .prose p,.prose li{color:var(--ink-2);max-width:42em}
 .prose ul,.prose ol{padding-left:22px}
 .prose li{margin:6px 0}

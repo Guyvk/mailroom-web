@@ -338,7 +338,7 @@ def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
 <meta name="twitter:title" content="{E(title)}">
 <meta name="twitter:description" content="{E(desc)}">
 <meta name="twitter:image" content="{BASE}/og.png">
-<link rel="stylesheet" href="/assets/style.css?v=4">
+<link rel="stylesheet" href="/assets/style.css?v=5">
 {ld}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
