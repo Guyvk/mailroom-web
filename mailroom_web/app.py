@@ -770,6 +770,48 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.undo_merge(merge_id)
         return JSONResponse({"ok": True})
 
+    # --- slice 58: new people from "Let's stay in contact" (tenant-scoped; a press for every change) ---
+    @app.post("/m/api/people/{entry_id}/add")
+    def m_api_person_add(entry_id: int, scope=Depends(scope_for)):
+        c = scope.add_person(entry_id)
+        return JSONResponse({"id": c.id, "undo": f"/m/api/people/{entry_id}/undo-add"})
+
+    @app.post("/m/api/people/{entry_id}/undo-add")
+    def m_api_person_undo_add(entry_id: int, scope=Depends(scope_for)):
+        scope.undo_add_person(entry_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/people/{entry_id}/merge")
+    def m_api_person_merge(entry_id: int, scope=Depends(scope_for)):
+        c = scope.merge_person(entry_id)
+        return JSONResponse({"id": c.id, "undo": f"/m/api/people/{entry_id}/undo-merge",
+                             "seconds": contacts_mod.MERGE_UNDO_SECONDS})
+
+    @app.post("/m/api/people/{entry_id}/undo-merge")
+    def m_api_person_undo_merge(entry_id: int, scope=Depends(scope_for)):
+        scope.undo_merge_person(entry_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/people/{entry_id}/dismiss")
+    def m_api_person_dismiss(entry_id: int, scope=Depends(scope_for)):
+        scope.dismiss_person(entry_id)
+        return JSONResponse({"undo": f"/m/api/people/{entry_id}/undo-dismiss", "seconds": contacts_mod.MERGE_UNDO_SECONDS})
+
+    @app.post("/m/api/people/{entry_id}/undo-dismiss")
+    def m_api_person_undo_dismiss(entry_id: int, scope=Depends(scope_for)):
+        scope.undo_dismiss_person(entry_id)
+        return JSONResponse({"ok": True})
+
+    @app.post("/m/api/people/{entry_id}/not-same")
+    def m_api_person_not_same(entry_id: int, scope=Depends(scope_for)):
+        scope.not_same_person(entry_id)
+        return JSONResponse({"undo": f"/m/api/people/{entry_id}/undo-not-same"})
+
+    @app.post("/m/api/people/{entry_id}/undo-not-same")
+    def m_api_person_undo_not_same(entry_id: int, scope=Depends(scope_for)):
+        scope.undo_not_same_person(entry_id)
+        return JSONResponse({"ok": True})
+
     # --- carbon copy 3: the Pipeline board and the opportunity panel (slice 40) ---
     @app.get("/m/pipeline")
     def m_pipeline(request: Request, user=Depends(require_user)):
@@ -1215,9 +1257,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/settings/intake")
     def settings_intake(intake_enabled: str = Form(""), display_name: str = Form(""), intro: str = Form(""),
-                        scope=Depends(scope_for)):
+                        auto_add: str = Form(""), scope=Depends(scope_for)):
         try:
-            scope.set_intake(intake_enabled == "yes", display_name, intro)
+            scope.set_intake(intake_enabled == "yes", display_name, intro, auto_add == "yes")
         except intake_mod.IntakeError as e:
             raise HTTPException(400, str(e))
         return RedirectResponse("/settings?intake=1&saved=1", status_code=303)

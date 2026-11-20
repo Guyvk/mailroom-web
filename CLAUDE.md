@@ -29,7 +29,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    filters every query by it. Someone else's row is a 404, never a 403. The
    worker and the admin page (`admin.py`: counts and three measures, ids only, no
    content, no mailbox columns beyond sync state; `tests/test_admin.py`) are the
-   only system-level readers; the worker scopes each sync to the mailbox's own
+   only system-level readers (the worker's purges, `intake.purge_uncollected` included, delete by age and read no row); the worker scopes each sync to the mailbox's own
    `user_id`. `app.py` must not query models directly (a test checks).
 4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted
    (key derived from `MAILROOM_SECRET_KEY`, bound to the user id). Pages show
@@ -145,7 +145,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     automated senders. A contact holds only what the user can see and edit (name, addresses, organisation, title, phone, https links,
     place, tags, notes, follow-up) plus dates and counts; no message text. Every query filters by `user_id` (someone else's contact is
     a 404); "Not a contact" hides it and stops auto-adding its addresses; edits and merges are undoable (merge: 30 seconds) and every
-    merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. "Confirmed" (the Mac's tick) is only ever set by the user (never by sync or import); "+ New contact" saves nothing until Save, is tenant-scoped, refuses an address that already belongs to a contact, and its undo removes only a hand-made contact nothing points at; an edit's undo restores only the fields that edit touched. Tests: `tests/test_contacts.py`, `tests/test_carbon_crm.py`.
+    merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. "Confirmed" (the Mac's tick) is only ever set by the user (never by sync or import); "+ New contact" saves nothing until Save, is tenant-scoped, refuses an address that already belongs to a contact, and its undo removes only a hand-made (or Let's-stay-in-contact) contact nothing points at; an edit's undo restores only the fields that edit touched. Tests: `tests/test_contacts.py`, `tests/test_carbon_crm.py`.
 
 24. **Projects are the user's own notes.** A project (`projects.py`, `TenantScope`) holds only what the user typed (title, next step and
     date, notes, stage, outcome) plus a link to a contact and to conversations by key; conversation headers are read from the stored
@@ -214,10 +214,30 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     wrong links per IP per 10 minutes. The server cleans everything itself (control characters out, name/company/role 100, email 254,
     note 1000; phone stored as + and digits, a typed `+`/`00` wins, national 0 dropped except Italy; catch-up day is a chip turned into the
     nearest Monday after today, or a date from today to 3 years). Entries (`intake_entries`) hold only what the guest typed, no address or
-    other trace of the guest, and wait uncollected for the CRM (slice 58); the form never sends, schedules or touches mail, neither module
+    other trace of the guest, and wait uncollected for the CRM; the form never sends, schedules or touches mail, neither module
     imports IMAP/SMTP code or logs, and no content is logged. The QR code is made on the server (`segno`, inline SVG, nothing goes to a QR
     service). Entries are in the export (never the link or the settings) and, with the settings, in delete-everything; key rotation (`rotate.py`) re-encrypts the stored link in the same all-or-nothing pass, and a link that cannot be read shows "Make a new link"; switching off then on mints a fresh link; the web server's access log of a `GET /hi/<token>` holds the token (accepted: it is a link the owner hands out, and regenerate ends it); demo accounts get 403 on Settings.
-    Tests: `tests/test_intake.py`.
+    **New people (slice 58):** entries arrive in the CRM (`/m/crm`) as "New people" (count on the CRM tab, a list at the top, a toast with
+    Open). On arrival a possible duplicate is worked out once and stored as an id (`dup_contact_id`): a visible contact of the same user
+    with the same email (any of its addresses), the same phone (last 9 digits) or the same full name (2+ words); shown as "Might
+    already be in your CRM". Nothing is added, merged or filled without the user's press (`/m/api/people/<id>/add|merge|not-same`, each
+    with its undo route), except that Settings > Let's stay in contact > "Add new people straight away" (off by default) adds an entry
+    that arrives with no possible duplicate; a possible duplicate always waits. Add makes a contact (source `intake`, not counted in the
+    50-a-day hand-made cap) with the catch-up day as its follow-up (an ordinary reminder), the note "Added themselves through Let's stay
+    in contact on <date>" plus their note, and web addresses in their note moved to links; undo = `discard_contact` (same limits as a
+    hand-made contact). "Merge into them" fills only empty fields, adds the address and the note through one journalled contact edit,
+    undoable for 30 seconds. "Not the same person" is undoable. Each action is one guarded UPDATE on `collected_at` (an entry is taken
+    care of once, and the claim, the contact write and the entry's links to it are ONE transaction: a failure leaves the entry
+    untouched), every query filters by `user_id` (someone else's entry is a 404), demo accounts get 403. Entries nobody collected
+    for 90 days are deleted by the worker (`intake.purge_uncollected`: a system-level job like the other purges, a count only, no row
+    read or logged). Never a dead end: Add on an entry whose address already belongs to a hidden contact (or when the user said "Not the
+    same person") creates the contact without that address and keeps it in the note; when it belongs to a visible contact Add is refused
+    (409) and that contact is stored as the possible duplicate so Merge is offered. "Dismiss" clears an entry with no contact (undo 30
+    seconds). Auto-add never creates a contact when the address already belongs to one (hidden too: the entry waits for a press) and has its own ceiling of 50 per user per UTC day (`AUTO_ADD_DAILY`); beyond it entries wait for a press. Nothing the
+    guest typed is silently cut: Merge is refused (409, entry left waiting) when notes or links would not fit the contact's limits, and
+    links that do not fit on a new contact stay in its note. Only https:// and www. addresses become links (www. needs a word boundary;
+    http:// stays in the note). Dismissed entries are deleted by the worker 30 days after the press (a third party's details with no contact). Collected rows stay (export, delete-everything). No entry text is logged.
+    Tests: `tests/test_intake.py`, `tests/test_intake_people.py`.
 
 ## Working notes
 

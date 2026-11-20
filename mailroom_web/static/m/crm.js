@@ -173,11 +173,63 @@
         if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/crm");
         first = false;
         renderCrm();
+        announcePeople();
         if (open) openContact(open);
         return;
       }
       renderCrm();
     }).catch(function () { $("crmLede").textContent = "Could not load. Reload the page."; });
+  }
+  /* ---- New people (slice 58): entries from Let's stay in contact. Nothing is added without a press. ---- */
+  var announced = false;
+  function plainDate(iso) { return iso ? iso : "no day chosen"; }
+  function renderPeople() {
+    var box = $("people"), list = (D && D.people) || [];
+    var tn = document.querySelector("#tabs .tn");
+    if (tn) { tn.textContent = list.length + " new"; tn.hidden = !list.length; }
+    if (!box) return;
+    box.hidden = !list.length;
+    if (!list.length) { box.innerHTML = ""; return; }
+    var h = '<h2>' + esc(plural(list.length, "new person", "new people")) + '</h2>' +
+      '<p class="sub">They typed their own details through your private link. Nothing is added until you press Add.</p>';
+    list.forEach(function (p) {
+      var meta = [p.company, p.role, p.email, p.phone].filter(Boolean).map(esc).join(" · ");
+      h += '<div class="pcard" data-person="' + p.id + '"><span class="pname">' + esc(p.name) + '</span>' +
+        (meta ? '<span class="pmeta">' + meta + '</span>' : "") +
+        '<span class="pmeta">Catch up: ' + esc(plainDate(p.catch_up_on)) + '</span>' +
+        (p.note ? '<span class="pnote">' + esc(p.note) + '</span>' : "");
+      if (p.dup) {
+        h += '<div class="pdup"><b>Might already be in your CRM:</b> <a href="#" data-open="' + p.dup.id + '">' +
+          esc(p.dup.name || p.dup.company || p.dup.email || "this contact") + '</a>' +
+          (p.dup.email ? " · " + esc(p.dup.email) : "") + '</div>';
+      }
+      h += '<div class="pact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
+        (p.dup ? '<button type="button" class="btn" data-pact="merge" data-pid="' + p.id + '">Merge into them</button>' +
+          '<button type="button" class="btn" data-pact="not-same" data-pid="' + p.id + '">Not the same person</button>' : "") +
+        '<button type="button" class="btn" data-pact="dismiss" data-pid="' + p.id + '">Dismiss</button>' +
+        '</div></div>';
+    });
+    box.innerHTML = h;
+  }
+  function announcePeople() {
+    var n = ((D && D.people) || []).length;
+    if (announced || !n) return;
+    announced = true;
+    toast("ok", plural(n, "new person", "new people"), "They sent their details through Let's stay in contact.",
+      [["Open", function () { var b = $("people"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }]], 12000);
+  }
+  function personAct(act, id) {
+    post("/m/api/people/" + id + "/" + act).then(function (r) {
+      var words = { add: ["Added", "They are in your contacts, with a reminder on the day you chose."],
+        merge: ["Merged", "Their details are on the contact you already had. You can undo this for 30 seconds."],
+        "not-same": ["Kept apart", "They stay in New people as a separate person."],
+        dismiss: ["Cleared", "They are gone from New people. You can undo this for 30 seconds."] }[act];
+      return load().then(function () {
+        toast("ok", words[0], words[1], [["Undo", function () {
+          post(r.undo).then(load).catch(failed);
+        }]], act === "merge" || act === "dismiss" ? 30000 : 10000);
+      });
+    }).catch(function (e) { failed(e); load(); });
   }
   function undoNote(action) {
     post(action).then(function () { load(); if (CUR) openContact(CUR, true); }).catch(failed);
@@ -273,6 +325,7 @@
 
   function renderCrm() {
     if (!D) return;
+    renderPeople();
     var all = D.contacts, total = all.length;
     var withAddr = all.filter(function (c) { return !!c.email; }).length;
     var confirmed = all.filter(function (c) { return c.confirmed; }).length;
@@ -846,6 +899,8 @@
     if (o) { e.preventDefault(); openContact(parseInt(o.getAttribute("data-open"), 10)); return; }
     var tp = t.closest("[data-tagpick]");
     if (tp) { toggleTag(tp.getAttribute("data-tagpick")); return; }
+    var pa = t.closest("[data-pact]");
+    if (pa) { personAct(pa.getAttribute("data-pact"), pa.getAttribute("data-pid")); return; }
     var a = t.closest("[data-act]");
     if (a) {
       var act = a.getAttribute("data-act");

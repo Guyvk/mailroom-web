@@ -20,7 +20,7 @@
     {% else %}
     {% for tk, tl in nav_tabs %}
     {% if tk == 'today' %}<a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">{{ tl }}</a>
-    {% elif tk == 'crm' %}<a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">{{ tl }} <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b></a>
+    {% elif tk == 'crm' %}<a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">{{ tl }} <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b>{% if nav_counts and nav_counts.people %} <b class="tn" title="New people waiting for you">{{ nav_counts.people }} new</b>{% endif %}</a>
     {% elif tk == 'pipeline' %}<a class="tab{% if view == 'pipeline' %} on{% endif %}" href="{{ '/m/pipeline' if 'pipeline' in carbon_views else '/projects' }}">{{ tl }} <b class="tc">{{ nav_counts.projects if nav_counts else 0 }}</b></a>
     {% else %}<a class="tab{% if view == 'settings' %} on{% endif %}" href="/settings">{{ tl }}</a>{% endif %}
     {% endfor %}

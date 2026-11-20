@@ -8,9 +8,9 @@ import re
 import unicodedata
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from .models import IntakeSetting, User
+from .models import IntakeEntry, IntakeSetting, User
 from .security import hash_token
 
 PATH = "/hi/"
@@ -19,6 +19,9 @@ MAX_BODY = 16 * 1024            # a form is a few hundred bytes; refuse anything
 FLOOD_WINDOW = timedelta(minutes=10)
 FLOOD_MAX = 30                  # entries per user per window
 UNCOLLECTED_MAX = 500           # entries waiting per user
+AUTO_ADD_DAILY = 50             # people added straight away per user per UTC day (slice 58); beyond it they wait for a press
+DISMISSED_KEEP_DAYS = 30        # a dismissed entry is deleted this long after it was dismissed
+KEEP_DAYS = 90                  # an entry nobody collected is deleted after this long (slice 58)
 IP_MAX = 10                     # posts per IP per window
 IP_BAD_MAX = 30                 # unknown links tried per IP per window
 LIMITS = {"name": 100, "email": 254, "company": 100, "role": 100, "note": 1000, "intro": 200, "display": 60}
@@ -193,3 +196,48 @@ def qr_svg(url: str) -> str:
     import segno
     return segno.make(url, error="m", micro=False).svg_inline(
         scale=1, border=2, dark="#000000", light="#ffffff", omitsize=True, svgclass="qr", lineclass=None, title=None)
+
+
+# --- slice 58: new people in the CRM -----------------------------------------------------------------------
+_URL_RE = re.compile(r"(?<![A-Za-z0-9/.@:_-])(?:https://|www\.)[^\s<>\"']+", re.I)     # https only; http stays in the note
+
+
+def phone_key(phone) -> str:
+    """The last 9 digits of a phone number as typed anywhere ('' when there are fewer than 8 digits)."""
+    digits = re.sub(r"[^0-9]", "", unicodedata.normalize("NFKC", str(phone or "")))
+    return digits[-9:] if len(digits) >= 8 else ""
+
+
+def name_key(name) -> str:
+    """A full name (two words or more) in a form that compares equal across case and spacing; '' for one word."""
+    words = unicodedata.normalize("NFKC", str(name or "")).casefold().split()
+    return " ".join(words) if len(words) >= 2 else ""
+
+
+def split_links(note: str):
+    """(note without https/www addresses, [https links]); an http:// address stays in the note. A bare www. address gets https://."""
+    links = []
+    for m in _URL_RE.finditer(note or ""):
+        url = m.group(0).rstrip(".,;:!?)]}")
+        if url.lower().startswith("www."):
+            url = "https://" + url
+        if url not in links:
+            links.append(url)
+    rest = _URL_RE.sub(" ", note or "")
+    rest = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in rest.split("\n"))
+    return re.sub(r"\n{3,}", "\n\n", rest).strip(), links
+
+
+def origin_line(on: date) -> str:
+    return f"Added themselves through Let's stay in contact on {on.isoformat()}."
+
+
+def purge_uncollected(db, now: datetime) -> int:
+    """Worker job (a system-level one, like the other purges): entries nobody collected for 90 days are deleted.
+    Returns how many. Counts only; nothing of the entries is read or logged."""
+    res = db.execute(delete(IntakeEntry).where(IntakeEntry.collected_at.is_(None),
+                                               IntakeEntry.created_at < now - timedelta(days=KEEP_DAYS)))
+    # dismissed entries hold a third party's details and no contact: gone 30 days after the press
+    gone = db.execute(delete(IntakeEntry).where(IntakeEntry.collected_at < now - timedelta(days=DISMISSED_KEEP_DAYS),
+                                                IntakeEntry.undo_json.like('%"dismissed"%')))
+    return (res.rowcount or 0) + (gone.rowcount or 0)
