@@ -7,8 +7,8 @@
 <h2>In short</h2>
 <ul>
   <li>What Mailroom stores from your mail (headers and a 200-character preview), your contacts, projects, notes, tags, categories and rules, and the entries people send through your form are <strong>encrypted with a key of your own</strong> before they reach the database.</li>
-  <li>Your key is itself locked by a master key that is kept in a separate file on the server, <strong>never in the database and never in a backup</strong>. A copy of the database or a backup on its own cannot be read.</li>
-  <li>The admin page shows <strong>counts, plan status and health only</strong>. Mailroom staff have no screen, export or query that shows your content.</li>
+  <li>Your key is itself locked by a master key that is kept in a separate file on the server, <strong>never in the database and never in a backup</strong>. A copy of the database or a backup on its own cannot be read (see the limits at the end for the backups made before this was switched on).</li>
+  <li>The admin page shows <strong>counts, plan status and health only</strong>. Mailroom staff have no screen in the app that shows your content; the few maintenance tools that open an account are named below and each use is listed for you.</li>
   <li>Support can look at your account <strong>only after you switch it on</strong> (Settings, Technical settings), for 24 hours, and every look is listed for you under Your data.</li>
 </ul>
 
@@ -26,6 +26,8 @@
   <li>Every query for customer data is limited to the signed-in customer; someone else's data answers "not found".</li>
   <li>Your content is sealed with your own data key (AES-256-GCM, a fresh random nonce for every value, each value bound to your account and to its field). It is opened only inside your own signed-in session, or by your own background jobs (fetching new mail, the morning mail, reminders, sending a reply you pressed Send on).</li>
   <li>The admin page holds none of these keys. A feedback screenshot is kept only if you ticked "attach a screenshot (Mailroom support will see it)"; it is encrypted, opening it is listed for you, and it is deleted after 30 days.</li>
+  <li>Three command-line tools the server operator can run open one account's data, and each use is written to that account's staff access log: making a sync token for the Mac app, applying a setup file (categories and tags), and the encryption tool (its one-time check when encryption was switched on, and the way back before installing an older version).</li>
+  <li>Your public "Let's stay in contact" form, when a guest opens or sends it, opens your account's key for that one request: to show the name and intro you chose and to store the guest's entry for you. A guest sees nothing else.</li>
   <li>Mailbox passwords, Microsoft sign-in tokens, CardDAV app passwords and your own AI key are encrypted as well and never shown again, not even to you.</li>
 </ul>
 
@@ -60,15 +62,17 @@
 <ul>
   <li>Encrypted per customer: message senders, recipients, subjects, previews and message ids; mailbox names and logins; contacts (names, addresses, organisation, title, phone, links, place, tags, notes, follow-ups, custom field values); tags; projects (title, organisation, notes, next step); form entries and your form's name and intro; your welcome mail; category names, notes and rules; corrections and "needs no reply" senders; undo journals; imports waiting for your press; sync conflicts; feedback notes and screenshots; replies while they wait to be sent.</li>
   <li>Addresses that have to be looked up (which contact owns this address) are stored as a keyed hash per customer next to the encrypted value, so a lookup works without the address being readable.</li>
-  <li>Not encrypted, because Mailroom needs them to work or they say nothing on their own: your own account email address (to sign you in and mail you), payment records, dates, counts and flags, the technical message ids that remember which conversations you marked Done or Later or linked to a project (these can contain a mail server name), the names of your boards, stages and contact fields, your word and tab choices, and the web server's access log (IP address, time, page).</li>
-  <li>Deleting your account deletes your data key, so any copy of your data left in a backup can no longer be read; the backup itself is gone after {{ limits.backup_days }} days.</li>
+  <li>Also encrypted: your word, tab and "always waiting" choices, the choices of your contact fields, the discipline on an opportunity, a form entry's catch-up day, and the record of starter packs you applied.</li>
+  <li>Not encrypted, because Mailroom needs them to work or they say little on their own: your own account email address (to sign you in and mail you); payment records; dates, counts, flags and ids; the technical message ids that remember which conversations you marked Done or Later or linked to a project (these can contain a mail server name); your mail servers' names and ports, the name of your Sent folder and the last connection error of a mailbox or a CardDAV account (fixed wording, no password); the names of your boards, stages and contact fields; the names you gave sync tokens; the screen a feedback note was sent from; and the web server's access log (IP address, time, page).</li>
+  <li>Deleting your account deletes your data key and all your data from the live database at once. Backups made before still hold your data and your data key, both locked by the master key; they are deleted after {{ limits.backup_days }} days.</li>
 </ul>
 
 <h2>Regular review (Überprüfung, Bewertung und Evaluierung)</h2>
 <p>Every change to Mailroom runs an automatic test suite that checks these rules: that fetching never changes your mailbox, that customers are kept apart, that the database and the admin page hold no readable content, that logs hold none, and that support access ends by itself. We review these measures at least once a year and whenever Mailroom changes how it handles data.</p>
 
 <h2>The honest limit</h2>
-<p>Mailroom fetches your mail, sends the morning mail and runs your reminders while you are away, so the server has to be able to open your data without you, and the keys live on the server. What that means: Mailroom staff have no screen, export or query that shows your content, every access we make is logged and shown to you, and copies of the database and backups cannot be read. But whoever runs the server could in theory change the software to read your data. A "private mode" where only your own passphrase opens your data (and the background features stop) does not exist yet.</p>
+<p>Mailroom fetches your mail, sends the morning mail and runs your reminders while you are away, so the server has to be able to open your data without you, and the keys live on the server. What that means: Mailroom staff have no screen in the app that shows your content, every opening of your data by us or our tools is logged and shown to you, and copies of the database and backups made since encryption was switched on cannot be read without the master key. But whoever runs the server could in theory change the software to read your data. A "private mode" where only your own passphrase opens your data (and the background features stop) does not exist yet.</p>
+<p>Two more limits. Backups made before the update that switched encryption on still hold the data in plain form, inside their own backup encryption, until they are deleted after {{ limits.backup_days }} days; the database itself can keep old plain copies of changed rows in its internal files for a while, until its routine clean-up reuses that space. And changing the master key only re-locks the per-person keys, which stay the same, so an old master key together with an old copy of the database would still open that copy.</p>
 
 <p>Found a security problem? Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>.</p>
 {% endblock %}

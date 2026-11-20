@@ -37,7 +37,8 @@ WIDEN = [('mailboxes', 'label', 100, False), ('mailboxes', 'username', 320, Fals
          ('intake_settings', 'display_name', 60, False), ('intake_settings', 'intro', 200, False),
          ('intake_entries', 'name', 100, False), ('intake_entries', 'email', 254, False),
          ('intake_entries', 'phone', 20, False), ('intake_entries', 'company', 100, False),
-         ('intake_entries', 'role', 100, False), ('welcome_settings', 'subject', 150, False)]
+         ('intake_entries', 'role', 100, False), ('welcome_settings', 'subject', 150, False),
+         ('projects', 'discipline', 40, False), ('intake_entries', 'catch_up_on', 10, False)]
 
 BLIND = [('sender_rules', 'address_bidx', 'uq_sender_rules_user_bidx', False),
          ('pile_rules', 'address_bidx', 'uq_pile_rules_user_bidx', False),

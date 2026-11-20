@@ -32,6 +32,11 @@ Last reviewed: 20 November 2026 (slice 67). Each measure names where it lives or
   (`tests/test_encryption.py::test_a_session_opens_only_the_users_it_unlocked`).
 - The admin page holds no data key and shows counts, plan status and health only
   (`tests/test_encryption.py::test_admin_page_holds_no_content_and_never_opens_anyone_s_data`, `tests/test_admin.py`).
+- The public intake form (`/hi/<token>`) opens the owner's data key for each guest request, to show the owner's
+  chosen name and intro and to seal the entry; nothing else of the account is read or shown.
+- Operator command-line tools that open one account are logged to that account's staff access log (actor `system`):
+  `python -m mailroom_web.tokens create`, `scripts/apply_setup.py` (`setupfile.py`, dry run included), and
+  `python -m mailroom_web.encrypt_existing` (its one-time trial decryption when sealing, and `--rollback`).
 - Two staff paths exist, both visible to the customer: (a) a feedback screenshot, stored only when the customer ticked
   "attach a screenshot (Mailroom support will see it)", deleted after 30 days; (b) the support view, only while the
   customer has switched on "Let Mailroom support see my account for 24 hours" (off by default, ends by itself).
@@ -99,10 +104,21 @@ Last reviewed: 20 November 2026 (slice 67). Each measure names where it lives or
   notes, next step); intake entries and the form's name and intro; welcome mail template; category names, notes and
   rules; corrections; "needs no reply" senders; undo journals; import drafts and runs; sync conflicts; feedback text
   and screenshots; outbox content while queued; CardDAV account label, URL and login.
-- Not sealed (needed to operate, or meaningless alone): the account email address, payment records, dates, counts,
-  flags and ids; thread keys of Done/Later/project links (Message-ID strings, which can name a mail server); board,
-  stage and contact-field names; word/tab preferences; API token names; the web server access log.
-- Crypto-shredding: deleting an account deletes its DEK, so remaining backup copies (gone after 30 days) are unreadable.
+- Also sealed: user preferences (`user_prefs.data`: words, tabs, VIP senders), contact-field choices, an
+  opportunity's discipline, an intake entry's catch-up day, starter-pack journals (`pack_runs.journal`).
+- Not sealed (needed to operate, or meaningless alone): the account email address; payment records; dates, counts,
+  flags and ids; thread keys of Done/Later/project links (Message-ID strings, which can name a mail server);
+  `mailboxes.imap_host`/`smtp_host`/ports/`sent_folder`; `mailboxes.last_error` and `contact_accounts.last_error`
+  (content-free by invariant 2); board, stage and contact-field names (`contact_fields.label`); API token names;
+  `feedback.screen` (a path, shown on the admin list); the web server access log.
+- Account deletion deletes the DEK and all rows from the live database. Backups hold the wrapped DEKs (they are
+  part of the database), so a backup still opens with the KEK until it ages out after 30 days. There is no
+  crypto-shredding of backups.
+- Known limits: (a) AAD binds a value to user, table and column but not to its row id, so a database writer could
+  swap sealed values between rows of the same user and column (not a confidentiality break); (b) KEK rotation only
+  re-wraps DEKs, so an old KEK plus an old database copy still opens that copy; (c) backups taken before the first
+  seal hold plaintext inside the backup encryption until they age out (30 days), and Postgres keeps old row versions
+  (dead tuples, WAL) until VACUUM and WAL recycling reuse the space.
 - Rotation: `python -m mailroom_web.rotate --kek` re-wraps all DEKs with a new KEK in one transaction (all or
   nothing); rotating `MAILROOM_SECRET_KEY` re-encrypts the app-secret layer and, only when the KEK is derived from it
   (development), re-wraps the DEKs in the same transaction.

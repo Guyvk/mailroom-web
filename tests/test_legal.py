@@ -84,7 +84,7 @@ def test_privacy_follows_the_german_structure_and_the_whole_app(site):
             "mr_session", "mr_csrf", "mr_tz", "no trackers", 'href="/security"', "privacy@mailroom.studio"):
         assert phrase in t, phrase
     # slice 67: content is encrypted, but staff access is not claimed to be impossible (the honest limit)
-    assert "encrypted in the database with a key of your own" in t and "Copies of the database and backups cannot be read" in t
+    assert "encrypted in the database with a key of your own" in t and "backups from before it are deleted after 30 days" in t
     low = t.lower()
     assert "staff cannot" not in low and "cannot read your" not in low
 

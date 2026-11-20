@@ -297,16 +297,26 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 
 30. **Content is sealed per user; staff see none of it (slice 67).** `crypto.py`: each user has a data key (DEK, 32
     random bytes) stored only wrapped by the KEK (`user_keys`); the KEK is the file `KEK_FILE` (default `/etc/mailroom/kek`,
-    root:mailroom 0640, made by `deploy/setup.sh`/`update.sh`, never in the repo, the env file, the database or a backup; the
-    app refuses to start without it or with a world-readable one; `ALLOW_DEV_KEK=1` derives one from the secret for
-    dev/tests only). Content columns (`models._register_encryption`) are `SealedText`/`SealedBytes`: AES-256-GCM, fresh
+    root:mailroom 0640, a regular file opened without following symlinks and checked with fstat; made only by
+    `deploy/setup.sh`, and only while the database holds no data keys; `update.sh` never mints one and stops while it is
+    missing; never in the repo, the env file, the database or a backup). The app, the worker and `encrypt_existing` refuse a
+    KEK whose fingerprint/unwrap does not match `user_keys` (`crypto.verify_kek`). A `KEK_FILE` that is set must exist (no
+    fallback); `ALLOW_DEV_KEK=1` derives one from the secret only for a development SQLite database (refused for
+    Postgres, https `BASE_URL` or `SCHEMA_MANAGED=alembic`; `check.py` flags it). The KEK never appears in a repr
+    (`KekBox`). A data key made in a transaction that rolls back is forgotten (`after_soft_rollback`). Content columns (`models._register_encryption`) are `SealedText`/`SealedBytes`: AES-256-GCM, fresh
     random 96-bit nonce per value, AAD = user id + table + column, stored `mre1:...`; the guard type refuses any plaintext
     bind (writes, WHERE, Core UPDATE), so equality lookups use blind indexes (`*_bidx`, HMAC keyed from the DEK, per column,
     via `crypto.bidx`) and search/sort run in Python over the user's own rows. Rows open on load only for a user the
     session unlocked (`crypto.unlock`: TenantScope, or the worker for that user's own job); otherwise they load as `Sealed`
     placeholders that refuse to become text. Never select a sealed column with a column query (`select(Model.col)`):
-    load the entity. Deleting the account deletes the DEK. Old plaintext rows still read; `python -m
-    mailroom_web.encrypt_existing` seals them (`--dry-run`, batches, `--rollback`), run by `deploy/update.sh`.
+    load the entity. Address blind indexes are normalised (trim, lower case) inside `Ring.bidx`. Deleting the account
+    deletes the DEK from the live database; backups hold wrapped DEKs and age out after 30 days (no shredding of
+    backups). Old plaintext rows still read; `python -m mailroom_web.encrypt_existing` seals them (`--dry-run`, batches,
+    trial decryption: a value is sealed only if it opens, so plain text shaped like `mre1:...` is sealed too; marks
+    `seal_complete` so later runs are instant; `--rollback` opens everything and then deletes the data keys), run by
+    `deploy/update.sh`. Alembic downgrade below 0023 is refused while `user_keys` has rows or any sealed value remains.
+    Operator CLI tools that open an account (`tokens create`, `setupfile`, `encrypt_existing`) write that account's staff
+    access log (actor `system`); the public intake form opens the owner's key per guest request.
     `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Technical settings,
     off by default, 24 h, logged) and the staff access log (`access_log`, `accesslog.py`, fixed codes and ids only, shown
     under Your data, "Mailroom staff access: none") are the only ways staff touch content. Not sealed (documented on

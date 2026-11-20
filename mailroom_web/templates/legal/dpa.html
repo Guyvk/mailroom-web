@@ -50,11 +50,11 @@
   <li>Mailbox passwords, sign-in tokens, CardDAV app passwords and AI keys are encrypted on the server (AES-GCM, bound to the user) and never shown again.</li>
   <li>Every query for customer data is limited to that customer; someone else's data cannot be opened.</li>
   <li>Message headers and previews, contacts, notes, projects, form entries, categories, rules and feedback are encrypted per customer (AES-256-GCM, a data key per customer, wrapped by a master key kept in a separate file, never in the database or the backups). Addresses needed for lookups are stored as keyed hashes per customer.</li>
-  <li>The admin page shows counts, plan status and health only. Support access to an account exists only after the customer switches it on, for 24 hours; every admin action and every opening of a customer's data not made by the customer or their own background jobs is logged and shown to that customer.</li>
+  <li>The admin page shows counts, plan status and health only. Support access to an account exists only after the customer switches it on, for 24 hours; every admin action and every opening of a customer's data not made by the customer or their own background jobs (support view, attached screenshot, operator command-line tools) is logged and shown to that customer.</li>
   <li>Mail is read without changing anything; the full text is not stored; mail details are deleted after {{ limits.retention_months }} months.</li>
   <li>Sign-in only by single-use links (stored as hashes, 15 minutes); sessions held on the server.</li>
   <li>Logs hold ids, counts and error types, never mail content, addresses or passwords.</li>
   <li>Nightly encrypted backups, kept {{ limits.backup_days }} days, with a regular restore test.</li>
-  <li>Honest limit: the server opens the data to work while the customer is away (fetching mail, the morning mail, reminders), so the keys are on the server and whoever runs it could technically read the data by changing the software. Copies of the database and backups cannot be read on their own.</li>
+  <li>Honest limits: the server opens the data to work while the customer is away (fetching mail, the morning mail, reminders), so the keys are on the server and whoever runs it could technically read the data by changing the software. Copies of the database and backups made since encryption was switched on cannot be read on their own; backups from before it hold plain data inside their own encryption until they are deleted after 30 days. Operator maintenance tools that open an account are listed on the security page and logged for that customer.</li>
 </ul>
 {% endblock %}

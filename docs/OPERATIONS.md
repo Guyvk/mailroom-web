@@ -97,6 +97,10 @@ change, only those keys are re-wrapped (quick, one small table, all or nothing).
 6. Sign in and open Today. Then put the NEW file in your password manager and on paper (see "Keep these safe") and
    shred the old one (`shred -u /etc/mailroom/kek.old`) once you are sure. Backups made before this day still open with the
    old file only, so keep the old file's offline copy for 30 days, until those backups have rotated out.
+   **What rotation does not do:** it only re-wraps the customers' data keys; the data keys themselves (and so the
+   sealed data) stay the same. Anyone who has the OLD key file and ANY copy of the database (an old backup, a stolen
+   dump) can still open that copy. If the old file leaked, treat every database copy made before the rotation as
+   exposed: delete the copies you control, and know that new backups are safe only with the new file.
 
 Rotating `MAILROOM_SECRET_KEY` (item 1) does not touch the data keys when the key file exists.
 
@@ -136,11 +140,27 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
   shows counts only; the only ways staff see a customer's data are a feedback screenshot the customer chose to attach
   and the support view while the customer switched on support access (Settings, Technical settings, 24 hours). Both
   are written to the customer's staff access log, which they see under Your data.
-- **First update to slice 67:** `deploy/update.sh` makes the key file if it is missing (and says so: copy it offline
-  at once), runs the migration, then seals the rows stored before (`python -m mailroom_web.encrypt_existing`, batched,
-  safe to run again; `--dry-run` only counts). If anything fails, the update undoes itself as usual. The way back
-  (only before a downgrade, services stopped, backup taken): `venv/bin/python -m mailroom_web.encrypt_existing --rollback`
-  with the same settings and key file.
+- **First update to slice 67 (once).** `deploy/update.sh` never makes a key file: it stops, changing nothing, while
+  `/etc/mailroom/kek` is missing. So first make it by hand, as root:
+  `(umask 077; openssl rand -hex 32 > /etc/mailroom/kek) && chown root:mailroom /etc/mailroom/kek && chmod 640 /etc/mailroom/kek`
+  and copy it offline at once (next section). Only do this on a server that has never had a key file: on one that had,
+  put back the saved copy (a new file cannot open the data, and the app refuses to start with it). Then run
+  `deploy/update.sh <tag>`: with Mailroom stopped it backs up, migrates, then seals the rows stored before
+  (`python -m mailroom_web.encrypt_existing`: batched, prints only table names and counts, safe to run again;
+  `--dry-run` only counts). Expect a few seconds for a small server and roughly a minute per 100,000 stored messages;
+  Mailroom stays stopped until it is done. If anything fails, the update undoes itself as usual. Later updates find
+  everything sealed and skip this in a moment.
+- **What the first seal leaves behind (honest limits).** Backups made before that update hold the data in plain form
+  inside their own backup encryption, until they are deleted after 30 days (and the off-server copies with them).
+  Postgres also keeps old versions of changed rows in its files (dead tuples and the write-ahead log) until its
+  routine VACUUM and log recycling reuse the space; to shorten that, run `runuser -u postgres -- vacuumdb --all --full`
+  in a quiet hour after the first seal (it locks tables while it runs).
+- **The way back** (only before installing a version older than slice 67; Mailroom stopped, backup taken):
+  `venv/bin/python -m mailroom_web.encrypt_existing --rollback` with the same settings and key file. It opens every row
+  back to plain text and, when nothing sealed is left, deletes the data keys; only then does `alembic downgrade`
+  allow going below revision 0023. Each opened account sees this in its staff access log until the downgrade.
+- **Deleting an account** removes its data key and data from the live database at once. Backups still hold both
+  (the data key locked by the key file) until they age out after 30 days: there is no "shredding" of backups.
 - **Nightly backup** (03:15): the whole database, encrypted with `BACKUP_PASSPHRASE`, kept 30 days
   in `/var/backups/mailroom`, followed by a restore test into a scratch database.
 - **Off-server copy**: right after each backup the new file is copied to S3-compatible EU object

@@ -317,7 +317,7 @@ class ContactField(Base):
     label: Mapped[str] = mapped_column(String(40))
     label_key: Mapped[str] = mapped_column(String(160))
     type: Mapped[str] = mapped_column(String(8), default="text")
-    choices_json: Mapped[str] = mapped_column(Text, default="[]")
+    choices_json: Mapped[str] = mapped_column(SealedText, default="[]")
     position: Mapped[int] = mapped_column(Integer, default=0)
     show_column: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -524,7 +524,7 @@ class Project(Base):
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)   # last push applied (slice 33)
     board_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # slice 45; None = the first board
-    discipline: Mapped[str] = mapped_column(String(40), default="", server_default="")  # slice 56: a tag name of the user's, "" = none
+    discipline: Mapped[str] = mapped_column(SealedText, default="", server_default="")  # slice 56: a tag name of the user's, "" = none
 
 
 class ProjectThread(Base):
@@ -691,7 +691,7 @@ class UserPref(Base):
     __tablename__ = "user_prefs"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
-    data: Mapped[str] = mapped_column(Text, default="{}")
+    data: Mapped[str] = mapped_column(SealedText, default="{}")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -701,7 +701,7 @@ class PackRun(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     pack_ids: Mapped[str] = mapped_column(String(200), default="")
-    journal: Mapped[str] = mapped_column(Text, default="{}")
+    journal: Mapped[str] = mapped_column(SealedText, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
@@ -735,7 +735,7 @@ class IntakeEntry(Base):
     company: Mapped[str] = mapped_column(SealedText, default="")
     role: Mapped[str] = mapped_column(SealedText, default="")
     note: Mapped[str] = mapped_column(SealedText, default="")
-    catch_up_on: Mapped[str] = mapped_column(String(10), default="")
+    catch_up_on: Mapped[str] = mapped_column(SealedText, default="")
     collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # slice 58: worked out once on arrival; ids only (a contact of the same user), no text
     dup_contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -801,7 +801,9 @@ class AiKey(Base):
 
 class UserKey(Base):
     """Slice 67: the user's data key (DEK), only ever stored wrapped by the key-encryption key (KEK), which lives
-    in a separate file and never in the database or a backup. Deleted with the account (crypto-shredding)."""
+    in a separate file and never in the database or a backup. The wrapped key IS in the database, so backups hold it
+    (still wrapped: a backup opens with the key file). Deleting the account deletes it from the live database; backups
+    that still hold it are deleted after the backup retention (30 days)."""
     __tablename__ = "user_keys"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
@@ -846,7 +848,7 @@ def _register_encryption():
     reg(ContactEmail, text=("email",), blind={"email": "email_bidx"})
     reg(ContactEdit, text=("before_json",))
     reg(ContactMerge, text=("kept_before_json", "moved_emails_json"))
-    reg(Project, text=("title", "org_name", "notes", "next_step"))
+    reg(Project, text=("title", "org_name", "notes", "next_step", "discipline"))
     reg(ProjectEdit, text=("before_json",))
     reg(SyncConflict, text=("incoming_json",))
     reg(ImportDraft, text=("source_label", "headers_json", "rows_json", "mapping_json", "records_json"))
@@ -854,8 +856,11 @@ def _register_encryption():
     reg(ContactAccount, text=("label", "url", "username"))
     reg(BoardEdit, text=("before_json",))
     reg(IntakeSetting, text=("display_name", "intro"))
-    reg(IntakeEntry, text=("name", "email", "phone", "company", "role", "note"))
+    reg(IntakeEntry, text=("name", "email", "phone", "company", "role", "note", "catch_up_on"))
     reg(WelcomeSetting, text=("subject", "body"))
+    reg(ContactField, text=("choices_json",))
+    reg(UserPref, text=("data",))
+    reg(PackRun, text=("journal",))
 
 
 _register_encryption()
