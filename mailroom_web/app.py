@@ -7,6 +7,7 @@ import re
 import secrets
 from datetime import timedelta
 from fastapi.responses import Response
+from urllib.parse import unquote
 from urllib.parse import quote
 from pathlib import Path
 
@@ -216,7 +217,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     def _tz_of(request, user):
         saved = (user.timezone if user is not None else "") or "UTC"
-        guess = request.cookies.get("mr_tz", "")
+        guess = unquote(request.cookies.get("mr_tz", ""))
         return saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "UTC")
 
     def render(request, name, user=None, status=200, **ctx):
@@ -237,7 +238,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         # The saved zone wins. A user who never picked one has the default UTC: use the zone the browser reported
         # (cookie set by static/dates.js), and until it has, leave data-tz empty so the script uses the browser's own.
         saved = (user.timezone if user is not None else "") or "UTC"
-        guess = request.cookies.get("mr_tz", "")
+        guess = unquote(request.cookies.get("mr_tz", ""))
+        ctx["tz_saved"] = saved if saved != "UTC" else ""
         ctx["tz"] = saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "")
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
@@ -399,7 +401,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             rem = scope.reminder(rid)
             if rem:
                 return {"text": "Later: it comes back "
-                        f"{datefmt.on(datefmt.fmt(rem.remind_on.date(), utcnow(), 'UTC'))}.",
+                        f"{datefmt.on(datefmt.fmt(rem.remind_on.date(), utcnow(), _tz_of(request, scope.user)))}.",
                         "action": f"/reminders/{rid}/undo"}
         rid = _id_param(request, "pile")
         if rid is not None:
@@ -421,7 +423,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
-        data = (today.build_today(scope, utcnow()) if boxes else
+        data = (today.build_today(scope, utcnow(), _tz_of(request, scope.user)) if boxes else
                 {"next_due": scope.next_steps_due(utcnow()), "waiting": [], "back": [], "later": 0,
                  "pile_rows": {}, "counts": {},
                  "summary": ""})
@@ -457,7 +459,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/m/api/digest")
     def m_api_digest(request: Request, scope=Depends(scope_for)):
         boxes = scope.mailboxes()
-        data = (today.build_today(scope, utcnow()) if boxes else
+        data = (today.build_today(scope, utcnow(), _tz_of(request, scope.user)) if boxes else
                 {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {},
                  "next_due": scope.next_steps_due(utcnow())})
         out = carbon.digest_json(scope, data, boxes)
@@ -968,7 +970,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         names = scope.bucket_names()
         if pile not in names:
             raise HTTPException(404, "Not found")
-        data = today.build_today(scope, utcnow())
+        data = today.build_today(scope, utcnow(), _tz_of(request, scope.user))
         return render(request, "pile.html", user=scope.user, pile=pile,
                       title=names[pile], rows=data["pile_rows"].get(pile, []),
                       piles=names, note=_note(request, scope))

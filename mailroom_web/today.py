@@ -57,7 +57,9 @@ def summary_text(counts, names=None):
     return ", ".join(parts)
 
 
-def build_today(scope, now: datetime):
+def build_today(scope, now: datetime, tz_name: str = ""):
+    from .datefmt import zone
+    local_today = now.astimezone(zone(tz_name or scope.user.timezone)).date()   # Later wakes at the start of its calendar day
     reminders = scope.reminders()
     # A conversation set to Later must not age out of view while it sleeps.
     data = digest.build_digest(scope, now, keep_keys=frozenset(reminders))
@@ -69,7 +71,7 @@ def build_today(scope, now: datetime):
     for r in data["waiting"]:
         rem = reminders.get(r.key)
         if rem is not None and rem.message_id == r.message_id:
-            if rem.remind_on > now:
+            if rem.remind_on.date() > local_today:
                 later += 1
                 later_rows.append(r)
                 continue

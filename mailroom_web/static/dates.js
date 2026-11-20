@@ -41,7 +41,7 @@
     try {
       var z = Intl.DateTimeFormat().resolvedOptions().timeZone;
       var m = /(^|; )mr_tz=([^;]*)/.exec(document.cookie);
-      if (z && !document.body.getAttribute("data-tz") && (!m || decodeURIComponent(m[2]) !== z))
+      if (z && !document.body.getAttribute("data-tz-saved") && (!m || m[2] !== encodeURIComponent(z)))
         document.cookie = "mr_tz=" + encodeURIComponent(z) + "; path=/; max-age=31536000; SameSite=Lax";
     } catch (e) { /* no cookie, no zone: the page still reads right */ }
   }

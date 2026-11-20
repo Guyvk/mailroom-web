@@ -124,3 +124,19 @@ def test_later_choices_follow_the_local_calendar_day():
     assert syd["tomorrow"].date().isoformat() == "2026-11-22"
     assert today.later_dates(now, "UTC")["tomorrow"].date().isoformat() == "2026-11-21"
     assert today.later_dates(now, "UTC")["nextweek"].date().isoformat() == "2026-11-23"
+
+
+def test_encoded_zone_cookie_is_understood_and_saved_zone_is_marked(site):
+    c = site.login("owner@example.com")
+    c.cookies.set("mr_tz", "Europe%2FLisbon")                   # what dates.js writes
+    page = c.get("/m/crm").text
+    assert 'data-tz="Europe/Lisbon"' in page and 'data-tz-saved=""' in page
+
+
+def test_later_in_the_evening_west_of_utc_still_sleeps():
+    from datetime import datetime, timezone
+    from mailroom_web import today
+    now = datetime(2026, 11, 21, 4, 0, tzinfo=timezone.utc)     # Friday 20:00 in Los Angeles
+    when = today.later_dates(now, "America/Los_Angeles")["tomorrow"]
+    from mailroom_web.datefmt import zone
+    assert when.date() > now.astimezone(zone("America/Los_Angeles")).date()   # build_today compares calendar days
