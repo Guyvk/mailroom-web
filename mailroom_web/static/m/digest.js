@@ -112,6 +112,7 @@
       return String(v || "").toLowerCase().indexOf(query) > -1;
     });
   }
+  function laterHits() { return (D.later_items || []).filter(matches); }
   function live(items) { return items.filter(function (r) { return !doneIds[r.id] && matches(r); }); }
 
   /* ---- lede, sub, pills ---- */
@@ -136,12 +137,13 @@
     var unread = 0;
     D.buckets.forEach(function (b) { if (!off[b.id]) live(b.items).forEach(function (r) { if (r.unread) unread++; }); });
     if (query) {
-      if (pool.length) {
-        bold(lede, pool.length + (pool.length === 1 ? " message matches" : " messages match"));
-        lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
-      } else {
-        bold(lede, "Nothing matches");
-        lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
+      var lh = laterHits(), n = pool.length + lh.length;
+      bold(lede, n ? n + (n === 1 ? " message matches" : " messages match") : "Nothing matches");
+      lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
+      if (lh.length) {
+        lede.appendChild(document.createTextNode(" Put off until later: " + lh.map(function (r) {
+          return r.from + " \u2014 " + r.subject;
+        }).join("; ") + "."));
       }
       sub.textContent = "Searching " + D.total + " archived messages. " +
         (pool.length - lv.length) + " of the matches " + (pool.length - lv.length === 1 ? "is" : "are") + " handled.";
@@ -566,7 +568,7 @@
       var rd = el("p", "empty", "Reading your mail: starting now. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.");
       rd.setAttribute("role", "status");
       list.appendChild(rd);
-    } else if (!any) list.appendChild(el("p", "empty", D.mailboxes ? "Everything is handled. Nothing is waiting on you." : ""));
+    } else if (!any) list.appendChild(el("p", "empty", !D.mailboxes ? "" : query ? "No message here matches your search." : "Everything is handled. Nothing is waiting on you."));
   }
 
   function openIds() {

@@ -59,7 +59,7 @@ and dates; local fonts only. **No rule hardcodes a colour**: every colour is a t
 are an RGB triple (`--warn-rgb`, `--good-rgb`, `--chat-rgb`, `--error-rgb`).
 
 Slice 36 takes the Mac's own values for the two that slice 22 had darkened: `--btn-line` is the Mac
-`#94a3b8` (dark `#3d5170`) and `--muted` the Mac `#64748b`. This is a deliberate trade made at the
+`#94a3b8` (dark `#3d5170`) and `--muted` the Mac `#5b6b82`. This is a deliberate trade made at the
 owner's request ("make it look the same"): the light outline is 2.6:1 on white (WCAG asks 3:1 for
 the edge of a field), so a field is still found by its label, its size and its focus ring (3:1), not
 by the outline alone; `--muted` text stays above 4.5:1 on the page ground and on cards (4.3:1 on the hover and well surfaces `--surface-high`, `--surface-lowest`). Everything
@@ -81,7 +81,7 @@ field outlines and focus rings 3:1.
 | `--btn-line-hover` (outline on hover) | `#475569` | `#6b83a6` |  |
 | `--btn-fill` (button fill) | `#ffffff` | `#16202f` |  |
 | `--ink` (text) | `#0f172a` | `#eaf1ff` | 17.0 / 16.3 on bg |
-| `--muted` (quiet text) | `#64748b` | `#8fa3bd` | 4.6 / 7.2 on bg |
+| `--muted` (quiet text) | `#5b6b82` | `#8fa3bd` | 4.6 / 7.2 on bg |
 | `--muted-bright` (secondary text) | `#334155` | `#c3d2e6` | 10.4 / 11.1 on surface |
 | `--primary` (main button fill, selected tab text) | `#0f172a` | `#ffffff` |  |
 | `--on-primary` (text on primary) | `#ffffff` | `#0d1420` | 17.9 / 18.5 on primary |

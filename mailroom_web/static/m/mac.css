@@ -92,7 +92,7 @@
 
   /* text */
   --ink:#0f172a;
-  --muted:#64748b;
+  --muted:#5b6b82;
   --muted-bright:#334155;
 
   /* One accent, and it means "you can press this". The system reserves
@@ -1571,7 +1571,7 @@ ul.pbul li{margin-bottom:5px}
   padding:6px 8px;font:inherit;font-size:13px;font-weight:600;
   color:var(--ink);cursor:pointer;text-align:left}
 .setlink:hover{background:var(--surface-high)}
-.setlink.on{background:var(--accent-fill);color:var(--accent);
+.setlink.on{background:var(--accent-fill);color:var(--accent-bright);
   border-color:var(--accent)}
 .secbadge b.bad{color:var(--error);font-weight:600}
 
