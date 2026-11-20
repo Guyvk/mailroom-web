@@ -10,7 +10,7 @@ Same lab, same made-up people as `round-0.md` (read its limits first). Before: a
 | words made sense | 4.3 | 4.3 |
 | phone use | 4.5 | 5.9 |
 
-Tasks done: 160 of 174 task runs in round 1 (round 0: about 152 of 174 after the lab fixes); the phone "new work" and "search" tasks that failed on every phone now pass.
+Tasks done: 200 of 206 task runs in round 1 (round 0: 190 of 206); the phone "new work" and "search" tasks that failed on every phone now pass.
 
 ## What was fixed (general, no persona-specific code)
 
