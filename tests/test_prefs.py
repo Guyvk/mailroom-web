@@ -122,7 +122,7 @@ def test_reset_and_delete_everything_remove_the_row(site):
     save(site, c, w_projects="Deals")
     site.post(c, "/settings/prefs/reset", {})
     with site.factory() as db:
-        assert db.scalar(select(UserPref)) is None
+        assert scope_of(site, db).prefs()["words"] == {}
     save(site, c, w_projects="Deals")
     with site.factory() as db:
         scope_of(site, db).delete_everything()

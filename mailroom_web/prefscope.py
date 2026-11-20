@@ -3,7 +3,7 @@ No mailbox code is imported and nothing is logged."""
 
 import json
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from . import prefs as prefs_mod
 from .models import Mailbox, UserPref, utcnow
@@ -34,7 +34,6 @@ class PrefMixin:
         return merged
 
     def reset_prefs(self):
-        row = self.db.scalar(select(UserPref).where(UserPref.user_id == self.user.id))
-        if row is not None:
-            self.db.delete(row)
-            self.db.commit()
+        # Back to the standard: an empty row (same as no row), so no delete call is needed.
+        self.db.execute(update(UserPref).where(UserPref.user_id == self.user.id).values(data="{}", updated_at=utcnow()))
+        self.db.commit()
