@@ -43,3 +43,5 @@ Open questions already mailed (1-5: object storage, unpaid accounts at end of se
 - 20 Nov run 4: slice 54 closing report written, summary mailed to Guy. All slices done.
 
 - Found in slice 56: optional form fields (`str | None = Form(None)`) treat an empty value as "not sent" with the installed FastAPI (0.165), so clearing e.g. Next step on a card through `/m/api/projects/<id>/edit` may not save. Discipline avoids it with `set_discipline=1`; the other fields were left as they are (not in slice scope).
+
+- 20 Nov run (evening): slice 63 (PR #103) conflict with main fixed, suite 1530 passed, reviewer's wording/date bugs fixed (Later "on" wording, created/closed as instants, follow-up dates in Settings). NOT merged: the reviewer's time-zone findings are still open: (2) Later days are UTC days worded against the local today, (4) first page for a user with no saved zone renders server dates in UTC, (5) a deliberately saved "UTC" zone cannot be told from "never chose", (6) the `mr_tz` cookie is never refreshed after travel. Needs a decision or a small follow-up before merging. Slices 64-67 not started (legal pages 66 and privacy 67 were asked to go first).
