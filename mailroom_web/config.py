@@ -70,7 +70,7 @@ class Settings:
     backup_dir: str = ""                   # BACKUP_DIR: where the backup status is read from
     health_url: str = ""                   # HEALTH_URL (default BASE_URL + /health)
     offsite_on: bool = False               # all OFFSITE_* storage settings are present
-    support_email: str = "hello@mailroom.studio"   # where the Help contact form goes (SUPPORT_EMAIL)
+    support_email: str = "support@mailroom.studio"   # where the Help contact form goes (SUPPORT_EMAIL)
     admin_emails: tuple = ()               # who may open /admin (ADMIN_EMAILS, comma separated)               # optional: alert mail when a mailbox is stale
     # Connecting to loopback/private addresses is refused unless this is on
     # (dev and tests only): a hosted app that dials any host:port a customer

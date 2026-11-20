@@ -95,7 +95,7 @@ def foot(script=False):
     return f'''</main>
 <footer><div class="wrap">
 <div><b>Mailroom</b> · made by Guy van Koolwijk<br>
-<a href="mailto:hello@mailroom.studio">hello@mailroom.studio</a></div>
+<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
 <ul>{links}<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li></ul>
 </div></footer>
 {s}</body>
@@ -103,7 +103,7 @@ def foot(script=False):
 '''
 
 ORG = {"@context": "https://schema.org", "@type": "Organization", "name": "Mailroom", "url": BASE + "/",
-       "logo": BASE + "/favicon.svg", "email": "hello@mailroom.studio"}
+       "logo": BASE + "/favicon.svg", "email": "support@mailroom.studio"}
 APPLD = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mailroom",
          "url": BASE + "/", "applicationCategory": "BusinessApplication", "operatingSystem": "Web browser",
          "description": "A web app for freelancers: get through your mail easier, manage your contacts better and track new project opportunities.",
