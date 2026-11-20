@@ -162,3 +162,11 @@ footer.new .legal ul a{min-height:44px;display:inline-flex;align-items:center;pa
 @media (max-width:640px){
   .strip{grid-template-columns:minmax(0,1fr)}
 }
+.brand{min-height:44px}
+.faq details{padding:0}
+.faq summary{min-height:48px;align-items:center}
+.faq p{margin:0 0 14px}
+.crumbs a,.related a,.sub + p a,.prose > p > a:only-child{display:inline-block;padding:13px 0}
+.prose .related a{padding:13px 2px}
+footer a{padding:12px 0}
+.prose li > a:only-child{display:inline-block;padding:12px 0}

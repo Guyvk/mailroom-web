@@ -551,7 +551,7 @@ def home():
 </ul>
 </div></section>
 
-<section id="problem"><div class="wrap narrow-text">
+<section id="problem"><div class="wrap"><div class="narrow-text">
 <span class="label">The problem</span>
 <h2>Three mailboxes. One of them is hiding a client.</h2>
 <ul class="lines">
@@ -560,7 +560,7 @@ def home():
 <li>By Friday it is five days old.</li>
 </ul>
 <p class="sub">Mail that needs you is mixed with mail that does not, in whichever mailbox you did not open today. Mailroom puts the mail from people first, from all your mailboxes, on one page.</p>
-</div></section>
+</div></div></section>
 
 {pillar("mail", "The morning view", "Every mailbox, sorted your way, on one page",
  "The Digest lists the mail of all your mailboxes on one page. The first category, Needs you, holds the people waiting on you, and a line at the top counts them, such as 7 threads need you.",
