@@ -5,6 +5,8 @@ import re
 import socket
 import threading
 import time
+from email.header import Header
+from email.utils import formataddr
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -20,6 +22,13 @@ from ..conftest import SECRET, make_settings
 from ..fakeimap import FakeServer, make_raw
 from ..fakesend import FakeTransport
 from .data import NOW, build_mail
+
+
+def _enc_addr(value):
+    """'Name <a@b>' with a non-ASCII name -> an RFC 2047 encoded header, as real mail has it."""
+    m = re.match(r"^(.*?)\s*<([^>]+)>$", value)
+    return formataddr((str(Header(m.group(1), "utf-8")) if m and not m.group(1).isascii() else (m.group(1) if m else ""), m.group(2))) \
+        if m else value
 
 
 class Router:
@@ -76,7 +85,7 @@ class Lab:
         for m in self.mail["messages"]:
             addr = self.persona["mailboxes"][m["box"]][1]
             date = m["date"] + shift
-            raw = make_raw(m["sender"], m["to"], m["subject"], m["body"], date, message_id=m["message_id"],
+            raw = make_raw(_enc_addr(m["sender"]), _enc_addr(m["to"]), Header(m["subject"], "utf-8").encode(), m["body"], date, message_id=m["message_id"],
                            in_reply_to=m.get("in_reply_to"), extra=m.get("extra"))
             self.router.servers[addr].add(m["folder"], m["uid"], raw, date)
         self.work()

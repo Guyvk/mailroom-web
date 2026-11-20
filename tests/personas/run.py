@@ -185,12 +185,11 @@ def task_category(rec, p, lab):
     rec.type(rec.page.locator("#cat-new-name"), name)
     rec.click(rec.page.get_by_role("button", name="Add category"))
     rec.page.wait_for_timeout(700)
-    card = rec.page.locator("#scb-categories .catcard, #scb-categories > div").filter(has=rec.page.locator(f'input[value="{name}"]')).last
-    rec.need(card.count() > 0 or name in rec.page.locator("#scb-categories").inner_html(), "the new category did not appear")
-    box = rec.page.locator('input[id^="cat-value-"]').last
+    cid = rec.page.evaluate("n => { const e = [...document.querySelectorAll('input[id^=cat-name-]')].find(x => x.value === n); return e ? e.id.replace('cat-name-', '') : '' }", name)
+    rec.need(cid, "the new category did not appear")
+    box = rec.page.locator(f"#cat-value-{cid}")
     rec.type(box, sender)
-    last = rec.page.locator('#scb-categories button:has-text("Add rule")').last
-    rec.click(last, "Add rule")
+    rec.click(box.locator("xpath=following::button[normalize-space()='Add rule'][1]"), "Add rule")
     rec.page.wait_for_timeout(700)
     rec.need(sender in rec.page.locator("#scb-categories").inner_html(), "the rule did not appear")
 
