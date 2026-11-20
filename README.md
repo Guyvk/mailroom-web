@@ -487,3 +487,16 @@ only sort: they never touch a mailbox. Where: the "+" pill and "+ New" in the Wr
 (`static/m/categories.js`), JSON under `/m/api/categories`. Every change is undoable (`category_edits`, field by field).
 Demo accounts may use the JSON routes (not Settings). Categories are in the export and in delete-everything. Tests:
 `tests/test_categories.py`.
+
+
+## Your own tags and contact fields (slice 44)
+
+Tags (the Mac "disciplines") are a managed list per user: name, colour, order (`tags.py`, `tagscope.py`, tables `tags`, `tag_edits`,
+migration 0013). Contacts still keep the names as text in `Contact.tags`, so import, sync and export work as before; the list is
+registered from that text (the migration turned every existing free-text tag into a managed tag, losslessly, coloured with the hue the
+Pipeline always gave it, so the default board looks the same). Settings > Disciplines and tags: add, rename (contacts and category rules
+follow), recolour, move, merge into another tag, delete; each undoable and refused with 409 when stale. The contact panel's Edit mode picks
+tags with buttons; the CRM filter, bulk Tag, the Pipeline filter and discipline line, and category rules ("sender has contact tag", picked
+from your tags) use the same list. Up to 10 contact fields (`contact_fields`, `contact_field_values`): text, date, link, phone, choice;
+shown in the panel (Edit mode, saved with the card in one undo) and optionally as a column in Contacts (`static/m/xcols.css`). Max 100 tags,
+10 fields, also on undo. JSON under `/m/api/tags`, `/m/api/contact-fields`, `/m/api/tag-edits/{id}/undo`. Tests: `tests/test_tags.py`.

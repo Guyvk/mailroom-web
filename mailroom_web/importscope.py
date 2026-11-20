@@ -158,6 +158,10 @@ class ImportMixin:
             new, cur = rec.get(f, ""), getattr(c, f)
             if not new or new == cur:
                 continue
+            if f == "tags":
+                new = self.fit_tags(new)                   # spelt as your tag list spells it; surplus names over the limit are dropped
+                if not new or new == cur:
+                    continue
             if not cur or f in replace:
                 _note(entry, f, cur, new)
                 setattr(c, f, new)
@@ -268,7 +272,7 @@ class ImportMixin:
         c = Contact(user_id=self.user.id, name=rec.get("name", ""), email=emails[0] if emails else "",
                     kind=contacts_mod.guess_kind(rec.get("name", "")), source="import",
                     imported_from=label[:300], created_at=now, updated_at=now,
-                    **{f: rec.get(f, "") for f in FILL_FIELDS if f != "name"})
+                    **{f: (self.fit_tags(rec.get(f, "")) if f == "tags" else rec.get(f, "")) for f in FILL_FIELDS if f != "name"})
         self.db.add(c)
         self.db.flush()
         for e in emails:
@@ -348,7 +352,7 @@ class ImportMixin:
                 continue
             for f, (old, new) in entry["fields"].items():
                 if getattr(c, f) == new:
-                    setattr(c, f, old)
+                    setattr(c, f, self.fit_tags(old) if f == "tags" else old)
                 else:
                     kept["fields"].append([c.id, f])
             for e in entry["emails"]:

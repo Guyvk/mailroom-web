@@ -146,10 +146,11 @@
   }
   function stageLabel(s) { var f = D.stages.filter(function (x) { return x[0] === s; })[0]; return f ? f[1] : s; }
   function outcomeLabel(o) { var f = D.outcomes.filter(function (x) { return x[0] === o; })[0]; return f ? f[1] : o; }
-  function hueOf(tag) {
-    var h = 0;
-    for (var i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) % 360;
-    return h;
+  /* A tag's colour is the one set in Settings; a tag nobody coloured keeps the hue the board always gave it (same
+     hash, computed by the server when the tag was made), so the default board looks as it did. */
+  function colorOf(tag) {
+    var l = (D.tag_list || []).filter(function (t) { return t.name.toLowerCase() === tag; })[0];
+    return l ? l.color : "";
   }
 
   /* ---- data ---- */
@@ -187,9 +188,9 @@
 
   /* The Mac filters by discipline; the web has no discipline list, so the same control filters by the contact's tags. */
   function fillTags() {
-    var sel = $("pdisc"), keep = sel.value, seen = {};
-    D.contacts.forEach(function (c) { (c.tags || []).forEach(function (t) { seen[t.toLowerCase()] = t; }); });
-    var names = Object.keys(seen).sort();
+    var sel = $("pdisc"), keep = sel.value, seen = {}, names = [];
+    (D.tag_list || []).forEach(function (t) { seen[t.name.toLowerCase()] = t.name; names.push(t.name.toLowerCase()); });     // your tags, in your order
+    D.contacts.forEach(function (c) { (c.tags || []).forEach(function (t) { if (!seen[t.toLowerCase()]) { seen[t.toLowerCase()] = t; names.push(t.toLowerCase()); } }); });
     sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
       names.map(function (k) { return '<option value="' + esc(k) + '">' + esc(seen[k]) + "</option>"; }).join("");
     sel.value = keep;
@@ -231,8 +232,8 @@
       acts = '<span class="sp"></span>' + mailButton(o) + moveSelect(o);
     }
     var org = o.org || (c && c.company) || "";
-    var hue = known && tagOf(o.contact_id) ? hueOf(tagOf(o.contact_id)) : -1;
-    return '<div class="pcard' + (hue > -1 ? " disc" : "") + '" data-opp="' + o.id + '" draggable="true" tabindex="0"' + (hue > -1 ? ' data-hue="' + hue + '"' : "") +
+    var hue = known && tagOf(o.contact_id) ? colorOf(tagOf(o.contact_id)) : "";
+    return '<div class="pcard' + (hue ? " disc" : "") + '" data-opp="' + o.id + '" draggable="true" tabindex="0"' + (hue ? ' data-hue="' + esc(hue) + '"' : "") +
       ' title="Open this beside the board">' +
       '<div class="ptop"><div class="ptitle">' + esc(o.title) + "</div></div>" +
       '<div class="pwho pwith"><span class="pname">' + (known
@@ -291,7 +292,7 @@
     });
     box.innerHTML = cols.join("");
     Array.prototype.forEach.call(box.querySelectorAll(".pcard[data-hue]"), function (card) {
-      card.style.setProperty("border-top-color", "hsl(" + card.getAttribute("data-hue") + " 55% 55%)");
+      card.style.setProperty("border-top-color", card.getAttribute("data-hue"));
     });
     var live = D.projects.filter(function (o) { return o.stage !== "closed"; }).length, closed = D.projects.length - live;
     $("pipeSub").textContent = cards.length + " " + (cards.length === 1 ? "reminder" : "reminders") + ", " + live + " " +

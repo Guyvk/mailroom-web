@@ -6,7 +6,7 @@ from mailroom_web.models import PileRule, SenderRule, User
 from .test_demo import start_demo
 
 ROOT = Path(__file__).resolve().parents[1]
-SECTIONS = ("reminders", "handled", "archived", "tags", "display", "morning", "mailboxes", "ai", "apps",
+SECTIONS = ("reminders", "handled", "archived", "tags", "fields", "display", "morning", "mailboxes", "ai", "apps",
             "sent", "categories", "corrections", "imports", "data")
 
 

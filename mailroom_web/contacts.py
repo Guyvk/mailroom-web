@@ -75,7 +75,8 @@ def clean_fields(form):
             v = clean_tags(v)
         if f == "links":
             v = clean_links(v)
-        out[f] = v[:LIMITS.get(f, 100)]
+        # tags are never cut mid-name here: the tag list (TenantScope.fit_tags) refuses or drops whole names
+        out[f] = v if f == "tags" and len(v) < 20000 else v[:LIMITS.get(f, 100)]
     for f in FLAGS:
         if f in form:
             out[f] = str(form[f]).strip().lower() in ("1", "yes", "true", "on")

@@ -1,0 +1,8 @@
+/* Extra CRM columns for the contact fields someone chose to show (slice 44). Only applies when a field is a column. */
+.xcols .crow,.xcols .chead{grid-template-columns:16px 14px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.4fr) repeat(var(--xc,0),minmax(0,1fr)) 150px}
+.xcols.withrem .crow,.xcols.withrem .chead{grid-template-columns:16px 14px minmax(0,1.4fr) minmax(0,0.9fr) minmax(0,1.2fr) repeat(var(--xc,0),minmax(0,1fr)) 150px 150px}
+@media (max-width:820px){
+  .xcols .crow,.xcols .chead,.xcols.withrem .crow,.xcols.withrem .chead{grid-template-columns:16px 14px minmax(0,1.4fr) minmax(0,1.4fr) 96px}
+  .xcols.withrem .crow,.xcols.withrem .chead{grid-template-columns:16px 14px minmax(0,1.3fr) minmax(0,1.3fr) 120px 96px}
+  .crow .xc,.chead .xc{display:none}
+}

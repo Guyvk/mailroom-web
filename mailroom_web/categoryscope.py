@@ -207,6 +207,11 @@ class CategoryMixin:
         field, value = cat_mod.clean_rule(field, value)
         if field == "mailbox":
             self.mailbox(int(value))                    # 404 unless it is this user's mailbox
+        if field == "contact_tag":                      # one of your own tags (slice 44), spelt as your list spells it
+            match = {t.name_key: t.name for t in self.tags()}.get(cat_mod.norm(value))
+            if match is None:
+                raise ValueError("Pick one of your tags. You make tags in Settings > Disciplines and tags.")
+            value = match
         total = self.db.scalar(select(func.count()).select_from(CategoryRule).where(CategoryRule.user_id == self.user.id)) or 0
         if total >= cat_mod.MAX_RULES:
             raise ValueError(f"You can have at most {cat_mod.MAX_RULES} rules.")

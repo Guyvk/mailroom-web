@@ -107,7 +107,7 @@ def _contact_by_ext(scope, source, ext):
 
 def _apply_contact(scope, rec, c: dict, now):
     for k, v in _contact_values(c).items():
-        setattr(rec, k, v)
+        setattr(rec, k, scope.fit_tags(v) if k == "tags" else v)      # one list of tags: new names only while there is room
     emails = [e.strip().lower()[:320] for e in [c["email"]] + list(c["other_emails"]) if e and "@" in e]
     for e in emails:
         owner = scope.db.scalar(select(ContactEmail).where(ContactEmail.user_id == scope.user.id,

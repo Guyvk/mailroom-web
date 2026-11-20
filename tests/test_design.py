@@ -191,3 +191,24 @@ def test_categories_editor_and_new_category_pill_have_no_inline_style_handlers_o
     assert cat.count('"sr"') >= 1 and 'aria-invalid' in cat and 'role", "status"' in cat       # labelled fields, errors announced
     web = Path("mailroom_web/static/m/web.css").read_text()
     assert ".pill.add" in web and ".catcard" in web and "min-height:44px" in web.split("/* Your own categories")[1]
+
+
+def test_tag_and_field_editors_have_no_inline_style_handlers_or_html_strings_and_44px_targets(site):
+    """Slice 44: Settings > Disciplines and tags / Contact fields are built with textContent; tag chips in the
+    contact panel are buttons with 44 px targets on a phone; colours reach the page only through custom properties."""
+    from pathlib import Path
+    c = site.login("owner@example.com")
+    html = c.get("/settings").text
+    for sid in ("tags", "fields"):
+        assert f'id="sc-{sid}"' in html
+    assert 'data-tag-editor' in html and 'data-field-editor' in html and "/static/m/tags.js" in html
+    assert not re.search(r"\sstyle=|\son[a-z]+=\"|<script(?![^>]*\ssrc=)", html)
+    js = Path("mailroom_web/static/m/tags.js").read_text()
+    assert not re.search(r"\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML", js)
+    assert js.count('"sr"') >= 1 and "aria-invalid" in js and 'role", "status"' in js          # labelled fields, errors announced
+    web = Path("mailroom_web/static/m/web.css").read_text()
+    mine = web.split("/* Your own tags and contact fields")[1]
+    assert ".tagchip" in mine and "min-height:44px" in mine and "var(--tagc" in mine
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsl", mine)                              # no hardcoded colours
+    crm = Path("mailroom_web/static/m/crm.js").read_text()
+    assert "setProperty(\"--tagc\"" in crm and 'aria-pressed="' in crm

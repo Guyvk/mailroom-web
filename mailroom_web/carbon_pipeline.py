@@ -2,13 +2,13 @@
 user typed (titles, next steps, notes) plus mail headers of linked and put-off conversations, never mail
 text, and nothing is logged."""
 
-from . import contacts as contacts_mod, projects as projects_mod
+from . import projects as projects_mod, tags as tags_mod
 from .carbon import initials
 
 
-def _contact(c, hidden=False):
+def _contact(c, names, hidden=False):
     return {"id": c.id, "name": c.name or "", "email": c.email or "", "company": c.org_name or "",
-            "tags": contacts_mod.tag_list(c.tags), "follow_up": c.follow_up or "", "hidden": hidden,
+            "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "follow_up": c.follow_up or "", "hidden": hidden,
             "initials": initials(c.name or c.email)}
 
 
@@ -28,11 +28,12 @@ def project_json(p, mail_ids=None):
 def board_json(scope, now):
     """Everything the board draws: live and archived opportunities, the contacts they are with, the
     Reminders column (contacts' follow-up dates and conversations put off with Later)."""
-    contacts = [_contact(c) for c in scope.contacts_list(sort="name")]
+    names = scope.tag_name_map()
+    contacts = [_contact(c, names) for c in scope.contacts_list(sort="name")]
     seen = {c["id"] for c in contacts}
     for c in scope.hidden_contacts():                       # a project can still be with a removed contact
         if c.id not in seen:
-            contacts.append(_contact(c, hidden=True))
+            contacts.append(_contact(c, names, hidden=True))
     board = scope.projects_board()
     mail_ids = scope.project_mail_ids()
     live = [project_json(p, mail_ids) for stage in projects_mod.STAGE_KEYS for p in board.get(stage, [])]
@@ -45,7 +46,7 @@ def board_json(scope, now):
                       "addr": addr, "contact_id": cids.get(addr), "date": r.remind_on.date().isoformat()})
     return {"demo": bool(scope.user.is_demo), "stages": [list(s) for s in projects_mod.STAGES],
             "outcomes": [list(o) for o in projects_mod.OUTCOMES],
-            "projects": live, "archived": archived, "contacts": contacts,
+            "projects": live, "archived": archived, "contacts": contacts, "tag_list": scope.tags_json(),
             "reminders": {"contacts": [c["id"] for c in contacts if c["follow_up"] and not c["hidden"]],
                           "mails": later}}
 
