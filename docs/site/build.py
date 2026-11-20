@@ -363,7 +363,7 @@ def foot(script=False, legacy=False):
 <footer><div class="wrap">
 <div><b>Mailroom</b> · made by Guy van Koolwijk<br>
 <a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
-<ul>{links}<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li></ul>
+<ul>{links}<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li></ul>
 </div></footer>
 {s}</body>
 </html>
@@ -395,7 +395,7 @@ def foot(script=False, legacy=False):
 <div><b>Mailroom</b> · made by Guy van Koolwijk<br>
 <a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
 <ul>
-<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li>
+<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>
 </ul>
 </div>
 </div></footer>

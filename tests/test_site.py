@@ -203,7 +203,8 @@ def test_nothing_is_loaded_from_another_domain_and_only_join_js_runs():
             assert sc.get("type") == "application/ld+json" or sc.get("src", "").startswith("/assets/join.js"), (rel, sc)
         for h in pg.hrefs:
             if re.match(r"https?://", h):
-                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio")) , (rel, h)
+                # the one outside link: Portugal's official complaints book (legal duty, a link only, nothing loaded)
+                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio", "https://www.livroreclamacoes.pt/Inicio/")) , (rel, h)
         if 'id="joinForm"' not in (SITE / rel).read_text():
             assert not any(sc.get("src") for sc in pg.scripts), rel
     text = "\n".join(p.read_text() for p in pages())
