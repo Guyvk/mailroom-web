@@ -230,3 +230,17 @@ def counts(db):
     total = db.scalar(select(func.count()).select_from(InviteCode)) or 0
     used = db.scalar(select(func.count()).select_from(InviteCode).where(InviteCode.used_at.isnot(None))) or 0
     return {"orders": paid, "invites_total": total, "invites_used": used}
+
+
+KEEP_YEARS = 10          # Portuguese tax law: accounting records are kept for 10 years
+
+
+def purge_old(db, now) -> int:
+    """Worker job (a system-level purge like the others: deletes by age, reads no row, returns a count).
+    An order whose account was deleted (email blanked) is kept until the end of the 10th year after the
+    year of the sale, then deleted. Orders of accounts that still exist stay with them."""
+    from datetime import datetime, timezone
+    from sqlalchemy import delete
+    cutoff = datetime(now.year - KEEP_YEARS, 1, 1, tzinfo=timezone.utc)
+    res = db.execute(delete(Payment).where(Payment.email == "", Payment.created_at < cutoff))
+    return res.rowcount or 0

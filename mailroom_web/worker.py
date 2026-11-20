@@ -95,7 +95,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             log.info("demo reset removed=%d", gone)
         removed = sync.purge_expired(db, settings, now)
         stale = intake.purge_uncollected(db, now)     # "Let's stay in contact" entries nobody collected in 90 days
+        old_orders = payments.purge_old(db, now)      # orders of deleted accounts, after the 10 years tax law asks
         db.commit()
+        if old_orders:
+            log.info("payment retention removed=%d", old_orders)
         if stale:
             log.info("intake retention removed=%d", stale)
     if removed:

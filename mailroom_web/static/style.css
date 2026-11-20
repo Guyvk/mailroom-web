@@ -197,6 +197,19 @@ hr { border: 0; border-top: 1px solid var(--border); margin: var(--s5) 0; }
 section { margin-bottom: var(--s5); }
 section > h2 { display: flex; gap: var(--s2); align-items: baseline; margin: 0 0 var(--s2); }
 .legal { max-width: 720px; }
+.legal .callout { border: 1px solid var(--border); border-radius: var(--r); padding: var(--s3) var(--s4); margin: var(--s4) 0; }
+.legal .callout h2 { margin-top: 0; }
+.legal .sbs { width: 100%; border-collapse: collapse; margin: var(--s3) 0; font-size: var(--t-small); }
+.legal .sbs caption { text-align: left; color: var(--muted); padding-bottom: var(--s2); }
+.legal .sbs th, .legal .sbs td { text-align: left; vertical-align: top; padding: var(--s2); border: 1px solid var(--border); }
+@media (max-width: 720px) {
+  .legal .sbs, .legal .sbs caption, .legal .sbs tbody, .legal .sbs tr, .legal .sbs th, .legal .sbs td { display: block; width: auto; }
+  .legal .sbs thead { display: none; }
+  .legal .sbs tr { margin-bottom: var(--s3); }
+  .legal .sbs td::before { content: attr(data-label) ": "; font-weight: 600; }
+}
+.legal-line { flex-basis: 100%; padding: 0 var(--s2); }
+.buyrow { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
 kbd { font: 500 var(--t-label) var(--font-mono); border: 1px solid var(--btn-line); border-radius: var(--r); padding: 1px 5px; }
 code { font-family: var(--font-mono); }
 
