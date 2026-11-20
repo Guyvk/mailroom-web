@@ -106,3 +106,30 @@ a.fixb{text-decoration:none}
   font-size:14px;border-radius:calc(var(--r) - 2px);cursor:pointer;text-decoration:none}
 .newmenu>*:hover,.newmenu>*:focus-visible{background:var(--surface-high)}
 @media (max-width:899px){.newmenu>*{min-height:44px}}
+
+/* Your own categories (slice 43): the "+" pill and the inline new-category form on the Digest, the editor in Settings. */
+.pill.add .lbl{min-width:26px;justify-content:center;font-weight:600}
+.catnew .catname,.catcard .catin,.catnewrow .catin{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--ink);max-width:100%;min-width:0}
+.catnew .catname{display:block;width:100%;max-width:320px;margin:0 0 10px}
+.catnew .fb .sw{padding:9px}
+.catnew .fb .sw[aria-pressed=true]{border-color:var(--ink)}
+.catnew .fb{flex-wrap:wrap}
+.catnew .caterr,.catstatus{min-height:1.2em}
+.catin[hidden]{display:none}
+.catin[aria-invalid=true]{border-color:var(--bad,#ba1a1a)}
+.catstatus{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.catcard{border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin:0 0 12px;background:var(--surface-lowest)}
+.cathead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 8px}
+.cathead .catin.name,.cathead span .name{min-width:12em}
+.catcolor{width:36px;height:36px;padding:0;border:1px solid var(--border);border-radius:var(--r);background:none;cursor:pointer}
+.cattools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.cathide{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:44px}
+.catcard>span{display:block;margin:0 0 8px}
+.catcard>span .note{width:100%}
+.catadd,.catnewrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}
+.catadd .btn,.catnewrow .btn{margin:0}
+.catrule .ssub{flex:1 1 auto}
+@media (max-width:899px){
+  .catcard .catin,.catnewrow .catin,.catnew .catname{font-size:16px;min-height:44px}
+  .cattools .fixb{min-height:44px;min-width:44px}
+}

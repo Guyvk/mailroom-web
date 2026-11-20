@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 
-from .models import (Contact, ContactEdit, ContactEmail, ContactMerge, Project, ProjectEdit, ProjectThread, ConversationRule, Mailbox, Message, Outbox, PileRule, Reminder,
+from .models import (Category, CategoryEdit, CategoryRule, Contact, ContactEdit, ContactEmail, ContactMerge, Project, ProjectEdit, ProjectThread, ConversationRule, Mailbox, Message, Outbox, PileRule, Reminder,
                      SenderRule, Session, User, UserDay)
 
 DEMO_DOMAIN = "demo.invalid"
@@ -157,7 +157,7 @@ def purge(db, now: datetime | None = None) -> int:
     ids = list(db.scalars(select(User.id).where(User.is_demo.is_(True),
                                                 User.created_at < last_reset(now))))
     for uid in ids:
-        for model in (ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact,
+        for model in (CategoryEdit, CategoryRule, Category, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact,
                       UserDay, Outbox, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             db.execute(delete(model).where(model.user_id == uid))

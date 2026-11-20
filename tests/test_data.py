@@ -51,7 +51,7 @@ def test_export_has_all_files_and_no_message_text(site):
     c = site.login("owner@example.com")
     seed(site)
     z = zip_of(c.get("/data/export.zip"))
-    assert set(z.namelist()) == {"contacts.csv", "contacts.vcf", "address_book.csv", "address_book.json", "address_book.vcf", "projects.csv", "projects.json", "reminders.csv", "corrections.csv",
+    assert set(z.namelist()) == {"contacts.csv", "contacts.vcf", "address_book.csv", "address_book.json", "address_book.vcf", "projects.csv", "projects.json", "reminders.csv", "corrections.csv", "categories.csv", "categories.json",
                                  "needs_no_reply.csv", "conversations.csv", "conversations.json", "README.txt", "feedback.csv"}
     everything = b"".join(z.read(n) for n in z.namelist()).decode()
     assert "PREVIEW-TEXT" not in everything and "imap-pass-xyz" not in everything
@@ -62,7 +62,7 @@ def test_export_has_all_files_and_no_message_text(site):
     conv = json.loads(z.read("conversations.json"))
     assert len(conv) == 3 and {"date", "direction", "from", "to", "subject", "conversation"} <= set(conv[0])
     assert "Second; one, two" in z.read("conversations.csv").decode()          # csv quoting
-    assert "shop@x.org,money" in z.read("corrections.csv").decode()
+    assert "shop@x.org,Money & admin" in z.read("corrections.csv").decode()
     rules = z.read("needs_no_reply.csv").decode()
     assert "spam@x.org" in rules and "conversation,t3" in rules
     assert "t1" in z.read("reminders.csv").decode()

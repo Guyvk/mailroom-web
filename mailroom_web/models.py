@@ -230,6 +230,50 @@ class PileRule(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class Category(Base):
+    """One of the user's own categories (slice 43). `key` is the legacy pile id of a starter
+    category (money, people, ...) and stays when it is renamed; custom ones have none (NULL).
+    kind: needs_you (exactly one, first) | normal | catch_all (exactly one, last)."""
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("user_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    name: Mapped[str] = mapped_column(String(60))
+    color: Mapped[str] = mapped_column(String(7), default="#94a3b8")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    kind: Mapped[str] = mapped_column(String(12), default="normal", server_default="normal")
+
+
+class CategoryRule(Base):
+    """A plain matching rule of a category: field + value the user typed (no regex, no mail text)."""
+    __tablename__ = "category_rules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    category_id: Mapped[int] = mapped_column(
+        ForeignKey("categories.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    field: Mapped[str] = mapped_column(String(24))
+    value: Mapped[str] = mapped_column(String(200))
+
+
+class CategoryEdit(Base):
+    """What a category change touched, as it was before (only those fields), for undo."""
+    __tablename__ = "category_edits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[int] = mapped_column(Integer, default=0)
+    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
 class OAuthState(Base):
     """One pending "Sign in with Microsoft": the state (hashed) and the PKCE
     verifier (encrypted), single use, 10 minutes, bound to the user."""

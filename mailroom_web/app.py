@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -90,6 +90,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             declared = request.headers.get("content-length", "")
             if not (declared.isascii() and declared.isdecimal()) or int(declared) > cap:
                 raise HTTPException(413, "That upload is too large.")
+        if request.url.path.startswith(("/m/api/categor", "/m/api/category-")):
+            declared = request.headers.get("content-length", "")      # category forms are tiny
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > categories_mod.MAX_REQUEST_BYTES:
+                raise HTTPException(413, "That request is too large.")
         form = await request.form()
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
@@ -113,7 +117,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
     # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
     # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
 
@@ -348,9 +352,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         rid = _id_param(request, "pile")
         if rid is not None:
             rule = scope.pile_rule(rid)
-            if rule and rule.pile in classify.PILES:
+            names = scope.bucket_names()
+            if rule and rule.pile in names:
                 return {"text": f"Mail from {rule.address} now goes in "
-                        f"{classify.PILES[rule.pile]}.",
+                        f"{names[rule.pile]}.",
                         "action": f"/pile-rules/{rid}/undo"}
         return None
 
@@ -370,7 +375,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                  "summary": ""})
         return render(request, "today.html", user=user, boxes=boxes,
                       contact_ids={} if user.is_demo else scope.contact_ids_by_email(),
-                      note=_note(request, scope), piles=classify.PILES, **data,
+                      note=_note(request, scope), piles=scope.bucket_names(), **data,
                       synced=any(b.last_sync_at for b in boxes),
                       reading=[b for b in boxes if not b.last_error
                                and b.months_read < settings.history_months],
@@ -494,9 +499,78 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/m/api/messages/{message_id}/pile")
     def m_api_pile(message_id: int, pile: str = Form(""), scope=Depends(scope_for)):
-        rule = scope.set_pile(message_id, pile)
-        return JSONResponse({"pile": rule.pile, "name": classify.PILES[rule.pile],
-                             "undo": f"/m/api/pile-rules/{rule.id}/undo"})
+        rule, edit = scope.set_category(message_id, pile)
+        return JSONResponse({"pile": rule.pile, "name": scope.category_by_bid(rule.pile).name,
+                             "undo": f"/m/api/category-edits/{edit.id}/undo"})
+
+    # --- your own categories (slice 43): JSON for the Digest "+" pill and Settings > Categories ---
+    def _cat_fields(name, color, note, hidden):
+        out = {}
+        for k, v in (("name", name), ("color", color), ("note", note)):
+            if v is not None:
+                out[k] = v
+        if hidden is not None:
+            out["hidden"] = hidden == "yes"
+        return out
+
+    def _cat_answer(scope, edit, **extra):
+        return JSONResponse({"ok": True, "undo": f"/m/api/category-edits/{edit.id}/undo",
+                             "categories": scope.categories_json(), **extra})
+
+    def _cat_refused(e):
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+
+    @app.get("/m/api/categories")
+    def m_api_categories(scope=Depends(scope_for)):
+        return JSONResponse({"categories": scope.categories_json(), "fields": [
+            {"field": f, "label": categories_mod.FIELD_WORDS[f]} for f in categories_mod.FIELDS],
+            "smart": [{"value": k, "label": v} for k, v in categories_mod.SMART_WORDS.items()],
+            "mailboxes": [{"id": m.id, "label": m.label} for m in scope.mailboxes()],
+            "palette": list(categories_mod.PALETTE), "max": categories_mod.MAX_CATEGORIES})
+
+    @app.post("/m/api/categories")
+    def m_api_category_create(name: str = Form(""), color: str = Form("#94a3b8"), note: str = Form(""),
+                              scope=Depends(scope_for)):
+        try:
+            c, e = scope.create_category(name, color, note)
+        except ValueError as err:
+            return _cat_refused(err)
+        return _cat_answer(scope, e, id=c.id)
+
+    @app.post("/m/api/categories/{category_id}")
+    def m_api_category_update(category_id: int, name: str | None = Form(None), color: str | None = Form(None),
+                              note: str | None = Form(None), hidden: str | None = Form(None),
+                              scope=Depends(scope_for)):
+        try:
+            c, e = scope.update_category(category_id, _cat_fields(name, color, note, hidden))
+        except ValueError as err:
+            return _cat_refused(err)
+        return _cat_answer(scope, e)
+
+    @app.post("/m/api/categories/{category_id}/move")
+    def m_api_category_move(category_id: int, direction: str = Form(""), scope=Depends(scope_for)):
+        return _cat_answer(scope, scope.move_category(category_id, direction))
+
+    @app.post("/m/api/categories/{category_id}/delete")
+    def m_api_category_delete(category_id: int, scope=Depends(scope_for)):
+        return _cat_answer(scope, scope.delete_category(category_id))
+
+    @app.post("/m/api/categories/{category_id}/rules")
+    def m_api_rule_add(category_id: int, field: str = Form(""), value: str = Form(""), scope=Depends(scope_for)):
+        try:
+            r, e = scope.add_rule(category_id, field, value)
+        except ValueError as err:
+            return _cat_refused(err)
+        return _cat_answer(scope, e, id=r.id)
+
+    @app.post("/m/api/category-rules/{rule_id}/delete")
+    def m_api_rule_delete(rule_id: int, scope=Depends(scope_for)):
+        return _cat_answer(scope, scope.delete_rule(rule_id))
+
+    @app.post("/m/api/category-edits/{edit_id}/undo")
+    def m_api_category_undo(edit_id: int, scope=Depends(scope_for)):
+        scope.undo_category_edit(edit_id)
+        return JSONResponse({"ok": True, "categories": scope.categories_json()})
 
     @app.post("/m/api/pile-rules/{rule_id}/undo")
     def m_api_pile_undo(rule_id: int, scope=Depends(scope_for)):
@@ -680,12 +754,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/piles/{pile}")
     def pile_page(request: Request, pile: str, scope=Depends(scope_for)):
-        if pile not in classify.PILES:
+        names = scope.bucket_names()
+        if pile not in names:
             raise HTTPException(404, "Not found")
         data = today.build_today(scope, utcnow())
         return render(request, "pile.html", user=scope.user, pile=pile,
-                      title=classify.PILES[pile], rows=data["pile_rows"].get(pile, []),
-                      piles=classify.PILES, note=_note(request, scope))
+                      title=names[pile], rows=data["pile_rows"].get(pile, []),
+                      piles=names, note=_note(request, scope))
 
     @app.post("/messages/{message_id}/later")
     def message_later(message_id: int, choice: str = Form(""), date: str = Form(""),
@@ -852,7 +927,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       handled=scope.handled_rows(), never=scope.sender_rule_rows(),
                       archived=scope.archived_projects(), tags=scope.contact_tags(),
                       mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(),
-                      corrections=scope.pile_rule_rows(), pile_names=classify.PILES,
+                      corrections=scope.correction_rows(),
                       open_section="apps" if request.query_params.get("tokens") == "full" else (
                           "imports" if request.query_params.get("undone") else ""),
                       tokens_full=request.query_params.get("tokens") == "full",
