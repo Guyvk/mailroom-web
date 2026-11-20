@@ -62,8 +62,16 @@ phone use **4.5**. Baseline average of the persona means **5.36**. Colour contra
 5. **Settings is a wall**: 18 section links before any content on the phone, categories and board steps buried, explanations that
    read like a spec, "Newsletters & reading" shown as the place a taught sender went (check: it may be the catch-all card on top).
 6. **Colour contrast**: grey helper text, counts and dates fail WCAG AA in light and in night mode (every persona; low-vision most).
-7. Smaller: five look-alike buttons per mail and none says Reply (wrap to two rows on the phone), dates as `2026-11-14 22:35`,
-   family persona's own piles holding the wrong mail (starter keywords too loose: "parents evening" lands in Household bills).
+7. Smaller: five look-alike buttons per mail and none says Reply (wrap to two rows on the phone), dates as `2026-11-14 22:35`.
+
+## Lab artifacts found in review (so friction numbers above are not over-read)
+
+- The made-up mail pairs any topic with any sender, so the family persona's "wrong mail in Household bills" is NOT evidence that
+  the starter keywords are too loose; ignore it until round 1 makes topics follow roles.
+- The baseline "hide" task ticked the Contacts tab (now fixed to the Projects tab), so the family persona's "I still see a board
+  tab" friction is an artifact. Persona projects were not seeded (boards held only the card the task adds), which depresses
+  "tracked my work my way". Some task checks are loose (tag, words, starter). All three are scheduled for round 1; the baseline
+  was not re-run for this.
 
 ## Questions for Guy
 

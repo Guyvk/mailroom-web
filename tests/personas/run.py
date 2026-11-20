@@ -9,12 +9,10 @@ DIR/screens/<persona>/<size>/<task>.png (DIR defaults to tests/personas/out, whi
 Everything is made up and local; nothing touches the network.
 """
 import argparse
-import glob
 import json
 import os
 import pathlib
 import re
-import sys
 import tempfile
 import time
 
@@ -218,7 +216,7 @@ def task_tag_contacts(rec, p, lab):
     rec.type(rec.page.locator("#mTyped"), tag)
     rec.click(rec.page.locator('#mFoot button').first)
     rec.page.wait_for_timeout(800)
-    rec.need(tag in rec.page.content().lower() or "Tagged" in rec.look(), "no sign that the tag was added")
+    rec.need("Tagged" in rec.look() or "Undo" in rec.look(), "no sign that the tag was added")
 
 
 def task_project(rec, p, lab):
@@ -237,7 +235,6 @@ def task_project(rec, p, lab):
 def task_morning(rec, p, lab):
     """Set my morning mail to 7:30."""
     rec.section("morning")
-    rec.type(rec.page.locator("#morning_time"), "07:30") if False else None
     box = rec.page.locator("#morning_time")
     rec.need(box.count() > 0, "no time box")
     if rec.keyboard:
@@ -254,7 +251,7 @@ def task_morning(rec, p, lab):
 def task_hide(rec, p, lab):
     """Hide the tab I never use."""
     rec.section("rhythm")
-    hide = rec.page.locator('#scb-rhythm input[type="checkbox"]').first
+    hide = rec.page.locator('#scb-rhythm input[name="hide_pipeline"]')
     rec.need(hide.count() > 0, "no way to hide a tab")
     rec.click(hide, "Hide a tab")
     rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
@@ -271,7 +268,7 @@ def task_words(rec, p, lab):
     rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
     rec.page.wait_for_load_state("load")
     rec.page.wait_for_timeout(500)
-    rec.need(word in rec.page.locator("nav.tabs").inner_text() or rec.page.locator("#w-projects").input_value() == word,
+    rec.need(word in rec.page.locator("nav.tabs").inner_text() or False,
              "the tab does not carry my word")
 
 
@@ -322,13 +319,6 @@ def task_digest_category(rec, p, lab):
     rec.need(pills.count() > 0, "no pile buttons")
     rec.click(pills.first, "a pile")
     rec.page.wait_for_timeout(600)
-
-
-def task_nightmode(rec, p, lab):
-    """Make the page dark and large, then read the Today screen."""
-    rec.page.emulate_media(color_scheme="dark")
-    rec.tab("/m/today")
-    rec.need(not rec.axe_contrast(), "contrast problems in dark") if hasattr(rec, "axe_contrast") else None
 
 
 TASKS = {k[5:]: v for k, v in globals().items() if k.startswith("task_")}

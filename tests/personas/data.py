@@ -238,5 +238,3 @@ def build_mail(p, seed=None):
     return dict(messages=msgs, owed=owed, total=len(msgs))
 
 
-def contact_rows(p):
-    return [(n, e, r) for n, e, r in p["people"]]
