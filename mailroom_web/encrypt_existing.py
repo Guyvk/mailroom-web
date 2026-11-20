@@ -17,7 +17,7 @@ import sys
 from sqlalchemy import LargeBinary, Text, bindparam, select, update
 from sqlalchemy.orm import attributes
 
-from . import crypto, models  # noqa: F401  (registers the sealed columns)
+from . import crypto, models  # registers the sealed columns
 from .config import load_settings
 from .db import make_engine, make_session_factory
 
@@ -54,8 +54,24 @@ def _ready(factory, cls, out) -> bool:
     return True
 
 
+def ensure_keys(factory, dry_run=False, out=print) -> int:
+    """Every account gets its data key now (in one quiet pass), not on a busy first request later."""
+    from .models import User, UserKey
+    with factory() as db:
+        missing = list(db.scalars(select(User.id).where(User.id.not_in(select(UserKey.user_id)))))
+        if not dry_run:
+            for uid in missing:
+                crypto.ring_for(db, uid)
+            db.commit()
+    if missing:
+        out(f"user_keys: {len(missing)} {'to make' if dry_run else 'made'}")
+    return len(missing)
+
+
 def seal(factory, dry_run=False, batch=BATCH, out=print) -> dict:
     counts = {}
+    if _ready(factory, models.UserKey, out) and _ready(factory, models.User, out):
+        ensure_keys(factory, dry_run, out)
     for cls, spec in crypto.SPECS.items():
         if not _ready(factory, cls, out):
             continue

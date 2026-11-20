@@ -56,7 +56,9 @@ def main(argv=None, session_factory=None, settings=None):
     args = parser.parse_args(argv)
     settings = settings or load_settings()
     engine = None if session_factory else make_engine(settings.database_url)
-    session_factory = session_factory or make_session_factory(engine)
+    if session_factory is None:
+        from . import crypto
+        session_factory = make_session_factory(engine, crypto.load_kek(settings))
     try:
         with session_factory() as db:
             user = db.scalar(select(User).where(User.email == args.email.strip().lower()))

@@ -2,22 +2,73 @@
 {% block title %}Security - Mailroom{% endblock %}
 {% block legal %}
 <h1>Security</h1>
-<p>How Mailroom protects your data today, and what it does not do yet. A short summary; a full description of the technical and organisational measures will replace it. Last changed 20 November 2026.</p>
+<p>How Mailroom protects your data: the technical and organisational measures of Article 32 GDPR, in the order German data protection practice uses (the German names are in brackets). This page is also the annex of our <a href="/dpa">data processing agreement</a>. Last changed 20 November 2026.</p>
 
-<h2>What is in place today</h2>
+<h2>In short</h2>
 <ul>
-  <li><strong>Where:</strong> one server in Switzerland (Infomaniak), with a firewall and automatic security updates. Connections are encrypted (HTTPS) only.</li>
-  <li><strong>Secrets encrypted:</strong> mailbox passwords, Microsoft sign-in tokens, CardDAV app passwords and your own AI key are encrypted on the server (AES-GCM, bound to your account) and never shown again, not even to you.</li>
-  <li><strong>Kept apart:</strong> every query for customer data is limited to the signed-in customer; someone else's data answers "not found".</li>
-  <li><strong>Your mailbox:</strong> Mailroom opens folders read-only and never marks, moves or deletes mail. It writes only a reply you pressed Send on (or your own welcome mail) and its copy in Sent.</li>
-  <li><strong>Store less:</strong> the full text of a message is never stored, only headers and a preview of at most 200 characters; mail details are deleted after {{ limits.retention_months }} months.</li>
-  <li><strong>Signing in:</strong> single-use sign-in links, valid 15 minutes and stored as hashes; sessions held on the server; every form is protected against cross-site requests.</li>
-  <li><strong>Logs:</strong> the app logs ids, counts and error types only, never mail content, addresses or passwords.</li>
-  <li><strong>Backups:</strong> nightly, encrypted before they are stored, kept {{ limits.backup_days }} days, and restored into a scratch database to check they work.</li>
+  <li>What Mailroom stores from your mail (headers and a 200-character preview), your contacts, projects, notes, tags, categories and rules, and the entries people send through your form are <strong>encrypted with a key of your own</strong> before they reach the database.</li>
+  <li>Your key is itself locked by a master key that is kept in a separate file on the server, <strong>never in the database and never in a backup</strong>. A copy of the database or a backup on its own cannot be read.</li>
+  <li>The admin page shows <strong>counts, plan status and health only</strong>. Mailroom staff have no screen, export or query that shows your content.</li>
+  <li>Support can look at your account <strong>only after you switch it on</strong> (Settings, Technical settings), for 24 hours, and every look is listed for you under Your data.</li>
 </ul>
 
-<h2>What is not in place yet</h2>
-<p>Message headers, previews, contacts, notes, projects and form entries are not yet encrypted per person in the database. No screen, export or admin page in Mailroom shows them to anyone but you, and the admin page shows counts only (plus feedback you chose to send). But the person who runs the server could technically read them in the database. Encryption per person, a log of every staff access shown to you, and support access only with your yes are being built. This page will change when they are done.</p>
+<h2>Physical access (Zutrittskontrolle)</h2>
+<p>One server at Infomaniak in Switzerland. Physical access to the hardware is controlled by Infomaniak in their own data centres, under their data processing agreement. Mailroom has no office server.</p>
+
+<h2>Access to systems (Zugangskontrolle)</h2>
+<ul>
+  <li>The server sits behind a firewall that lets in only SSH (for the administrator) and the web; automatic security updates are on. The app runs as its own unprivileged user.</li>
+  <li>You sign in with single-use links, valid 15 minutes and stored only as hashes. Sessions are kept on the server; the cookie is HttpOnly and only sent over HTTPS.</li>
+</ul>
+
+<h2>Access to data (Zugriffskontrolle)</h2>
+<ul>
+  <li>Every query for customer data is limited to the signed-in customer; someone else's data answers "not found".</li>
+  <li>Your content is sealed with your own data key (AES-256-GCM, a fresh random nonce for every value, each value bound to your account and to its field). It is opened only inside your own signed-in session, or by your own background jobs (fetching new mail, the morning mail, reminders, sending a reply you pressed Send on).</li>
+  <li>The admin page holds none of these keys. A feedback screenshot is kept only if you ticked "attach a screenshot (Mailroom support will see it)"; it is encrypted, opening it is listed for you, and it is deleted after 30 days.</li>
+  <li>Mailbox passwords, Microsoft sign-in tokens, CardDAV app passwords and your own AI key are encrypted as well and never shown again, not even to you.</li>
+</ul>
+
+<h2>Passing data on (Weitergabekontrolle)</h2>
+<ul>
+  <li>All connections are encrypted: HTTPS to you, TLS to your mail servers.</li>
+  <li>Nightly backups are encrypted before they are stored and hold your data only in its encrypted form; the master key is not in them.</li>
+  <li>Data goes only to the companies on the <a href="/subprocessors">sub-processors page</a>. Before anything goes to an AI, account numbers, keys and similar details are removed, and a message that mentions passwords or codes is not sent at all.</li>
+</ul>
+
+<h2>Recording changes (Eingabekontrolle)</h2>
+<ul>
+  <li>Every admin action, and every opening of your data that was not made by you or your own background jobs, is written to a staff access log. You see it under Your data; while there is nothing in it, it says "Mailroom staff access: none".</li>
+  <li>Changes you make (contacts, projects, tags, categories, imports) are journalled so you can undo them. Replies are journalled (status, times, a hash), and their content is wiped once they are sent.</li>
+  <li>Application logs hold ids, counts and error types only, never mail content, names, addresses or passwords.</li>
+</ul>
+
+<h2>Working on your instructions (Auftragskontrolle)</h2>
+<p>We process the people in your mail and your CRM only for you, under the <a href="/dpa">data processing agreement</a>. Sub-processors are bound by their own agreements and listed with what they receive.</p>
+
+<h2>Availability (Verfügbarkeitskontrolle)</h2>
+<ul>
+  <li>Nightly encrypted backups, kept {{ limits.backup_days }} days, restored into a scratch database every night to check they work; an optional off-site copy in the EU holds only the encrypted files.</li>
+  <li>Our rule for the master key: it is kept apart from the backups, with an offline copy, so the backups can be read again after a disaster.</li>
+  <li>A watchdog checks that mail is fetched, and the operator is told (counts only) when it stops.</li>
+</ul>
+
+<h2>Keeping customers apart (Trennungskontrolle)</h2>
+<p>Every table that holds customer data carries the customer's id and every query filters by it. On top of that every customer has their own data key, so a value of one customer cannot be opened with another customer's key, even inside the database. A test-only demo is fully separate and holds made-up data only.</p>
+
+<h2>Encryption and pseudonymisation (Verschlüsselung und Pseudonymisierung)</h2>
+<ul>
+  <li>Encrypted per customer: message senders, recipients, subjects, previews and message ids; mailbox names and logins; contacts (names, addresses, organisation, title, phone, links, place, tags, notes, follow-ups, custom field values); tags; projects (title, organisation, notes, next step); form entries and your form's name and intro; your welcome mail; category names, notes and rules; corrections and "needs no reply" senders; undo journals; imports waiting for your press; sync conflicts; feedback notes and screenshots; replies while they wait to be sent.</li>
+  <li>Addresses that have to be looked up (which contact owns this address) are stored as a keyed hash per customer next to the encrypted value, so a lookup works without the address being readable.</li>
+  <li>Not encrypted, because Mailroom needs them to work or they say nothing on their own: your own account email address (to sign you in and mail you), payment records, dates, counts and flags, the technical message ids that remember which conversations you marked Done or Later or linked to a project (these can contain a mail server name), the names of your boards, stages and contact fields, your word and tab choices, and the web server's access log (IP address, time, page).</li>
+  <li>Deleting your account deletes your data key, so any copy of your data left in a backup can no longer be read; the backup itself is gone after {{ limits.backup_days }} days.</li>
+</ul>
+
+<h2>Regular review (Überprüfung, Bewertung und Evaluierung)</h2>
+<p>Every change to Mailroom runs an automatic test suite that checks these rules: that fetching never changes your mailbox, that customers are kept apart, that the database and the admin page hold no readable content, that logs hold none, and that support access ends by itself. We review these measures at least once a year and whenever Mailroom changes how it handles data.</p>
+
+<h2>The honest limit</h2>
+<p>Mailroom fetches your mail, sends the morning mail and runs your reminders while you are away, so the server has to be able to open your data without you, and the keys live on the server. What that means: Mailroom staff have no screen, export or query that shows your content, every access we make is logged and shown to you, and copies of the database and backups cannot be read. But whoever runs the server could in theory change the software to read your data. A "private mode" where only your own passphrase opens your data (and the background features stop) does not exist yet.</p>
 
 <p>Found a security problem? Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>.</p>
 {% endblock %}

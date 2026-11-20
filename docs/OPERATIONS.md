@@ -85,6 +85,21 @@ Database password (letters and digits only, so it fits inside the URL): `read -r
 `printf "ALTER ROLE mailroom PASSWORD '%s'\n" "$PW" | runuser -u postgres -- psql -f -`, put the same password in the `DATABASE_URL`
 line of `/etc/mailroom/env`, restart both services, then `unset PW`. (This way the password is never on a command line.)
 
+**5. The key file (KEK, `/etc/mailroom/kek`).** It locks every customer's own data key; the data itself does not
+change, only those keys are re-wrapped (quick, one small table, all or nothing). Rotate if the file may have leaked.
+1. `systemctl stop mailroom-web mailroom-worker mailroom-backup.timer`, then back up (step 2 of item 1).
+2. Make the new file next to the old one: `(umask 077; openssl rand -hex 32 > /etc/mailroom/kek.new)`.
+3. `read -rs DATABASE_URL; export DATABASE_URL OLD_KEK_FILE=/etc/mailroom/kek NEW_KEK_FILE=/etc/mailroom/kek.new`
+4. Test: `venv/bin/python -m mailroom_web.rotate --kek --check` (as root: it must read both files). It must say
+   `checked N data keys`; "STOP" means the old file is not the one in use: nothing changed, do not go on.
+5. Run it without `--check`, then `mv /etc/mailroom/kek /etc/mailroom/kek.old && mv /etc/mailroom/kek.new /etc/mailroom/kek`,
+   `chown root:mailroom /etc/mailroom/kek && chmod 640 /etc/mailroom/kek`, `unset DATABASE_URL`, start the services again.
+6. Sign in and open Today. Then put the NEW file in your password manager and on paper (see "Keep these safe") and
+   shred the old one (`shred -u /etc/mailroom/kek.old`) once you are sure. Backups made before this day still open with the
+   old file only, so keep the old file's offline copy for 30 days, until those backups have rotated out.
+
+Rotating `MAILROOM_SECRET_KEY` (item 1) does not touch the data keys when the key file exists.
+
 After any change run `deploy/check.sh`.
 
 ## End the service (kindly, and on a date)
@@ -113,6 +128,19 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
 
 ## What protects your data
 
+- **Encryption per customer** (since slice 67): what is stored from mail, contacts, projects, notes, form entries,
+  categories and feedback is sealed with each customer's own data key. Those keys are stored only locked by the key
+  file `/etc/mailroom/kek` (root:mailroom, mode 640), made by `deploy/setup.sh` (or by `deploy/update.sh` the first
+  time). The key file is never in `/etc/mailroom/env`, the database or a backup. **Without it nobody, including you,
+  can read any stored data, and no backup can be used.** Keep it offline (next section). The admin page holds no keys and
+  shows counts only; the only ways staff see a customer's data are a feedback screenshot the customer chose to attach
+  and the support view while the customer switched on support access (Settings, Technical settings, 24 hours). Both
+  are written to the customer's staff access log, which they see under Your data.
+- **First update to slice 67:** `deploy/update.sh` makes the key file if it is missing (and says so: copy it offline
+  at once), runs the migration, then seals the rows stored before (`python -m mailroom_web.encrypt_existing`, batched,
+  safe to run again; `--dry-run` only counts). If anything fails, the update undoes itself as usual. The way back
+  (only before a downgrade, services stopped, backup taken): `venv/bin/python -m mailroom_web.encrypt_existing --rollback`
+  with the same settings and key file.
 - **Nightly backup** (03:15): the whole database, encrypted with `BACKUP_PASSPHRASE`, kept 30 days
   in `/var/backups/mailroom`, followed by a restore test into a scratch database.
 - **Off-server copy**: right after each backup the new file is copied to S3-compatible EU object
@@ -151,10 +179,14 @@ carries). A refund of the full price locks it again, for good.
 
 1. `MAILROOM_SECRET_KEY` (without it the saved mailbox passwords cannot be read again)
 2. `BACKUP_PASSPHRASE` (without it no backup can be opened)
-3. The `OFFSITE_*` storage keys
-4. `OPERATOR_EMAIL`, `MAIL_*` settings and the domain registrar login
+3. **The key file `/etc/mailroom/kek`** (64 characters; without it no stored data and no backup can ever be read).
+   Copy it into the password manager (`cat /etc/mailroom/kek` once, on your own screen, then clear the screen) and
+   print it on paper kept somewhere safe. It is deliberately NOT in the env file and NOT in the backups, so it needs
+   its own copy. When rebuilding a server, put it back at `/etc/mailroom/kek` (root:mailroom, mode 640) before starting Mailroom.
+4. The `OFFSITE_*` storage keys
+5. `OPERATOR_EMAIL`, `MAIL_*` settings and the domain registrar login
 
-The whole `/etc/mailroom/env` file is the simplest thing to keep a copy of.
+The whole `/etc/mailroom/env` file is the simplest thing to keep a copy of, plus the key file on its own.
 
 ## Nightly full-stack check
 
@@ -180,6 +212,9 @@ Everything after your last nightly backup (at most about a day) is lost; people'
    `BACKUP_PASSPHRASE` with your saved copies, and fill in `MAIL_*`, `ADMIN_EMAILS`, `OPERATOR_EMAIL`,
    `STRIPE_WEBHOOK_SECRET`, `CHECKOUT_URL`, `PAYMENT_REQUIRED`, and the four `OFFSITE_*` values (copy them
    from your saved env file). Keep the new `DATABASE_URL` line as setup wrote it.
+   **Put the old key file back too:** setup made a NEW `/etc/mailroom/kek`, which cannot open the restored data. Replace
+   its content with your saved copy (`(umask 077; cat > /etc/mailroom/kek)`, paste, Enter, Ctrl-D; then
+   `chown root:mailroom /etc/mailroom/kek && chmod 640 /etc/mailroom/kek`).
 4. **Stop everything that could write:**
    `systemctl stop mailroom-web mailroom-worker mailroom-backup.timer mailroom-drill.timer`
    (If the nightly backup runs on the empty new database before you restore, it becomes the newest copy on the

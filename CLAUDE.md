@@ -24,16 +24,24 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 2. **No mail content or secrets in logs.** Log ids, counts and exception class
    names only. Subjects, bodies, addresses, passwords and AI provider keys count as content (provider error text is never shown or logged: it can echo the key).
    `last_error` shown to users must also be content-free (scrub the password).
-   Test: `test_no_message_content_or_password_in_logs`.
+   Test: `test_no_message_content_or_password_in_logs`; slice 67 adds a run of sync + CRM + project + intake
+   flows asserting no subject, name, address or note in any log (`tests/test_encryption.py`). Crypto errors carry
+   no values; sealed values and keys are never logged.
 3. **Tenant isolation.** Every customer table has `user_id`. Routes reach
    customer data only through `TenantScope` (`tenant.py`), which needs a user and
    filters every query by it. Someone else's row is a 404, never a 403. The
-   worker and the admin page (`admin.py`: counts and three measures, ids only, no
+   worker and the admin page (`admin.py`: counts, plan status, health and three measures, ids only, no
    content, no mailbox columns beyond sync state; `tests/test_admin.py`) are the
-   only system-level readers (the worker's purges, `intake.purge_uncollected` included, delete by age and read no row); the worker scopes each sync to the mailbox's own
-   `user_id`. `app.py` must not query models directly (a test checks).
+   only system-level readers (the worker's purges, `intake.purge_uncollected` and the feedback-screenshot purge included, delete by age and read no row); the worker scopes each sync to the mailbox's own
+   `user_id`. `app.py` must not query models directly (a test checks). Since slice 67 this is also cryptographic
+   (invariant 30): only `TenantScope` (the signed-in user) and the worker running that user's own job unlock a
+   user's data key; the admin page holds none (the "oldest waiting" measure is computed by the worker per user and
+   stored as a number, `User.waiting_days_measure`). The only staff paths to content are the support view (only while
+   the user switched on support access, 24 h) and a feedback screenshot the user ticked to attach; both write the
+   user's staff access log (`access_log`, shown under Your data).
 4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted
-   (key derived from `MAILROOM_SECRET_KEY`, bound to the user id). Pages show
+   (key derived from `MAILROOM_SECRET_KEY`, bound to the user id; slice 67 seals the rest of the content with the
+   user's own data key on top, invariant 30). Pages show
    only "set (N characters)"; an empty password box on edit means keep.
    Plaintext is decrypted only server-side (sync, Test connection, sending a reply, and an AI draft with the user's own AI key). The same holds for the user's own AI provider key (`AiKey`, slice 61, invariant 12): AES-GCM, bound to the user id, shown only as `sk-...last4`, never in the export, removed by delete-everything, re-encrypted by `rotate.py`.
 5. **Sending is narrow (replies only).** One reply, to the recipient(s) of the
@@ -70,6 +78,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     characters, never the full text (`Message.body_text` is a legacy column,
     always empty, wiped at startup). Full text is fetched live over IMAP
     (EXAMINE + BODY.PEEK) when the user opens a message and is not stored.
+    What is stored (headers, preview, message ids) is sealed with the user's data key (invariant 30).
     Tests: `tests/test_store_less.py`.
 12. **AI drafts are narrow.** Off until the user switches it on in Settings;
     only on a press; only the newest message goes (quoted history left out in any
@@ -128,9 +137,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     reminders/rules, Help and the legal pages is refused 403 for them (`demo_guard`); deleted every night by the worker
     (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
 19. **Feedback and check-ins are narrow.** The Feedback button (`/feedback`) saves a note the user wrote (text up to 2000
-    characters, the screen path, an optional PNG/JPEG under 1 MB) per user, at most 10 a day, mails it once to `SUPPORT_EMAIL`
-    with no auto-reply, and is deleted with the account. It is the one place the admin page shows user-written text (never mail
-    content); screenshots are served only to admins. Beta invite mails are sent only by an admin from `/admin`. Check-in mails
+    characters, the screen path, a PNG/JPEG under 1 MB only when the user ticked "Attach a screenshot (Mailroom support will
+    see it)") per user, sealed (invariant 30), at most 10 a day, mails it once to `SUPPORT_EMAIL` with no auto-reply, and is
+    deleted with the account; a screenshot is deleted after 30 days (`beta.purge_screenshots`). Since slice 67 the admin page
+    lists feedback without its text (id, user id, date, screen, has screenshot); a screenshot is served only to admins and each
+    opening is written to that user's staff access log. Beta invite mails are sent only by an admin from `/admin`. Check-in mails
     (day 7 and day 21 after an invite code was used, `beta.py`) go only to people with a used invite code, never to demo or
     opted-out accounts, are marked sent before sending and never repeated, and carry a one-click opt-out (spent by POST).
     Tests: `tests/test_beta.py`.
@@ -283,6 +294,25 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     the time (the name is read from the entry, so no new content is stored). A failure is one quiet log line (class name only) and
     that mark. Welcome settings and the count of welcomed addresses are in the export (never the hashes), settings and log hashes are
     removed by delete-everything. Neither module imports IMAP/SMTP code or logs. Tests: `tests/test_welcome_mail.py`.
+
+30. **Content is sealed per user; staff see none of it (slice 67).** `crypto.py`: each user has a data key (DEK, 32
+    random bytes) stored only wrapped by the KEK (`user_keys`); the KEK is the file `KEK_FILE` (default `/etc/mailroom/kek`,
+    root:mailroom 0640, made by `deploy/setup.sh`/`update.sh`, never in the repo, the env file, the database or a backup; the
+    app refuses to start without it or with a world-readable one; `ALLOW_DEV_KEK=1` derives one from the secret for
+    dev/tests only). Content columns (`models._register_encryption`) are `SealedText`/`SealedBytes`: AES-256-GCM, fresh
+    random 96-bit nonce per value, AAD = user id + table + column, stored `mre1:...`; the guard type refuses any plaintext
+    bind (writes, WHERE, Core UPDATE), so equality lookups use blind indexes (`*_bidx`, HMAC keyed from the DEK, per column,
+    via `crypto.bidx`) and search/sort run in Python over the user's own rows. Rows open on load only for a user the
+    session unlocked (`crypto.unlock`: TenantScope, or the worker for that user's own job); otherwise they load as `Sealed`
+    placeholders that refuse to become text. Never select a sealed column with a column query (`select(Model.col)`):
+    load the entity. Deleting the account deletes the DEK. Old plaintext rows still read; `python -m
+    mailroom_web.encrypt_existing` seals them (`--dry-run`, batches, `--rollback`), run by `deploy/update.sh`.
+    `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Technical settings,
+    off by default, 24 h, logged) and the staff access log (`access_log`, `accesslog.py`, fixed codes and ids only, shown
+    under Your data, "Mailroom staff access: none") are the only ways staff touch content. Not sealed (documented on
+    /security): account email, payments, dates/counts/flags, thread keys of rules/reminders/project links, board/stage and
+    contact-field names, preferences, token names. Honest limit stated on /privacy and /security: the server holds the keys
+    to work while the user is away. Tests: `tests/test_encryption.py`; TOMs: `docs/legal/TOMS.md`.
 
 ## Working notes
 

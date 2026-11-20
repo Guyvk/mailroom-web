@@ -15,7 +15,7 @@
     <div class="actions"><button type="submit">End support access now</button></div>
   </form>
   {% else %}
-  <p>Off. Mailroom staff cannot see your mail, contacts or notes. If you need help with something only visible in your account, you can let support look for 24 hours. It ends by itself, and every look is listed below.</p>
+  <p>Off. Mailroom staff have no screen, export or query that shows your mail, contacts or notes. If you need help with something only visible in your account, you can let support look for 24 hours. It ends by itself, and every look is listed below.</p>
   <form method="post" action="/settings/support">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="on" value="yes">
@@ -31,6 +31,6 @@
   {% endif %}
 
   <h2>How your data is protected</h2>
-  <p>What Mailroom stores from your mail, your contacts, projects, notes and form entries is encrypted with a key of your own, which is itself locked by a key kept apart from the database. Copies of the database and backups cannot be read without it. The admin page shows counts only. <a href="/security">Read the security page</a>.</p>
+  <p>What Mailroom stores from your mail, your contacts, projects, notes and form entries is encrypted with a key of your own, which is itself locked by a key kept apart from the database. Copies of the database and backups cannot be read without it. The admin page shows counts only. Mailroom works while you are away, so the keys are on the server: whoever runs it could in theory change the software to read your data, which is why every access is logged here. <a href="/security">Read the security page</a>.</p>
 </div>
 {% endblock %}

@@ -67,7 +67,7 @@ def test_privacy_follows_the_german_structure_and_the_whole_app(site):
     for phrase in (
             # at a glance: what, where, who, how long, rights, how we comply
             "What we keep:", "Where it is stored:", "Switzerland (Infomaniak)", "EU adequacy decision", "Who can see it:",
-            "could technically read", "How long:", "Your rights:", "How we comply:",
+            "could technically read your data by changing the software", "How long:", "Your rights:", "How we comply:",
             # the whole app
             "200 characters", "never the full text", "changes nothing in it", "own categories", "simple CRM",
             "CSV or Excel", "vCard", "CardDAV", "app password is kept encrypted and used only to read", "New people",
@@ -83,7 +83,8 @@ def test_privacy_follows_the_german_structure_and_the_whole_app(site):
             "https://www.anthropic.com/legal/data-processing-addendum", "does not use API data for training",
             "mr_session", "mr_csrf", "mr_tz", "no trackers", 'href="/security"', "privacy@mailroom.studio"):
         assert phrase in t, phrase
-    # staff access is not claimed to be impossible: slice 67 is not built
+    # slice 67: content is encrypted, but staff access is not claimed to be impossible (the honest limit)
+    assert "encrypted in the database with a key of your own" in t and "Copies of the database and backups cannot be read" in t
     low = t.lower()
     assert "staff cannot" not in low and "cannot read your" not in low
 
@@ -121,10 +122,21 @@ def test_subprocessors_lists_the_four_and_anthropic_terms(site):
         assert phrase in t, phrase
 
 
-def test_security_page_says_what_is_and_is_not_in_place(site):
+def test_security_page_is_the_toms_in_the_german_order_with_the_honest_limit(site):
     t = site.client().get("/security").text
-    assert "What is in place today" in t and "What is not in place yet" in t
-    assert "could technically read them" in t
+    heads = re.findall(r"<h2[^>]*>(.*?)</h2>", t)
+    order = ["Zutrittskontrolle", "Zugangskontrolle", "Zugriffskontrolle", "Weitergabekontrolle", "Eingabekontrolle",
+             "Auftragskontrolle", "Verfügbarkeitskontrolle", "Trennungskontrolle", "Verschlüsselung", "Überprüfung"]
+    found = [next(i for i, h in enumerate(heads) if word in h) for word in order]
+    assert found == sorted(found)
+    assert "The honest limit" in heads[-1]
+    assert "whoever runs the server could in theory change the software" in t
+    assert "Mailroom staff access: none" in t and "counts, plan status and health only" in t
+    low = t.lower()
+    assert "staff cannot" not in low and "cannot read your" not in low
+    for page in ("/privacy", "/dpa", "/help"):         # linked from privacy, the DPA (as its annex) and help
+        c = site.login("h@example.com") if page == "/help" else site.client()
+        assert 'href="/security"' in c.get(page).text or "/security" in c.get(page).text, page
 
 
 def test_legal_line_with_livro_link_is_in_both_app_footers(site):

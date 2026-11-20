@@ -5,10 +5,10 @@ import json
 import sys
 
 from sqlalchemy import select
-from sqlalchemy.orm import sessionmaker
 
+from . import crypto
 from .config import load_settings
-from .db import make_engine
+from .db import make_engine, make_session_factory
 from .models import User
 from .security import SecretBox
 from .tenant import TenantScope
@@ -39,7 +39,11 @@ def main(argv=None):
     try:
         data = json.load(open(a.file, encoding="utf-8"))
         settings = load_settings()
-        out = run(sessionmaker(make_engine(settings.database_url)), settings, a.email, data, a.apply)
+        out = run(make_session_factory(make_engine(settings.database_url), crypto.load_kek(settings)),
+                  settings, a.email, data, a.apply)
+    except crypto.KekMissing as e:
+        print(str(e), file=sys.stderr)
+        return 2
     except (ValueError, OSError, KeyError) as e:
         print(type(e).__name__ + ": " + (str(e) if isinstance(e, ValueError) else "cannot read file"), file=sys.stderr)
         return 2
