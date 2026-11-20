@@ -748,3 +748,19 @@ class WelcomeLog(Base):
     addr_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     outbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class AiKey(Base):
+    """One row per user (slice 61): the user's OWN AI provider key. The key is AES-GCM encrypted like a mailbox
+    password (bound to the user id), never returned; only `last4` is shown. `models_json` is the provider's own
+    model list (ids only, fetched with the key); `model` must be one of them. `active` = "My own AI" is chosen."""
+    __tablename__ = "ai_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    provider: Mapped[str] = mapped_column(String(12))
+    key_enc: Mapped[str] = mapped_column(Text, default="")
+    last4: Mapped[str] = mapped_column(String(4), default="")
+    model: Mapped[str] = mapped_column(String(100), default="")
+    models_json: Mapped[str] = mapped_column(Text, default="[]")
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

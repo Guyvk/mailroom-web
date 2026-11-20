@@ -392,7 +392,7 @@
           var typed = ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf") ? ta.value.trim() + "\n\n" : "";
           ta.value = typed + d.body; ta.setAttribute("data-scaf", typed ? "" : d.body.trim()); ta.removeAttribute("data-scafid");
           grow(ta); ta.focus();
-          note.className = "rnote on"; note.textContent = d.note + " " + d.used + " of " + d.limit + " drafts used this month.";
+          note.className = "rnote on"; note.textContent = d.note + (d.limit ? " " + d.used + " of " + d.limit + " drafts used this month." : "");
         }).catch(function () {
           note.className = "rnote bad"; note.textContent = "Could not write a draft right now."; toast("bad", "No draft", "Could not write a draft right now.");
         }).then(function () { drafter.disabled = false; drafter.textContent = "Draft a reply"; });

@@ -1,4 +1,4 @@
-"""Rotate MAILROOM_SECRET_KEY: re-encrypt every saved mailbox password, sign-in token and intake form link.
+"""Rotate MAILROOM_SECRET_KEY: re-encrypt every saved mailbox password, sign-in token, intake form link and own-AI key (slice 61).
 
     OLD_SECRET_KEY=... NEW_SECRET_KEY=... DATABASE_URL=... python -m mailroom_web.rotate [--check]
 
@@ -18,7 +18,7 @@ import sys
 from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
-from .models import IntakeSetting, Mailbox, OAuthState, User
+from .models import AiKey, IntakeSetting, Mailbox, OAuthState, User
 from .security import DecryptError, SecretBox
 
 log = logging.getLogger("mailroom_web.rotate")
@@ -50,6 +50,13 @@ def rotate(database_url, old_key, new_key, check_only=False) -> dict:
                     fresh_links[row.id] = new.encrypt(old.decrypt(row.token_enc, row.user_id), row.user_id)
                 except DecryptError:
                     unreadable += 1
+            ai_rows = list(db.scalars(select(AiKey).where(AiKey.key_enc != "")))        # own AI keys (slice 61)
+            fresh_ai = {}
+            for row in ai_rows:
+                try:
+                    fresh_ai[row.id] = new.encrypt(old.decrypt(row.key_enc, row.user_id), row.user_id)
+                except DecryptError:
+                    unreadable += 1
             if unreadable:
                 db.rollback()
                 return {"mailboxes": len(rows), "unreadable": unreadable, "changed": 0}
@@ -59,6 +66,8 @@ def rotate(database_url, old_key, new_key, check_only=False) -> dict:
                 mb.password_enc = fresh[mb.id]
             for row in links:
                 row.token_enc = fresh_links[row.id]
+            for row in ai_rows:
+                row.key_enc = fresh_ai[row.id]
             db.execute(delete(OAuthState))
             db.commit()
             return {"mailboxes": len(rows), "unreadable": 0, "changed": len(rows)}
