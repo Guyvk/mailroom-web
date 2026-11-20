@@ -85,7 +85,7 @@ input[type=email],input[type=text],select{width:100%;min-height:46px;padding:10p
 .faq summary::after{content:"+";font-family:var(--mono);color:var(--muted)}
 .faq details[open] summary::after{content:"–"}
 .faq p{margin:10px 0 0;color:var(--ink-2);max-width:44em}
-.prose{padding:48px 0 56px}
+.prose{padding-top:48px;padding-bottom:56px}
 .prose p,.prose li{color:var(--ink-2);max-width:42em}
 .prose ul,.prose ol{padding-left:22px}
 .prose li{margin:6px 0}
@@ -170,3 +170,16 @@ footer.new .legal ul a{min-height:44px;display:inline-flex;align-items:center;pa
 .prose .related a{padding:13px 2px}
 footer a{padding:12px 0}
 .prose li > a:only-child{display:inline-block;padding:12px 0}
+.callout{margin:20px 0;padding:18px 20px;border:1px solid var(--line-2);border-left:4px solid var(--warn);background:var(--warn-bg);border-radius:4px}
+.prose .callout p{color:var(--ink);max-width:none}
+.prose .callout p:first-child{margin-top:0}
+.prose .callout p:last-child{margin-bottom:0}
+.facts{margin:28px 0 0}
+.facts .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.facts .col{padding:16px 20px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.facts h3{margin:0 0 8px}
+.facts ul{margin:0;padding-left:20px}
+.facts li{margin:6px 0;color:var(--ink-2)}
+.facts figcaption{font:500 12px/1.5 var(--mono);color:var(--muted);margin-top:8px}
+.prose code{font:14px var(--mono);overflow-wrap:anywhere}
+@media (max-width:640px){.facts .cols{grid-template-columns:minmax(0,1fr)}}

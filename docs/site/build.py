@@ -22,9 +22,9 @@ SALES_OPEN = False
 # Pages that later chunks of the sweep build. A link to a page that is False here is not drawn at all (or falls
 # back to an anchor on the home page). Chunk 2 and 3 switch their pages on by setting them to True.
 LIVE = {
-    "/project-pipeline-for-freelancers/": False,
-    "/lets-stay-in-contact/": False,
-    "/security/": False,
+    "/project-pipeline-for-freelancers/": True,
+    "/lets-stay-in-contact/": True,
+    "/security/": True,
     "/for/creatives/": False,
     "/for/consultants/": False,
     "/for/pr/": False,
@@ -159,11 +159,14 @@ def questions(sales_open):
         "once per address ever, and at most 30 a day. It is the only mail Mailroom sends without you pressing Send."),
      "ai": ("Does Mailroom use AI?",
         "Only for reply drafts. They are off until you switch them on in Settings, and they run only when you press the button. "
-        "A draft only fills the reply box. You edit it, review it and send it yourself. The limit is 100 drafts a month."),
+        "A draft only fills the reply box. You edit it, review it and send it yourself. In Settings you choose Mailroom's AI, which has a limit of 100 drafts a month, "
+        "or your own AI, which has no monthly limit."),
      "ai_sent": ("What is sent to the AI?",
         "Only the newest message, with quoted history left out. Numbers, codes and other private details are removed first. "
         "A message that mentions passwords, codes or keys, or holds a card number, is not sent at all. "
-        "The text goes to Anthropic's API, which does not train on it. Mailroom does not store the message or the draft."),
+        "With Mailroom's AI the text goes to Anthropic's API, which does not train on it. With your own AI (your own account at Anthropic or OpenAI, "
+        "checked with them when you paste your key, kept encrypted and never shown again), it goes to your provider under your agreement with them. "
+        "Mailroom does not store the message or the draft."),
      "stores": ("What does Mailroom store?",
         "Headers (who, when, subject) and a preview of at most 200 characters per message, never the full text. "
         "The full text is fetched from your mailbox when you open a message and is not stored. Mail details are deleted after 12 months. "
@@ -171,7 +174,7 @@ def questions(sales_open):
      "hosting": ("Where is it hosted, and does the site track me?",
         HOSTING + " This website has no trackers, sets no cookies and shows no cookie banner."),
      "operator": ("Can the person who runs Mailroom read my mail?",
-        "Not the full text, because it is not stored. But headers and previews sit in the database, and technically the operator can see them. "
+        "Not the full text, because it is not stored. But headers, previews, contacts and notes sit in the database, and technically the operator can see them. "
         "The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet."),
      "export": ("Can I take my data out, or delete it?",
         "Yes, both, from inside the app. One download holds everything: contacts as vCard, CSV and JSON, projects as CSV and JSON, "
@@ -187,7 +190,7 @@ def questions(sales_open):
         "A page you open each morning. It reads up to five of your mailboxes, sorts them into your own categories and puts the people waiting on you first. "
         "Next to it are a simple CRM, a pipeline for your projects and a contact form for the people you meet. You keep your mail app."),
      "cost": ("What does it cost?",
-        "EUR 50 plus VAT, once. There is no monthly fee. Fair use means up to 5 mailboxes, 12 months of mail details kept and 100 AI drafts a month."),
+        "EUR 50 plus VAT, once. There is no monthly fee. Fair use means up to 5 mailboxes, 12 months of mail details kept and 100 AI drafts a month with Mailroom's AI."),
      "lifetime": ("What does lifetime mean?",
         "As long as Mailroom runs. If it ever closes, you get at least 90 days of notice and a full export of your data first."),
      "refund": ("Can I get a refund?",
@@ -195,7 +198,7 @@ def questions(sales_open):
      "vat": ("Who do I buy from, and what about VAT?",
         "You buy from Mailroom by GvK, in Portugal. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout."),
      "fair": ("What is fair use?",
-        "Three limits, in numbers: 5 mailboxes, 12 months of mail details kept, and 100 AI drafts a month. They keep one person's use within what a single payment can carry."),
+        "Three limits, in numbers: 5 mailboxes, 12 months of mail details kept, and 100 AI drafts a month with Mailroom's AI (there is no monthly limit if you use your own key). They keep one person's use within what a single payment can carry."),
     }
     return Q
 
@@ -335,7 +338,7 @@ def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
 <meta name="twitter:title" content="{E(title)}">
 <meta name="twitter:description" content="{E(desc)}">
 <meta name="twitter:image" content="{BASE}/og.png">
-<link rel="stylesheet" href="/assets/style.css?v=3">
+<link rel="stylesheet" href="/assets/style.css?v=5">
 {ld}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -425,6 +428,7 @@ ALT = {
     "crm-list": "The CRM list in Mailroom: 25 made-up contacts sorted by name, with company and email address.",
     "crm-contact": "A contact open beside the CRM list in Mailroom: company, email address, a reminder date, notes, a pipeline card and the conversations with that person.",
     "pipeline": "The Pipeline board in Mailroom: a Reminders column, then columns named Open and Talking, with cards that show a person, a company and a next step.",
+    "people": "The CRM in Mailroom with a box headed 2 new people: two people who filled in the contact form, with Add and Dismiss buttons, and one flagged Might already be in your CRM.",
     "form": "The Let's stay in contact form on a phone: fields for name, email address, country, phone number, company, role and a note.",
 }
 
@@ -619,8 +623,8 @@ def home():
 <ul class="ticks">
 <li>Only the newest message is used. Numbers, codes and other private details are removed first.</li>
 <li>A message that looks private is not sent at all.</li>
-<li>The text goes to Anthropic's API, which does not train on it. Mailroom stores nothing of it.</li>
-<li>Up to 100 drafts a month.</li>
+<li>With Mailroom's AI the text goes to Anthropic's API, which does not train on it. Mailroom stores nothing of it. Up to 100 drafts a month.</li>
+<li>Or use your own AI: your own account at Anthropic or OpenAI. You paste your key, it is checked with them, kept encrypted and never shown again, and there is no monthly limit. What is sent then goes to your provider under your agreement with them.</li>
 </ul>
 </div></section>
 
@@ -630,7 +634,7 @@ def home():
 <h2>Your mail stays in your mailbox</h2>
 <p class="sub">Mailroom keeps headers and a preview of at most 200 characters, never the full text. The full text is fetched from your mailbox when you open a message. Mail details are deleted after 12 months.</p>
 <p class="sub" style="margin-top:12px">{HOSTING} Your mailbox passwords are encrypted and never shown again, and backups are encrypted. This website has no trackers.</p>
-<p class="sub" style="margin-top:12px"><b>What is not finished.</b> Today the person who runs Mailroom could technically see headers and previews in the database. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet.</p>
+<p class="sub" style="margin-top:12px"><b>What is not finished.</b> Today the person who runs Mailroom could technically see headers, previews, contacts and notes in the database. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet.</p>
 <p style="margin-top:12px">{f'<a href="{privacy_link}">Privacy and security in detail</a> · ' if privacy_link else ""}<a href="{APP}/privacy">Privacy policy of the app</a></p>
 </div>
 <ul class="ticks">
@@ -719,14 +723,14 @@ def pricing():
 <li>A pipeline with up to 10 boards and stages you name.</li>
 <li>Let's stay in contact: a private form with a QR code, and an optional welcome mail.</li>
 <li>Nine starter packs, and your own words for the tabs.</li>
-<li>Optional AI reply drafts.</li>
+<li>Optional AI reply drafts, with Mailroom's AI or your own key.</li>
 <li>Export everything in one download, and delete everything, whenever you like.</li>
 </ul>
 <h2>Fair use, in numbers</h2>
 <div class="grid3">
 <div class="card"><span class="k">Mailboxes</span><h3>5</h3><p>Connect up to five mailboxes to one account.</p></div>
 <div class="card"><span class="k">Mail kept</span><h3>12 months</h3><p>Headers and previews older than that are deleted.</p></div>
-<div class="card"><span class="k">AI drafts</span><h3>100 a month</h3><p>Only if you switch AI drafts on, and only when you press the button.</p></div>
+<div class="card"><span class="k">AI drafts</span><h3>100 a month</h3><p>With Mailroom's AI, if you switch AI drafts on and press the button. Use your own key and there is no monthly limit.</p></div>
 </div>
 <p>Mailroom reads and stores mail on a server for as long as you use it, and every AI draft costs money to produce. Limits per account keep a one-time price fair to everyone and let one person run it for a long time.</p>
 <h2>What lifetime means</h2>
@@ -773,109 +777,80 @@ def faq_page():
     write("faq/index.html", body)
 
 
-# ---------------- the five guides (kept; chunk 2 rewrites them) ----------------
+# ---------------- the three guides (chunk 2 rewrote them; the Digest and CRM pillars are written below) ----------------
 PAGES = [
  dict(path="/who-have-i-not-replied-to/",
   title="Who haven't I replied to? Emails waiting on you",
-  desc="How to find the emails you have not answered yet, across Gmail, iCloud and other mailboxes, and how to keep that list short each morning with Mailroom.",
+  desc="How to find the emails you have not answered yet, across Gmail, iCloud and other mailboxes, and how Mailroom's Needs you category keeps that list short.",
   h1="Who haven't I replied to?",
-  lead="The honest answer is usually hiding in several inboxes. Here is how to see it in one list, and how Mailroom does it.",
-  faq=[("What counts as waiting on me?", "A conversation whose last message is from a person, from an address you have written to before, where you have not answered. Newsletters and other list mail do not count."),
-       ("Does it clear by itself?", "Yes. When you reply, from any app, the conversation drops off the list once Mailroom sees your answer. You can also press Handled on one that needs no reply.")],
+  lead="The honest answer is usually hiding in several inboxes. Here is how to see it in one list, by hand or with Mailroom.",
+  faq=[("What counts as waiting on me?", "A conversation whose last message is from a person, from an address you have written to before, where you have not answered. Newsletters and other list mail do not count. You can also put a conversation there by hand."),
+       ("Does it clear by itself?", "Yes. When you reply, from any app, the conversation leaves the list once Mailroom sees your answer. You can also press Handled on one that needs no reply, or Remind me to bring it back tomorrow or next week."),
+       ("Can Mailroom list the people who owe me an answer?", "No. It lists mail you owe an answer to. To follow someone you are waiting for, use the stage Waiting on them on a pipeline card, or a reminder date on their contact card.")],
   body='''<h2>Why replies slip</h2>
-<p>Mail that needs an answer sits between mail that does not: receipts, newsletters, notifications. Read-but-not-answered looks the same as read-and-done. Add a second or third mailbox and the gap grows, because nobody checks them all with the same care.</p>
-<h2>The manual way</h2>
+<p>Mail that needs an answer sits between mail that does not: receipts, newsletters, notifications. Read-but-not-answered looks the same as read-and-done. With a second or third mailbox the gap grows, because nobody checks them all with the same care.</p>
+<h2>The manual ways</h2>
 <ul>
-<li>Search each mailbox for conversations where the last message is not yours. Most mail apps cannot do this as one search.</li>
+<li>Search each mailbox for conversations where the last message is not yours. Most mail apps cannot do this as one search across accounts.</li>
 <li>Star or flag mail you mean to answer, then remember to look at the flags.</li>
 <li>Keep a list somewhere else and copy items into it by hand.</li>
 </ul>
-<p>These work with one mailbox and a small volume. They fall apart with several.</p>
-<h2>What Mailroom does</h2>
-<p>Mailroom connects to up to five mailboxes and builds one page called the Digest. It groups messages into conversations and puts the mail from people you have written to before in a category called Needs you, with a count such as "7 threads need you". Newsletters and other list mail go to categories of their own. When you answer in any mail app, the item leaves the list. You can press Remind me to bring a conversation back tomorrow or next week, or press Handled when no reply is needed.</p>
-<p>It reads your mail without marking anything as read. It does not send anything unless you write the reply and confirm it.</p>
-<h2>What it does not do yet</h2>
-<p>It lists the replies you owe. It does not yet chase people who owe <em>you</em> an answer.</p>'''),
+<p>These work with one mailbox and a small volume. They fall apart with several, because each one depends on you doing a chore every day.</p>
+<h2>How Needs you does it</h2>
+<p>Mailroom connects to up to five mailboxes and builds one page, the Digest. Its first category, <b>Needs you</b>, holds the conversations whose last message is from a person, from an address you have written to before, and that you have not answered. A line at the top counts them, for example 7 threads need you. In Settings you choose how many days count as waiting.</p>
+<p>When you answer in any mail app, the conversation leaves the list. If a message needs no reply, press <b>Handled</b>. If you cannot answer today, press <b>Remind me</b> and choose tomorrow or next week. Mailroom reads your mail without marking anything as read, and it sends nothing unless you write a reply and confirm it.</p>
+<h2>What it does not do</h2>
+<p>It lists the replies you owe. It does not list the people who owe <em>you</em> one. For those, put the person on a pipeline card in the stage Waiting on them, or set a reminder date on their contact card.</p>
+<p>The whole morning view is explained in <a href="/multiple-inboxes-one-view/">multiple email accounts in one view</a>.</p>'''),
  dict(path="/email-follow-up-reminders/",
   title="Email follow-up reminders: Remind me, on the right day",
-  desc="The two kinds of email follow-up reminder, replies you owe and answers you wait for, and how Mailroom's Remind me button brings a message back.",
+  desc="The two kinds of email follow-up, replies you owe and answers you wait for, and where Mailroom brings them back: Remind me, reminder dates and a morning mail.",
   h1="Email follow-up reminders",
   lead="A reminder is only useful if it comes back when you can act on it. Two different needs share the name.",
-  faq=[("What is the difference between the two kinds of follow-up?", "One is chasing: you sent something and nobody answered. The other is owing: someone wrote to you and you have not answered. Mailroom covers the second."),
-       ("Does Mailroom send follow-ups for me?", "No. A reply goes out only when you write it and confirm it. The one exception is the optional welcome mail of the contact form, which you switch on yourself.")],
+  faq=[("What is the difference between the two kinds of follow-up?", "One is owing: someone wrote to you and you have not answered. The other is chasing: you sent something and nobody answered. Mailroom helps you keep the first, and gives you dates to keep the second."),
+       ("Does Mailroom send follow-ups for me?", "No. A reply goes out only when you write it and confirm it. The one exception is the optional welcome mail of the contact form, which you switch on yourself."),
+       ("Where do my reminders show up?", "Remind me brings a mail back to your Digest on the day. Reminder dates on contacts and mail you put off gather in the Reminders column of your pipeline. An optional morning mail lists up to five people waiting longest.")],
   body='''<h2>Two kinds of follow-up</h2>
 <ol>
-<li><b>Chasing.</b> You sent a message and want a nudge if there is no answer in a few days. Several mail add-ons are built for this.</li>
 <li><b>Owing.</b> Someone wrote to you, you could not answer right away, and now you need it to come back before you forget. This is the follow-up most freelancers lose.</li>
+<li><b>Chasing.</b> You sent something and want a nudge if nobody answers in a few days.</li>
 </ol>
-<h2>How Mailroom handles it</h2>
-<p>Mailroom is built around the second kind. On any message you can press <b>Remind me</b> and choose tomorrow or next week. On that day it comes back to your Digest. You can also set a reminder date on a contact, and it shows in the Reminders column of your pipeline. Optionally you can get a short morning email with up to five people who have waited longest, on the days you pick. It is not sent when nobody is waiting.</p>
-<h3>What it will not do</h3>
-<p>It does not send follow-ups to other people, schedule messages or send in bulk. It does not yet remind you about people who have not answered you.</p>'''),
- dict(path="/multiple-inboxes-one-view/",
-  title="Several email accounts in one view | Mailroom",
-  desc="Unified inbox or morning page? How to keep an eye on two to five mailboxes at once, and where Mailroom fits next to the mail app you already use.",
-  h1="Several email accounts, one view",
-  lead="If you run more than one mailbox, there are two ways to look at them together. They solve different problems.",
-  faq=[("Do I have to give up my mail app?", "No. Mailroom sits beside it. You keep reading and writing mail where you do now."),
-       ("How many mailboxes can I connect?", "Up to five per account.")],
-  body='''<h2>Option 1: a unified inbox</h2>
-<p>A unified inbox is a combined view of all your accounts. It is good when you want to read everything in one place. The mail itself is unchanged: you still sort, archive and answer it, so the work of remembering what needs a reply stays with you. Several full mail apps offer this, and so do some built-in apps.</p>
-<h2>Option 2: a morning page</h2>
-<p>A morning page leaves the reading to your mail app and answers one question: who needs me? Mailroom builds it from all your mailboxes. The mail from people you deal with comes first, in a category called Needs you, and the rest is sorted into categories you can change. Items leave the list when you reply.</p>
-<h2>Which should you use?</h2>
+<h2>What Mailroom gives you</h2>
 <ul>
-<li>If you want one place to read all mail, use a unified inbox.</li>
-<li>If you are happy with your mail app but replies get lost between accounts, a morning page is the lighter fix.</li>
-<li>You can use both. Mailroom does not mind which app you answer from.</li>
+<li><b>Remind me on a mail.</b> On a row in Needs you, press Remind me and choose tomorrow or next week. The conversation leaves the Digest and comes back in the same place on that day.</li>
+<li><b>A reminder date on a contact.</b> Set a day on a contact card, for example the day to follow up after a first meeting.</li>
+<li><b>A next step and a date on a pipeline card.</b> Each card says what happens next and when.</li>
+<li><b>The Reminders column.</b> The first column of your pipeline gathers your contact reminders and the mail you put off, in one place.</li>
+<li><b>The morning mail.</b> On weekdays, at a time you choose, a short email lists up to five people who have waited on you longest. It is not sent when nobody is waiting, and you can switch it off.</li>
 </ul>
-<h2>Connecting</h2>
-<p>Mailroom connects to Gmail, iCloud, Yahoo and Fastmail with an app password, which you can revoke at any time. Any other provider or your own domain connects by IMAP and SMTP. It reads your mail without marking it as read. Sign-in for Outlook and Microsoft 365 is being set up.</p>'''),
+<h2>Chasing someone else</h2>
+<p>Mailroom does not notice when a person has not answered you. To keep track of that, put them on a pipeline card in the stage Waiting on them with a next-step date, or set a reminder date on their contact card. The date is your nudge. You write the message yourself.</p>
+<h2>What it will not do</h2>
+<p>It does not chase other people for you, and it sends nothing by itself. There is no scheduled sending and no bulk sending.</p>
+<p>The Digest is described in <a href="/multiple-inboxes-one-view/">multiple email accounts in one view</a>, and the board in <a href="/project-pipeline-for-freelancers/">a project pipeline for freelancers</a>.</p>'''),
  dict(path="/email-for-freelancers/",
-  title="Email follow-up for freelancers | Mailroom",
-  desc="Freelancers and independents with 2 to 5 mailboxes: keep track of who needs you without a heavy CRM. Mailroom costs EUR 50 once, plus VAT, no subscription.",
-  h1="Email follow-up for freelancers",
+  title="Email management for freelancers | Mailroom",
+  desc="Email management for freelancers and independents with two to five mailboxes: who needs you, who you know and what is next, in one place. EUR 50 once.",
+  h1="Email management for freelancers",
   lead="Clients write to your business address, your personal address and the one you set up for that side project. A late reply costs work.",
   faq=[("Is Mailroom a CRM?", "A simple one. It keeps your contacts with notes and your projects on a board with a next step. It has no invoices, quotes, team sharing or deal values."),
-       ("What does it cost?", "EUR 50 plus VAT, once. Fair use: 5 mailboxes, 12 months of mail details kept, 100 AI drafts a month.")],
+       ("What does it cost?", "EUR 50 plus VAT, once. Fair use: 5 mailboxes, 12 months of mail details kept, 100 AI drafts a month with Mailroom's AI.")],
   body='''<h2>The freelancer problem</h2>
 <p>A quote request lands in one mailbox while you are busy in another. By Friday it is five days old. Heavy CRMs are built for sales teams, so many freelancers keep a spreadsheet, or their memory.</p>
 <h2>What a lighter tool does</h2>
+<p>Mailroom is four small tools that share one account, beside the mail app you already use.</p>
 <ul>
-<li><b>One page across up to 5 mailboxes</b>, with the people waiting on you first.</li>
-<li><b>Remind me</b>: come back to a quote tomorrow or next week.</li>
-<li><b>Contacts</b> built from your mail, with notes, so you remember who is who.</li>
-<li><b>A pipeline</b> for new opportunities, with a next step and a date on each card.</li>
-<li><b>A morning email</b> (optional) with up to five people waiting longest.</li>
-<li><b>Replies you stay in charge of.</b> An AI draft is optional and off until you switch it on; no reply goes out until you confirm.</li>
+<li><b>One page for up to 5 mailboxes.</b> The Digest puts the people waiting on you first. <a href="/multiple-inboxes-one-view/">Multiple email accounts in one view</a> explains it.</li>
+<li><b>Contacts that fill themselves.</b> A person becomes a contact after you have written to each other, and you add notes and reminders. See <a href="/simple-crm-for-freelancers/">a simple CRM for freelancers</a>.</li>
+<li><b>A pipeline for your projects.</b> Press + Opp on a mail and it becomes a card with a next step and a date. See <a href="/project-pipeline-for-freelancers/">a project pipeline for freelancers</a>.</li>
+<li><b>A form for the people you meet.</b> They type their details on their own phone and you approve them. See <a href="/lets-stay-in-contact/">the QR code contact form</a>.</li>
 </ul>
+<h2>You stay in charge of replies</h2>
+<p>No reply goes out until you review it and confirm, and you have 10 seconds to undo. An AI draft is optional and off until you switch it on.</p>
 <h2>What it is not</h2>
-<p>It has no invoices or quotes and no team sharing. See <a href="/simple-crm-for-freelancers/">a simple CRM for freelancers</a> for what it does keep.</p>
+<p>It has no invoices or quotes, no team sharing, no email campaigns and no deal values. It is not a mail app either: you keep yours.</p>
 <h2>Price</h2>
-<p>EUR 50 plus VAT, once, no subscription. Fair use means up to 5 mailboxes, 12 months of mail details kept and 100 AI drafts a month. <a href="/pricing/">All about the price</a>.</p>'''),
- dict(path="/simple-crm-for-freelancers/",
-  title="A simple CRM for freelancers | Mailroom",
-  desc="A simple CRM for freelancers and independents: contacts built from your mail, a pipeline with a next step, on your phone. EUR 50 once, plus VAT.",
-  h1="A simple CRM for freelancers",
-  lead="Most CRMs are built for sales teams. A freelancer needs less: who is this person, what did we agree, and what is my next step.",
-  faq=[("Can I import my contacts from another app?", "Yes. Import a CSV or Excel file, a vCard, a pasted list or a CardDAV contacts account. You see a preview first, and you can undo the whole import for 30 days. You can also export everything: contacts as vCard, CSV and JSON, and projects as CSV and JSON."),
-       ("Does it work on a phone?", "Yes. Mailroom is a web app made for the phone first. The pipeline is a list with a Move to button there, and a board with columns on a computer."),
-       ("What does it cost?", "EUR 50 plus VAT, once. Fair use: 5 mailboxes, 12 months of mail details kept, 100 AI drafts a month.")],
-  body='''<h2>What a freelancer needs from a CRM</h2>
-<ul>
-<li>Contacts that fill themselves, so you do not type in everyone you write to.</li>
-<li>A place for notes: what you agreed, what they prefer, when to follow up.</li>
-<li>A short list of new opportunities, each with the one next step and the day it is due.</li>
-<li>Nothing that takes a day a month to keep tidy.</li>
-</ul>
-<h2>How Mailroom does it</h2>
-<p><b>Contacts.</b> Mailroom reads your mailboxes (without marking anything as read) and adds a person to your CRM after you and they have written to each other. Newsletters, no-reply and automatic mail never become contacts. A card holds their addresses, organisation, job title, phone, links, tags, fields of your own and your notes, and a reminder date. You can merge two cards, and hide anyone who is not a contact.</p>
-<p><b>Pipeline.</b> Press + Opp on a message and it becomes a card on a board, with the title filled in and the person attached when they are already a contact. The first board starts as Open, Talking, Waiting on them, Active and Closed, with Won, Lost or Not now when it closes, and you can name your own stages. Each card has a next step and a date.</p>
-<p><b>Mail.</b> The Digest also lists who is waiting on you for a reply, across up to five mailboxes.</p>
-<h2>What it does not do</h2>
-<p>It has no invoices, quotes or contracts, no deal values, no email campaigns and no team sharing. Replies go out only when you write them and confirm them. If you need a full sales CRM, this is not one.</p>
-<h2>Your data</h2>
-<p>Contacts and projects live in your Mailroom account and go out in one export whenever you like. You can delete everything from inside the app; backups of deleted data are gone within 30 days. Mail text is not stored: only headers and a short preview.</p>'''),
+<p>EUR 50 plus VAT, once, no subscription. Fair use means up to 5 mailboxes, 12 months of mail details kept and 100 AI drafts a month with Mailroom's AI. <a href="/pricing/">All about the price</a>. For how your mail is treated, read <a href="/security/">privacy and security</a>.</p>'''),
 ]
 
 
@@ -895,6 +870,340 @@ def support_pages():
 </div>
 ''' + foot()
         write(p["path"] + "index.html", c)
+
+
+# ---------------- the pillar pages and /security/ (chunk 2) ----------------
+def pillar_page(path, title, desc, h1, crumb, label, lead, fig, sections, who, faq, more, editable=False):
+    """One long page: breadcrumb, label, H1, two-sentence lead, a picture, H2 sections, who it is for, a FAQ with
+    FAQPage data, links to neighbouring pages and the call to action. Section text is written below, per page."""
+    if editable:
+        EDITABLE[path.strip("/") + "/index.html"] = path.strip("/")
+    crumbs = [(crumb, None)]
+    secs = ""
+    for sec in sections:
+        h2, body = sec[0], sec[1]
+        sid = f' id="{sec[2]}"' if len(sec) > 2 else ""
+        secs += f"<h2{sid}>{h2}</h2>\n{body}\n"
+    links = list(more) + [("/pricing/", "Pricing")]
+    if path != "/security/":
+        links.append(("/security/", "Privacy and security"))
+    links.append(("/faq/", "All questions"))
+    rel = " · ".join(f'<a href="{h}">{t}</a>' for h, t in links if h and h != path)
+    body = head(title, desc, path, jsonld=[faqld(faq), crumb_ld([(crumb, path)])]) + f'''<div class="wrap narrow prose">
+{crumbs_html(crumbs)}
+<span class="label">{label}</span>
+<h1>{E(h1)}</h1>
+<p class="lead">{lead}</p>
+{fig}
+{secs}<h2>Who this is for</h2>
+{who}
+<h2>Questions</h2>
+<div class="faq">{faq_html(faq)}</div>
+{cta_box()}
+<p class="related">Keep reading: {rel}</p>
+</div>
+''' + foot()
+    write(path + "index.html", body)
+
+
+# ---- A. the Digest ----
+def digest_page():
+    sections = [
+     ("One page for up to five mailboxes", '''<p>You connect each mailbox once. After that the Digest lists the mail of all of them together. Every row shows the mailbox it came in on, who it is from, the subject and a short preview. Click a row to read the message: Mailroom fetches the full text from your mailbox at that moment and does not keep it. It sits beside your mail app, not instead of it.</p>'''),
+     ("What Needs you means", '''<p>Needs you is the first category and the one that matters. A conversation is there when its last message is from a person (not list mail), from an address you have written to before, and you have not answered. You can also put a conversation there by hand. A line at the top counts them, for example <b>7 threads need you</b>. In Settings you choose how many days count as waiting.</p>
+<p>Needs you is about mail you owe an answer to. Mailroom does not keep a list of the people who owe you one. To keep track of someone you are waiting for, use the stage Waiting on them on <a href="/project-pipeline-for-freelancers/">a pipeline card</a>, or a reminder date on their contact card.</p>'''),
+     ("Seven categories to start with, up to 30 of your own", '''<p>The Digest starts with Needs you, Money &amp; admin, Security &amp; account alerts, Events &amp; invitations, People, Newsletters &amp; reading and Not classified, where everything no rule matched is listed so the gap stays visible.</p>
+<p>Needs you and Not classified stay. All the others you can rename, recolour, reorder, delete or add to, up to 30 categories and 300 rules in all. A rule is plain text you type: a sender, a domain, words in the subject or preview, the mailbox, list mail or a contact tag. There are no regular expressions to learn, and every change can be undone. A <a href="/#packs">starter pack</a> adds categories for your kind of work.</p>
+<p>If a message is in the wrong place, press <b>Wrong bucket?</b> on its row and choose the right category. That moves the sender there and teaches Mailroom where it belongs.</p>'''),
+     ("What you can do on a row", '''<ul>
+<li><b>+ CRM</b> opens the sender's card in your <a href="/simple-crm-for-freelancers/">CRM</a> (it reads CRM once they are a contact). Nobody is added from one message.</li>
+<li><b>Mail</b> opens the message on its own page.</li>
+<li><b>Remind me</b> takes a conversation out of the Digest until tomorrow or next week. It comes back in the same place.</li>
+<li><b>+ Opp</b> starts a card on your pipeline from the mail.</li>
+<li><b>Wrong bucket?</b> moves the sender to another category.</li>
+<li><b>Handled</b> means it is done. It leaves your Digest, and your mailbox is not changed.</li>
+</ul>
+<p>Remind me and Handled show on the rows in Needs you.</p>'''),
+     ("Replying, with a review and 10 seconds to undo", '''<ol class="steps">
+<li><b>Write.</b> Open a message and type in the reply box. It offers quick openings.</li>
+<li><b>Review.</b> The review page shows the whole message, the mailbox it goes from and every recipient.</li>
+<li><b>Confirm.</b> Tick the box and press Send.</li>
+<li><b>Undo, if you want.</b> For 10 seconds you can take it back. Then it goes out through your own mailbox's mail server, and a copy lands in your Sent folder.</li>
+</ol>
+<p>A reply goes to the person who wrote to you. You can untick people on Cc but not add anyone. There is no bulk or scheduled sending. An <a href="/security/#ai">AI draft</a>, if you switched that on, only fills the reply box.</p>'''),
+     ("The morning mail", '''<p>On weekdays, at the time you choose, Mailroom can email you up to five people who have waited on you longest, with a link to each. Nothing is sent when nobody is waiting. You can switch it off in Settings or with one click in the mail.</p>'''),
+     ("A unified inbox or a morning page", '''<p>A unified inbox combines your accounts so you can read everything in one list. The mail is unchanged, so remembering what needs an answer stays with you. A morning page leaves the reading to your mail app and answers one question: who needs me? Mailroom is a morning page. If you like your mail app but replies get lost between accounts, that is the lighter fix. You can use both.</p>'''),
+     ("Which mailboxes connect, and how", '''<ul>
+<li><b>Gmail, iCloud, Yahoo and Fastmail</b> connect with an app password: a separate password you create in your provider's settings and can revoke at any time.</li>
+<li><b>Any other provider or your own domain</b> connects by IMAP and SMTP.</li>
+<li><b>Outlook, Hotmail and Microsoft 365</b>: sign-in is being set up and is not ready yet. There is no Google sign-in for mail.</li>
+</ul>
+<p>Mailroom only reads. It opens folders read-only and never marks mail as read, moves, labels, deletes or archives it. It writes only a reply you confirmed, its copy in Sent, and the welcome mail of the <a href="/lets-stay-in-contact/">contact form</a> if you switch that on. If one mailbox has a problem, the others carry on.</p>'''),
+    ]
+    who = ('<p>You run two to five mailboxes, for example a studio address, a personal one and one for a project, and mail that needs an answer gets lost between them. '
+           'If you have one mailbox and little mail, your mail app already does this well and you do not need Mailroom.</p>')
+    faq = [("Can I see all my email accounts in one place?",
+            "Yes, up to five. The Digest lists the mail of all your connected mailboxes on one page, sorted into categories, and each row says which mailbox it came in on."),
+           ("Is Mailroom a unified inbox?",
+            "No. A unified inbox is for reading all your mail in one list. Mailroom is a morning page that answers who needs you, and you keep your mail app for reading and writing."),
+           ("What if a message lands in the wrong category?",
+            "Press Wrong bucket? on its row and choose the right one. Mailroom moves that sender and learns from it. You can also write your own rules, and every change can be undone."),
+           ("Does Mailroom mark my mail as read?",
+            "No. It opens your folders read-only and fetches messages without setting the read flag. It never moves, labels, deletes or archives mail."),
+           ("Does it work with Outlook and Microsoft 365?",
+            "Not yet. Sign-in for Outlook, Hotmail and Microsoft 365 mailboxes is being set up and is not ready. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work now.")]
+    pillar_page("/multiple-inboxes-one-view/", "Multiple email accounts in one view | Mailroom",
+        "See up to five mailboxes on one page, sorted into your own categories, with the mail that needs you first. Mailroom only reads. EUR 50 once, no subscription.",
+        "Multiple email accounts in one view", "Several inboxes, one view", "The morning view",
+        "Mailroom reads up to five of your mailboxes and puts them on one page, the Digest, sorted into categories you can change. The mail from people who are waiting on you comes first.",
+        shot("digest"), sections, who, faq,
+        [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
+         ("/who-have-i-not-replied-to/", "Who haven't I replied to?"), ("/email-follow-up-reminders/", "Follow-up reminders"),
+         ("/email-for-freelancers/", "Email for freelancers")], editable=True)
+
+
+# ---- B. the CRM ----
+def crm_page():
+    sections = [
+     ("Contacts that come from real conversations", '''<p>A person becomes a contact after a real two-way exchange: they wrote and you answered, or the reverse. Newsletters, no-reply addresses, mailing lists and automatic senders never do, so the list holds people, not noise. You can also add someone by hand with <b>+ New contact</b>. Nothing is saved until you press Save, and Mailroom refuses an address that already belongs to a contact.</p>
+<p>If someone is in the list who should not be, press <b>Not a contact</b>. They are hidden, Mailroom stops adding their addresses, and you can bring them back later. The small tick on a card, <b>confirmed</b>, is yours alone: Mailroom never sets it, not from your mail and not from an import.</p>'''),
+     ("What a card holds", '''<p>A card holds what you can see and edit: name, more than one email address, job title, company, location, kind of contact, phone, web links, tags, fields of your own, notes and a reminder date. Mailroom adds only dates and counts, such as when you first and last wrote. It never stores message text on a card. The card also lists your conversations with that person and the pipeline card linked to them.</p>
+''' + shot("crm-contact")),
+     ("Tags and fields of your own", '''<p>Tags are your own labels, in colours: a client, a beat, a city, a stage of friendship. You can have up to 100, with names up to 40 characters. Rename, recolour, merge or delete a tag whenever you like. Beside tags you can add up to 10 custom fields. Each one is text, a date, a link, a phone number or a choice. Every change to tags and fields can be undone. <a href="/#packs">Starter packs</a> bring tags that fit your trade.</p>
+<p>The list has a search box, and you can sort it and filter it by discipline.</p>'''),
+     ("Reminders and new people", '''<p>Set a reminder date on any card. It shows in the Reminders column of your <a href="/project-pipeline-for-freelancers/">pipeline</a>, so the people you meant to call do not disappear. People you meet in person arrive through the <a href="/lets-stay-in-contact/">contact form</a> as New people at the top of the CRM, and nothing is added until you press Add.</p>'''),
+     ("Import your contacts, step by step", '''<p>Bring people in from the places they already live. You get a preview first, and nothing is saved until you press Import.</p>
+<ol class="steps">
+<li><b>Choose a source.</b> A CSV or Excel file (.xlsx, up to 5 MB and 5,000 rows), a vCard (.vcf) from your phone, Mac, Google or Outlook, a pasted list, or a contacts account over CardDAV (iCloud, Fastmail, Nextcloud or your own server, read-only).</li>
+<li><b>Read the preview.</b> It shows what would be added or filled in, before anything is saved.</li>
+<li><b>Tick what to replace.</b> Nothing you already wrote is overwritten unless you tick that field.</li>
+<li><b>Press Import.</b> Every imported contact carries a note, Imported from the source and the date.</li>
+<li><b>Change your mind.</b> For 30 days you can undo the whole import. It removes exactly what it created and puts back what it filled. Anything you edited since is kept and listed.</li>
+</ol>
+<p>People are matched by email address only, and any address of a contact counts. A match on name alone is never merged by itself. It goes to a list called might be the same person, and the default is to keep both. A contact you hid is not brought back.</p>
+<p>Mailroom recognises the export files of Google Contacts, Outlook, LinkedIn connections, HubSpot and Pipedrive. It does not connect to those services. You bring their export file. Files are read in memory and not stored, the rows wait for at most an hour, and you can make up to 10 imports a day.</p>'''),
+     ("Merge, hide and export", '''<p>Two cards for one person? Merge them, and undo within 30 seconds. Your contacts can leave at any time as CSV or vCard, and one download holds all your data, with contacts as vCard, CSV and JSON. You can delete everything from inside the app.</p>'''),
+     ("What it is not", '''<ul class="ticks nope">
+<li>No team sharing. It is for one person.</li>
+<li>No email campaigns and no bulk sending.</li>
+<li>No data fetched about people from outside sources.</li>
+<li>No deal values or forecasts.</li>
+<li>No invoices, quotes or contracts.</li>
+</ul>
+<p>If you need those, this is not the tool. If you need to remember who someone is and when to write to them, it is.</p>'''),
+    ]
+    who = ('<p>You work for yourself and the people you deal with are your business: clients, bookers, editors, collaborators, press. '
+           'You want a card for each of them that mostly fills itself, without a sales team\'s software or a monthly fee.</p>')
+    faq = [("Is Mailroom a CRM?",
+            "A simple one, for one person. It keeps contacts with tags, fields of your own, notes and reminders, and a pipeline for your projects. It has no team sharing, campaigns, outside data, deal values, invoices or contracts."),
+           ("Do I have to type in everyone?",
+            "No. A person becomes a contact after a real two-way exchange in your mail. You can also import a list, add someone by hand or let people type their own details through your contact form."),
+           ("Can I import contacts from Google, Outlook, LinkedIn, HubSpot or Pipedrive?",
+            "Yes, with their export file. Mailroom recognises those files but does not connect to those services. You see a preview first, and you can undo the whole import for 30 days."),
+           ("Will an import overwrite what I already have?",
+            "Not unless you tick it. People are matched by email address only, a match on name alone keeps both, and nothing you wrote is replaced unless you tick that field."),
+           ("Can I take my contacts with me?",
+            "Yes. Export contacts as CSV or vCard, or download everything in one file. You can also delete everything from inside the app, and backups are gone after 30 days.")]
+    pillar_page("/simple-crm-for-freelancers/", "A simple CRM for freelancers | Mailroom",
+        "A simple CRM for freelancers: contacts built from your real mail, tags, notes, reminders and a careful import with undo. EUR 50 once, plus VAT.",
+        "A simple CRM for freelancers", "A simple CRM for freelancers", "CRM",
+        "Mailroom keeps a card for every person you have really been in touch with, and fills most of them in from your mail. It is made for one person: no team, no campaigns, no deals to forecast.",
+        shot("crm-list"), sections, who, faq,
+        [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
+         ("/lets-stay-in-contact/", "A QR code contact form"), ("/email-for-freelancers/", "Email for freelancers")], editable=True)
+
+
+# ---- C. the pipeline ----
+def pipeline_page():
+    sections = [
+     ("Boards, stages and outcomes that you name", '''<p>A board is a row of stages that a piece of work moves through. You can have up to 10 boards, one for client work, say, one for gigs and one for a funding round. Each board has 2 to 12 stages that you name. The last stage is the final one, and only that stage has outcomes: 1 to 6 of them, such as Won, Lost or Not now.</p>
+<p>Your first board starts as <b>Open, Talking, Waiting on them, Active</b> and <b>Closed</b>, with Won, Lost and Not now as the outcomes. Rename any of it. Mailroom will not let a card be stranded: a stage or outcome that still holds a card cannot be removed, only an empty board can be deleted, and you cannot delete your last board.</p>'''),
+     ("What a card holds", '''<p>A card is one piece of work that might happen, or is happening. It has a title, a person, an organisation, a discipline, a next step, a date and notes. It links to the contact and to the conversations about it, and Mailroom reads the headers of those conversations from the mail it already keeps. It stores no message text on the card.</p>
+<p>When a piece of work is over you can archive the card. It leaves the board but stays on the contact's card, with its notes.</p>'''),
+     ("Start a card from a mail", '''<p>Press <b>+ Opp</b> on a row in the <a href="/multiple-inboxes-one-view/">Digest</a> and the mail becomes a card on your board. Then add the next step and the day it is due.</p>'''),
+     ("The Reminders column", '''<p>The first column of the board is not a stage. It is Reminders: your contact reminders and the mail you put off with Remind me, collected in one place.</p>'''),
+     ("Colours for your kinds of work", '''<p>A card has a discipline, one word that you pick from your own tags. It colours the card and lets you filter the board, so a board with gigs, teaching and design work reads at a glance. If you rename a tag, the cards that use it follow.</p>'''),
+     ("On a computer and on a phone", '''<p>On a computer you drag cards from stage to stage. On a phone you get a list instead, and each card has a <b>Move to</b> button. A card in the final stage carries an outcome such as Won or Lost. Every change can be undone: an edit, a move, an archive, even deleting a card. Moving a card to another board puts it in the stage in the same position, and that can be undone too.</p>'''),
+     ("Starter packs bring a board in your words", '''<p>Mailroom has nine starter packs: Academic, Consultant or coach, Music &amp; creative, Home &amp; family, Founder fundraising, Job search, Non-profit or community, PR or agency, and Trade or small shop. A pack adds categories, tags and a board with stages in that trade's words. You see what it adds before you accept, and one press undoes it.</p>'''),
+     ("What it is not", '''<ul class="ticks nope">
+<li>No automations. Moving a card never sends, schedules or changes any mail.</li>
+<li>No time tracking.</li>
+<li>No invoicing and no deal values or forecasts.</li>
+<li>No client portal.</li>
+</ul>
+<p>It is a board for what happens next, not for what it is worth.</p>'''),
+    ]
+    who = ('<p>You have a handful of pieces of work in play at once, such as proposals, bookings, commissions or applications, and you want to see each one with its next step. '
+           'If you track hundreds of deals with a team, this is too small for you on purpose.</p>')
+    faq = [("What is the pipeline for?",
+            "To follow work from the first mail to the end. A card has a title, a person, an organisation, a discipline, a next step, a date and notes, and you move it from stage to stage."),
+           ("Can I rename the stages?",
+            "Yes. You can have up to 10 boards with 2 to 12 stages each, all named by you. The first board starts as Open, Talking, Waiting on them, Active and Closed, with Won, Lost and Not now as outcomes."),
+           ("How do I start a card?",
+            "Press + Opp on a mail in your Digest. It becomes a card on your board, and you add a next step and a date."),
+           ("Can I use the pipeline on my phone?",
+            "Yes. On a phone you get a list instead of columns, and each card has a Move to button. Every change can be undone."),
+           ("Does the pipeline track money?",
+            "No. There are no deal values, forecasts, invoices, automations, time tracking or client portal.")]
+    pillar_page("/project-pipeline-for-freelancers/", "Project pipeline for freelancers | Mailroom",
+        "A simple project pipeline for freelancers: boards and stages you name, cards started from a mail, a Reminders column and undo. EUR 50 once, plus VAT.",
+        "A project pipeline for freelancers", "A project pipeline for freelancers", "Pipeline",
+        "Press + Opp on a mail and it becomes a card on a board, with a person, a next step and a date. The board shows what is waiting, what is moving and what is done, and it is made for one person.",
+        shot("pipeline"), sections, who, faq,
+        [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/simple-crm-for-freelancers/", "A simple CRM for freelancers"),
+         ("/lets-stay-in-contact/", "A QR code contact form"), ("/email-for-freelancers/", "Email for freelancers")])
+
+
+# ---- D. the contact form ----
+def form_page():
+    sections = [
+     ("The moment", '''<p>You meet someone after a gig. Or at a conference, at a market stall, in a meeting. They would like to stay in touch. You hold out your phone, or you let them scan the QR code. They type their name and how to reach them, on their own phone, and press Send. That is all they do.</p>
+<p>Later, at your desk, their details are waiting in your CRM. You typed nothing.</p>'''),
+     ("Switch it on", '''<p>Open Settings, then Let's stay in contact. The form is off until you switch it on. First you type the name people will see, up to 60 characters, and if you like one line to say hello. When you save, you get your private link and a QR code, and a button that opens the form on your phone.</p>
+<p>The guest sees only that name and that line, and nothing else about you or your account.</p>'''),
+     ("The private link and the QR code", '''<p>Your link is <code>/hi/</code> followed by 32 random characters. Mailroom stores it encrypted, so you can see it again, and anyone who has it can send you their details. If it ends up where it should not, press <b>Make a new link</b>. The old link stops working at once. Switching the form off and on again also makes a fresh link.</p>
+<p>The QR code is made on Mailroom's own server. No QR service sees your link. The form has a hidden trap field for bots and a cap on how fast details can come in.</p>'''),
+     ("What the guest types", '''<p>A name, and an email address or a phone number. Optionally a company, a role and a note. The last question is <i>When shall we catch up?</i> with the choices Next week, In a month, In 3 months and No rush, or a day picked up to three years ahead. Nothing else is asked.</p>'''),
+     ("Where it lands: New people", '''<p>The details arrive at the top of your CRM as <b>New people</b>, and the CRM tab shows how many are waiting. Mailroom checks whether the person might already be there, by email address, phone number or full name. If so, you see <b>Might already be in your CRM</b> beside the entry.</p>
+<ul>
+<li><b>Add</b> makes a contact. Their catch-up day becomes the contact's reminder date, and their note goes into the notes.</li>
+<li><b>Merge into them</b> fills only the empty fields of the contact who is already there and adds the new address and note.</li>
+<li><b>Not the same person</b> keeps the two apart.</li>
+<li><b>Dismiss</b> clears an entry you do not want to keep.</li>
+</ul>
+<p>Each of these can be undone. Nothing is added unless you press, with one exception you choose yourself: <b>Add new people straight away</b>, off until you switch it on. Even then a possible duplicate always waits for you, and no more than 50 people a day are added this way.</p>
+''' + shot("people")),
+     ("The catch-up day is a reminder", '''<p>If the guest picked a day, the contact you add gets it as an ordinary reminder date. It shows on the card and in the Reminders column of your <a href="/project-pipeline-for-freelancers/">pipeline</a>, next to the other people you meant to write to.</p>'''),
+     ("An optional welcome mail", '''<p>You can have Mailroom send a short welcome to each new person. It is off until you switch it on in Settings, under Welcome mail, and switching on needs a subject, a message and one of your mailboxes that can send. You write both texts yourself, up to 150 characters for the subject and 3,000 for the message, with your own links. <code>{first_name}</code> is replaced by the guest's first word when it looks like a name, and by the word "there" when it does not. You see a preview first.</p>
+<ul>
+<li>It goes from your own mailbox, to the one address the person typed, with no Cc and no attachments.</li>
+<li>It goes once per address, ever. Filling in the form again sends nothing more.</li>
+<li>At most 30 a day. Above that, entries are kept and no mail is sent.</li>
+<li>It waits in the same 10-second undo window as a reply, and a copy lands in your Sent folder.</li>
+</ul>
+<p>This is the only mail Mailroom sends without you pressing Send. You allowed it by switching it on.</p>'''),
+     ("What the guest can count on", '''<ul>
+<li>The page shows only your name and your line. Nothing else about you.</li>
+<li>It tells them that what they type goes only to you.</li>
+<li>Mailroom stores what they typed and nothing about them: no IP address or other trace is kept with the entry.</li>
+<li>The page is hidden from search engines.</li>
+<li>If you do nothing with an entry, it is deleted after 90 days. An entry you dismiss is deleted after 30 days.</li>
+</ul>'''),
+     ("What it is not", '''<ul class="ticks nope">
+<li>It is a form, not a digital business card. There is no card to share and no profile page.</li>
+<li>There is no NFC. You show the QR code or send the link.</li>
+<li>It is not a mailing list. Nobody is added to anything or mailed, except the one optional welcome.</li>
+</ul>'''),
+    ]
+    who = ('<p>You meet people in person and want to follow up: musicians and photographers after a job, consultants at a conference, anyone with a market stall or a stand. '
+           'If you never meet anyone new face to face, you will not need it.</p>')
+    faq = [("What is Let's stay in contact?",
+            "A form for the people you meet. You get a private link and a QR code, the other person types their details on their own phone, and the details wait in your CRM for you."),
+           ("Is it a digital business card?",
+            "No. It is a form. There is no card or profile page, and there is no NFC."),
+           ("What if someone is already in my CRM?",
+            "Mailroom compares email address, phone number and full name, and says Might already be in your CRM. You choose Add, Merge into them, Not the same person or Dismiss. A possible duplicate always waits for you."),
+           ("Can someone who has the link cause trouble?",
+            "The form has a trap field for bots and limits on how fast details can come in, and nothing is added to your CRM without your press unless you switched that on. If the link spreads, press Make a new link and the old one stops working."),
+           ("Does the welcome mail go to everyone?",
+            "Only if you switched it on. It goes once per address, ever, from your own mailbox, at most 30 a day, to the one address the person typed."),
+           ("How long are the details kept?",
+            "Entries you do not collect are deleted after 90 days, and dismissed entries after 30 days. Once you press Add, the details are a contact in your CRM, which you control.")]
+    pillar_page("/lets-stay-in-contact/", "QR code contact form for freelancers | Mailroom",
+        "A QR code contact form: people you meet type their own details on their phone and they arrive in your CRM for you to approve. Part of Mailroom, EUR 50 once.",
+        "A QR code contact form for the people you meet", "Let's stay in contact", "Contact form",
+        "After a gig, at a conference or at a market stall, you hold out your phone or show the QR code. The other person types their own details, and they land in your CRM for you to approve.",
+        shot_phone("form"), sections, who, faq,
+        [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"),
+         ("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/email-for-freelancers/", "Email for freelancers")])
+
+
+# ---- E. privacy and security, in plain words ----
+OPERATOR = ("Today the person who runs Mailroom could technically see headers, previews, contacts and notes in the database. "
+            "The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet.")
+
+
+def security_page():
+    fig = '''<figure class="facts"><div class="cols">
+<div class="col"><h3>Mailroom keeps</h3><ul>
+<li>Headers: who, when, subject.</li>
+<li>A preview of at most 200 characters per message, for 12 months.</li>
+<li>Your contacts, notes, projects, categories and settings.</li>
+<li>Your mailbox passwords, encrypted.</li>
+<li>What a guest typed on your contact form, until you act on it.</li>
+</ul></div>
+<div class="col"><h3>Mailroom does not keep</h3><ul>
+<li>The full text of any message. It is fetched from your mailbox when you open it.</li>
+<li>The messages or drafts used for AI drafts.</li>
+<li>Your card number. You enter it at Stripe.</li>
+<li>An IP address or other trace of a guest, with their form entry.</li>
+<li>The content of a reply, once it has been sent.</li>
+</ul></div>
+</div><figcaption>What Mailroom stores about you, and what it does not.</figcaption></figure>'''
+    sections = [
+     ("What Mailroom can do in your mailbox", '''<p>It reads. It opens your folders read-only and fetches messages without marking them as read. It never moves, labels, deletes or archives anything. It writes only three things, and only from one place in the code:</p>
+<ol>
+<li>A reply you wrote and confirmed, sent through your mailbox's own mail server.</li>
+<li>One copy of that reply, saved in your Sent folder after it went out.</li>
+<li>The welcome mail of the contact form, if you switched that on. See below.</li>
+</ol>
+<p>Each of these rules has its own automated test.</p>'''),
+     ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up.</p>
+<p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
+<p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 15 minutes. There is no Mailroom password to forget or leak.</p>'''),
+     ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
+<p>Mailroom's logs hold ids, counts and the names of error types, never a subject, a message, an address or a password. Every record belongs to one account, and a page reads only the records of the account that is signed in.</p>'''),
+     ("Where your data lives", '''<p>''' + HOSTING + '''</p>
+<p>Backups are encrypted. They are kept for 30 days, so after you delete everything your data is gone from the backups within 30 days.</p>'''),
+     ("What is not finished", '''<div class="callout"><p><b>This is the honest part.</b> ''' + OPERATOR + '''</p>
+<p>Your mailbox passwords are encrypted in the database, but the server holds the key it needs to use them. If that is a deal-breaker for you, it is better to know now.</p></div>''', "not-finished"),
+     ("Sending safeguards", '''<p>Nothing is sent without you, with one exception that you switch on yourself.</p>
+<ul>
+<li>A reply goes to the person who wrote to you. No form field can set or add a recipient, and you can only untick people on Cc.</li>
+<li>You see a review page with the whole message, the mailbox it goes from and every recipient. You tick a box and press Send.</li>
+<li>You then have 10 seconds to undo. A reply goes out at most once: after a crash mid-send it is marked uncertain and never retried.</li>
+<li>There is no bulk sending and no scheduled sending.</li>
+<li>The exception is the welcome mail of the contact form: off until you switch it on, one address, once per address, at most 30 a day.</li>
+<li>Once a message has gone out, its text, subject and recipients are wiped. Mailroom keeps only the status and the times.</li>
+</ul>'''),
+     ("AI drafts", '''<p>AI is optional and does one thing: it writes a first draft in the reply box. It is off until you switch it on in Settings, under AI drafts. It runs only when you press the button. Only the newest message is used, with numbers, codes and other private details removed first. A message that mentions passwords, codes or keys, or holds a card number, is not sent at all. A draft only fills the reply box, and you still review it and press Send. Mailroom stores neither the message nor the draft.</p>
+<p>You choose where the text goes:</p>
+<ul>
+<li><b>Mailroom's AI</b>: up to 100 drafts a month. The text goes to Anthropic's API, which does not train on it.</li>
+<li><b>Your own AI</b>: your own account at Anthropic or OpenAI. You paste your key, it is checked with them, kept encrypted and never shown again. There is no monthly limit. What is sent then goes to your provider, under your agreement with them. If your key fails you are told, and Mailroom's AI is never used instead.</li>
+</ul>''', "ai"),
+     ("The contact form and the people who fill it in", '''<p>The form is off until you switch it on. A guest sees only your name and your line. Mailroom stores what they typed and no trace of the guest, deletes uncollected entries after 90 days, and adds nothing to your CRM without your press unless you switched that on. <a href="/lets-stay-in-contact/">The contact form</a> has the details.</p>'''),
+     ("Your way out", '''<p>Everything can leave, and everything can be deleted, from inside the app.</p>
+<ul>
+<li><b>Export:</b> one zip with your contacts (vCard, CSV, JSON), projects (CSV, JSON), boards, categories, tags, custom fields, reminders, settings and the entries from your contact form.</li>
+<li><b>Delete everything:</b> your account and all its data go, and backups are gone after 30 days.</li>
+<li><b>If Mailroom ever closes:</b> at least 90 days of notice and a full export before anything is deleted.</li>
+</ul>'''),
+     ("Payment", '''<p>Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout. You enter your card at Stripe, not at Mailroom. Mailroom is told that an order is paid and never sees your card number. If you delete your account, the email on your order is blanked and only the order number, amount and status are kept for accounting.</p>'''),
+     ("This website", '''<p>This website has no trackers, sets no cookies, shows no cookie banner and loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>'''),
+     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person, Guy van Koolwijk. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
+<p>Last checked 20 November 2026.</p>'''),
+    ]
+    who = ('<p>You are deciding whether to connect your mail to a service run by one person, and you want the facts without the marketing. '
+           'Read the part called What is not finished first, because it is the part most pages leave out.</p>')
+    faq = [("Can the person who runs Mailroom read my mail?",
+            "Not the full text, because it is not stored. But headers, previews, contacts and notes sit in the database, and technically the operator can see them. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet."),
+           ("What can Mailroom do in my mailbox?",
+            "It reads, without marking anything as read. It never moves, labels, deletes or archives. It writes only a reply you confirmed, its copy in your Sent folder and, if you switch it on, the welcome mail of the contact form."),
+           ("What is an app password, and can I take it back?",
+            "It is a separate password that your mail provider lets you make for one app. You can revoke it in your provider's settings at any time, and Mailroom's access ends at once. Mailroom stores it encrypted and never shows it again."),
+           ("Where is my data, and for how long?",
+            HOSTING + " Mail details are deleted after 12 months, and backups are encrypted and kept for 30 days."),
+           ("How do I leave and take my data with me?",
+            "Download everything in one zip from inside the app, and delete everything when you are ready. Backups are gone after 30 days.")]
+    pillar_page("/security/", "Mailroom privacy and security, in plain words",
+        "What Mailroom can do in your mailbox, what it stores, where it lives and what is not finished yet, written for people deciding whether to connect their mail.",
+        "Mailroom privacy and security, in plain words", "Privacy and security", "Privacy and security",
+        "This page is for you if you are deciding whether to connect your mail. It says what Mailroom can do in your mailbox, what it keeps, where it lives and what is still not finished.",
+        fig, sections, who, faq,
+        [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/simple-crm-for-freelancers/", "A simple CRM for freelancers"),
+         ("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"), ("/lets-stay-in-contact/", "A QR code contact form"),
+         ("/privacy/", "Waitlist privacy note")])
 
 
 def privacy():
@@ -937,7 +1246,7 @@ def notfound():
 
 
 def indexable():
-    return (["/", "/pricing/", "/faq/"] + [p["path"] for p in PAGES] + [p for p, on in LIVE.items() if on] + ["/privacy/"])
+    return (["/", "/pricing/", "/faq/", "/multiple-inboxes-one-view/", "/simple-crm-for-freelancers/"] + [p["path"] for p in PAGES] + [p for p, on in LIVE.items() if on] + ["/privacy/"])
 
 
 def sitemap_robots():
@@ -976,7 +1285,7 @@ def upload_list():
 
 
 def build_pages():
-    home(); pricing(); faq_page(); support_pages(); privacy(); notfound(); sitemap_robots()
+    home(); pricing(); faq_page(); support_pages(); digest_page(); crm_page(); pipeline_page(); form_page(); security_page(); privacy(); notfound(); sitemap_robots()
 
 
 if __name__ == "__main__":
