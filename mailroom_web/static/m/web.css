@@ -133,3 +133,15 @@ a.fixb{text-decoration:none}
   .catcard .catin,.catnewrow .catin,.catnew .catname{font-size:16px;min-height:44px}
   .cattools .fixb{min-height:44px;min-width:44px}
 }
+
+/* Your own tags and contact fields (slice 44). Nothing here shows until someone makes a field or colours a tag. */
+.vtag[data-color]{box-shadow:inset 3px 0 0 var(--tagc,transparent);padding-left:11px}
+.tagpick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.tagchip{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--muted);cursor:pointer;box-shadow:inset 3px 0 0 var(--tagc,transparent)}
+.tagchip[data-color]{padding-left:14px}
+.tagchip.on{color:var(--ink);border-color:var(--accent);background:var(--accent-fill)}
+.tagchip:focus-visible{outline:none;box-shadow:inset 3px 0 0 var(--tagc,transparent),0 0 0 3px var(--accent-ring)}
+.tagnew{display:flex;gap:8px;align-items:center}
+.tagnew input{flex:1 1 auto;min-width:0}
+.crow .xc{color:var(--muted);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:899px){.tagchip{min-height:44px}.tagnew .btn{min-height:44px}}

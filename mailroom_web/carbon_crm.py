@@ -1,27 +1,30 @@
 """JSON behind the carbon-copy CRM (/m/crm). Reads through TenantScope only; no mail text, nothing logged."""
 
-from . import contacts as contacts_mod, projects as projects_mod, timeago
+from . import contacts as contacts_mod, projects as projects_mod, tags as tags_mod, timeago
 from .carbon import initials
 
 
-def _row(c, emails, now, hidden=False):
+def _row(c, emails, now, names, hidden=False, cols=None):
     return {"id": c.id, "name": c.name or "", "email": c.email, "emails": emails or ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
-            "tags": contacts_mod.tag_list(c.tags), "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
+            "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
             "notes": (c.notes or "")[:1000], "imported": bool(c.imported_from),
             "last": c.last_contact.isoformat() if c.last_contact else "",
             "ago": timeago.ago(c.last_contact, now) if c.last_contact else "",
-            "msg_in": c.msg_in, "msg_out": c.msg_out, "initials": initials(c.name or c.email)}
+            "msg_in": c.msg_in, "msg_out": c.msg_out, "initials": initials(c.name or c.email),
+            "cols": {str(k): v for k, v in (cols or {}).get(c.id, {}).items()}}
 
 
 def list_json(scope, now):
     """Every visible contact plus the "Not a contact" ones (restorable), so the page filters and sorts
     in the browser like the Mac page does."""
     emails = scope.contact_email_map()
-    rows = [_row(c, emails.get(c.id), now) for c in scope.contacts_list(sort="name")]
-    gone = [_row(c, emails.get(c.id), now, hidden=True) for c in scope.hidden_contacts()]
+    names, cols = scope.tag_name_map(), scope.column_values()
+    rows = [_row(c, emails.get(c.id), now, names, cols=cols) for c in scope.contacts_list(sort="name")]
+    gone = [_row(c, emails.get(c.id), now, names, hidden=True, cols=cols) for c in scope.hidden_contacts()]
     return {"demo": bool(scope.user.is_demo), "contacts": rows, "hidden": gone,
-            "tags": scope.contact_tags(), "kinds": list(contacts_mod.KINDS)}
+            "tags": scope.tag_names(), "tag_list": scope.tags_json(), "fields": scope.fields_json(),
+            "kinds": list(contacts_mod.KINDS)}
 
 
 def _project(p):
@@ -43,7 +46,9 @@ def detail_json(scope, contact_id, now):
             org = {"id": o.id, "name": o.name or o.email}
         except Exception:
             org = None                                  # a hidden organisation is not linked
-    out = _row(c, emails, now, hidden=bool(c.hidden))
+    out = _row(c, emails, now, scope.tag_name_map(), hidden=bool(c.hidden))
+    values = scope.field_values(c.id)
+    out["cf"] = [dict(f, value=values.get(f["id"], "")) for f in scope.fields_json()]
     out.update({
         "notes": c.notes, "links": c.links.splitlines(), "phone": c.phone, "org": org,
         "first": c.first_contact.isoformat() if c.first_contact else "",

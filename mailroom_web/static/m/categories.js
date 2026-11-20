@@ -92,6 +92,7 @@
       if (k === "smart") list = meta.smart.map(function (s) { return [s.value, s.label]; });
       else if (k === "list_mail") list = [["yes", "yes"], ["no", "no"]];
       else if (k === "mailbox") list = meta.mailboxes.map(function (m) { return [String(m.id), m.label]; });
+      else if (k === "contact_tag") list = (meta.tags || []).map(function (t) { return [t, t]; });      // your own tags (slice 44)
       pick.textContent = "";
       (list || []).forEach(function (p) { var op = el("option", "", p[1]); op.value = p[0]; pick.appendChild(op); });
       pick.hidden = !list; val.hidden = !!list;

@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -26,6 +26,8 @@ from . import security
 from .security import SecretBox
 from .importscope import ImportMixin
 from .categoryscope import CategoryMixin
+from .tagscope import TagMixin
+from . import tags as tags_mod
 
 
 GOOGLE_STATE = -1          # OAuthState.mailbox_id marker: this sign-in is for Google Contacts
@@ -39,7 +41,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(ImportMixin, CategoryMixin):
+class TenantScope(ImportMixin, CategoryMixin, TagMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
@@ -625,8 +627,8 @@ class TenantScope(ImportMixin, CategoryMixin):
         return rows
 
     def contact_tags(self):
-        return sorted({t for c in self.db.scalars(self._visible_contacts())
-                       for t in contacts_mod.tag_list(c.tags)}, key=str.lower)
+        """Your tags (names) in your order: the CRM filter, the Pipeline filter and the old pages use this."""
+        return self.tag_names()
 
     def contact(self, contact_id: int, hidden_ok=False) -> Contact:
         c = self.db.scalar(select(Contact).where(Contact.id == contact_id,
@@ -674,12 +676,22 @@ class TenantScope(ImportMixin, CategoryMixin):
     def update_contact(self, contact_id: int, form: dict) -> ContactEdit:
         c = self.contact(contact_id)
         new = contacts_mod.clean_fields(form)
+        cf = self._clean_cf(form)                                    # checked before anything is written
+        try:
+            if "tags" in new:
+                new["tags"] = self.fit_tags(new["tags"], strict=True)
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from None
         self.db.execute(delete(ContactEdit).where(
             ContactEdit.user_id == self.user.id, ContactEdit.created_at < utcnow() - timedelta(days=1)))
         before = contacts_mod.edit_snapshot(c)
         # Undo is scoped to the fields this edit touched: a later edit of another field is never rolled back with it.
-        edit = ContactEdit(user_id=self.user.id, contact_id=c.id,
-                           before_json=json.dumps({k: before[k] for k in new}))
+        saved = {k: before[k] for k in new}
+        if cf:
+            changed = self.apply_field_values(c, cf)
+            if changed["before"]:
+                saved["_cf"] = changed
+        edit = ContactEdit(user_id=self.user.id, contact_id=c.id, before_json=json.dumps(saved))
         self.db.add(edit)
         for k, v in new.items():
             setattr(c, k, v)
@@ -688,10 +700,34 @@ class TenantScope(ImportMixin, CategoryMixin):
         self.db.commit()
         return edit
 
+    @staticmethod
+    def _cf_form(form: dict) -> dict:
+        """{field id: text} of the `cf_<id>` entries of a form (the contact panel's custom fields)."""
+        out = {}
+        for k, v in form.items():
+            if isinstance(k, str) and k.startswith("cf_") and k[3:].isdigit() and len(k) < 14:
+                out[int(k[3:])] = v
+        return out
+
+    def _clean_cf(self, form: dict) -> dict:
+        raw = self._cf_form(form)
+        if not raw:
+            return {}
+        try:
+            return self.clean_field_values(raw)
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from None
+
     def create_contact(self, form: dict, email: str = "") -> Contact:
         """A contact the user typed in (the Mac's "+ New contact"). The address is optional; one already
         tied to a contact of this user (also a hidden one) is refused. Undo is discard_contact."""
         fields = contacts_mod.clean_fields(form)
+        cf = self._clean_cf(form)
+        try:
+            if "tags" in fields:
+                fields["tags"] = self.fit_tags(fields["tags"], strict=True)
+        except ValueError as err:
+            raise HTTPException(422, str(err)) from None
         addr = (email or "").strip().lower()[:320]
         if addr and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", addr):
             raise HTTPException(422, "That does not look like an email address")
@@ -714,6 +750,8 @@ class TenantScope(ImportMixin, CategoryMixin):
         self.db.flush()
         if addr:
             self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=addr))
+        if cf:
+            self.apply_field_values(c, cf)
         self._link_org(c)
         try:
             self.db.commit()
@@ -736,6 +774,8 @@ class TenantScope(ImportMixin, CategoryMixin):
             raise HTTPException(409, "This contact can no longer be taken back")
         self.db.execute(delete(ContactEmail).where(ContactEmail.user_id == self.user.id,
                                                    ContactEmail.contact_id == c.id))
+        self.db.execute(delete(ContactFieldValue).where(ContactFieldValue.user_id == self.user.id,
+                                                        ContactFieldValue.contact_id == c.id))
         self.db.execute(delete(Contact).where(Contact.id == c.id, Contact.user_id == self.user.id))
         self.db.commit()
 
@@ -748,9 +788,17 @@ class TenantScope(ImportMixin, CategoryMixin):
         if e is None or e.undone:
             raise HTTPException(404, "Not found")
         c = self.contact(e.contact_id)
-        for k, v in json.loads(e.before_json).items():
+        saved = json.loads(e.before_json)
+        cf = saved.pop("_cf", None)
+        if cf:
+            self.check_values_unchanged(c.id, cf.get("after", {}))     # 409 when a value was changed since
+        for k, v in saved.items():
+            if k == "tags":
+                v = self.fit_tags(v, strict=False)          # a restored list never passes the tag limit
             if k in contacts_mod.EDITABLE or k in contacts_mod.FLAGS:
                 setattr(c, k, v)
+        if cf:
+            self.revert_field_values(c.id, cf.get("before", {}))
         self._link_org(c)
         e.undone = True
         c.updated_at = utcnow()
@@ -796,7 +844,16 @@ class TenantScope(ImportMixin, CategoryMixin):
                 setattr(keep, f, getattr(other, f))
         if keep.kind == "unknown" and other.kind != "unknown":
             keep.kind = other.kind
-        keep.tags = contacts_mod.clean_tags(f"{keep.tags}, {other.tags}")
+        keep.tags = self.fit_tags(f"{keep.tags}, {other.tags}")
+        mine = self.field_values(keep.id)
+        gained = {}
+        for fid, v in self.field_values(other.id).items():          # custom fields: fill what is empty, keep what is there
+            if fid not in mine:
+                self.db.add(ContactFieldValue(user_id=self.user.id, contact_id=keep.id, field_id=fid, value=v))
+                gained[str(fid)] = v
+        moved_json = json.loads(log.moved_emails_json)
+        moved_json["fields"] = gained
+        log.moved_emails_json = json.dumps(moved_json)
         keep.links = contacts_mod.clean_links(f"{keep.links}\n{other.links}")
         if other.notes and other.notes != keep.notes:
             keep.notes = f"{keep.notes}\n\n{other.notes}".strip()
@@ -848,6 +905,10 @@ class TenantScope(ImportMixin, CategoryMixin):
         for p in self.db.scalars(select(Project).where(
                 Project.user_id == self.user.id, Project.id.in_(moved.get("projects") or [0]))):
             p.contact_id = other.id
+        for fid, v in (moved.get("fields") or {}).items():            # only what the merge filled in, and only if still as it left it
+            self.db.execute(delete(ContactFieldValue).where(
+                ContactFieldValue.user_id == self.user.id, ContactFieldValue.contact_id == keep.id,
+                ContactFieldValue.field_id == int(fid), ContactFieldValue.value == v))
         other.hidden, other.merged_into = False, None
         log.undone = True
         self.db.commit()
@@ -877,6 +938,12 @@ class TenantScope(ImportMixin, CategoryMixin):
     def contact_book(self) -> list:
         """Every visible contact as plain values, for the export."""
         out = []
+        names = self.tag_name_map()
+        labels = {f.id: f.label for f in self.contact_fields()}
+        vals = {}
+        for v in self.db.scalars(select(ContactFieldValue).where(ContactFieldValue.user_id == self.user.id)):
+            if v.field_id in labels:
+                vals.setdefault(v.contact_id, {})[labels[v.field_id]] = v.value
         everyone = self.db.scalars(select(Contact).where(
             Contact.user_id == self.user.id, Contact.merged_into.is_(None))).all()
         for c in sorted(everyone, key=lambda c: ((c.name or c.email).lower(), c.id)):
@@ -884,7 +951,8 @@ class TenantScope(ImportMixin, CategoryMixin):
                         "other_emails": [e for e in self.contact_emails(c.id) if e != c.email],
                         "organisation": c.org_name, "job_title": c.job_title, "phone": c.phone,
                         "links": c.links.splitlines(), "location": c.location,
-                        "tags": contacts_mod.tag_list(c.tags), "notes": c.notes,
+                        "tags": self.display_tags(c.tags, names), "notes": c.notes,
+                        "fields": vals.get(c.id, {}),
                         "follow_up": c.follow_up, "imported_from": c.imported_from,
                         "first_contact": c.first_contact.isoformat() if c.first_contact else "",
                         "last_contact": c.last_contact.isoformat() if c.last_contact else "",
@@ -1214,6 +1282,7 @@ class TenantScope(ImportMixin, CategoryMixin):
         return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
                 "contact_book": self.contact_book(), "project_book": self.project_book(),
                 "corrections": corrections, "rules": rules, "categories": cats, "conversations": conv,
+                "tags": self.tags_json(), "contact_fields": self.fields_json(),
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(
                                  Feedback.user_id == self.user.id).order_by(Feedback.id))]}
@@ -1255,7 +1324,7 @@ class TenantScope(ImportMixin, CategoryMixin):
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

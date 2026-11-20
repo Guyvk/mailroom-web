@@ -274,6 +274,62 @@ class CategoryEdit(Base):
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
+class Tag(Base):
+    """One of the user's own contact tags (slice 44): name + colour + order. Contacts hold the tag names in
+    Contact.tags (comma separated, matched case-insensitively), so import, sync and export keep working."""
+    __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("user_id", "name_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    name_key: Mapped[str] = mapped_column(String(160))        # NFKC + casefold of the name: one tag per name
+    color: Mapped[str] = mapped_column(String(7), default="#94a3b8")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ContactField(Base):
+    """A custom contact field of the user (slice 44, at most 10): label + type (text, date, link, phone,
+    choice). show_column puts it in the CRM list as an extra column."""
+    __tablename__ = "contact_fields"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(40))
+    label_key: Mapped[str] = mapped_column(String(160))
+    type: Mapped[str] = mapped_column(String(8), default="text")
+    choices_json: Mapped[str] = mapped_column(Text, default="[]")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    show_column: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class ContactFieldValue(Base):
+    """What one contact has in one custom field. An empty value is no row."""
+    __tablename__ = "contact_field_values"
+    __table_args__ = (UniqueConstraint("contact_id", "field_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[int] = mapped_column(
+        ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
+    field_id: Mapped[int] = mapped_column(
+        ForeignKey("contact_fields.id", ondelete="CASCADE"), index=True)
+    value: Mapped[str] = mapped_column(String(500))
+
+
+class TagEdit(Base):
+    """What a tag or contact-field change touched, as it was before (and after, to spot newer changes), for undo."""
+    __tablename__ = "tag_edits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(24))
+    target_id: Mapped[int] = mapped_column(Integer, default=0)
+    before_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
 class OAuthState(Base):
     """One pending "Sign in with Microsoft": the state (hashed) and the PKCE
     verifier (encrypted), single use, 10 minutes, bound to the user."""

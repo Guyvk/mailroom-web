@@ -199,7 +199,19 @@
     rem: function (c) { return c.follow_up || LAST; },
     tick: function (c) { return c.confirmed ? 0 : 1; }
   };
+  /* Your own tags (colours) and contact fields (extra columns), slice 44. With neither, nothing here shows. */
+  function tagColor(name) {
+    var l = (D && D.tag_list || []).filter(function (t) { return t.name.toLowerCase() === String(name).toLowerCase(); })[0];
+    return l ? l.color : "";
+  }
+  function colFields() { return ((D && D.fields) || []).filter(function (f) { return f.column; }); }
+  function colValue(c, f) { return (c.cols && c.cols[f.id]) || ""; }
   function sorter() {
+    var cf = /^x(\d+)$/.exec(SORT.key);
+    if (cf) {
+      var fid = parseInt(cf[1], 10), fo = ((D && D.fields) || []).filter(function (f) { return f.id === fid; })[0];
+      if (fo) SORT_KEYS[SORT.key] = function (c) { return (colValue(c, fo) || LAST).toLowerCase(); };
+    }
     var key = SORT_KEYS[SORT.key] || SORT_KEYS.name, shuffled = SORT.key === "shuffle";
     return function (a, b) {
       var x = key(a), y = key(b);
@@ -255,6 +267,7 @@
     return '<div class="chead"><span><input type="checkbox" class="selbox" id="selAll" data-pickall="1" ' +
       'title="Select everything the filter is showing"></span>' +
       th("tick", "&#10003;", "", "Sort by confirmed") + th("name", "Name") + th("co", "Company", "co") + th("ad", "Address") +
+      colFields().map(function (f) { return th("x" + f.id, esc(f.label), "xc"); }).join("") +
       (rem ? th("rem", "Reminder", "rm") : "") + th("st", "Status", "st") + "</div>";
   }
 
@@ -282,8 +295,10 @@
     visible = shown.map(function (c) { return c.id; });
 
     var rem = remindersShowing();
-    var list = $("clist");
+    var list = $("clist"), xf = colFields();
     list.classList.toggle("withrem", rem);
+    list.classList.toggle("xcols", xf.length > 0);
+    list.style.setProperty("--xc", String(xf.length));
     list.innerHTML = (shown.length ? colHead() : "") + (shown.length ? shown.map(function (c) {
       var due = isDue(c.follow_up);
       return '<div class="crow' + (CUR === c.id ? " sel" : "") + (c.hidden ? " gone" : "") + '" data-row="' + c.id + '" tabindex="0">' +
@@ -293,6 +308,7 @@
         '<span class="nm">' + esc(contactLabel(c)) + "</span>" +
         '<span class="co">' + esc(c.company || "") + "</span>" +
         '<span class="ad' + (c.email ? "" : " none") + '">' + esc(c.email || "no address") + "</span>" +
+        xf.map(function (f) { return '<span class="xc">' + esc(colValue(c, f)) + "</span>"; }).join("") +
         (rem ? '<span class="rm' + (due ? " due" : "") + '">' + (c.follow_up ? esc(dueDate(c.follow_up) || c.follow_up) +
           (whenText(c.follow_up) ? " <i>" + esc(whenText(c.follow_up)) + "</i>" : "") : "—") + "</span>" : "") +
         '<span class="st">' + (c.hidden ? '<span class="gone-tag">not a contact</span>' : "") +
@@ -446,7 +462,8 @@
     if (!ids.length) return;
     askModal("Tag " + plural(ids.length, "contact", "contacts"),
       "This tag is added to each of them. Tags already there stay." +
-      '<input id="mTyped" class="typed" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Tag" aria-label="Tag">',
+      '<input id="mTyped" class="typed" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Tag" aria-label="Tag" list="mTagList">' +
+      '<datalist id="mTagList">' + ((D && D.tag_list) || []).map(function (t) { return '<option value="' + esc(t.name) + '">'; }).join("") + "</datalist>",
       [{ label: "Add tag", cls: "primary", fn: function (tag) { doTag(ids, tag); } }, { label: "Cancel", safe: true }]);
     var input = $("mTyped"), btn = $("mFoot").children[0];
     btn.disabled = true;
@@ -552,10 +569,11 @@
     if (c.links.length) rows.push(row("Links", c.links.map(function (v) {
       return '<div><a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v.replace(/^https?:\/\//, "")) + "</a></div>";
     }).join(""), "multi"));
-    var tags = (c.tags || []).map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; });
+    var tags = (c.tags || []).map(function (t) { return '<span class="vtag"' + (tagColor(t) ? ' data-color="' + esc(tagColor(t)) + '"' : "") + ">" + esc(t) + "</span>"; });
     if (c.kind && c.kind !== "unknown") tags.unshift('<span class="vtag">' + esc(c.kind) + "</span>");
     if (c.confirmed) tags.push('<span class="vtag on">confirmed</span>');
     if (tags.length) rows.push(row("Filed", tags.join("")));
+    (c.cf || []).forEach(function (f) { if (f.value) rows.push(row(esc(f.label), cfView(f), "multi")); });
     if (!c.hidden) {
       var note = noteOf(c.follow_up);
       rows.push(row("Reminder", '<div class="vrem"><input type="date" id="f_follow_up" data-datebox="1" value="' + esc(dueDate(c.follow_up)) +
@@ -569,12 +587,71 @@
     return h;
   }
 
+  function cfView(f) {
+    var v = f.value;
+    if (f.type === "link" && /^https?:\/\/\S+$/i.test(v)) return '<div><a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v.replace(/^https?:\/\//, "")) + "</a></div>";
+    if (f.type === "phone") return '<div><a href="tel:' + esc(v.replace(/[^\d+]/g, "")) + '">' + esc(v) + "</a></div>";
+    return "<div>" + esc(v) + "</div>";
+  }
+  function cfInput(f, c) {
+    var key = "cf_" + f.id, changed = draft[key] !== undefined, v = changed ? draft[key] : (f.value || "");
+    var id = "f_" + key, input;
+    if (f.type === "choice") {
+      input = '<select id="' + id + '" data-field="' + key + '"><option value="">—</option>' + f.choices.map(function (o) {
+        return '<option value="' + esc(o) + '"' + (o === v ? " selected" : "") + ">" + esc(o) + "</option>";
+      }).join("") + "</select>";
+    } else {
+      var kind = { date: ' type="date"', link: ' type="url" placeholder="https://…" maxlength="300"', phone: ' type="tel" maxlength="40"' }[f.type] || ' maxlength="500"';
+      input = '<input id="' + id + '" data-field="' + key + '"' + kind + ' value="' + esc(v) + '">';
+    }
+    return '<div class="f' + (changed ? " changed" : "") + '"><label for="' + id + '">' + esc(f.label) + "</label>" + input + "</div>";
+  }
   function field(key, label, value, hint, type, extra) {
     var changed = draft[key] !== undefined, v = changed ? draft[key] : (value == null ? "" : value);
     var common = 'id="f_' + key + '" data-field="' + key + '"' + (extra ? " " + extra : "");
     var input = type === "textarea" ? "<textarea " + common + ">" + esc(v) + "</textarea>" : "<input " + common + ' value="' + esc(v) + '">';
     return '<div class="f' + (changed ? " changed" : "") + '"><label for="f_' + key + '">' + label + "</label>" + input +
       (hint ? '<div class="hint">' + hint + "</div>" : "") + "</div>";
+  }
+  /* Tags: your own list as buttons to switch on and off; a new name typed here is added to your list when you save. */
+  function curTags(c) {
+    var v = draft.tags !== undefined ? draft.tags : (c.tags || []).join(", ");
+    return v.split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+  }
+  function tagPicker(c) {
+    var on = curTags(c), onKeys = on.map(function (t) { return t.toLowerCase(); });
+    var names = ((D && D.tag_list) || []).map(function (t) { return t.name; });
+    on.forEach(function (t) { if (names.map(function (n) { return n.toLowerCase(); }).indexOf(t.toLowerCase()) < 0) names.push(t); });
+    var chips = names.map(function (n) {
+      var isOn = onKeys.indexOf(n.toLowerCase()) > -1, col = tagColor(n);
+      return '<button type="button" class="tagchip' + (isOn ? " on" : "") + '" data-tagpick="' + esc(n) + '" aria-pressed="' + isOn + '"' +
+        (col ? ' data-color="' + esc(col) + '"' : "") + ">" + esc(n) + "</button>";
+    }).join("");
+    return '<div class="f' + (draft.tags !== undefined ? " changed" : "") + '"><label for="f_tags_new">Tags</label>' +
+      '<div class="tagpick" role="group" aria-label="Your tags">' + (chips || '<span class="hint">No tags yet.</span>') + "</div>" +
+      '<div class="tagnew"><input id="f_tags_new" maxlength="40" autocomplete="off" placeholder="New tag" aria-label="New tag">' +
+      '<button type="button" class="btn" data-act="add-tag">Add</button></div>' +
+      '<div class="hint">Press a tag to switch it on or off. Rename, recolour or merge tags in Settings.</div></div>';
+  }
+  function setTags(list) {
+    var v = list.join(", ");
+    if (v === (detail.tags || []).join(", ")) delete draft.tags; else draft.tags = v;
+  }
+  function toggleTag(name) {
+    var cur = curTags(detail), k = name.toLowerCase();
+    var has = cur.some(function (t) { return t.toLowerCase() === k; });
+    setTags(has ? cur.filter(function (t) { return t.toLowerCase() !== k; }) : cur.concat([name]));
+    drawContact();
+    var b = Array.prototype.filter.call(document.querySelectorAll("[data-tagpick]"), function (x) { return x.getAttribute("data-tagpick") === name; })[0];
+    if (b) b.focus();
+  }
+  function addTag() {
+    var i = $("f_tags_new"), name = (i.value || "").replace(/[,;\n]/g, " ").trim().slice(0, 40);
+    if (!name) { i.focus(); return; }
+    var cur = curTags(detail);
+    if (!cur.some(function (t) { return t.toLowerCase() === name.toLowerCase(); })) setTags(cur.concat([name]));
+    drawContact();
+    var n = $("f_tags_new"); if (n) n.focus();
   }
   function editFields(c) {
     var kind = draft.kind !== undefined ? draft.kind : c.kind;
@@ -596,7 +673,7 @@
     h += field("phone", "Phone", c.phone, null, null, 'maxlength="100"');
     h += field("links", "Links", c.links.join("\n"), "One web address per line (https://…).", "textarea");
     h += '<div class="fsec">Filing</div>';
-    h += field("tags", "Tags", (c.tags || []).join(", "), "Comma separated.", null, 'maxlength="500"');
+    h += tagPicker(c);
     h += field("follow_up", "Reminder", c.follow_up, "Start with a date, like 2026-11-21, to see it become due.");
     var on = draft.confirmed !== undefined ? draft.confirmed === "1" : !!c.confirmed;
     h += '<div class="f' + (draft.confirmed !== undefined ? " changed" : "") + '"><label>Confirmed</label>' +
@@ -604,6 +681,7 @@
       (on ? "&#10003; Confirmed" : "Mark as confirmed") + '</button><div class="hint" id="f_confirmed_hint">' +
       (on ? "You have verified this contact. Press again to withdraw that."
           : "Press this once you have checked the person yourself. Mailroom never sets it.") + "</div></div>";
+    if ((c.cf || []).length) h += '<div class="fsec">More about them</div>' + c.cf.map(function (f) { return cfInput(f, c); }).join("");
     h += '<div class="fsec">Notes</div>';
     h += field("notes", "Notes", c.notes, null, "textarea");
     return h;
@@ -630,6 +708,9 @@
     else if (c.hidden) html += '<button type="button" class="btn cundel" data-act="show-one">Restore contact</button>';
     else if (mode !== "edit") html += '<button type="button" class="cdel" data-act="hide-one" title="Takes it out of your contacts. Undo is in the toast.">Not a contact</button>';
     $("dBody").innerHTML = html;
+    Array.prototype.forEach.call($("dBody").querySelectorAll("[data-color]"), function (n) {   // a tag's own colour (CSP allows style set from script)
+      n.style.setProperty("--tagc", n.getAttribute("data-color"));
+    });
     updateDrawerState();
   }
   function updateDrawerState() {
@@ -649,6 +730,7 @@
     if (key === "org_name") return c.company;
     if (key === "links") return c.links.join("\n");
     if (key === "tags") return (c.tags || []).join(", ");
+    if (key.indexOf("cf_") === 0) { var f = (c.cf || []).filter(function (x) { return "cf_" + x.id === key; })[0]; return f ? f.value : ""; }
     if (key === "confirmed") return c.confirmed ? "1" : "0";
     if (key === "email") return "";
     return c[key] || "";
@@ -684,7 +766,8 @@
   function blankContact() {
     return { id: null, name: "", email: "", emails: [], company: "", job_title: "", kind: "unknown", location: "", tags: [], notes: "",
       follow_up: "", phone: "", links: [], confirmed: false, hidden: false, projects: [], archived_projects: [], waiting: [], recent: [],
-      msg_in: 0, msg_out: 0, org: null };
+      msg_in: 0, msg_out: 0, org: null,
+      cf: ((D && D.fields) || []).map(function (f) { return { id: f.id, label: f.label, type: f.type, choices: f.choices, value: "" }; }) };
   }
   function newContact() {
     closeNewMenu();
@@ -761,13 +844,15 @@
     if (s) { sortBy(s.getAttribute("data-sort")); return; }
     var o = t.closest("[data-open]");
     if (o) { e.preventDefault(); openContact(parseInt(o.getAttribute("data-open"), 10)); return; }
+    var tp = t.closest("[data-tagpick]");
+    if (tp) { toggleTag(tp.getAttribute("data-tagpick")); return; }
     var a = t.closest("[data-act]");
     if (a) {
       var act = a.getAttribute("data-act");
       ({ "bulk-confirm": function () { bulkConfirm(true); }, "bulk-unconfirm": function () { bulkConfirm(false); },
         "new-contact": newContact, "toggle-confirmed": toggleConfirmed, "bulk-tag": bulkTag, "bulk-merge": bulkMerge, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
         "bulk-clear": clearPick, "hide-one": hideOne, "show-one": showOne,
-        "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
+        "add-tag": addTag, "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
       return;
     }
     if (t.closest("#newBtn")) {
@@ -812,6 +897,8 @@
       if (!$("newMenu").hidden) { closeNewMenu(); $("newBtn").focus(); }
       else if ($("modal").classList.contains("on")) closeModal();
       else if ($("panel").classList.contains("on")) closeContact();
+    } else if (e.key === "Enter" && e.target.id === "f_tags_new") {
+      e.preventDefault(); addTag();
     } else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-row]")) {
       guardedOpen(parseInt(e.target.getAttribute("data-row"), 10));
     }

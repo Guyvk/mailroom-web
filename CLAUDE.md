@@ -185,6 +185,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Categories are in the export and in delete-everything; demo accounts may use the JSON routes but not Settings. Tests:
     `tests/test_categories.py`.
 
+28. **Tags and contact fields only organise contacts.** Your own tags (`tags.py`, `tagscope.py`, `TenantScope`; name <= 40, colour, order; max
+    100 per user) and up to 10 custom contact fields (text, date, https link, phone, choice) hold only what the user typed; contacts keep tag
+    names in `Contact.tags`, matched case-insensitively. Neither module imports IMAP/SMTP code or logs; no value is logged. Every query
+    filters by `user_id`, existence checks included (someone else's tag, field, contact or undo is a 404). Lengths are checked before any
+    pattern. Every change (create, rename, recolour, move, merge, delete, field values) is journalled in `tag_edits` and undoable field by
+    field; an undo is refused with 409 when a newer change exists, a name or label is taken, or a limit (100 tags, 10 fields) would be passed;
+    import, sync API and undo of a card edit only add tags while there is room. Tags and fields are in the export and in delete-everything;
+    demo accounts get 403. Not synced through the sync API (invariant 25 stays contacts and projects). Tests: `tests/test_tags.py`.
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

@@ -6,6 +6,7 @@
   ('handled', 'Handled', (handled|length + never|length)|string),
   ('archived', 'Archived projects', archived|length|string),
   ('tags', 'Disciplines and tags', tags|length|string),
+  ('fields', 'Contact fields', ''),
   ('morning', 'Morning mail', 'on' if user.morning_enabled else 'off'),
   ('mailboxes', 'Mailboxes', mailboxes|length|string),
   ('display', 'Display', ''),
@@ -45,9 +46,11 @@
     {% for p in archived %}<div class="srow"><span class="ssub"><a href="/m/pipeline?opp={{ p.id }}">{{ p.title or '(unnamed)' }}</a></span><span class="swho">{{ p.stage }}</span><span class="swhen">{{ p.updated_at.strftime('%Y-%m-%d') }}</span><button class="btn" type="button" data-post="/m/api/projects/{{ p.id }}/unarchive">Back on the board</button></div>{% endfor %}
     {% if not archived %}<p class="hint show">No archived opportunities.</p>{% endif %}
   {% elif sid == 'tags' %}
-    <p>The tags you gave your contacts. They filter the CRM and the Pipeline.</p>
-    {% for t in tags %}<span class="chat-tag"><a href="/m/crm?tag={{ t|urlencode }}">{{ t }}</a></span> {% endfor %}
-    {% if not tags %}<p class="hint show">No tags yet. Add them on a contact card.</p>{% endif %}
+    <p>Your own tags for contacts (the Mac calls them disciplines). They filter Contacts and the Pipeline, colour the line on a project card, and can sort mail on Today ("sender has contact tag"). Rename, merge or delete a tag and every contact follows; everything here can be undone.</p>
+    <div id="tagroot" data-tag-editor><noscript><p class="hint show">Turn on JavaScript to edit tags.</p></noscript></div>
+  {% elif sid == 'fields' %}
+    <p>Up to 10 extra fields for your contacts: text, a date, a web link, a phone number or one of your own choices. They show on the contact card when you press Edit, and can be a column in Contacts. Everything here can be undone.</p>
+    <div id="fieldroot" data-field-editor><noscript><p class="hint show">Turn on JavaScript to edit contact fields.</p></noscript></div>
   {% elif sid == 'display' %}
     <p>Light, dark, or the same as your device. Remembered in this browser.</p>
     <div class="cf"><label for="appearance">Appearance</label><select id="appearance"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
@@ -131,4 +134,4 @@
   </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/m/settings.js"></script><script src="/static/m/categories.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/m/settings.js"></script><script src="/static/m/categories.js"></script><script src="/static/m/tags.js"></script>{% endblock %}

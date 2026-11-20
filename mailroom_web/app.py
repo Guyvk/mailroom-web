@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -90,8 +90,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             declared = request.headers.get("content-length", "")
             if not (declared.isascii() and declared.isdecimal()) or int(declared) > cap:
                 raise HTTPException(413, "That upload is too large.")
-        if request.url.path.startswith(("/m/api/categor", "/m/api/category-")):
-            declared = request.headers.get("content-length", "")      # category forms are tiny
+        if request.url.path.startswith(("/m/api/categor", "/m/api/category-", "/m/api/tags", "/m/api/tag-edits/",
+                                        "/m/api/contact-fields")):
+            declared = request.headers.get("content-length", "")      # category, tag and field forms are tiny
             if not (declared.isascii() and declared.isdecimal()) or int(declared) > categories_mod.MAX_REQUEST_BYTES:
                 raise HTTPException(413, "That request is too large.")
         form = await request.form()
@@ -526,6 +527,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             {"field": f, "label": categories_mod.FIELD_WORDS[f]} for f in categories_mod.FIELDS],
             "smart": [{"value": k, "label": v} for k, v in categories_mod.SMART_WORDS.items()],
             "mailboxes": [{"id": m.id, "label": m.label} for m in scope.mailboxes()],
+            "tags": scope.tag_names(),
             "palette": list(categories_mod.PALETTE), "max": categories_mod.MAX_CATEGORIES})
 
     @app.post("/m/api/categories")
@@ -572,6 +574,84 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.undo_category_edit(edit_id)
         return JSONResponse({"ok": True, "categories": scope.categories_json()})
 
+    # --- your own tags and contact fields (slice 44): Settings > Disciplines and tags, Contact fields ---
+    def _tag_answer(scope, edit, **extra):
+        return JSONResponse({"ok": True, "undo": f"/m/api/tag-edits/{edit.id}/undo" if edit is not None else "",
+                             "tags": scope.tags_json(), "fields": scope.fields_json(), **extra})
+
+    @app.get("/m/api/tags")
+    def m_api_tags(scope=Depends(scope_for)):
+        return JSONResponse({"tags": scope.tags_json(), "fields": scope.fields_json(), "palette": list(tags_mod.PALETTE),
+                             "types": [{"type": t, "label": tags_mod.TYPE_WORDS[t]} for t in tags_mod.TYPES],
+                             "max_tags": tags_mod.MAX_TAGS, "max_fields": tags_mod.MAX_FIELDS,
+                             "max_choices": tags_mod.MAX_CHOICES})
+
+    @app.post("/m/api/tags")
+    def m_api_tag_create(name: str = Form(""), color: str = Form(""), scope=Depends(scope_for)):
+        try:
+            t, e = scope.create_tag(name, color or None)
+        except ValueError as err:
+            return _cat_refused(err)
+        return _tag_answer(scope, e, id=t.id)
+
+    @app.post("/m/api/tags/{tag_id}")
+    def m_api_tag_update(tag_id: int, name: str | None = Form(None), color: str | None = Form(None),
+                         scope=Depends(scope_for)):
+        try:
+            t, e = scope.update_tag(tag_id, {k: v for k, v in (("name", name), ("color", color)) if v is not None})
+        except ValueError as err:
+            return _cat_refused(err)
+        return _tag_answer(scope, e)
+
+    @app.post("/m/api/tags/{tag_id}/move")
+    def m_api_tag_move(tag_id: int, direction: str = Form(""), scope=Depends(scope_for)):
+        return _tag_answer(scope, scope.move_tag(tag_id, direction))
+
+    @app.post("/m/api/tags/{tag_id}/delete")
+    def m_api_tag_delete(tag_id: int, scope=Depends(scope_for)):
+        return _tag_answer(scope, scope.delete_tag(tag_id))
+
+    @app.post("/m/api/tags/{tag_id}/merge")
+    def m_api_tag_merge(tag_id: int, into: int = Form(0), scope=Depends(scope_for)):
+        try:
+            return _tag_answer(scope, scope.merge_tags(tag_id, into))
+        except ValueError as err:
+            return _cat_refused(err)
+
+    @app.post("/m/api/tag-edits/{edit_id}/undo")
+    def m_api_tag_undo(edit_id: int, scope=Depends(scope_for)):
+        scope.undo_tag_edit(edit_id)
+        return JSONResponse({"ok": True, "tags": scope.tags_json(), "fields": scope.fields_json()})
+
+    @app.post("/m/api/contact-fields")
+    def m_api_field_create(label: str = Form(""), type: str = Form("text"), choices: str = Form(""),
+                           scope=Depends(scope_for)):
+        try:
+            f, e = scope.create_field(label, type, choices)
+        except ValueError as err:
+            return _cat_refused(err)
+        return _tag_answer(scope, e, id=f.id)
+
+    @app.post("/m/api/contact-fields/{field_id}")
+    def m_api_field_update(field_id: int, label: str | None = Form(None), choices: str | None = Form(None),
+                           column: str | None = Form(None), scope=Depends(scope_for)):
+        fields = {k: v for k, v in (("label", label), ("choices", choices)) if v is not None}
+        if column is not None:
+            fields["column"] = column == "yes"
+        try:
+            f, e = scope.update_field(field_id, fields)
+        except ValueError as err:
+            return _cat_refused(err)
+        return _tag_answer(scope, e)
+
+    @app.post("/m/api/contact-fields/{field_id}/move")
+    def m_api_field_move(field_id: int, direction: str = Form(""), scope=Depends(scope_for)):
+        return _tag_answer(scope, scope.move_field(field_id, direction))
+
+    @app.post("/m/api/contact-fields/{field_id}/delete")
+    def m_api_field_delete(field_id: int, scope=Depends(scope_for)):
+        return _tag_answer(scope, scope.delete_field(field_id))
+
     @app.post("/m/api/pile-rules/{rule_id}/undo")
     def m_api_pile_undo(rule_id: int, scope=Depends(scope_for)):
         scope.undo_pile_rule(rule_id)
@@ -603,17 +683,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_contact(contact_id: int, scope=Depends(scope_for)):
         return JSONResponse(carbon_crm.detail_json(scope, contact_id, utcnow()))
 
+    async def cf_form(request: Request):
+        """The `cf_<id>` entries (custom contact fields) of a contact form; the form is already parsed by the CSRF check."""
+        form = await request.form()
+        return {k: v for k, v in form.items() if k.startswith("cf_") and isinstance(v, str)}
+
     @app.post("/m/api/contacts/{contact_id}/edit")
     def m_api_contact_edit(contact_id: int, name: str | None = Form(None), kind: str | None = Form(None),
                            org_name: str | None = Form(None), job_title: str | None = Form(None),
                            phone: str | None = Form(None), links: str | None = Form(None),
                            location: str | None = Form(None), tags: str | None = Form(None),
                            notes: str | None = Form(None), follow_up: str | None = Form(None),
-                           confirmed: str | None = Form(None), scope=Depends(scope_for)):
+                           confirmed: str | None = Form(None), cf=Depends(cf_form), scope=Depends(scope_for)):
         """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
                                       follow_up=follow_up, confirmed=confirmed).items() if v is not None}
+        form.update(cf)
         e = scope.update_contact(contact_id, form)
         return JSONResponse({"undo": f"/m/api/contacts/edits/{e.id}/undo",
                              "contact": carbon_crm.detail_json(scope, contact_id, utcnow())})
@@ -623,11 +709,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           job_title: str = Form(""), phone: str = Form(""), links: str = Form(""),
                           location: str = Form(""), tags: str = Form(""), notes: str = Form(""),
                           follow_up: str = Form(""), confirmed: str | None = Form(None), email: str = Form(""),
-                          scope=Depends(scope_for)):
+                          cf=Depends(cf_form), scope=Depends(scope_for)):
         """The Mac's "+ New contact": saved only when the form is sent; undo takes it back (hand-made only)."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
                                       follow_up=follow_up, confirmed=confirmed).items() if v is not None}
+        form.update(cf)
         c = scope.create_contact(form, email)
         return JSONResponse({"id": c.id, "undo": f"/m/api/contacts/{c.id}/discard"})
 
