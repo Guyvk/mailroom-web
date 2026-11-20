@@ -502,6 +502,7 @@ class Project(Base):
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)   # last push applied (slice 33)
     board_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # slice 45; None = the first board
+    discipline: Mapped[str] = mapped_column(String(40), default="", server_default="")  # slice 56: a tag name of the user's, "" = none
 
 
 class ProjectThread(Base):

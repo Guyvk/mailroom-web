@@ -1028,6 +1028,16 @@ class TenantScope(SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, Cat
         except (HTTPException, ValueError):
             raise HTTPException(404, "Not found")
 
+    def default_discipline(self, contact_id) -> str:
+        if not contact_id:
+            return ""
+        c = self.contact(contact_id, hidden_ok=True)
+        names = self.tag_name_map()
+        for t in tags_mod.split(c.tags):
+            if tags_mod.norm(t) in names:
+                return names[tags_mod.norm(t)]
+        return ""
+
     def create_project(self, form: dict, contact_id=None, board_id=None) -> Project:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
@@ -1036,7 +1046,10 @@ class TenantScope(SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, Cat
         now = utcnow()
         bdef = self.board_def(board_id)
         first = bdef["stages"][0]["key"]
-        p = Project(user_id=self.user.id, contact_id=self._valid_contact_id(contact_id), board_id=bdef["id"],
+        cid = self._valid_contact_id(contact_id)
+        if "discipline" not in vals:                    # slice 56: the contact's first tag that is in your tag list
+            vals["discipline"] = self.default_discipline(cid)
+        p = Project(user_id=self.user.id, contact_id=cid, board_id=bdef["id"],
                     stage=first, rank=self._end_rank(first, bdef["id"]), created_at=now, updated_at=now, **vals)
         self.db.add(p)
         self.db.commit()
@@ -1231,7 +1244,7 @@ class TenantScope(SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, Cat
             out.append({"title": p.title, "contact": names.get(p.contact_id, ""),
                         "organisation": p.org_name, "stage": stage_names.get(p.stage, p.stage),
                         "outcome": out_names.get(p.outcome, ""), "board": board_names.get(p.board_id, ""), "next_step": p.next_step,
-                        "due": p.due, "notes": p.notes, "archived": p.archived,
+                        "due": p.due, "notes": p.notes, "archived": p.archived, "discipline": p.discipline or "",
                         "created": p.created_at.isoformat(),
                         "closed": p.closed_at.isoformat() if p.closed_at else ""})
         return out

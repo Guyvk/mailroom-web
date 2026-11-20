@@ -11,7 +11,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import tags as tg
-from .models import CategoryRule, Contact, ContactField, ContactFieldValue, Tag, TagEdit, utcnow
+from .models import CategoryRule, Contact, ContactField, ContactFieldValue, Project, Tag, TagEdit, utcnow
 
 
 class TagMixin:
@@ -220,6 +220,11 @@ class TagMixin:
             pairs.append((c, orig[k] if k in orig and c.tags == new.get(k) else name_level(c)))
         self._apply_texts(self._plan_texts(pairs))
 
+    def _opps_with(self, key) -> list:
+        """Opportunities (live or archived) whose discipline is this tag (slice 56)."""
+        return [o for o in self.db.scalars(select(Project).where(Project.user_id == self.user.id, Project.discipline != ""))
+                if tg.norm(o.discipline) == key]
+
     def _rule_rows_for_tag(self, key) -> list:
         return [r for r in self.db.scalars(select(CategoryRule).where(
             CategoryRule.user_id == self.user.id, CategoryRule.field == "contact_tag")) if tg.norm(r.value) == key]
@@ -248,6 +253,10 @@ class TagMixin:
             after["name"] = new_name
             for r in rules:
                 r.value = new_name
+            opps = self._opps_with(old_key)
+            before["opps"] = [o.id for o in opps]
+            for o in opps:
+                o.discipline = new_name
             t.name, t.name_key = new_name, tg.norm(new_name)
         if "color" in after:
             t.color = after["color"]
@@ -357,6 +366,12 @@ class TagMixin:
                     CategoryRule.user_id == uid, CategoryRule.id.in_(rids or [0]), CategoryRule.field == "contact_tag")):
                 if tg.norm(r.value) == old_key:
                     r.value = before["name"]
+            oids = {i for i in before.get("opps", []) if isinstance(i, int)}
+            for o in self._opps_with(old_key):            # cards given the new name since are carried back too
+                oids.add(o.id)
+            for o in self.db.scalars(select(Project).where(Project.user_id == uid, Project.id.in_(list(oids) or [0]))):
+                if tg.norm(o.discipline) == old_key:
+                    o.discipline = before["name"]
             t.name, t.name_key = before["name"], tg.norm(before["name"])
         if "color" in before:
             t.color = before["color"]

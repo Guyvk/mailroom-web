@@ -12,7 +12,7 @@ STAGE_NAMES = dict(STAGES)
 OUTCOMES = (("won", "Won"), ("lost", "Lost"), ("not_now", "Not now"))
 OUTCOME_NAMES = dict(OUTCOMES)
 EDITABLE = ("title", "contact_id", "org_name", "notes", "next_step", "due", "stage", "outcome",
-            "rank", "archived", "deleted", "closed_at", "board_id")
+            "rank", "archived", "deleted", "closed_at", "board_id", "discipline")
 UNDO_KEEP_DAYS = 1
 
 
@@ -42,6 +42,8 @@ def clean(form):
             out[f] = (v if f == "notes" else " ".join(v.split()))[:n]
     if "due" in form:
         out["due"] = clean_due(form["due"])
+    if "discipline" in form:
+        out["discipline"] = " ".join((form["discipline"] or "").split())[:40]
     return out
 
 

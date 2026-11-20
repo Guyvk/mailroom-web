@@ -152,8 +152,9 @@
      hash, computed by the server when the tag was made), so the default board looks as it did. */
   function colorOf(tag) {
     var l = (D.tag_list || []).filter(function (t) { return t.name.toLowerCase() === tag; })[0];
-    return l ? l.color : "";
+    return l ? l.color : ((D.disc_colors || {})[tag] || "");        // a removed tag's word keeps its hashed colour (the Mac rule)
   }
+  function discList() { return (D.tag_list || []).map(function (t) { return t.name; }); }
 
   /* ---- data ---- */
   function index() {
@@ -207,6 +208,7 @@
   function fillTags() {
     var sel = $("pdisc"), keep = sel.value, seen = {}, names = [];
     (D.tag_list || []).forEach(function (t) { seen[t.name.toLowerCase()] = t.name; names.push(t.name.toLowerCase()); });     // your tags, in your order
+    D.projects.concat(D.archived).forEach(function (o) { var k = (o.discipline || "").toLowerCase(); if (k && !seen[k]) { seen[k] = o.discipline; names.push(k); } });
     D.contacts.forEach(function (c) { (c.tags || []).forEach(function (t) { if (!seen[t.toLowerCase()]) { seen[t.toLowerCase()] = t; names.push(t.toLowerCase()); } }); });
     sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
       names.map(function (k) { return '<option value="' + esc(k) + '">' + esc(seen[k]) + "</option>"; }).join("");
@@ -214,6 +216,13 @@
     if (sel.value !== keep) sel.value = "";
   }
   function tagOf(contactId) { var c = C[contactId]; return c && c.tags && c.tags.length ? c.tags[0].toLowerCase() : ""; }
+  /* The card's discipline is the opportunity's own word; an opportunity with none falls back to its contact's tags. */
+  function discOf(o) { return o.discipline ? o.discipline.toLowerCase() : tagOf(o.contact_id); }
+  function oppOk(o, dq) {
+    if (!dq) return true;
+    if (o.discipline) return dq === "none" ? false : o.discipline.toLowerCase() === dq;
+    return tagOk(o.contact_id, dq);
+  }
   function tagOk(contactId, dq) {
     if (!dq) return true;
     var c = C[contactId], tags = c ? (c.tags || []).map(function (t) { return t.toLowerCase(); }) : [];
@@ -249,7 +258,7 @@
       acts = '<span class="sp"></span>' + mailButton(o) + moveSelect(o);
     }
     var org = o.org || (c && c.company) || "";
-    var hue = known && tagOf(o.contact_id) ? colorOf(tagOf(o.contact_id)) : "";
+    var hue = discOf(o) ? colorOf(discOf(o)) : "";
     return '<div class="pcard' + (hue ? " disc" : "") + '" data-opp="' + o.id + '" draggable="true" tabindex="0"' + (hue ? ' data-hue="' + esc(hue) + '"' : "") +
       ' title="Open this beside the board">' +
       '<div class="ptop"><div class="ptitle">' + esc(o.title) + "</div></div>" +
@@ -301,7 +310,7 @@
       "Nothing waiting. A date on a contact, or a message put off with <b>Remind me</b>, starts here.") + "</div>")];
     D.stages.forEach(function (s) {
       var key = s[0];
-      var list = D.projects.filter(function (o) { return o.stage === key && oppMatches(o, q) && tagOk(o.contact_id, dq); });
+      var list = D.projects.filter(function (o) { return o.stage === key && oppMatches(o, q) && oppOk(o, dq); });
       if (isFinal(key)) list.sort(function (a, b) { return String(b.closed_at || "").localeCompare(String(a.closed_at || "")); });
       cols.push(pipeColumn(key, s[1], list.length, list.map(oppCard).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches."
         : key === liveFirst() ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or drag a reminder in."
@@ -320,7 +329,7 @@
   /* The way back for archived opportunities, including ones whose contact is gone: a list, newest change first. */
   function renderArchived(box) {
     var q = $("pq").value.trim().toLowerCase(), dq = $("pdisc").value;
-    var list = D.archived.filter(function (o) { return oppMatches(o, q) && tagOk(o.contact_id, dq); });
+    var list = D.archived.filter(function (o) { return oppMatches(o, q) && oppOk(o, dq); });
     box.innerHTML = pipeColumn("archived", "Archived", list.length, list.map(function (o) {
       var c = C[o.contact_id];
       return '<div class="pcard" data-opp="' + o.id + '" tabindex="0" title="Open this beside the board">' +
@@ -431,23 +440,33 @@
     return hit.length === 1 ? parseInt(hit[0], 10) : 0;
   }
   function dialogState(o, who) {
-    return JSON.stringify([o.title || "", o.org || "", o.next_step || "", o.due || "", o.notes || "", who || ""]);
+    return JSON.stringify([o.title || "", o.org || "", o.next_step || "", o.due || "", o.notes || "", who || "", o.discipline || ""]);
   }
   function field(id, label, value, placeholder) {
     return '<div class="cf"><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" class="mlink" type="text" autocomplete="off" spellcheck="false" value="' +
       esc(value || "") + '" placeholder="' + esc(placeholder || "") + '"></div>';
   }
+  function discSelect(id, value, contact) {
+    var names = discList(), cur = value || "";
+    if (!cur && contact && !value) { var f = (contact.tags || []).filter(function (t) { return names.indexOf(t) > -1; })[0]; cur = f || ""; }
+    var opts = names.slice();
+    if (cur && opts.map(function (n) { return n.toLowerCase(); }).indexOf(cur.toLowerCase()) < 0) opts.push(cur);
+    return '<div class="cf"><label for="' + id + '">Discipline</label><select id="' + id + '" class="mlink" data-dtouch><option value="">None</option>' +
+      opts.map(function (n) { return '<option value="' + esc(n) + '"' + (n.toLowerCase() === cur.toLowerCase() ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></div>";
+  }
   function oppDialog(seed) {
-    SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
+    SEED = Object.assign({ discipline: "", contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
     if (isFinal(SEED.stage) || D.stages.every(function (s) { return s[0] !== SEED.stage; })) SEED.stage = liveFirst();
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
     var who = sc ? pickLabel(sc) : (SEED.who || "");
+    if (!SEED.discipline && sc) { var dn = discList(), df = (sc.tags || []).filter(function (t) { return dn.indexOf(t) > -1; })[0]; SEED.discipline = df || ""; }   // what the server would pick too
     if (!SEED.base) SEED.base = dialogState(SEED, who);        // what the dialog opened with, to tell a typed draft from an untouched one
     askModal("New opportunity",
       field("opp_title", "Title", SEED.title, "What it is, in one line") +
       '<div class="cf"><label for="opp_who">With</label><input id="opp_who" class="mlink" type="text" autocomplete="off" spellcheck="false" list="oppContacts" value="' + esc(who) +
       '" placeholder="Start typing a contact\'s name"><datalist id="oppContacts">' + opts.map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join("") +
       '</datalist><div class="cd">Someone in the CRM, a person you have written to and heard back from.</div></div>' +
+      discSelect("opp_disc", SEED.discipline, sc) +
       field("opp_org", "Organisation", SEED.org, sc && sc.company ? sc.company : "Empty means the contact's company") +
       field("opp_next", "Next step", SEED.next_step, "The one thing to do next") +
       '<div class="cf"><label for="opp_due">When</label><input id="opp_due" class="mlink" type="date" value="' + esc(SEED.due) + '">' +
@@ -464,7 +483,7 @@
     var v = function (id) { var e = $(id); return e ? e.value : ""; };
     var who = v("opp_who").trim();
     return Object.assign({}, SEED, { title: v("opp_title").trim(), org: v("opp_org").trim(), next_step: v("opp_next").trim(), due: v("opp_due"),
-      notes: v("opp_notes"), who: who, contact_id: pickId(who) });
+      notes: v("opp_notes"), who: who, contact_id: pickId(who), discipline: v("opp_disc"), discTouched: SEED.discTouched || false });
   }
   /* Scrim click or Escape on the new-opportunity dialog: a typed draft is never dropped without asking. */
   function dismissModal() {
@@ -492,6 +511,7 @@
     if (!seed.title) return complain("Say what it is", "An opportunity needs a title before it goes on the board.", "opp_title");
     if (!seed.contact_id) return complain("Who is it with?", seed.who ? seed.who + "\nis not a contact in the CRM. Pick one from the list." : "Pick a contact from the list.", "opp_who");
     var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || liveFirst(), board_id: String(D.board) };
+    if (seed.discTouched) { data.discipline = seed.discipline || ""; data.set_discipline = "1"; }      // untouched: the server picks the contact's tag
     if (seed.message_id) data.message_id = String(seed.message_id);
     post("/m/api/projects", data).then(function (r) {
       var p = r.project, undo = [r.undo];
@@ -586,7 +606,8 @@
     if (org) rows.push(row("Organisation", esc(org)));
     var tags = ['<span class="vtag">' + esc(stageLabel(o.stage)) + "</span>"];
     if (closed && o.outcome) tags.push('<span class="vtag' + (o.outcome === "won" ? " on" : "") + '">' + esc(outcomeLabel(o.outcome)) + "</span>");
-    if (c && c.tags && c.tags.length) tags.push('<span class="vtag">' + esc(c.tags[0]) + "</span>");
+    if (o.discipline) tags.push('<span class="vtag">' + esc(o.discipline) + "</span>");
+    else if (c && c.tags && c.tags.length) tags.push('<span class="vtag">' + esc(c.tags[0]) + "</span>");
     rows.push(row("Where it is", tags.join("")));
     if (o.next_step) rows.push(row("Next step", esc(o.next_step)));
     if (o.due) rows.push(row("When", esc(fmtDay(o.due)) + " " + (closed ? "" : whenTag(o.due))));
@@ -610,6 +631,11 @@
       (c ? '<a class="btn" href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">Contact</a>' : "") + "</div>";
     h += '<div class="orow"><div><label class="ol">Organisation</label>' + inp("org_name", o.org, 'maxlength="320" placeholder="' + esc(c && c.company ? c.company : "None on the contact") +
       '" title="Empty means the contact\'s company. Set it here and it stays with this opportunity."') + "</div></div>";
+    h += '<label class="ol">Discipline</label><select data-odisc>' + (function () {
+      var names = discList(), cur = o.discipline || "", opts = names.slice();
+      if (cur && opts.map(function (n) { return n.toLowerCase(); }).indexOf(cur.toLowerCase()) < 0) opts.push(cur);
+      return '<option value="">None</option>' + opts.map(function (n) { return '<option value="' + esc(n) + '"' + (n.toLowerCase() === cur.toLowerCase() ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("");
+    })() + "</select>";
     h += '<label class="ol">Next step</label>' + inp("next_step", o.next_step, 'maxlength="500" placeholder="The one thing to do next"');
     h += '<div class="orow"><div><label class="ol">When</label><input type="date" data-ofield="due" value="' + esc(o.due) + '"></div>' +
       (D.boards.length > 1 ? '<div><label class="ol">Board</label><select data-oboard>' + D.boards.map(function (b) {
@@ -668,14 +694,14 @@
   /* One field, one write; the typed text stays in the box whether it saved or not. */
   function saveField(input) {
     var key = input.getAttribute("data-ofield"), id = OPP;
-    var data = {}; data[key] = input.value;
+    var data = {}; data[key] = input.value; if (key === "discipline") data.set_discipline = "1";
     if (key === "title" && !input.value.trim()) { toast("bad", "Say what it is", "An opportunity needs a title."); FAILED[key] = true; input.classList.add("bad"); return; }
     var was = detail[key === "org_name" ? "org" : key];
     if (input.value.replace(/\r\n/g, "\n").trim() === String(was || "").trim()) { delete FAILED[key]; input.classList.remove("bad"); return; }
     var run = post("/m/api/projects/" + id + "/edit", data).then(function (r) {
       delete FAILED[key]; input.classList.remove("bad");
       if (OPP === id) { detail = r.project; $("dTitle").textContent = detail.title; }
-      toast("ok", "Saved", r.project.title + "\n" + ({ title: "Title", org_name: "Organisation", next_step: "Next step", due: "When", notes: "Notes" }[key]) + " saved.", [["Undo", function () {
+      toast("ok", "Saved", r.project.title + "\n" + ({ title: "Title", org_name: "Organisation", next_step: "Next step", due: "When", notes: "Notes", discipline: "Discipline" }[key]) + " saved.", [["Undo", function () {
         post(r.undo).then(function () { return refresh(); }).then(function () { return reloadDetail(); }).catch(function (e) { failed(e); });
       }]]);
       return refresh();
@@ -788,6 +814,7 @@
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "pdisc") { renderPipeline(); return; }
+    if (t.id === "opp_disc") { SEED.discTouched = true; return; }
     if (t.matches("[data-moveto]")) {
       var id = parseInt(t.getAttribute("data-moveto"), 10), to = t.value;
       t.value = "";
@@ -796,7 +823,8 @@
       return;
     }
     if (!detail) return;
-    if (t.matches("[data-ofield]")) saveField(t);
+    if (t.matches("[data-odisc]")) { t.setAttribute("data-ofield", "discipline"); saveField(t); t.removeAttribute("data-ofield"); }
+    else if (t.matches("[data-ofield]")) saveField(t);
     else if (t.matches("[data-oboard]")) {
       var oid = OPP;
       if (String(t.value) === BOARD) return;

@@ -156,7 +156,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     the export and in delete-everything; the sync API still speaks the Mac's five fixed stages (mapped by position); demo accounts may
     use the board JSON routes, not Settings. Boards only organise cards: they never send, schedule or touch mail (`boardscope.py`
     imports no IMAP/SMTP code and logs nothing). Tests: `tests/test_boards.py`. Every change (edit, move, archive, delete) is undoable and every query filters by `user_id` (someone else's project, edit or
-    contact is a 404); no project field sends, schedules or changes mail. Projects are in the export and in delete-everything; demo
+    contact is a 404); no project field sends, schedules or changes mail. A project's `discipline` (slice 56) is one word the user picked from their own tags (or an old tag's name that stays after the tag is removed); it only colours and filters cards, and renaming a tag renames it on the cards through the tag's undo journal. Projects are in the export and in delete-everything; demo
     accounts get 403. Tests: `tests/test_projects.py`.
 
 25. **Connected apps can only sync contacts and projects.** Personal access tokens (Settings > Connected apps, `tokens.py`) are random,
