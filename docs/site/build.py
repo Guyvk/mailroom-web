@@ -1431,7 +1431,7 @@ def compare_page(path, title, desc, h1, crumb, lead, tool, tool_html, mr_html, t
 def streak_page():
     compare_page("/compare/streak/", "Mailroom and Streak: which fits a freelancer?",
         "Streak is a CRM inside Gmail. Mailroom is a page of its own for one person and many kinds of mailbox. When to pick which. Checked 20 Nov 2026.",
-        "A Streak alternative for mail that is not Gmail", "Mailroom and Streak",
+        "A Streak alternative for mail that is not only Gmail", "Mailroom and Streak",
         "Streak is a CRM that lives inside Gmail. Mailroom is a separate page that reads up to five mailboxes of several kinds, for one person. If you use Gmail and want your pipeline inside your inbox, Streak is built for that, and if your mail is not only Gmail or you want to pay once, Mailroom may fit.",
         "Streak",
         '<p>Streak is a CRM that works inside Gmail as a browser extension. It needs a Gmail or Google Workspace account. It has pipelines and mail merge, and it is made for teams as well as individuals. Paid plans are a subscription per user, and a free plan exists. Their pricing page has today\'s plans.</p>',
@@ -1515,7 +1515,7 @@ def honeybook_page():
          "You want to see the mail that needs you, from several mailboxes, on one page.",
          "You want contacts to come from your mail instead of from a form you set up.",
          "You do not want a monthly or yearly subscription."],
-        "<p>Yes, because they do different jobs. Mailroom reads mail and never touches invoices, contracts or payments. Whether two tools are worth it is for you to judge, and many people will find one of them is enough.</p>",
+        "<p>Yes, because they do different jobs. Mailroom reads mail and never touches invoices, contracts or payments. Whether two tools are worth it is for you to judge.</p>",
         [("Does Mailroom send invoices or contracts?", "No. It has no invoices, quotes, contracts, payments, scheduling or automations."),
          ("Can a client log in to Mailroom?", "No. There is no client portal. The contact form is for people you meet: they type their details and you decide what to do with them."),
          ("Is HoneyBook offered where I live?", "HoneyBook is offered to businesses in a limited list of countries, so check that it is offered in your country. Mailroom is sold by Mailroom by GvK in Portugal, and Stripe adds the VAT at checkout.")],
@@ -1540,7 +1540,7 @@ def superhuman_page():
             ("Meetings", CHECK, "Takes meeting notes", "None"),
             ("Price", "A subscription per person, no free plan", "A subscription", "EUR 50 plus VAT, once, with a 14-day refund")]),
         ["Your mail is Gmail or Microsoft 365 or Outlook.",
-         "You want your mail app replaced by a faster one with AI built in (Superhuman Mail).",
+         "You want your mail app replaced by one with AI built in (Superhuman Mail).",
          "You want AI to sort your mail and draft replies in your tone (Fyxer).",
          "You want meeting notes (Fyxer)."],
         ["You want to keep the mail app you have.",
@@ -1592,7 +1592,7 @@ def compare_hub():
     secs = [
      ("Mail apps", '''<p>A mail app replaces the one you read and write mail in. Superhuman Mail is one: it works with Gmail and Microsoft 365 or Outlook accounts, has AI features for writing and triage, and is a subscription per person. Mailroom does not replace your mail app. It sits beside it and shows who needs you across up to five mailboxes. <a href="/compare/superhuman-fyxer/">Mailroom, Superhuman Mail and Fyxer</a></p>'''),
      ("AI layers on Gmail or Outlook", '''<p>Fyxer is an AI assistant on top of Gmail and Outlook. It sorts mail into categories, drafts replies in your tone for you to review and takes meeting notes. Pick one if you want AI to do the sorting and the first drafts. Mailroom sorts by rules you write, not by AI, and drafts only when you press the button.</p>'''),
-     ("Team CRMs", '''<p>Streak works inside Gmail, and folk is aimed at teams. Both are subscriptions, per user or per member. Pick one if more than one person needs the same list. Mailroom is for one person, with no team sharing. <a href="/compare/streak/">Mailroom and Streak</a> · <a href="/compare/folk/">Mailroom and folk</a></p>'''),
+     ("Team CRMs", '''<p>Streak works inside Gmail, and folk is aimed at teams. Their paid plans are subscriptions, per user or per member. Pick one if more than one person needs the same list. Mailroom is for one person, with no team sharing. <a href="/compare/streak/">Mailroom and Streak</a> · <a href="/compare/folk/">Mailroom and folk</a></p>'''),
      ("Client-management suites", '''<p>HoneyBook and Dubsado run client work: proposals, contracts, invoices and more, for a monthly or yearly subscription. Pick one if you need to propose, sign and bill in one place. Mailroom has none of that. It fits if you already have a way to bill. <a href="/compare/honeybook-dubsado/">Mailroom and HoneyBook or Dubsado</a></p>'''),
      ("A spreadsheet or a Notion template", '''<p>Free or nearly free, and endlessly flexible. For many freelancers it is enough, and if it is working for you, keep it. Mailroom starts to earn its place when typing people in becomes a chore and replies get lost between mailboxes. <a href="/compare/spreadsheet-notion/">When a spreadsheet or Notion is enough</a></p>'''),
      ("Spark and HEY", '''<p>Spark is an email app with a combined inbox for several accounts. HEY is an email service with its own address and its own way of screening mail. Both are where you read mail. Mailroom sits beside the mail app you keep, so it has no page against them.</p>'''),
@@ -1613,7 +1613,7 @@ def compare_hub():
     bottom = f'<p class="wrong">{WRONG}</p>\n<p class="small">{tm_line(["Superhuman Mail", "Fyxer", "Streak", "folk", "HoneyBook", "Dubsado", "Notion", "Spark", "HEY"])}</p>\n'
     faq = [("Is Mailroom the right tool for everyone?", "No. It is for one person who has several mailboxes. If you work in a team, need invoices and contracts, or use an Outlook or Microsoft 365 mailbox, one of the other kinds of tool may fit you."),
            ("Why are there no prices of the other tools here?", "They change, so a number printed here would soon be out of date. Their own sites have today's prices."),
-           ("Can I use Mailroom with a tool on this page?", "Mailroom connects to your mailbox, not to your mail app, so it sits beside most of them. Each page says more.")]
+           ("Can I use Mailroom with a tool on this page?", "Mailroom connects to your mailbox, not to your mail app, so it sits beside the mail app you keep. Each page says more.")]
     seg_page(path, [("Compare", None)], "Mailroom and the alternatives, by kind of tool",
         "Mailroom and the alternatives: mail apps, AI layers, team CRMs, client suites and a spreadsheet. When each fits, and when Mailroom does. Checked 20 Nov 2026.",
         "Mailroom and the alternatives", "Compare",
