@@ -14,6 +14,7 @@
   ('rhythm', 'Words, tabs and rhythm', ''),
   ('start', 'Start again', ''),
   ('sent', 'Sent', outbox|length|string),
+  ('intake', 'Let\'s stay in contact', 'on' if intake.enabled else 'off'),
   ('ai', 'AI drafts', ('not yet' if not ai_available else ('on' if user.ai_enabled else 'off'))),
   ('apps', 'Connected apps', api_tokens|length|string),
   ('categories', 'Categories', ''),
@@ -115,6 +116,24 @@
     <p>The mailboxes Mailroom reads (read-only) and sends your replies through.</p>
     {% for m in mailboxes %}<div class="srow"><span class="ssub"><a href="/mailboxes/{{ m.id }}/edit">{{ m.label }}</a></span><span class="swho">{{ m.username }}</span><span class="swhen">{% if m.last_error %}problem{% elif m.last_sync_at %}checked {{ m.last_sync_at|ago }}{% else %}not checked yet{% endif %}</span></div>{% endfor %}
     <p><a class="btn" href="/mailboxes">Manage mailboxes</a> <a class="btn" href="/mailboxes/new">Add a mailbox</a></p>
+  {% elif sid == 'intake' %}
+    <p>A private page you can show on your phone or as a QR code. Someone you meet types their name and how to reach you, and it waits here for you. It is off until you switch it on. People who open the link see only the name and the line you type below, nothing else about you.</p>
+    <form method="post" action="/settings/intake">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="intake_enabled">The form</label>
+      <select id="intake_enabled" name="intake_enabled"><option value="no" {% if not intake.enabled %}selected{% endif %}>Off</option><option value="yes" {% if intake.enabled %}selected{% endif %}>On</option></select></div>
+      <div class="cf"><label for="intake_name">Your name, as people see it</label><input id="intake_name" name="display_name" maxlength="60" value="{{ intake.display_name }}"></div>
+      <div class="cf"><label for="intake_intro">One line to say hello (optional)</label><input id="intake_intro" name="intro" maxlength="200" value="{{ intake.intro }}"></div>
+      <p><button class="btn primary" type="submit">Save</button></p>
+    </form>
+    {% if intake.enabled %}
+    <div class="cf"><label for="intake_link">Your private link. Anyone who has it can send you their details.</label>
+    <input id="intake_link" type="text" readonly value="{{ intake.link }}"></div>
+    <p><a class="btn" href="{{ intake.link }}" target="_blank" rel="noopener">Open on my phone</a></p>
+    <div role="img" aria-label="QR code for your private link">{{ intake_qr|safe }}</div>
+    <p class="hint show">{{ intake.waiting }} waiting for you.</p>
+    <form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button> <span class="hint show">The old link and its QR code stop working.</span></form>
+    {% endif %}
   {% elif sid == 'ai' %}
     {% if not ai_available %}<p>AI drafts are not available yet.</p>{% else %}
     <p>When you press a button on a reply, Mailroom can ask an AI (Anthropic) for a first draft. Only the newest message is sent (not earlier ones quoted in it), with passwords, codes, card and bank numbers and private links taken out first. Anthropic does not train on it. Nothing is sent on its own and the draft is never sent as an email until you review it and press Send. You can use {{ ai_limit }} drafts a month ({{ ai_used }} used).</p>

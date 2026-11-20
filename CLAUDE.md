@@ -49,10 +49,12 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    the journal keeps status, times, ids, counts, a body hash and length, and
    error class names. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
-   against the visitor's cookie (`test_every_post_route_requires_csrf`). There are two
-   exceptions, both called by programs with no cookie: the payment provider's webhook (`/webhooks/stripe`, Stripe: its HMAC signature
+   against the visitor's cookie (`test_every_post_route_requires_csrf`). There are three
+   exceptions, all called with no cookie: the payment provider's webhook (`/webhooks/stripe`, Stripe: its HMAC signature
    over the raw body is its authentication) and the connected-app sync API (`/api/v1/`, invariant 25: a Bearer token is its authentication);
-   that test asserts both answer 401 without valid credentials. New
+   that test asserts both answer 401 without valid credentials. The third is the public intake form
+   (`POST /hi/<token>`, invariant 29): a guest has no cookie, the private link token is its authentication (a made-up
+   token is a plain 404, asserted by the same test), backed by a honeypot, a per-IP limit, the flood guard and a 16 KB body cap. New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
 7. **Sign-in links:** random, stored hashed, single use, 15 minutes. Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https.
@@ -200,6 +202,22 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     field; an undo is refused with 409 when a newer change exists, a name or label is taken, or a limit (100 tags, 10 fields) would be passed;
     import, sync API and undo of a card edit only add tags while there is room. Tags and fields are in the export and in delete-everything;
     demo accounts get 403. Not synced through the sync API (invariant 25 stays contacts and projects). Tests: `tests/test_tags.py`.
+
+29. **The intake form is narrow.** "Let's stay in contact" (`intake.py`, `intakescope.py`, `GET/POST /hi/<token>`, Settings > Let's stay in
+    contact) is OFF until the user switches it on (a name people will see is required first). The private link `/hi/<32 random characters>` is
+    stored hashed (lookup) and encrypted (so the owner can see it again), never in clear; regenerate kills the old link at once; off, unknown,
+    locked and demo accounts all answer the same plain 404; `intake.lookup` (link token -> its user) is the only system-level lookup, after
+    which everything goes through `TenantScope`. The page is public, `noindex`, and shows the guest only the owner's chosen name and one-line
+    intro, nothing else about the account. The POST has no CSRF token (invariant 6): the link token authenticates it, a honeypot field
+    (filled = looks like success, nothing stored), at most 10 posts per IP per 10 minutes, 30 entries per user per 10 minutes and 500
+    uncollected per user (inserted first, counted after, so parallel posts cannot slip under), a 16 KB body cap refused unread, and 30
+    wrong links per IP per 10 minutes. The server cleans everything itself (control characters out, name/company/role 100, email 254,
+    note 1000; phone stored as + and digits, a typed `+`/`00` wins, national 0 dropped except Italy; catch-up day is a chip turned into the
+    nearest Monday after today, or a date from today to 3 years). Entries (`intake_entries`) hold only what the guest typed, no address or
+    other trace of the guest, and wait uncollected for the CRM (slice 58); the form never sends, schedules or touches mail, neither module
+    imports IMAP/SMTP code or logs, and no content is logged. The QR code is made on the server (`segno`, inline SVG, nothing goes to a QR
+    service). Entries and settings are in the export (never the link) and in delete-everything; demo accounts get 403 on Settings.
+    Tests: `tests/test_intake.py`.
 
 ## Working notes
 

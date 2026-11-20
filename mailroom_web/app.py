@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -81,6 +81,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return
         if request.url.path.startswith("/api/v1/"):
             return          # bearer-token API: no cookie is involved, the token is its authentication
+        if request.url.path.startswith(intake_mod.PATH):
+            # The intake form: a guest with no cookie posts it; the private link token (and a honeypot, a
+            # per-IP limit and the flood guard in the route) is its authentication. Refuse a big body unread.
+            declared = request.headers.get("content-length", "")
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > intake_mod.MAX_BODY:
+                raise HTTPException(413, "That is too large.")
+            return
         if request.url.path == payments.WEBHOOK_PATH:
             return          # the one exception: a server calls it; the HMAC signature is its authentication
         if request.headers.get("content-type", "").startswith("multipart/"):
@@ -104,7 +111,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/join", "/auth/", "/privacy", "/terms",
                      "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
-                     "/feedback", "/checkin")
+                     "/feedback", "/checkin", "/hi")
 
     def paywall(request: Request, db=Depends(get_db)):
         if not settings.payment_required:
@@ -121,7 +128,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # delete, AI, contact form or admin.
     DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
-                    "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
+                    "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
 
     def demo_guard(request: Request, db=Depends(get_db)):
         if not request.cookies.get(auth.SESSION_COOKIE):
@@ -1175,6 +1182,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if scope.user.timezone not in zones:
             zones.insert(0, scope.user.timezone)
         used, limit = scope.ai_usage(utcnow())
+        intake_info = scope.intake_state()
         return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
                       ai_used=used, ai_limit=limit, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
@@ -1186,10 +1194,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       corrections=scope.correction_rows(),
                       board_defs=scope.board_defs(), board_counts=scope.board_counts(),
                       board_undo=_board_undo(request, scope),
+                      intake=intake_info, intake_qr=intake_mod.qr_svg(intake_info["link"]) if intake_info["link"] else "",
                       prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
                       default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
                       open_section="rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
-                          "boards" if request.query_params.get("board") else (
+                          "intake" if request.query_params.get("intake") else "boards" if request.query_params.get("board") else (
                               "imports" if request.query_params.get("undone") else "")),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
@@ -1203,6 +1212,82 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except ValueError:
             raise HTTPException(400, "Pick a time like 08:00 and a timezone from the list.")
         return RedirectResponse("/settings?saved=1", status_code=303)
+
+    @app.post("/settings/intake")
+    def settings_intake(intake_enabled: str = Form(""), display_name: str = Form(""), intro: str = Form(""),
+                        scope=Depends(scope_for)):
+        try:
+            scope.set_intake(intake_enabled == "yes", display_name, intro)
+        except intake_mod.IntakeError as e:
+            raise HTTPException(400, str(e))
+        return RedirectResponse("/settings?intake=1&saved=1", status_code=303)
+
+    @app.post("/settings/intake/regenerate")
+    def settings_intake_regenerate(scope=Depends(scope_for)):
+        try:
+            scope.regenerate_intake()
+        except intake_mod.IntakeError as e:
+            raise HTTPException(400, str(e))
+        return RedirectResponse("/settings?intake=1&saved=1", status_code=303)
+
+    # --- "Let's stay in contact": the public form (slice 57, invariant 29) ---------------------------
+    intake_ip = intake_mod.Limiter()
+    intake_bad_ip = intake_mod.Limiter()
+
+    def _intake_page(request, row, status=200, **ctx):
+        today = utcnow().date()
+        ctx.setdefault("done", False)
+        resp = render(request, "intake.html", status=status, row=row, countries=intake_mod.COUNTRIES,
+                      chips=intake_mod.CHIP_LABELS, limits=intake_mod.LIMITS, today=today.isoformat(),
+                      max_day=intake_mod.max_date(today).isoformat(), **{"form": {}, "error": "", "country": "NL", **ctx})
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
+
+    def _intake_open(request, token, db):
+        """The row and owner for a live link, else the same plain 404 for unknown, switched-off or locked."""
+        ip = request.client.host if request.client else "?"
+        if not intake_bad_ip.allow(ip, intake_mod.IP_BAD_MAX, utcnow(), count=False):
+            raise HTTPException(429, "Too many tries. Wait a few minutes.", headers={"Retry-After": "600"})
+        found = intake_mod.lookup(db, token)
+        if found is None or not payments.is_unlocked(db, settings, found[1]):
+            intake_bad_ip.allow(ip, intake_mod.IP_BAD_MAX, utcnow())
+            raise HTTPException(404, "Not found")
+        return found
+
+    @app.get("/hi/{token}")
+    def intake_form(request: Request, token: str, db=Depends(get_db)):
+        row, _user = _intake_open(request, token, db)
+        return _intake_page(request, row)
+
+    @app.get("/hi/{token}/thanks")
+    def intake_thanks(request: Request, token: str, db=Depends(get_db)):
+        row, _user = _intake_open(request, token, db)
+        return _intake_page(request, row, done=True)
+
+    @app.post("/hi/{token}")
+    async def intake_submit(request: Request, token: str, db=Depends(get_db)):
+        row, user = _intake_open(request, token, db)
+        now = utcnow()
+        ip = request.client.host if request.client else "?"
+        if not intake_ip.allow(ip, intake_mod.IP_MAX, now):
+            return _intake_page(request, row, status=429, error="Too many tries. Please wait a few minutes.")
+        f = await request.form()
+        thanks = RedirectResponse(f"/hi/{token}/thanks", status_code=303)
+        if (f.get("website") or "").strip():          # the honeypot: people leave it empty, scripts fill it
+            return thanks
+        try:
+            entry = intake_mod.clean_entry(f, now.date())
+        except intake_mod.IntakeError as e:
+            keep = {k: intake_mod._text(f.get(k), 300, multiline=True) for k in
+                    ("name", "email", "phone", "company", "role", "note", "when", "when_date")}
+            return _intake_page(request, row, status=400, error=str(e), form=keep,
+                                country=str(f.get("country") or "NL")[:2].upper())
+        res = TenantScope(db, user, settings, secretbox).add_intake_entry(entry, now)
+        if res != "ok":
+            return _intake_page(request, row, status=429, error=(
+                "This is getting a lot of answers right now. Please try again in a few minutes." if res == "flood"
+                else "This form is not taking more answers just now."))
+        return thanks
 
     @app.post("/settings/ai")
     def settings_ai(ai_enabled: str = Form(""), scope=Depends(scope_for)):

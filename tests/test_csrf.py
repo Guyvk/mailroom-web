@@ -33,6 +33,11 @@ def test_every_post_route_requires_csrf(site):
             # The one documented exception: a server calls it, the HMAC signature authenticates it.
             assert resp.status_code == 401, path
             continue
+        if path == "/hi/{token}":
+            # The intake form: a guest with no cookie posts it, the private link token is its authentication,
+            # so a made-up token is a plain 404 (never a CSRF 403, never an entry).
+            assert resp.status_code == 404, path
+            continue
         assert resp.status_code == 403, path
     # and nothing changed
     assert len(site.client().get("/").headers) > 0

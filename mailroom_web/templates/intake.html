@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Let's stay in contact{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<div class="card narrow intake">
+  {% if done %}
+  <h1>Thank you</h1>
+  <p role="status">Your details are with {{ row.display_name }}. They will be in touch.</p>
+  {% else %}
+  <h1>Let's stay in contact</h1>
+  <p class="intake-who"><b>{{ row.display_name }}</b></p>
+  {% if row.intro %}<p>{{ row.intro }}</p>{% endif %}
+  <form method="post" action="/hi/{{ request.path_params.token }}" id="intake-form" data-dial="{% for c, n, d in countries %}{{ c }}={{ d }}{% if not loop.last %},{% endif %}{% endfor %}">
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <label for="name">Your name</label>
+    <input id="name" name="name" autocomplete="name" maxlength="{{ limits.name }}" value="{{ form.name or '' }}" required>
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="{{ limits.email }}" value="{{ form.email or '' }}">
+    <label for="country">Phone: country</label>
+    <select id="country" name="country" autocomplete="country">{% for c, n, d in countries %}<option value="{{ c }}"{% if c == country %} selected{% endif %}>{{ n }} (+{{ d }})</option>{% endfor %}</select>
+    <label for="phone">Phone number</label>
+    <input id="phone" name="phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="40" value="{{ form.phone or '' }}">
+    <p class="hint" id="phone-saved" aria-live="polite"></p>
+    <label for="company">Company</label>
+    <input id="company" name="company" autocomplete="organization" maxlength="{{ limits.company }}" value="{{ form.company or '' }}">
+    <label for="role">Role</label>
+    <input id="role" name="role" autocomplete="organization-title" maxlength="{{ limits.role }}" value="{{ form.role or '' }}">
+    <label for="note">A note</label>
+    <textarea id="note" name="note" rows="3" maxlength="{{ limits.note }}">{{ form.note or '' }}</textarea>
+    <fieldset class="chips">
+      <legend>When shall we catch up?</legend>
+      {% for key, label in chips %}<span class="chip"><input type="radio" id="when-{{ key }}" name="when" value="{{ key }}"{% if form.when == key %} checked{% endif %}><label for="when-{{ key }}">{{ label }}</label></span>{% endfor %}
+      <span class="chip"><input type="radio" id="when-none" name="when" value=""{% if not form.when %} checked{% endif %}><label for="when-none">No rush</label></span>
+    </fieldset>
+    <label for="when_date">Or pick a day</label>
+    <input id="when_date" name="when_date" type="date" min="{{ today }}" max="{{ max_day }}" value="{{ form.when_date or '' }}">
+    <div class="hp"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <button class="primary" type="submit">Send my details</button>
+  </form>
+  <p class="hint">What you type here goes only to {{ row.display_name }}.</p>
+  {% endif %}
+</div>
+{% if not done %}<script src="/static/intake.js"></script>{% endif %}
+{% endblock %}
