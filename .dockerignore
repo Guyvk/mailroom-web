@@ -9,3 +9,8 @@ deploy/.env
 tests
 backups
 .claude
+# Slice 67: never put a key file into an image
+deploy/kek
+**/kek
+**/kek.*
+**/*.kek

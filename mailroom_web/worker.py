@@ -142,8 +142,11 @@ def _ai_sort(session_factory, settings, secretbox, mailbox_ids, locked, ai, own_
             log.warning("ai sort pass failed user=%s error_type=%s", uid, type(e).__name__)
 
 
-def _unsealed_check(factory, settings):
-    """Rows stored before field encryption are sealed by deploy/update.sh; say (a count) if any are left."""
+def _unsealed_check(factory, settings, mailer=None, now=None):
+    """Rows stored before field encryption are sealed by `python -m mailroom_web.encrypt_existing` (deploy/update.sh
+    runs it; the FIRST update to field encryption runs the old update.sh, so OPERATIONS.md has it as a step). While
+    any are left: a log line and an operator alert (a count only, one mail, cleared when done). Returns the count."""
+    left = 0
     try:
         from . import encrypt_existing
         if settings.state_dir:
@@ -151,8 +154,11 @@ def _unsealed_check(factory, settings):
         left = encrypt_existing.pending(factory)
         if left:
             log.warning("unsealed rows=%d (run: python -m mailroom_web.encrypt_existing)", left)
+        if mailer is not None:
+            alerts.report_unsealed(settings, mailer, left, now or utcnow())
     except Exception as e:
         log.warning("unsealed row check failed error_type=%s", type(e).__name__)
+    return left
 
 
 def main(argv=None):
@@ -177,15 +183,16 @@ def main(argv=None):
     from . import ai as ai_mod
     ai = ai_mod.AnthropicClient(settings) if settings.ai_configured else None
     log.info("worker started")
-    first = True
+    first, next_check = True, 0.0
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
                          transport=transport, mailer=mailer, ms=ms, ai=ai)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
-        if first:            # after the first sweep, so the heartbeat is never held up by this check (slice 67)
-            first = False
-            _unsealed_check(factory, settings)
+        if first or (args.once is False and time.monotonic() >= next_check):
+            # after the first sweep (the heartbeat is never held up by it), then once an hour (slice 67)
+            first, next_check = False, time.monotonic() + 3600
+            _unsealed_check(factory, settings, mailer)
         if args.once:
             return 0
         time.sleep(3 if not args.once else 0)

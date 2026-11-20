@@ -6,7 +6,7 @@
 
 <h2>In short</h2>
 <ul>
-  <li>What Mailroom stores from your mail (headers and a 200-character preview), your contacts, projects, notes, tags, categories and rules, and the entries people send through your form are <strong>encrypted with a key of your own</strong> before they reach the database.</li>
+  <li>What Mailroom stores from your mail (headers and a 200-character preview), your contacts, projects, notes, tags, categories and rules, and the entries people send through your form are <strong>encrypted with a key of your own</strong> before they reach the database. What was stored before encryption was switched on is sealed by a one-time step of that update; until that step has run, those older rows stay plain (the operator is alerted while any are left).</li>
   <li>Your key is itself locked by a master key that is kept in a separate file on the server, <strong>never in the database and never in a backup</strong>. A copy of the database or a backup on its own cannot be read (see the limits at the end for the backups made before this was switched on).</li>
   <li>The admin page shows <strong>counts, plan status and health only</strong>. Mailroom staff have no screen in the app that shows your content; the few maintenance tools that open an account are named below and each use is listed for you.</li>
   <li>Support can look at your account <strong>only after you switch it on</strong> (Settings, Technical settings), for 24 hours, and every look is listed for you under Your data.</li>

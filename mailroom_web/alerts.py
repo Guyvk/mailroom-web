@@ -59,6 +59,7 @@ TITLES = {
     "disk": "the disk is almost full",
     "tls": "the web certificate is about to expire",
     "webhook": "payment webhook calls are being rejected",
+    "unsealed": "stored data is not all encrypted yet",
 }
 
 
@@ -376,6 +377,18 @@ def _run_locked(settings, mailer, now, fetch, expiry, usage, only):
             log.warning("alert check failed check=%s error_type=%s", name, type(e).__name__)
     al.save()
     return al
+
+
+def report_unsealed(settings, mailer, count, now):
+    """Slice 67: rows stored before field encryption that are still plain (a count only). Opens a problem (one mail)
+    while any are left and clears it when none are; the Monday mail lists it while it is open."""
+    if not settings.state_dir:
+        return
+    with locked(settings.state_dir):
+        al = Alerter(settings.state_dir, mailer, settings.operator_email)
+        al.set("unsealed", (f"{count} stored rows are still plain. Stop Mailroom and run: "
+                            "python -m mailroom_web.encrypt_existing (docs/OPERATIONS.md).") if count else None, now)
+        al.save()
 
 
 # --- the weekly mail ----------------------------------------------------------------------

@@ -18,11 +18,12 @@ Releases are git tags named `vYYYY.MM.DD` (`-2` for a second one that day). Test
 ## A. Docker Compose
 1. `cp deploy/env.example deploy/.env` and fill it in (long random values, no "change-me" left; keep `BACKUP_PASSPHRASE` somewhere offline too).
 2. The key file (field encryption, slice 67). Only on a NEW install with an empty database:
-   `(umask 077; openssl rand -hex 32 > deploy/kek) && sudo chown 10001 deploy/kek && chmod 600 deploy/kek`
-   (10001 is the container user). Copy it offline at once (password manager and paper): without it no stored data and
+   `sudo mkdir -p /etc/mailroom && (umask 077; openssl rand -hex 32 | sudo tee /etc/mailroom/kek >/dev/null) && sudo chown 10001:10001 /etc/mailroom/kek && sudo chmod 600 /etc/mailroom/kek`
+   (10001 is the container user; the file lives outside the repository and the Docker build context, and
+   `.dockerignore`/`.gitignore` refuse any `kek` file anyway). Copy it offline at once (password manager and paper): without it no stored data and
    no backup can be read, and it is deliberately not in `.env`, the image or the backups. On an install that already
    has data, put back your saved copy instead; a new key file would make the data unreadable (the app refuses to start
-   with a key file that does not match). Set `KEK_PATH` in `.env` if the file lives elsewhere.
+   with a key file that does not match). Set `KEK_PATH` in `.env` if the file lives elsewhere (never inside this repository).
 3. `docker compose -f deploy/docker-compose.yml up -d db`
 4. `docker compose -f deploy/docker-compose.yml run --rm web alembic upgrade head`, then seal any rows stored by a
    version before field encryption (safe to run every time; with the app stopped):

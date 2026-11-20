@@ -407,6 +407,14 @@ def _keys_are_stored(session):
     session.info.pop("mr_new", None)
 
 
+@event.listens_for(Session, "after_transaction_end")
+def _end_of_transaction(session, transaction):
+    """Whatever ended the outermost transaction without a commit (close, a failed flush, an error), a key made in it
+    was not stored: forget it. After a commit `mr_new` is already empty, so nothing is dropped."""
+    if transaction.parent is None:
+        _forget_uncommitted_keys(session, transaction)
+
+
 def unlock(session, user_id) -> Ring:
     """Allow this session to open the user's content: only TenantScope (the signed-in user) and the worker
     (that user's own background job) call this. Objects already loaded sealed are opened now."""

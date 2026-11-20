@@ -22,7 +22,7 @@ services:
       SCHEMA_MANAGED: alembic
       STATE_DIR: /state
     # Slice 67: the key file (KEK) from the host, read-only; never in .env, the image or a backup (see README).
-    volumes: ["state:/state", "${KEK_PATH:-./kek}:/etc/mailroom/kek:ro"]
+    volumes: ["state:/state", "${KEK_PATH:-/etc/mailroom/kek}:/etc/mailroom/kek:ro"]
     depends_on: {db: {condition: service_healthy}}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
@@ -38,7 +38,7 @@ services:
       STATE_DIR: /state
       BACKUP_DIR: /backups
       HEALTH_URL: http://web:8000/health
-    volumes: ["state:/state", "backups:/backups:ro", "${KEK_PATH:-./kek}:/etc/mailroom/kek:ro"]
+    volumes: ["state:/state", "backups:/backups:ro", "${KEK_PATH:-/etc/mailroom/kek}:/etc/mailroom/kek:ro"]
     depends_on: {db: {condition: service_healthy}}
   watchdog:
     build: {context: .., dockerfile: deploy/Dockerfile}

@@ -134,8 +134,8 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
 
 - **Encryption per customer** (since slice 67): what is stored from mail, contacts, projects, notes, form entries,
   categories and feedback is sealed with each customer's own data key. Those keys are stored only locked by the key
-  file `/etc/mailroom/kek` (root:mailroom, mode 640), made by `deploy/setup.sh` (or by `deploy/update.sh` the first
-  time). The key file is never in `/etc/mailroom/env`, the database or a backup. **Without it nobody, including you,
+  file `/etc/mailroom/kek` (root:mailroom, mode 640), made by `deploy/setup.sh` on a new server, or by hand once on a
+  server that predates field encryption (below); `deploy/update.sh` never makes one. The key file is never in `/etc/mailroom/env`, the database or a backup. **Without it nobody, including you,
   can read any stored data, and no backup can be used.** Keep it offline (next section). The admin page holds no keys and
   shows counts only; the only ways staff see a customer's data are a feedback screenshot the customer chose to attach
   and the support view while the customer switched on support access (Settings, Technical settings, 24 hours). Both
@@ -145,9 +145,13 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
   `(umask 077; openssl rand -hex 32 > /etc/mailroom/kek) && chown root:mailroom /etc/mailroom/kek && chmod 640 /etc/mailroom/kek`
   and copy it offline at once (next section). Only do this on a server that has never had a key file: on one that had,
   put back the saved copy (a new file cannot open the data, and the app refuses to start with it). Then run
-  `deploy/update.sh <tag>`: with Mailroom stopped it backs up, migrates, then seals the rows stored before
-  (`python -m mailroom_web.encrypt_existing`: batched, prints only table names and counts, safe to run again;
-  `--dry-run` only counts). Expect a few seconds for a small server and roughly a minute per 100,000 stored messages;
+  `deploy/update.sh <tag>`. **This first time the update runs the OLD `update.sh` already on the server, which does
+  not seal anything**, so seal by hand right after it, with Mailroom stopped:
+  `systemctl stop mailroom-web mailroom-worker && cd /opt/mailroom && runuser -u mailroom -- venv/bin/python -m mailroom_web.encrypt_existing --env-file /etc/mailroom/env && systemctl start mailroom-web mailroom-worker`
+  (batched, prints only table names and counts, safe to run again; `--dry-run` only counts; `--force` checks every
+  row again). Until this has run, rows stored before stay plain: the worker logs the count and sends one operator
+  alert ("stored data is not all encrypted yet"), listed in the Monday mail until it clears. From then on
+  `deploy/update.sh` runs this step itself on every update (a new release that seals more columns is picked up). Expect a few seconds for a small server and roughly a minute per 100,000 stored messages;
   Mailroom stays stopped until it is done. If anything fails, the update undoes itself as usual. Later updates find
   everything sealed and skip this in a moment.
 - **What the first seal leaves behind (honest limits).** Backups made before that update hold the data in plain form

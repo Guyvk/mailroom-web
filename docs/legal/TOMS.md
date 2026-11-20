@@ -135,7 +135,10 @@ Last reviewed: 20 November 2026 (slice 67). Each measure names where it lives or
 ## The honest limit
 
 The server must decrypt to fetch mail, send the morning mail and run reminders while the customer is away, so the
-keys live on the server. Mailroom staff have no screen, export or query that shows content, every access is logged
-and shown to the customer, and database copies and backups are unreadable without the separately kept key file.
+keys live on the server. Mailroom staff have no screen in the app that shows content; the support view, an attached
+screenshot and the operator command-line tools (`tokens create`, `setupfile`, `encrypt_existing`) are logged and shown
+to the customer; database copies and backups made since the first seal are unreadable without the separately kept key
+file (backups from before it hold plaintext inside the backup encryption until they age out after 30 days, and rows
+stored before it stay plain until `encrypt_existing` has run; the worker alerts the operator while any are left).
 But whoever runs the server could in theory change the software to read data. An optional "private mode" (a key
 from the customer's own passphrase, background features off) is not built; see `docs/REPORT-NEXT.md`.

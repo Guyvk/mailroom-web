@@ -576,3 +576,94 @@ def test_health_notices_open_nothing_for_a_locked_account(monkeypatch):
     monkeypatch.setattr(crypto, "unlock", lambda db, u: (opened.append(u), real(db, u))[1])
     notify.check_health(strict(s), s.settings, s.mailer, utcnow())
     assert uid not in opened
+
+
+# --- second fix pass ---------------------------------------------------------------------------------------------
+def test_a_key_made_before_a_close_without_commit_is_forgotten(site):
+    with site.factory() as db:
+        db.add(User(email="late@example.com"))
+        db.commit()
+    db = strict(site)()
+    user = db.scalar(select(User).where(User.email == "late@example.com"))
+    TenantScope(db, user, site.settings, site.box)          # key made in this transaction ...
+    db.close()                                              # ... which ends without a commit
+    user = db.scalar(select(User).where(User.email == "late@example.com"))
+    TenantScope(db, user, site.settings, site.box).create_mailbox(
+        label="AFTER-CLOSE", imap_host="imap.example.com", imap_port=993, username="l@x.org", password="pw-123456",
+        smtp_host="", smtp_port=587)
+    uid = user.id
+    db.close()
+    with strict(site)() as db2:
+        assert TenantScope(db2, db2.get(User, uid), site.settings, site.box).mailboxes()[0].label == "AFTER-CLOSE"
+
+
+def test_the_seal_mark_follows_the_column_list_and_force_checks_again(site, monkeypatch):
+    legacy_rows(site)
+    encrypt_existing.seal(strict(site), out=lambda _l: None)
+    assert encrypt_existing.pending(strict(site)) == 0
+    monkeypatch.setattr(encrypt_existing, "fingerprint", lambda: "0123456789abcdef")   # a release seals a new column
+    assert encrypt_existing.seal(strict(site), dry_run=True, out=lambda _l: None) is not None
+    assert encrypt_existing._marked(strict(site)) is False
+    encrypt_existing.seal(strict(site), out=lambda _l: None)
+    assert encrypt_existing._marked(strict(site)) is True
+    lines = []
+    assert encrypt_existing.seal(strict(site), out=lines.append) == {}                   # marked: instant
+    assert encrypt_existing.seal(strict(site), out=lines.append, force=True) != {}       # --force: every row again
+
+
+def test_odd_values_are_counted_and_rollback_leaves_token_shaped_plain_text_alone(site):
+    legacy_rows(site)
+    fake = "mre1:" + "Z" * 60
+    eng = strict(site).kw["bind"]
+    with eng.begin() as conn:
+        conn.execute(text("UPDATE contacts SET notes = :v"), {"v": fake})
+    lines = []
+    encrypt_existing.seal(strict(site), out=lines.append)
+    assert any("looked sealed but did not open" in l for l in lines)
+    assert not any("ZZZ" in l for l in lines)
+    with eng.begin() as conn:                 # a token-shaped plain value written behind the app's back
+        conn.execute(text("UPDATE messages SET preview = :v"), {"v": fake})
+    lines = []
+    encrypt_existing.rollback(strict(site), out=lines.append)          # does not abort
+    assert any("left as they are" in l for l in lines)
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT preview FROM messages")).scalar() == fake
+        assert conn.execute(text("SELECT notes FROM contacts")).scalar() == fake          # opened back to the plain value
+        assert conn.execute(text("SELECT count(*) FROM user_keys")).scalar() == 0     # nothing really sealed is left
+
+
+def test_the_worker_alerts_the_operator_while_rows_are_unsealed(tmp_path):
+    from mailroom_web.mailer import MemoryMailer
+    s = Site(state_dir=str(tmp_path), operator_email="ops@example.test")
+    legacy_rows(s)
+    m = MemoryMailer()
+    assert worker._unsealed_check(strict(s), s.settings, m, NOW) > 0
+    assert len(m.outbox) == 1 and "not all encrypted" in m.outbox[0]["subject"]
+    assert "OLD" not in m.outbox[0]["body"] and "old" not in m.outbox[0]["body"].lower().replace("hold", "")
+    worker._unsealed_check(strict(s), s.settings, m, NOW)                 # one mail per episode
+    assert len(m.outbox) == 1
+    encrypt_existing.seal(strict(s), out=lambda _l: None)
+    assert worker._unsealed_check(strict(s), s.settings, m, NOW) == 0
+    assert len(m.outbox) == 2 and "cleared" in m.outbox[1]["subject"]
+
+
+def test_key_files_never_enter_the_image_or_the_repository():
+    root = Path(__file__).resolve().parent.parent
+    for name in (".dockerignore", ".gitignore"):
+        assert "**/kek" in (root / name).read_text(), name
+    assert "./kek" not in (root / "deploy/docker-compose.yml").read_text()
+
+
+def test_migration_0024_is_safe_to_run_on_a_database_where_the_columns_are_text_already(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+    url = f"sqlite:///{tmp_path}/m.db"
+    root = Path(__file__).resolve().parent.parent
+    cfg = Config(str(root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(root / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "head")
+    command.stamp(cfg, "0023")            # an early copy of 0023 already made them TEXT
+    command.upgrade(cfg, "head")          # nothing to do, no error
+    command.downgrade(cfg, "0023")        # no data keys: allowed
+    command.upgrade(cfg, "head")

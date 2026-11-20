@@ -37,8 +37,7 @@ WIDEN = [('mailboxes', 'label', 100, False), ('mailboxes', 'username', 320, Fals
          ('intake_settings', 'display_name', 60, False), ('intake_settings', 'intro', 200, False),
          ('intake_entries', 'name', 100, False), ('intake_entries', 'email', 254, False),
          ('intake_entries', 'phone', 20, False), ('intake_entries', 'company', 100, False),
-         ('intake_entries', 'role', 100, False), ('welcome_settings', 'subject', 150, False),
-         ('projects', 'discipline', 40, False), ('intake_entries', 'catch_up_on', 10, False)]
+         ('intake_entries', 'role', 100, False), ('welcome_settings', 'subject', 150, False)]
 
 BLIND = [('sender_rules', 'address_bidx', 'uq_sender_rules_user_bidx', False),
          ('pile_rules', 'address_bidx', 'uq_pile_rules_user_bidx', False),
@@ -87,24 +86,14 @@ def upgrade():
 
 
 def _refuse_while_sealed():
-    """A downgrade would leave sealed data that the older version cannot read: refuse while any remains."""
+    """A downgrade would leave sealed data the older version cannot read. A value can only really be sealed while a
+    data key exists (plain text that merely looks like "mre1:..." is plain text), so: refuse while any data key is
+    stored. `encrypt_existing --rollback` opens everything (by trial decryption) and deletes the keys only when
+    nothing sealed is left. No live model list is used here: this migration must stay as it was released."""
     conn = op.get_bind()
     if conn.execute(sa.text("SELECT count(*) FROM user_keys")).scalar():
-        raise RuntimeError("Refusing to downgrade: data keys exist. Stop Mailroom, take a backup, run "
-                           "`python -m mailroom_web.encrypt_existing --rollback`, then downgrade.")
-    from mailroom_web import crypto, models  # noqa: F401  (the list of sealed columns)
-    for spec in crypto.SPECS.values():
-        for col in spec.text:
-            n = conn.execute(sa.text(f'SELECT count(*) FROM {spec.table} WHERE "{col}" LIKE :p'),
-                             {"p": crypto.PREFIX + "%"}).scalar()
-            if n:
-                raise RuntimeError(f"Refusing to downgrade: {spec.table} still holds sealed values. "
-                                   "Run `python -m mailroom_web.encrypt_existing --rollback` first.")
-        for col in spec.binary:
-            for (v,) in conn.execute(sa.text(f'SELECT "{col}" FROM {spec.table} WHERE "{col}" IS NOT NULL')):
-                if crypto.is_sealed_bytes(v):
-                    raise RuntimeError(f"Refusing to downgrade: {spec.table} still holds sealed values. "
-                                       "Run `python -m mailroom_web.encrypt_existing --rollback` first.")
+        raise RuntimeError("Refusing to downgrade: data keys exist, so data is sealed. Stop Mailroom, take a backup, "
+                           "run `python -m mailroom_web.encrypt_existing --rollback`, then downgrade.")
 
 
 def downgrade():
