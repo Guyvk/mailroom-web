@@ -149,6 +149,8 @@ def load_settings(env=None) -> Settings:
         support_email=env.get("SUPPORT_EMAIL", "").strip() or Settings.support_email,
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
-        kek_file=env.get("KEK_FILE", Settings.kek_file).strip(),
+        # A KEK_FILE that is set must exist (no fallback). Unset: the standard path, or none with ALLOW_DEV_KEK.
+        kek_file=(env["KEK_FILE"].strip() if env.get("KEK_FILE", "").strip() else
+                  ("" if _bool(env.get("ALLOW_DEV_KEK")) else Settings.kek_file)),
         allow_dev_kek=_bool(env.get("ALLOW_DEV_KEK")),
     )

@@ -67,6 +67,9 @@ def main(argv=None, session_factory=None, settings=None):
                 return 2
             try:
                 _, raw = TenantScope(db, user, settings, SecretBox(settings.secret_key)).create_token(args.name)
+                from . import accesslog     # slice 67: an operator tool opened this account: the user sees it
+                accesslog.record(db, "cli_token_create", "system", user_id=user.id)
+                db.commit()
             except TokenLimitReached:
                 print(f"That account already has {MAX_TOKENS} tokens. Revoke one in Settings first.", file=sys.stderr)
                 return 1

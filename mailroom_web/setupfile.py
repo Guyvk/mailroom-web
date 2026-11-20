@@ -22,6 +22,9 @@ def run(session_factory, settings, email, data, apply) -> dict:
         if user.is_demo:
             raise ValueError("Demo accounts cannot be set up.")
         scope = TenantScope(db, user, settings, SecretBox(settings.secret_key))
+        from . import accesslog            # slice 67: an operator tool opened this account (even a dry run): logged
+        accesslog.record(db, "cli_setup_apply", "system", user_id=user.id)
+        db.commit()
         plan = scope.setup_plan(data)
         plan.pop("data")
         if apply:

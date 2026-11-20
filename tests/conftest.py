@@ -25,7 +25,25 @@ def make_settings(**kw):
                 base_url="http://testserver", allow_private_hosts=True,
                 signup_mode="open", kek_file="", allow_dev_kek=True)
     base.update(kw)
+    if not base["database_url"].startswith("sqlite") and "kek_file" not in kw:
+        # ALLOW_DEV_KEK is refused for Postgres (slice 67): a throwaway key file, the same for the whole run
+        base.update(kek_file=_pg_kek(), allow_dev_kek=False)
     return Settings(**base)
+
+
+_PG_KEK = []
+
+
+def _pg_kek():
+    if not _PG_KEK:
+        import tempfile
+        d = tempfile.mkdtemp(prefix="mrkek")
+        path = os.path.join(d, "kek")
+        with open(path, "w") as f:
+            f.write(crypto.new_kek_text())
+        os.chmod(path, 0o600)
+        _PG_KEK.append(path)
+    return _PG_KEK[0]
 
 
 class Site:

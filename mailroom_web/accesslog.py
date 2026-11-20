@@ -24,8 +24,14 @@ WORDS = {
     "admin_beta_invite": "An admin sent a beta invitation",
     "admin_end": "An admin started the end of the service",
     "admin_end_cancel": "An admin cancelled the end of the service",
+    # maintenance tools the server operator runs from the command line (they open the data of the account named)
+    "cli_token_create": "The server operator made a sync token for your account with a command-line tool",
+    "cli_setup_apply": "The server operator applied a setup file (categories, tags) to your account with a command-line tool",
+    "cli_seal": "Mailroom's encryption tool opened your stored data once to check it and seal what was stored before",
+    "cli_rollback": "The server operator turned the encryption of your stored data off (to go back to an older version)",
+    "seal_complete": "Every stored row was sealed",
 }
-STAFF = ("support", "admin")
+STAFF = ("support", "admin", "system")
 
 
 def record(db, action, actor, user_id=None, actor_id=None, now=None):

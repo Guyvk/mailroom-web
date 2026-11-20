@@ -14,8 +14,8 @@ their data key the first time one of their rows is sealed. Only table names and 
 import argparse
 import sys
 
-from sqlalchemy import LargeBinary, Text, bindparam, select, update
-from sqlalchemy.orm import attributes
+from sqlalchemy import LargeBinary, Text, bindparam, delete, func, select, type_coerce, update
+from sqlalchemy.orm.attributes import set_committed_value
 
 from . import crypto, models  # registers the sealed columns
 from .config import load_settings
@@ -24,20 +24,67 @@ from .db import make_engine, make_session_factory
 BATCH = 200
 
 
-def _needs_seal(row, spec) -> list:
+def _tok(v):
+    """The sealed-looking token a loaded value holds (str or bytes), or None."""
+    if isinstance(v, crypto.Sealed):
+        return v.token
+    if crypto.is_token(v) or crypto.is_sealed_bytes(v):
+        return v
+    return None
+
+
+def _decide(row, spec, ring) -> dict:
+    """{column: plain value to write again} for one row; {} when the row is already right.
+
+    A value counts as sealed only if it really opens with the owner's key (trial decryption): plain text that
+    merely looks like a sealed value ("mre1:...", b"MRE1...") is plain text and gets sealed. Blind indexes and
+    tag keys are recomputed whenever they differ from what the opened value gives."""
     d = row.__dict__
-    cols = [c for c in spec.text if isinstance(d.get(c), str) and d.get(c) not in crypto._EMPTY
-            and not crypto.is_token(d.get(c))]
-    cols += [c for c in spec.binary if isinstance(d.get(c), (bytes, bytearray, memoryview)) and len(d.get(c))
-             and not crypto.is_sealed_bytes(d.get(c))]
-    for col, (src, _fn) in spec.derived.items():
-        if src in cols or (isinstance(d.get(col), str) and d.get(col) and not crypto._BIDX_RE.match(d.get(col))):
-            cols.append(col)
+    plain, fix = {}, {}
+    for col in spec.text + spec.binary:
+        v = d.get(col)
+        tok = _tok(v)
+        if tok is not None:
+            try:
+                if ring is None:
+                    raise crypto.CryptoError("no key yet")
+                plain[col] = (ring.open_bytes if col in spec.binary else ring.open)(spec.label(col), tok)
+            except crypto.CryptoError:
+                fix[col] = plain[col] = bytes(tok) if col in spec.binary else tok     # plain text shaped like a token
+        elif isinstance(v, (str, bytes, bytearray, memoryview)) and len(v) and v not in crypto._EMPTY:
+            fix[col] = plain[col] = bytes(v) if col in spec.binary else v
+        else:
+            plain[col] = v
     for src, bcol in spec.blind.items():
-        v = d.get(src)
-        if d.get(bcol) is None and src not in cols and (isinstance(v, crypto.Sealed) or crypto.is_token(v)):
-            cols.append(src)          # sealed already but its blind index is missing: recompute
-    return cols
+        p = plain.get(src)
+        if isinstance(p, str) and p:
+            if ring is None or d.get(bcol) != ring.bidx(spec.label(src), p):
+                fix.setdefault(src, p)
+        elif d.get(bcol) is not None:
+            fix.setdefault(src, p or "")
+    for col, (src, fn) in spec.derived.items():
+        p = plain.get(src)
+        if isinstance(p, str) and p:
+            want = fn(p)
+            if ring is None or d.get(col) != ring.bidx(spec.label(col), want):
+                fix[col] = want
+    return fix
+
+
+MARK = "seal_complete"
+
+
+def _marked(factory) -> bool:
+    from .models import AccessLog
+    with factory() as db:
+        return db.scalar(select(AccessLog.id).where(AccessLog.action == MARK, AccessLog.user_id.is_(None))) is not None
+
+
+def pending(factory) -> int:
+    """How many rows still need sealing: 0 at once after a complete seal (the guard keeps it that way)."""
+    if not _ready(factory, models.AccessLog, lambda _l: None) or _marked(factory):
+        return 0
+    return sum(seal(factory, dry_run=True, out=lambda _l: None).values())
 
 
 def _ready(factory, cls, out) -> bool:
@@ -68,10 +115,21 @@ def ensure_keys(factory, dry_run=False, out=print) -> int:
     return len(missing)
 
 
-def seal(factory, dry_run=False, batch=BATCH, out=print) -> dict:
+def seal(factory, dry_run=False, batch=BATCH, out=print, force=False) -> dict:
+    """Seal every row stored before slice 67. Once a full run has finished (a mark in the access log), later runs
+    return at once: from then on nothing plain can reach a sealed column. Each user whose data the check opened
+    finds that in their staff access log."""
+    from . import accesslog
     counts = {}
-    if _ready(factory, models.UserKey, out) and _ready(factory, models.User, out):
-        ensure_keys(factory, dry_run, out)
+    if not (_ready(factory, models.UserKey, out) and _ready(factory, models.User, out)
+            and _ready(factory, models.AccessLog, out)):
+        return counts
+    with factory() as db:
+        crypto.verify_kek(db.connection(), crypto._kek(db))
+    if _marked(factory) and not force:
+        return counts
+    ensure_keys(factory, dry_run, out)
+    opened = set()
     for cls, spec in crypto.SPECS.items():
         if not _ready(factory, cls, out):
             continue
@@ -83,29 +141,42 @@ def seal(factory, dry_run=False, batch=BATCH, out=print) -> dict:
                     break
                 last = rows[-1].id
                 for row in rows:
-                    cols = _needs_seal(row, spec)
-                    if not cols:
+                    uid = row.user_id
+                    ring = crypto.peek_ring(db, uid) if dry_run else crypto.ring_for(db, uid)
+                    if ring is not None:
+                        opened.add(uid)
+                    fix = _decide(row, spec, ring)
+                    if not fix:
                         continue
                     n += 1
                     if dry_run:
                         continue
-                    for col in cols:
-                        v = row.__dict__.get(col)
-                        if col in spec.blind and (isinstance(v, crypto.Sealed) or crypto.is_token(v)):
-                            # only the blind index is missing: open the value with the owner's key to recompute it
-                            crypto.unlock(db, row.user_id)
-                        attributes.flag_modified(row, col)
+                    for col, value in fix.items():
+                        set_committed_value(row, col, None)    # never compare with a sealed placeholder
+                        setattr(row, col, value)
                 if not dry_run:
                     db.commit()
         counts[spec.table] = n
         if n:
             out(f"{spec.table}: {n} rows {'to seal' if dry_run else 'sealed'}")
+    if not dry_run:
+        with factory() as db:
+            for uid in sorted(opened):
+                accesslog.record(db, "cli_seal", "system", user_id=uid)
+            accesslog.record(db, MARK, "system")
+            db.commit()
     return counts
 
 
 def rollback(factory, dry_run=False, batch=BATCH, out=print) -> dict:
-    """Write every sealed value back as plain text (raw UPDATEs that skip the guard), blind indexes emptied."""
-    counts = {}
+    """Write every sealed value back as plain text (raw UPDATEs that skip the guard), blind indexes emptied. When
+    nothing sealed is left, the data keys and the seal mark are deleted (then a downgrade is allowed). Each user
+    whose data was opened finds that in their staff access log until the downgrade drops it."""
+    from . import accesslog
+    counts, users = {}, set()
+    if _ready(factory, models.UserKey, out):
+        with factory() as db:
+            crypto.verify_kek(db.connection(), crypto._kek(db))
     for cls, spec in crypto.SPECS.items():
         if not _ready(factory, cls, out):
             continue
@@ -127,6 +198,7 @@ def rollback(factory, dry_run=False, batch=BATCH, out=print) -> dict:
                     if dry_run:
                         continue
                     crypto.unlock(db, row.user_id)
+                    users.add(row.user_id)
                     values = {}
                     for c in spec.text + spec.binary:
                         if c in sealed:
@@ -141,7 +213,51 @@ def rollback(factory, dry_run=False, batch=BATCH, out=print) -> dict:
         counts[spec.table] = n
         if n:
             out(f"{spec.table}: {n} rows {'to open' if dry_run else 'opened'}")
+    if not dry_run:
+        left = sealed_left(factory)
+        with factory() as db:
+            for uid in sorted(users):
+                accesslog.record(db, "cli_rollback", "system", user_id=uid)
+            if not left:
+                db.execute(delete(models.UserKey))
+                db.execute(delete(models.AccessLog).where(models.AccessLog.action == MARK))
+            db.commit()
+        if left:
+            out(f"{left} sealed values are left (another key?): the data keys were kept")
     return counts
+
+
+def sealed_left(factory) -> int:
+    """Values still sealed anywhere (a raw prefix check, no key needed)."""
+    n = 0
+    for cls, spec in crypto.SPECS.items():
+        if not _ready(factory, cls, lambda _l: None):
+            continue
+        tbl = cls.__table__
+        with factory() as db:
+            for col in spec.text:
+                n += db.scalar(select(func.count()).select_from(tbl).where(type_coerce(tbl.c[col], Text).like(crypto.PREFIX + "%"))) or 0
+            for col in spec.binary:
+                n += sum(1 for (v,) in db.execute(select(type_coerce(tbl.c[col], LargeBinary)).where(tbl.c[col].isnot(None)))
+                         if crypto.is_sealed_bytes(v))
+    return n
+
+
+def _key_status() -> int:
+    from sqlalchemy import inspect, text
+    try:
+        settings = load_settings()
+        engine = make_engine(settings.database_url)
+        try:
+            with engine.connect() as conn:
+                if "user_keys" not in inspect(conn).get_table_names():
+                    return 0
+                return 3 if conn.execute(text("SELECT count(*) FROM user_keys")).scalar() else 0
+        finally:
+            engine.dispose()
+    except Exception as e:
+        print(f"cannot check the database ({type(e).__name__})", file=sys.stderr)
+        return 2
 
 
 def main(argv=None):
@@ -149,7 +265,11 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true", help="only count, change nothing")
     parser.add_argument("--rollback", action="store_true", help="open everything back to plain text")
     parser.add_argument("--batch", type=int, default=BATCH)
+    parser.add_argument("--key-status", action="store_true",
+                        help="exit 0 when the database holds no data keys, 3 when it does (needs no key file)")
     args = parser.parse_args(argv)
+    if args.key_status:
+        return _key_status()
     try:
         settings = load_settings()
         kek = crypto.load_kek(settings)
@@ -160,6 +280,9 @@ def main(argv=None):
     try:
         factory = make_session_factory(engine, kek)
         counts = (rollback if args.rollback else seal)(factory, args.dry_run, max(1, args.batch))
+    except crypto.KekMismatch as e:
+        print(str(e), file=sys.stderr)
+        return 2
     finally:
         engine.dispose()
     total = sum(counts.values())

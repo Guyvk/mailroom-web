@@ -142,6 +142,19 @@ def _ai_sort(session_factory, settings, secretbox, mailbox_ids, locked, ai, own_
             log.warning("ai sort pass failed user=%s error_type=%s", uid, type(e).__name__)
 
 
+def _unsealed_check(factory, settings):
+    """Rows stored before field encryption are sealed by deploy/update.sh; say (a count) if any are left."""
+    try:
+        from . import encrypt_existing
+        if settings.state_dir:
+            alerts.write_heartbeat(settings.state_dir)
+        left = encrypt_existing.pending(factory)
+        if left:
+            log.warning("unsealed rows=%d (run: python -m mailroom_web.encrypt_existing)", left)
+    except Exception as e:
+        log.warning("unsealed row check failed error_type=%s", type(e).__name__)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="mailroom_web.worker")
     parser.add_argument("--once", action="store_true", help="one pass, then exit")
@@ -153,6 +166,8 @@ def main(argv=None):
     from . import crypto
     kek = crypto.load_kek(settings)
     init_db(engine, kek=kek)
+    with engine.connect() as conn:
+        crypto.verify_kek(conn, kek)
     factory = make_session_factory(engine, kek)
     box = SecretBox(settings.secret_key)
     connect = sync.real_connect(settings)
@@ -162,18 +177,15 @@ def main(argv=None):
     from . import ai as ai_mod
     ai = ai_mod.AnthropicClient(settings) if settings.ai_configured else None
     log.info("worker started")
-    try:                     # slice 67: rows stored before field encryption are sealed by deploy/update.sh; say if any are left
-        from . import encrypt_existing
-        left = sum(encrypt_existing.seal(factory, dry_run=True, out=lambda _line: None).values())
-        if left:
-            log.warning("unsealed rows=%d (run: python -m mailroom_web.encrypt_existing)", left)
-    except Exception as e:
-        log.warning("unsealed row check failed error_type=%s", type(e).__name__)
+    first = True
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
                          transport=transport, mailer=mailer, ms=ms, ai=ai)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
+        if first:            # after the first sweep, so the heartbeat is never held up by this check (slice 67)
+            first = False
+            _unsealed_check(factory, settings)
         if args.once:
             return 0
         time.sleep(3 if not args.once else 0)

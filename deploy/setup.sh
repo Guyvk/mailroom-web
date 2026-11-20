@@ -130,6 +130,16 @@ ensure_kek() {
   say "NEW KEY FILE $KEK_FILE: copy it OFFLINE now (password manager + a printed copy, docs/OPERATIONS.md)."
   say "Without it nobody, including you, can read any stored data; backups do not contain it."
 }
+if [ ! -s "$KEK_FILE" ] && [ -z "$NEW_ENV" ]; then
+  # An existing install without a key file: mint one only if the database holds no data keys yet. If it does,
+  # a new file would lock everyone out: the saved copy must go back instead.
+  ( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/python" -m mailroom_web.encrypt_existing --key-status )
+  case $? in
+    0) ;;
+    3) die "The database already holds data keys but $KEK_FILE is missing. Put back your saved copy of the key file (docs/OPERATIONS.md); a new one would make all stored data unreadable.";;
+    *) die "Could not check the database for data keys; no key file was made.";;
+  esac
+fi
 ensure_kek || die "Could not create the key file $KEK_FILE."
 
 DB_PASSWORD="$(sed -n 's#^DATABASE_URL=[^:]*://[^:]*:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -n 1)"

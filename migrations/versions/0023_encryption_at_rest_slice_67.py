@@ -85,7 +85,29 @@ def upgrade():
                         b.create_index(f'ix_{table}_{col}', [col], unique=False)
 
 
+def _refuse_while_sealed():
+    """A downgrade would leave sealed data that the older version cannot read: refuse while any remains."""
+    conn = op.get_bind()
+    if conn.execute(sa.text("SELECT count(*) FROM user_keys")).scalar():
+        raise RuntimeError("Refusing to downgrade: data keys exist. Stop Mailroom, take a backup, run "
+                           "`python -m mailroom_web.encrypt_existing --rollback`, then downgrade.")
+    from mailroom_web import crypto, models  # noqa: F401  (the list of sealed columns)
+    for spec in crypto.SPECS.values():
+        for col in spec.text:
+            n = conn.execute(sa.text(f'SELECT count(*) FROM {spec.table} WHERE "{col}" LIKE :p'),
+                             {"p": crypto.PREFIX + "%"}).scalar()
+            if n:
+                raise RuntimeError(f"Refusing to downgrade: {spec.table} still holds sealed values. "
+                                   "Run `python -m mailroom_web.encrypt_existing --rollback` first.")
+        for col in spec.binary:
+            for (v,) in conn.execute(sa.text(f'SELECT "{col}" FROM {spec.table} WHERE "{col}" IS NOT NULL')):
+                if crypto.is_sealed_bytes(v):
+                    raise RuntimeError(f"Refusing to downgrade: {spec.table} still holds sealed values. "
+                                       "Run `python -m mailroom_web.encrypt_existing --rollback` first.")
+
+
 def downgrade():
+    _refuse_while_sealed()
     tables = sorted({t for t, *_ in WIDEN} | {t for t, *_ in BLIND})
     for table in tables:
         with op.batch_alter_table(table) as b:

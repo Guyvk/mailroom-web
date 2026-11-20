@@ -59,6 +59,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     engine = make_engine(settings.database_url)
     kek = crypto.load_kek(settings)          # slice 67: refuses to start without the key file (or ALLOW_DEV_KEK)
     init_db(engine, kek=kek)
+    with engine.connect() as conn:           # refuse a key file that did not wrap the keys already in this database
+        crypto.verify_kek(conn, kek)
     session_factory = make_session_factory(engine, kek)
     secretbox = SecretBox(settings.secret_key)
     mailer = mailer or make_mailer(settings)

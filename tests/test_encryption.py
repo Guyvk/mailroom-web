@@ -3,6 +3,7 @@ indexes, the migration of old rows, the staff access log, support access, the ad
 import logging
 import os
 import re
+from pathlib import Path
 from datetime import timedelta
 
 import pytest
@@ -373,7 +374,8 @@ def test_migration_command_line_prints_counts_only(site, tmp_path, monkeypatch, 
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("MAILROOM_SECRET_KEY", SECRET)
     monkeypatch.setenv("ALLOW_DEV_KEK", "1")
-    monkeypatch.setenv("KEK_FILE", str(tmp_path / "none"))
+    monkeypatch.delenv("KEK_FILE", raising=False)
+    monkeypatch.delenv("SCHEMA_MANAGED", raising=False)
     assert encrypt_existing.main(["--dry-run"]) == 0
     assert encrypt_existing.main([]) == 0
     out = capsys.readouterr().out
@@ -416,3 +418,145 @@ def test_secret_rotation_without_a_kek_file_rewraps_the_derived_kek(tmp_path):
     eng = create_engine(url)
     with eng.connect() as conn:
         assert "SEC-LABEL" not in str(conn.execute(text("SELECT label FROM mailboxes")).all())
+
+
+# --- fix pass: review findings -------------------------------------------------------------------------------------
+def test_a_data_key_made_in_a_rolled_back_transaction_is_never_used(site):
+    with site.factory() as db:
+        db.add(User(email="new@example.com"))           # no key yet (made outside sign-in)
+        db.commit()
+    with strict(site)() as db:
+        user = db.scalar(select(User).where(User.email == "new@example.com"))
+        TenantScope(db, user, site.settings, site.box)  # makes the key inside this transaction ...
+        db.rollback()                                   # ... which never commits
+        scope = TenantScope(db, user, site.settings, site.box)
+        scope.create_mailbox(label="AFTER-ROLLBACK", imap_host="imap.example.com", imap_port=993, username="n@x.org",
+                             password="pw-123456", smtp_host="", smtp_port=587)
+        uid = user.id
+    with strict(site)() as db:                          # a fresh session reads it with the stored key
+        user = db.get(User, uid)
+        assert TenantScope(db, user, site.settings, site.box).mailboxes()[0].label == "AFTER-ROLLBACK"
+
+
+def test_plaintext_that_only_looks_sealed_is_sealed_by_trial_decryption(site):
+    uid = legacy_rows(site)
+    fake = "mre1:" + "A" * 60                             # an "attacker-shaped" plain value
+    eng = strict(site).kw["bind"]
+    with eng.begin() as conn:
+        conn.execute(text("UPDATE messages SET subject = :v"), {"v": fake})
+        conn.execute(text("UPDATE contact_emails SET email = :v"), {"v": "mre1:" + "B" * 60})
+        conn.execute(text("UPDATE tags SET name = :n, name_key = :k"), {"n": "c" * 64, "k": "c" * 64})   # key looks like a hash
+    encrypt_existing.seal(strict(site), out=lambda _l: None)
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT subject FROM messages")).scalar() != fake
+        assert conn.execute(text("SELECT name_key FROM tags")).scalar() != "c" * 64
+    with site.factory() as db:
+        user = db.get(User, uid)
+        scope = TenantScope(db, user, site.settings, site.box)
+        assert scope.messages("inbox")[0].subject == fake               # the plain text survives, now sealed
+        assert db.scalar(select(ContactEmail)).email == "mre1:" + "B" * 60
+        assert db.scalar(select(ContactEmail)).email_bidx == crypto.bidx(db, uid, "contact_emails.email", "mre1:" + "B" * 60)
+        assert scope._tag_name_taken("c" * 64)
+
+
+def test_the_app_and_the_tools_refuse_a_key_file_that_does_not_match(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path}/k.db"
+    good, bad = tmp_path / "good", tmp_path / "bad"
+    for p in (good, bad):
+        p.write_text(crypto.new_kek_text())
+        os.chmod(p, 0o600)
+    s = Site(database_url=url, kek_file=str(good), allow_dev_kek=False)
+    s.add_mailbox(s.login("a@example.com"))
+    with pytest.raises(crypto.KekMismatch):
+        Site(database_url=url, kek_file=str(bad), allow_dev_kek=False)
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("MAILROOM_SECRET_KEY", SECRET)
+    monkeypatch.setenv("KEK_FILE", str(bad))
+    assert encrypt_existing.main([]) == 2 and encrypt_existing.main(["--rollback"]) == 2
+    assert encrypt_existing.main(["--key-status"]) == 3
+
+
+def test_dev_kek_only_for_a_development_sqlite_database(tmp_path, monkeypatch):
+    with pytest.raises(crypto.KekMissing):
+        crypto.load_kek(make_settings(database_url="postgresql+psycopg://x@127.0.0.1/y", kek_file="", allow_dev_kek=True))
+    with pytest.raises(crypto.KekMissing):
+        crypto.load_kek(make_settings(base_url="https://app.example.test"))
+    monkeypatch.setenv("SCHEMA_MANAGED", "alembic")
+    with pytest.raises(crypto.KekMissing):
+        crypto.load_kek(make_settings())
+    monkeypatch.delenv("SCHEMA_MANAGED")
+    with pytest.raises(crypto.KekMissing):                # a KEK_FILE that is set must exist: no fallback
+        crypto.load_kek(make_settings(kek_file=str(tmp_path / "missing")))
+    from mailroom_web.config import load_settings
+    st = load_settings({"MAILROOM_SECRET_KEY": SECRET, "ALLOW_DEV_KEK": "1", "KEK_FILE": str(tmp_path / "missing")})
+    assert st.kek_file == str(tmp_path / "missing")
+    assert load_settings({"MAILROOM_SECRET_KEY": SECRET, "ALLOW_DEV_KEK": "1"}).kek_file == ""
+
+
+def test_the_key_file_must_be_a_private_regular_file(tmp_path):
+    real = tmp_path / "real"
+    real.write_text(crypto.new_kek_text())
+    os.chmod(real, 0o640)
+    assert len(crypto.read_kek_file(str(real))) == 32
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    with pytest.raises(crypto.KekMissing):
+        crypto.read_kek_file(str(link))
+    os.chmod(real, 0o660)                                 # group may write
+    with pytest.raises(crypto.KekMissing):
+        crypto.read_kek_file(str(real))
+    os.chmod(real, 0o604)                                 # others may read
+    with pytest.raises(crypto.KekMissing):
+        crypto.read_kek_file(str(real))
+    d = tmp_path / "dir"
+    d.mkdir()
+    with pytest.raises(crypto.KekMissing):
+        crypto.read_kek_file(str(d))
+
+
+def test_the_kek_never_shows_in_a_repr(site):
+    kek = crypto.load_kek(site.settings)
+    factory = site.app.state.session_factory
+    for text_ in (repr(factory), str(factory.kw), repr(factory().info)):
+        assert kek.hex() not in text_ and repr(kek) not in text_
+
+
+def test_address_blind_indexes_ignore_case_and_spaces():
+    r = crypto.Ring(1, os.urandom(32))
+    assert r.bidx("contact_emails.email", " Pat@X.org ") == r.bidx("contact_emails.email", "pat@x.org")
+    assert r.bidx("tags.name_key", "A") != r.bidx("tags.name_key", "a")       # only address labels
+
+
+def test_command_line_tools_that_open_an_account_are_in_its_staff_log(site, capsys):
+    from mailroom_web import setupfile, tokens
+    c = site.login("owner@example.com")
+    assert tokens.main(["create", "--email", "owner@example.com", "--name", "Mac"],
+                       session_factory=site.factory, settings=site.settings) == 0
+    setupfile.run(site.factory, site.settings, "owner@example.com", {"categories": [], "tags": []}, False)
+    page = c.get("/data").text
+    assert "sync token for your account" in page and "setup file" in page
+    assert "Mailroom staff access: none" not in page
+
+
+def test_alembic_downgrade_refuses_while_data_is_sealed(tmp_path, monkeypatch):
+    from alembic import command
+    from alembic.config import Config
+    url = f"sqlite:///{tmp_path}/d.db"
+    cfg = Config(str(Path(__file__).resolve().parent.parent / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parent.parent / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "head")
+    monkeypatch.setenv("SCHEMA_MANAGED", "alembic")
+    s = Site(database_url=url, kek_file=str(_kekfile(tmp_path)), allow_dev_kek=False)
+    s.add_mailbox(s.login("a@example.com"), label="SEALED")
+    with pytest.raises(RuntimeError, match="Refusing to downgrade"):
+        command.downgrade(cfg, "0022")
+    encrypt_existing.rollback(strict(s), out=lambda _l: None)       # the way back opens everything and drops the keys
+    command.downgrade(cfg, "0022")
+
+
+def _kekfile(tmp_path):
+    p = tmp_path / "kekfile"
+    p.write_text(crypto.new_kek_text())
+    os.chmod(p, 0o600)
+    return p

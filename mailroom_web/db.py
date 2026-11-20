@@ -51,7 +51,9 @@ def make_engine(url):
 
 def make_session_factory(engine, kek=None):
     """`kek`: the key-encryption key (slice 67, crypto.load_kek); sessions without it cannot seal or open content."""
-    return sessionmaker(bind=engine, expire_on_commit=False, info={"mr_kek": kek} if kek else {})
+    from .crypto import KekBox
+    box = kek if isinstance(kek, KekBox) or not kek else KekBox(kek)     # never shown by repr()
+    return sessionmaker(bind=engine, expire_on_commit=False, info={"mr_kek": box} if box else {})
 
 
 class SchemaNotReady(RuntimeError):

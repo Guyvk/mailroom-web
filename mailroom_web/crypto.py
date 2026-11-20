@@ -2,11 +2,14 @@
 
 Keys
   * KEK (key-encryption key): 32 random bytes in a separate file (`KEK_FILE`, default /etc/mailroom/kek,
-    root:mailroom 0640, made by deploy/setup.sh). Never in the repo, the env file, the database or a backup.
-    Development and tests only (ALLOW_DEV_KEK=1): derived from MAILROOM_SECRET_KEY instead.
+    root:mailroom 0640, a regular file, not a symlink; made only by deploy/setup.sh). Never in the repo, the env
+    file, the database or a backup. Development only (ALLOW_DEV_KEK=1, refused for Postgres, https or
+    SCHEMA_MANAGED=alembic): derived from MAILROOM_SECRET_KEY instead.
   * DEK (data key): 32 random bytes per user, stored only wrapped by the KEK (AES-256-GCM, bound to the user id)
-    in `user_keys`. Deleting the account deletes the DEK, so any copy of that user's rows left anywhere
-    (a backup) can no longer be read.
+    in `user_keys`. The wrapped DEK is part of the database, so backups hold it too (wrapped): a backup opens with
+    the KEK file. Deleting the account deletes the DEK from the live database; backups that still hold it age out
+    after the backup retention (30 days). Rotating the KEK only re-wraps the DEKs (they stay the same), so an old
+    KEK plus an old database copy still opens that copy.
 
 Values
   * Text: "mre1:" + base64url(nonce 12 bytes | AES-256-GCM ciphertext+tag). A fresh random 96-bit nonce per
@@ -46,7 +49,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from sqlalchemy import LargeBinary, String, Text, event, insert, select
-from sqlalchemy.orm import attributes, object_session
+from sqlalchemy.orm import Session, attributes, object_session
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.types import TypeDecorator
 
@@ -95,22 +98,95 @@ def parse_kek(raw: bytes) -> bytes:
 
 
 def read_kek_file(path: str) -> bytes:
-    st = os.stat(path)
-    if st.st_mode & (stat.S_IROTH | stat.S_IWOTH):
-        raise KekMissing(f"{path} can be read by everyone; it must be root:mailroom 0640.")
-    with open(path, "rb") as f:
-        return parse_kek(f.read())
+    """Open the key file without following a symlink and check the opened file itself (fstat, so nothing can be
+    swapped in between): a regular file that nobody but its owner can write and that others cannot read
+    (root:mailroom 0640 or stricter)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as e:
+        raise KekMissing(f"The key file {path} cannot be opened ({type(e).__name__}); it must be a regular file, "
+                         "not a symlink.")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise KekMissing(f"{path} is not a regular file.")
+        if st.st_mode & (stat.S_IROTH | stat.S_IWOTH | stat.S_IWGRP):
+            raise KekMissing(f"{path} can be read by everyone or written by others; it must be root:mailroom 0640.")
+        with os.fdopen(fd, "rb") as f:
+            fd = None
+            return parse_kek(f.read(4096))
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def dev_kek_refused(settings) -> str:
+    """Why a derived (development) KEK may not be used here, or "" when it may."""
+    url = (getattr(settings, "database_url", "") or "").lower()
+    if not url.startswith("sqlite"):
+        return "ALLOW_DEV_KEK is for a development SQLite database only (this one is not SQLite)."
+    if (getattr(settings, "base_url", "") or "").lower().startswith("https://"):
+        return "ALLOW_DEV_KEK is refused on an https site: use a key file."
+    if os.environ.get("SCHEMA_MANAGED", "").strip().lower() == "alembic":
+        return "ALLOW_DEV_KEK is refused when SCHEMA_MANAGED=alembic (a real server): use a key file."
+    return ""
 
 
 def load_kek(settings) -> bytes:
-    """The KEK from KEK_FILE; or, only when ALLOW_DEV_KEK is on (development, tests), one derived from the secret."""
+    """The KEK from KEK_FILE. A KEK_FILE that is set must exist: there is no fallback. Only when no file is set and
+    ALLOW_DEV_KEK is on (a development SQLite database, never https or SCHEMA_MANAGED=alembic) is one derived
+    from the secret."""
     path = getattr(settings, "kek_file", "") or ""
-    if path and os.path.exists(path):
+    if path:
+        if not os.path.lexists(path):
+            raise KekMissing(f"No key file at {path}. A new server gets one from deploy/setup.sh; on a server that "
+                             "already has data, put back the saved copy (docs/OPERATIONS.md). Without it nothing "
+                             "stored can be read.")
         return read_kek_file(path)
     if getattr(settings, "allow_dev_kek", False):
+        why = dev_kek_refused(settings)
+        if why:
+            raise KekMissing(why)
         return _hkdf(settings.secret_key.encode(), "dev-kek")
-    raise KekMissing(f"No key file at {path or '(KEK_FILE not set)'}. Run deploy/setup.sh (it makes "
-                     "/etc/mailroom/kek), or set ALLOW_DEV_KEK=1 on a development machine.")
+    raise KekMissing("No key file (KEK_FILE is empty). Run deploy/setup.sh, or set ALLOW_DEV_KEK=1 on a "
+                     "development machine.")
+
+
+class KekMismatch(KekMissing):
+    """The key file is not the one that wrapped the data keys in this database."""
+
+
+class KekBox:
+    """Holds the KEK in a session factory's info without ever showing it (repr, logs, tracebacks)."""
+    __slots__ = ("_k",)
+
+    def __init__(self, kek: bytes):
+        self._k = bytes(kek)
+
+    def get(self) -> bytes:
+        return self._k
+
+    def __repr__(self):
+        return "<kek>"
+
+    __str__ = __repr__
+
+
+def verify_kek(connection, kek: bytes):
+    """Refuse a KEK that did not wrap the data keys already in this database (wrong or new key file on a
+    database with data): compares fingerprints, then really unwraps one key. A database with no keys passes."""
+    tbl = _user_keys_table()
+    ids = {r[0] for r in connection.execute(select(tbl.c.kek_id).distinct())}
+    if not ids:
+        return
+    if ids != {kek_id(kek)}:
+        raise KekMismatch("The key file does not match the data keys in this database (wrong key file?). "
+                          "Nothing was changed. Put back the key file this database was sealed with.")
+    row = connection.execute(select(tbl.c.user_id, tbl.c.wrapped).limit(1)).first()
+    try:
+        unwrap_dek(kek, row[0], row[1])
+    except CryptoError:
+        raise KekMismatch("The key file cannot open the data keys in this database. Nothing was changed.")
 
 
 def new_kek_text() -> str:
@@ -175,7 +251,15 @@ class Ring:
             raise CryptoError("a sealed value cannot be opened")
 
     def bidx(self, label: str, value: str) -> str:
-        return hmac.new(self._bidx, f"{label}|{value}".encode("utf-8"), hashlib.sha256).hexdigest()
+        return hmac.new(self._bidx, f"{label}|{normalise(label, value)}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+# Blind indexes over email addresses match case-insensitively (trimmed, lower case), whoever calls bidx().
+ADDRESS_LABELS = frozenset({"contact_emails.email", "contacts.email", "sender_rules.address", "pile_rules.address"})
+
+
+def normalise(label: str, value: str) -> str:
+    return value.strip().lower() if label in ADDRESS_LABELS else value
 
 
 def is_token(value) -> bool:
@@ -260,6 +344,8 @@ def _info(session):
 
 def _kek(session) -> bytes:
     kek = session.info.get("mr_kek")
+    if isinstance(kek, KekBox):
+        kek = kek.get()
     if not kek:
         raise KekMissing("this session has no key file configured")
     return kek
@@ -286,10 +372,39 @@ def ring_for(session, user_id, connection=None) -> Ring:
         dek = os.urandom(32)
         conn.execute(insert(tbl).values(user_id=uid, wrapped=wrap_dek(kek, uid, dek), kek_id=kek_id(kek),
                                         created_at=datetime.now(timezone.utc)))
+        # made in the caller's transaction: if that rolls back, the key never existed, so forget it (see below)
+        session.info.setdefault("mr_new", set()).add(uid)
     else:
         dek = unwrap_dek(kek, uid, row[0])
     ring = rings[uid] = Ring(uid, dek)
     return ring
+
+
+def peek_ring(session, user_id):
+    """The user's keys if they already have a data key, else None. Never creates one (dry runs)."""
+    uid = int(user_id)
+    ring = session.info.get("mr_rings", {}).get(uid)
+    if ring is not None:
+        return ring
+    tbl = _user_keys_table()
+    row = session.connection().execute(select(tbl.c.wrapped).where(tbl.c.user_id == uid)).first()
+    if row is None:
+        return None
+    ring = session.info.setdefault("mr_rings", {})[uid] = Ring(uid, unwrap_dek(_kek(session), uid, row[0]))
+    return ring
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_uncommitted_keys(session, previous_transaction):
+    """A data key inserted in a transaction that rolled back was never stored: drop it from this session, so nothing
+    is ever sealed with it. The next use loads (or makes) the key again, inside the new transaction."""
+    for uid in session.info.pop("mr_new", set()):
+        session.info.get("mr_rings", {}).pop(uid, None)
+
+
+@event.listens_for(Session, "after_commit")
+def _keys_are_stored(session):
+    session.info.pop("mr_new", None)
 
 
 def unlock(session, user_id) -> Ring:

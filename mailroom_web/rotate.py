@@ -154,16 +154,23 @@ def main(argv=None):
     if not (url and old and new):
         print("Set DATABASE_URL, OLD_SECRET_KEY and NEW_SECRET_KEY in the environment.", file=sys.stderr)
         return 2
-    kek_path = os.environ.get("KEK_FILE", "/etc/mailroom/kek")
+    set_path = os.environ.get("KEK_FILE", "").strip()
+    kek_path = set_path or "/etc/mailroom/kek"
     old_kek = new_kek = None
-    if not os.path.exists(kek_path):
-        if os.environ.get("ALLOW_DEV_KEK", "").strip().lower() not in ("1", "true", "yes", "on"):
+    if not os.path.lexists(kek_path):
+        dev = os.environ.get("ALLOW_DEV_KEK", "").strip().lower() in ("1", "true", "yes", "on")
+        if set_path or not dev:
             print(f"No key file at {kek_path} (KEK_FILE). Rotating the secret would leave the data keys "
                   "unreadable; nothing was changed.", file=sys.stderr)
             return 2
         from types import SimpleNamespace
-        old_kek = crypto.load_kek(SimpleNamespace(kek_file="", allow_dev_kek=True, secret_key=old))
-        new_kek = crypto.load_kek(SimpleNamespace(kek_file="", allow_dev_kek=True, secret_key=new))
+        try:
+            old_kek, new_kek = (crypto.load_kek(SimpleNamespace(kek_file="", allow_dev_kek=True, secret_key=k,
+                                                                database_url=url, base_url=os.environ.get("BASE_URL", "")))
+                                for k in (old, new))
+        except crypto.KekMissing as e:
+            print(str(e), file=sys.stderr)
+            return 2
     try:
         out = rotate(url, old, new, args.check, old_kek=old_kek, new_kek=new_kek)
     except ValueError as e:

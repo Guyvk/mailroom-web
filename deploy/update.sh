@@ -36,13 +36,12 @@ fail() { printf 'STOP: %s\n' "$*" >&2; }
 
 # --- the key-encryption key (slice 67): its own file, root:mailroom 0640, never in the env file or a backup ---
 KEK_FILE="${KEK_FILE:-$ETC_DIR/mailroom/kek}"; export KEK_FILE
-ensure_kek() {
+require_kek() {        # only setup.sh ever makes a key file: an update never mints one (slice 67)
   [ -s "$KEK_FILE" ] && return 0
-  mkdir -p "$(dirname "$KEK_FILE")"
-  ( umask 077; openssl rand -hex 32 > "$KEK_FILE.new" ) || return 1
-  chown "root:$APP_USER" "$KEK_FILE.new" && chmod 640 "$KEK_FILE.new" && mv "$KEK_FILE.new" "$KEK_FILE" || return 1
-  say "NEW KEY FILE $KEK_FILE: copy it OFFLINE now (password manager + a printed copy, docs/OPERATIONS.md)."
-  say "Without it nobody, including you, can read any stored data; backups do not contain it."
+  fail "No key file at $KEK_FILE. Nothing was changed. If this server had one, put back your saved copy. If it never
+  had one (the first update to field encryption), make it as docs/OPERATIONS.md says (\"First update to slice 67\"),
+  copy it offline, then run this update again."
+  exit 2
 }
 
 [[ "$TAG" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-[0-9]+)?$ ]] || { fail "Give a release tag like v2026.11.17."; exit 2; }
@@ -54,6 +53,7 @@ flock -n 9 || { fail "Another update is running."; exit 2; }
 cd "$APP_DIR" || { fail "$APP_DIR not found."; exit 2; }
 load_env "$ENV_FILE"
 : "${BACKUP_DIR:=/var/backups/mailroom}"; export BACKUP_DIR
+require_kek
 PY="$APP_DIR/venv/bin/python"
 
 healthy() {
@@ -111,7 +111,6 @@ $RUN_AS "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements.txt" || rol
 
 say "5/6 Migrate and start"
 ( cd "$APP_DIR" && $RUN_AS "$APP_DIR/venv/bin/alembic" upgrade head ) || rollback "The database migration failed."
-ensure_kek || rollback "Could not create the key file $KEK_FILE."
 # Seal rows stored before field encryption (slice 67): batched, resumable, a no-op once done.
 ( cd "$APP_DIR" && $RUN_AS "$PY" -m mailroom_web.encrypt_existing ) || rollback "Encrypting the stored data failed."
 start_all

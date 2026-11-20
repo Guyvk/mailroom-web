@@ -560,6 +560,7 @@ def test_rotation_refuses_weak_or_same_keys_and_takes_keys_from_the_environment(
     monkeypatch.setenv("KEK_FILE", str(tmp_path / "no-kek-file"))
     monkeypatch.delenv("ALLOW_DEV_KEK", raising=False)
     assert rotate.main(["--check"]) == 2          # slice 67: no key file and no dev KEK: refused, nothing changed
+    monkeypatch.delenv("KEK_FILE")                 # a KEK_FILE that is set must exist: no fallback
     monkeypatch.setenv("ALLOW_DEV_KEK", "1")      # the KEK is derived from the secret, so the data keys are re-wrapped too
     assert rotate.main(["--check"]) == 0 and rotate.main([]) == 0
     assert "a-brand-new" not in capsys.readouterr().out
@@ -587,9 +588,10 @@ def test_every_problem_is_named_and_no_secret_is_printed(capsys):
            "DATABASE_URL": "sqlite:///x.db", "PAYMENT_REQUIRED": "1", "OFFSITE_BUCKET": "b",
            "BACKUP_PASSPHRASE": "short"}
     del env["OPERATOR_EMAIL"]
+    env["ALLOW_DEV_KEK"] = "1"
     unset, unsafe, notes = check.check(env)
     text = "\n".join(unset + unsafe)
-    for needle in ("OPERATOR_EMAIL", "MAILROOM_SECRET_KEY", "BASE_URL", "MAIL_BACKEND", "ALLOW_PRIVATE_HOSTS",
+    for needle in ("ALLOW_DEV_KEK", "OPERATOR_EMAIL", "MAILROOM_SECRET_KEY", "BASE_URL", "MAIL_BACKEND", "ALLOW_PRIVATE_HOSTS",
                    "PAYMENT_ACCEPT_TEST", "SQLite", "STRIPE_WEBHOOK_SECRET", "CHECKOUT_URL", "OFFSITE_*", "BACKUP_PASSPHRASE"):
         assert needle in text, needle
     assert "change-me-please" not in text and "short" not in text.replace("too short", "")
@@ -597,10 +599,20 @@ def test_every_problem_is_named_and_no_secret_is_printed(capsys):
 
 def test_the_check_reads_the_env_file_like_systemd_and_flags_open_permissions(tmp_path, monkeypatch, capsys):
     f = tmp_path / "env"
-    f.write_text("\n".join(f"{k}={v}" for k, v in GOOD.items()) + '\nMAIL_FROM="Mailroom <hello@example.test>"\n')
+    kek = tmp_path / "kek"
+    kek.write_text(os.urandom(32).hex())
+    os.chmod(kek, 0o640)
+    f.write_text("\n".join(f"{k}={v}" for k, v in GOOD.items()) + f'\nMAIL_FROM="Mailroom <hello@example.test>"\nKEK_FILE={kek}\n')
     os.chmod(f, 0o640)
     assert check.main(["--env-file", str(f)]) == 0
     assert "OK" in capsys.readouterr().out
+    os.chmod(kek, 0o644)                                    # slice 67: the key file is checked too
+    assert check.main(["--env-file", str(f)]) == 1 and "KEK_FILE" in capsys.readouterr().out
+    os.chmod(kek, 0o640)
+    kek.unlink()
+    assert check.main(["--env-file", str(f)]) == 1 and "no key file" in capsys.readouterr().out
+    kek.write_text(os.urandom(32).hex())
+    os.chmod(kek, 0o640)
     os.chmod(f, 0o644)
     assert check.main(["--env-file", str(f)]) == 1
     assert "readable by every user" in capsys.readouterr().out
@@ -609,7 +621,10 @@ def test_the_check_reads_the_env_file_like_systemd_and_flags_open_permissions(tm
 
 def test_check_sh_runs_the_check_and_exits_with_its_verdict(tmp_path):
     f = tmp_path / "env"
-    f.write_text("\n".join(f"{k}={v}" for k, v in GOOD.items()))
+    kek = tmp_path / "kek"
+    kek.write_text(os.urandom(32).hex())
+    os.chmod(kek, 0o640)
+    f.write_text("\n".join(f"{k}={v}" for k, v in GOOD.items()) + f"\nKEK_FILE={kek}\n")
     os.chmod(f, 0o640)
     env = {**os.environ, "ENV_FILE": str(f), "APP_DIR": str(ROOT), "PY": sys.executable}
     r = subprocess.run(["bash", str(ROOT / "deploy" / "check.sh")], env=env, capture_output=True, text=True)
