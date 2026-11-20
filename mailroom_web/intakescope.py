@@ -1,7 +1,7 @@
 """Tenant-scoped access to the "Let's stay in contact" form and what people typed into it (slice 57).
 Every query filters by user_id. No mailbox code is imported and nothing is logged."""
 
-from sqlalchemy import func, select
+from sqlalchemy import delete as sql_delete, func, select
 
 from . import intake as intake_mod
 from .models import IntakeEntry, IntakeSetting, utcnow
@@ -66,7 +66,7 @@ class IntakeMixin:
             mine, IntakeEntry.collected_at.is_(None), IntakeEntry.id <= row.id)) or 0
         bad = "flood" if recent > intake_mod.FLOOD_MAX else "full" if waiting > intake_mod.UNCOLLECTED_MAX else ""
         if bad:
-            self.db.delete(row)
+            self.db.execute(sql_delete(IntakeEntry).where(IntakeEntry.id == row.id, IntakeEntry.user_id == self.user.id))
             self.db.commit()
             return bad
         return "ok"
