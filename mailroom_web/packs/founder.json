@@ -12,11 +12,8 @@
     "term sheet",
     "pitch deck",
     "due diligence",
-    "investeerder",
-    "investisseur",
-    "inversor",
-    "investidor",
-    "fundraising"
+    "fundraising",
+    "seed round"
    ]
   },
   {
@@ -25,13 +22,11 @@
    "note": "Customer mail.",
    "subject_contains": [
     "customer",
+    "client",
     "demo",
     "trial",
-    "klant",
-    "kunde",
-    "client",
-    "cliente",
-    "pilot"
+    "pilot",
+    "customer onboarding"
    ]
   }
  ],

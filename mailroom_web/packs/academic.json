@@ -11,16 +11,9 @@
     "thesis",
     "supervision",
     "student",
-    "scriptie",
-    "begeleiding",
-    "abschlussarbeit",
-    "betreuung",
-    "mémoire",
-    "encadrement",
-    "tesis",
-    "tutoría",
-    "tese",
-    "orientação"
+    "dissertation",
+    "coursework",
+    "reference letter"
    ]
   },
   {
@@ -33,16 +26,7 @@
     "grant",
     "deadline",
     "submission",
-    "beoordeling",
-    "subsidie",
-    "gutachten",
-    "förderung",
-    "évaluation",
-    "subvention",
-    "revisión",
-    "subvención",
-    "revisão",
-    "bolsa"
+    "peer review"
    ]
   },
   {
@@ -52,12 +36,10 @@
    "subject_contains": [
     "conference",
     "workshop",
-    "congres",
-    "konferenz",
-    "tagung",
-    "conférence",
-    "congreso",
-    "conferência"
+    "symposium",
+    "call for papers",
+    "keynote speaker",
+    "conference registration"
    ]
   }
  ],

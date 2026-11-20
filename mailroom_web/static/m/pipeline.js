@@ -108,7 +108,8 @@
 
   /* ---- plain helpers ---- */
   function contactLabel(c) { return c ? (c.name || c.company || c.email || "(unnamed contact)") : ""; }
-  function todayIso() {
+  function todayIso() {            // the same zone as the dates shown (static/dates.js)
+    if (window.MrDates) return MrDates.todayIso();
     var d = new Date();
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
   }
@@ -116,9 +117,8 @@
   function isDue(date) { var d = dueDate(date); return !!d && d <= todayIso(); }
   function daysUntil(date) {
     var p = date.split("-").map(Number);
-    var then = new Date(p[0], p[1] - 1, p[2]), now = new Date();
-    now.setHours(0, 0, 0, 0);
-    return Math.round((then - now) / 86400000);
+    var q = todayIso().split("-").map(Number);
+    return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(q[0], q[1] - 1, q[2])) / 86400000);
   }
   function whenText(text) {
     var d = dueDate(text);
@@ -134,11 +134,7 @@
     if (!d) return "";
     return '<span class="wtag' + (isDue(d) ? " due" : "") + '" title="' + esc(d) + '">' + esc(whenText(d)) + "</span>";
   }
-  function fmtDay(v) {
-    var d = new Date(String(v).slice(0, 10) + "T12:00:00");
-    return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString(undefined,
-      { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-  }
+  function fmtDay(v) { return window.MrDates ? MrDates.fmt(v, false) : String(v).slice(0, 10); }
   function linkifyNotes(text) {
     return esc(text).replace(/\b(?:https?:\/\/|www\.)[^\s<>"'()]+[^\s<>"'().,;:!?]/gi, function (u) {
       return '<a href="' + (/^www\./i.test(u) ? "https://" + u : u) + '" target="_blank" rel="noopener">' + u + "</a>";
@@ -267,7 +263,7 @@
         : '<span title="This contact is no longer in the CRM">(contact gone)</span>') + "</span>" + (closed ? "" : whenTag(o.due)) + "</div>" +
       (org ? '<div class="porg" title="' + esc(org) + '">' + esc(org) + "</div>" : "") +
       (o.next_step && !closed ? '<div class="pnext"><b>Next</b>' + esc(o.next_step) + "</div>" : "") +
-      (closed ? '<span class="otag' + (o.outcome === "won" ? " won" : "") + '">' + esc(outcomeLabel(o.outcome)) + " · " + esc(o.closed) + "</span>" : "") +
+      (closed ? '<span class="otag' + (o.outcome === "won" ? " won" : "") + '">' + esc(outcomeLabel(o.outcome)) + " · " + esc(fmtDay(o.closed)) + "</span>" : "") +
       '<div class="pact">' + acts + "</div></div>";
   }
   function mailButton(o) {
@@ -615,7 +611,7 @@
     return '<div class="opp" id="opp-' + o.id + '"><dl class="vdl">' + rows.join("") + "</dl>" +
       (!o.next_step && !o.notes ? '<div class="vempty">No next step or notes yet. Press Edit to fill them in.</div>' : "") +
       (o.conversations && o.conversations.length ? '<div class="fsec">Conversations</div>' + convLines(o) : "") +
-      '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(o.closed) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(o.created)) +
+      '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(fmtDay(o.closed)) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(fmtDay(o.created))) +
       '</span><span class="sp"></span>' + mailLink(o) + "</div>" +
       '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button></div>';
   }
@@ -652,7 +648,7 @@
     h += "</div>" + (PENDING ? '<div class="pwarn">Pick an outcome to close it.</div>' : "");
     h += '<label class="ol">Notes</label><textarea data-ofield="notes" maxlength="10000"' + (FAILED.notes ? ' class="bad"' : "") + ">" + esc(o.notes) + "</textarea>";
     if (o.conversations && o.conversations.length) h += '<label class="ol">Conversations</label>' + convLines(o);
-    h += '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(o.closed) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(o.created)) +
+    h += '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(fmtDay(o.closed)) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(fmtDay(o.created))) +
       '</span><span class="sp"></span>' + mailLink(o) + "</div>";
     h += '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button></div>';
     return h;
@@ -664,7 +660,7 @@
       rr("Where it got to", stageLabel(o.stage) + (isFinal(o.stage) && o.outcome ? " · " + outcomeLabel(o.outcome) : "")) +
       rr("Next step", o.next_step) + rr("When", o.due) +
       (o.notes ? '<label class="ol">Notes</label><div class="oro onotes">' + esc(o.notes) + "</div>" : "") +
-      '<div class="oact"><span class="at">Since ' + esc(o.created) + '</span><span class="sp"></span>' + mailLink(o) +
+      '<div class="oact"><span class="at">Since ' + esc(fmtDay(o.created)) + '</span><span class="sp"></span>' + mailLink(o) +
       '<button type="button" class="btn primary" data-act="unarchive" title="Back on the board, at the bottom of ' + esc(stageLabel(o.stage)) + '">Back on the board</button></div></div>';
   }
   function drawOpp() {

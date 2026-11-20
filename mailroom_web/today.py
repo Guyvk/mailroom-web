@@ -7,18 +7,20 @@ from datetime import datetime, timedelta, timezone
 from . import classify, digest
 
 
-def later_dates(now: datetime):
-    """The three quick choices for "Later": tomorrow, next week (Monday), and
-    the earliest date a custom day may take."""
-    today = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+def later_dates(now: datetime, tz_name: str = "UTC"):
+    """The quick choices for "Later": tomorrow and next week (Monday), by the calendar day in the user's own
+    zone, stored as that date at 00:00 UTC (a plain calendar day, as the date box gives)."""
+    from .datefmt import zone
+    local = now.astimezone(zone(tz_name)).date()
+    today = datetime(local.year, local.month, local.day, tzinfo=timezone.utc)
     tomorrow = today + timedelta(days=1)
     next_week = today + timedelta(days=7 - today.weekday())
     return {"tomorrow": tomorrow, "nextweek": next_week}
 
 
-def parse_later(choice: str, date_text: str, now: datetime):
+def parse_later(choice: str, date_text: str, now: datetime, tz_name: str = "UTC"):
     """Return the day to come back on, or None if the choice is not valid."""
-    quick = later_dates(now)
+    quick = later_dates(now, tz_name)
     if choice in quick:
         return quick[choice]
     if choice == "date":
@@ -55,7 +57,9 @@ def summary_text(counts, names=None):
     return ", ".join(parts)
 
 
-def build_today(scope, now: datetime):
+def build_today(scope, now: datetime, tz_name: str = ""):
+    from .datefmt import zone
+    local_today = now.astimezone(zone(tz_name or scope.user.timezone)).date()   # Later wakes at the start of its calendar day
     reminders = scope.reminders()
     # A conversation set to Later must not age out of view while it sleeps.
     data = digest.build_digest(scope, now, keep_keys=frozenset(reminders))
@@ -67,7 +71,7 @@ def build_today(scope, now: datetime):
     for r in data["waiting"]:
         rem = reminders.get(r.key)
         if rem is not None and rem.message_id == r.message_id:
-            if rem.remind_on > now:
+            if rem.remind_on.date() > local_today:
                 later += 1
                 later_rows.append(r)
                 continue

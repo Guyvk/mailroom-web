@@ -7,3 +7,6 @@ Ten made-up people, each with made-up mailboxes, contacts, projects and a task l
 
 Known limits (fix in round 1): generated mail pairs any topic with any person of the persona; `Lab.seed_projects` is not
 called yet; sign-in failure aborts the run.
+
+English only (slice 63): every persona writes its mail in English; starter packs hold English words only (a stored
+pack run keeps working; packs carry no language field).
