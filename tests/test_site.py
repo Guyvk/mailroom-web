@@ -41,11 +41,11 @@ def test_payment_and_hosting_wording():
     assert "lemon" not in text.lower() and "paddle" not in text.lower()
     assert "hosted in switzerland (infomaniak), a country with an eu adequacy decision" in text.lower()
     assert "servers in the EU" not in text and "EU hosting" not in text
-    assert "being set up" in text                                    # Microsoft sign-in is not live yet
+    assert "Microsoft sign-in" in text and "being set up" not in text  # Microsoft sign-in is live
 
 
 def test_app_legal_pages_use_the_same_hosting_wording(site=None):
-    for name in ("privacy", "subprocessors"):
+    for name in ("privacy_text", "subprocessors"):       # privacy_text.html: the one source of both privacy pages
         t = (ROOT / "mailroom_web/templates/legal" / f"{name}.html").read_text()
         assert "Switzerland (Infomaniak)" in t and "EU adequacy decision" in t
         assert "servers in the EU" not in t and "(EU)" not in t
@@ -69,7 +69,7 @@ def test_home_has_the_new_headline_sections_and_claims_only_what_is_built():
     for not_built in ("ai sorting", "staff cannot", "testimonial", "trusted by",
                       "team sharing is", "invoicing is included", "sync with google", "who you are waiting on", "off by default"):
         assert not_built not in low
-    assert "being set up" in low                                        # Microsoft sign-in is still not live
+    assert "microsoft sign-in" in low and "being set up" not in low   # Microsoft sign-in is live
     assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in home
     assert "merchant of record" in home and "Stripe" in home
     for field in ('name="email"', 'name="name"', 'name="boxes"', 'name="now"', 'name="website"', 'name="consent"',
@@ -203,8 +203,10 @@ def test_nothing_is_loaded_from_another_domain_and_only_join_js_runs():
             assert sc.get("type") == "application/ld+json" or sc.get("src", "").startswith("/assets/join.js"), (rel, sc)
         for h in pg.hrefs:
             if re.match(r"https?://", h):
-                # the one outside link: Portugal's official complaints book (legal duty, a link only, nothing loaded)
-                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio", "https://www.livroreclamacoes.pt/Inicio/")) , (rel, h)
+                # the one outside link: Portugal's official complaints book (legal duty, a link only, nothing loaded);
+                # the privacy page also names the data protection authority and Anthropic's processing terms
+                extra = ("https://www.cnpd.pt", "https://www.anthropic.com/legal/") if rel == "privacy/index.html" else ()
+                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio", "https://www.livroreclamacoes.pt/Inicio/") + extra), (rel, h)
         if 'id="joinForm"' not in (SITE / rel).read_text():
             assert not any(sc.get("src") for sc in pg.scripts), rel
     text = "\n".join(p.read_text() for p in pages())
@@ -267,11 +269,14 @@ def test_copy_rules_no_hype_no_em_dash_no_exclamation_no_invented_proof():
             assert bad not in text, (rel, bad)
 
 
-def test_the_legal_footer_line_and_the_privacy_page_are_left_alone():
-    for rel in ("index.html", "pricing/index.html", "faq/index.html"):
-        t = re.sub(r' data-e="[^"]+"', "", (SITE / rel).read_text())
-        assert '<div><b>Mailroom</b> · made by Guy van Koolwijk<br>\n<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>' in t
-        assert '<li><a href="/privacy/">Privacy</a></li><li><a href="https://app.mailroom.studio/terms">Terms</a></li>' in t
+def test_the_legal_footer_line_is_on_every_page():
+    """Slice 66: "Mailroom by GvK · NIF/VAT PT304692778 · Terms · Privacy · Livro de Reclamações" on every page."""
+    for p in pages():
+        t = re.sub(r' data-e="[^"]+"', "", p.read_text()).split("<footer", 1)[1]
+        assert '<div><b>Mailroom by GvK</b> · NIF/VAT PT304692778<br>\n<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>' in t, p
+        assert ('<li><a href="https://app.mailroom.studio/terms">Terms</a></li><li><a href="/privacy/">Privacy</a></li>'
+                '<li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>') in t, p
+        assert "Guy van Koolwijk" not in t, p
     assert "Join the waitlist" in (SITE / "pricing/index.html").read_text()
     # links to pages that later chunks build are not drawn yet
     home = (SITE / "index.html").read_text()
@@ -557,3 +562,25 @@ def test_copy_rules_cover_the_new_pages_and_the_new_pages_are_wired_in():
     assert header.count('<nav class="links"') == 1 and "/compare/" not in header and "/for/" not in header
     sm = (SITE / "sitemap.xml").read_text()
     assert sm.count("<loc>") == len(set(re.findall(r"<loc>[^<]+</loc>", sm)))
+
+
+def test_privacy_copy_in_docs_site_equals_the_app_source():
+    """The autopilot builds from docs/site only; its copy of the privacy text must match the app's (run build.py)."""
+    app = (ROOT / "mailroom_web/templates/legal/privacy_text.html").read_text(encoding="utf-8")
+    copy = (ROOT / "docs/site/privacy_text.html").read_text(encoding="utf-8")
+    assert copy == app, "run python3 docs/site/build.py to refresh docs/site/privacy_text.html"
+
+
+def test_site_builds_from_site_and_docs_site_only(tmp_path):
+    """Same as the server autopilot: `git archive HEAD site docs/site`, then docs/site/build.py (20 Nov failure)."""
+    archive = subprocess.run(["git", "-C", str(ROOT), "ls-files", "site", "docs/site"], capture_output=True, text=True, check=True)
+    import shutil
+    for rel in archive.stdout.split():
+        src = ROOT / rel
+        if src.is_file():
+            dst = tmp_path / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src, dst)
+    run = subprocess.run([sys.executable, "-I", str(tmp_path / "docs/site/build.py")], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert (tmp_path / "site/privacy/index.html").read_text(encoding="utf-8") == (SITE / "privacy/index.html").read_text(encoding="utf-8")

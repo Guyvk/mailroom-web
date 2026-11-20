@@ -28,12 +28,11 @@
     });
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  /* The Mac's date format, in the browser's own time zone (the server sends UTC). */
+  /* The Mac's date wording (today 14:05 / yesterday / Thu / 13 Nov / 13 Nov 2025), in the user's time zone. */
   function when(r) {
     if (!r.date) return "";
-    var d = new Date(r.date);
-    if (isNaN(d.getTime())) return r.day ? r.day + " " + r.time : "";
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    var t = window.MrDates ? MrDates.fmt(r.date, true) : "";
+    return t && t !== r.date ? t : (r.day ? r.day + " " + r.time : "");
   }
 
   /* ---- toasts (left column, like the Mac) ---- */
@@ -123,6 +122,10 @@
     if (!D.mailboxes) {
       bold(lede, "Add your first mailbox.");
       sub.textContent = "Mailroom reads your mail and changes nothing in it.";
+      var add = el("a", "btn primary addbox", "Add a mailbox");
+      add.href = "/mailboxes/new";
+      sub.appendChild(document.createElement("br"));
+      sub.appendChild(add);
       return;
     }
     var all = [];
@@ -171,6 +174,7 @@
   function pills() {
     var box = document.getElementById("pills");
     box.textContent = "";
+    if (!D.mailboxes) return;
     D.buckets.forEach(function (b) {
       var n = live(b.items).length;
       if (!n) return;
@@ -265,7 +269,7 @@
   function later(row, choice) {
     post("/m/api/messages/" + row.id + "/later", { choice: choice }).then(function (r) {
       doneIds[row.id] = true; render();
-      toast("ok", "Back on " + r.date, "It comes back in the same place.",
+      toast("ok", "Back " + (window.MrDates ? MrDates.on(MrDates.fmt(r.date, false)) : "on " + r.date), "It comes back in the same place.",
         [["Undo", function () {
           post(r.undo).then(function () { delete doneIds[row.id]; load(); }).catch(failed);
         }]]);

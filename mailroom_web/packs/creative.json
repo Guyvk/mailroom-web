@@ -11,16 +11,9 @@
     "booking",
     "gig",
     "festival",
-    "optreden",
-    "boeking",
-    "auftritt",
-    "buchung",
     "concert",
-    "spectacle",
-    "actuación",
-    "reserva",
     "show",
-    "contrato"
+    "live performance"
    ]
   },
   {
@@ -33,11 +26,7 @@
     "single",
     "album",
     "distribution",
-    "distributie",
-    "veröffentlichung",
-    "sortie",
-    "lanzamiento",
-    "lançamento"
+    "licence request"
    ]
   },
   {
@@ -47,15 +36,10 @@
    "subject_contains": [
     "brief",
     "client",
-    "klant",
-    "kunde",
-    "cliente",
     "proposal",
-    "offerte",
-    "angebot",
-    "devis",
-    "propuesta",
-    "proposta"
+    "quote request",
+    "commission request",
+    "project brief"
    ]
   }
  ],

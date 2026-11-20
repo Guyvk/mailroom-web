@@ -2,10 +2,13 @@
 {% block title %}Unlock - Mailroom{% endblock %}
 {% block content %}
 <div class="card narrow wide">
+  {% if preview %}<p class="hint preview-note" role="note"><strong>Preview.</strong> This is the Buy page as a locked account sees it. The Buy button is switched off here.</p>{% endif %}
   <h1>Unlock Mailroom</h1>
-  <p>Mailroom is a one-time purchase: EUR {{ price }} excluding VAT, lifetime, with fair-use limits (see the <a href="/terms">terms</a>).</p>
-  {% if checkout_url %}
-  <p><a class="button primary" href="{{ checkout_url }}">Buy Mailroom</a></p>
+  <p>Mailroom is a one-time purchase: EUR {{ price }} plus VAT, once, for as long as Mailroom runs, with fair-use limits (see the <a href="/terms">terms</a>).</p>
+  {% if checkout_url or preview %}
+  <p class="buyrow">{% if preview %}<button type="button" class="primary" disabled aria-disabled="true">Buy Mailroom</button>{% else %}<a class="button primary" href="{{ checkout_url }}">Buy Mailroom</a>{% endif %}
+    <span class="refund-line">14 days to change your mind: full refund, no questions asked.</span></p>
+  <p class="hint">Pressing Buy takes you to Stripe's checkout, which shows your total including your country's VAT before you pay. Stripe sells Mailroom as merchant of record. When you pay there, you buy Mailroom under our <a href="/terms">terms</a>.</p>
   <p class="hint">Buy with the same email address you signed in with ({{ user.email }}). Your account unlocks by itself a moment after the payment arrives; reload this page.</p>
   {% else %}
   <p class="hint">Buying is not open yet.</p>
@@ -17,7 +20,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="code">Invite code</label>
     <input id="code" name="code" autocomplete="off" required>
-    <div class="actions"><button type="submit">Unlock with code</button></div>
+    <div class="actions"><button type="submit"{% if preview %} disabled{% endif %}>Unlock with code</button></div>
   </form>
   <hr>
   <p class="hint">You can always <a href="/data">download or delete your data</a>.</p>

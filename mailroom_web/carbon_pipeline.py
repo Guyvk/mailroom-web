@@ -23,8 +23,8 @@ def project_json(p, mail_ids=None, names=None):
             "stage_name": sn.get(p.stage, p.stage),
             "outcome": p.outcome or "", "outcome_name": on.get(p.outcome, ""),
             "archived": bool(p.archived),
-            "created": p.created_at.date().isoformat() if p.created_at else "",
-            "closed": p.closed_at.date().isoformat() if p.closed_at else "",
+            "created": p.created_at.isoformat() if p.created_at else "",
+            "closed": p.closed_at.isoformat() if p.closed_at else "",
             "closed_at": p.closed_at.isoformat() if p.closed_at else "",
             "mail_id": (mail_ids or {}).get(p.id)}
 

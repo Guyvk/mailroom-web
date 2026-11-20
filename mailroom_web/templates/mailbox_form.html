@@ -12,7 +12,7 @@
   <p>Outlook, Hotmail and Microsoft 365 use a Microsoft sign-in instead of a password.</p>
   {% if ms_enabled %}
   <form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <p class="hint">You sign in on Microsoft's own page. Mailroom never sees your Microsoft password. It gets permission to read your mail and to send replies you press Send on, and you can take that permission away in your Microsoft account at any time.</p>
+    <p class="hint">You sign in on Microsoft's own page. Mailroom never sees your Microsoft password. It gets permission to read your mail and to send replies you press Send on, and you can take that permission away in your Microsoft account at any time. Some work or school accounts need their IT admin to approve Mailroom first.</p>
     <button type="submit" class="primary">Sign in with Microsoft</button></form>
   {% else %}
   <p><button type="button" class="primary" disabled>Sign in with Microsoft</button> <span class="hint">Not set up yet.</span></p>

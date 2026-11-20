@@ -95,7 +95,8 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     legal pages, sign-out and health works; admins are never locked; no product
     mail goes to a locked account. The webhook logs outcome only, never an email.
     Deleting an account blanks the email on its orders (accounting keeps the
-    order number, amount and status). Tests: `tests/test_payment.py`.
+    order number, amount and status until the end of the 10th year after the year of the sale; then the
+    worker deletes them, `payments.purge_old`, by age, reading no row). Tests: `tests/test_payment.py`, `tests/test_legal.py`.
 14. **Operator alerts hold no content.** `alerts.py` mails `OPERATOR_EMAIL` fixed wording plus
     counts, percentages and dates only (never a subject, name, address or mailbox label); one mail
     when a problem opens, one when it clears. Test: `tests/test_alerts.py`

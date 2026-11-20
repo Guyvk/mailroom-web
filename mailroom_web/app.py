@@ -9,9 +9,11 @@ import secrets
 import time
 from datetime import timedelta
 from fastapi.responses import Response
+from urllib.parse import unquote
 from urllib.parse import quote
 from pathlib import Path
 
+from jinja2 import pass_context
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
@@ -24,7 +26,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
-from . import security
+from . import security, datefmt
 from .security import SecretBox, csrf_ok, csrf_token_for, hash_token
 from . import prefs as prefs_mod
 from .tenant import MailboxLimitReached, TenantScope
@@ -41,6 +43,14 @@ class LoginRequired(Exception):
 
 class Locked(Exception):
     pass
+
+
+def legal_limits(settings: Settings) -> dict:
+    """The numbers the legal pages quote, from the real settings. The website's privacy page
+    (docs/site/build.py SITE_LIMITS) must equal these for the default settings (tests/test_legal.py)."""
+    return dict(retention_months=round(settings.retention_days / 30.4), backup_days=settings.backup_days,
+                ai_limit=settings.ai_monthly_limit, mailbox_limit=settings.mailbox_limit,
+                session_days=settings.session_days)
 
 
 def create_app(settings: Settings | None = None, *, mailer=None,
@@ -60,7 +70,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ai = ai_client or (ai_mod.AnthropicClient(settings) if settings.ai_configured else None)
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
     google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
-    glogin = googlelogin.GoogleLogin(settings, google_login_http) if settings.google_configured else None
+    glogin = googlelogin.GoogleLogin(settings, google_login_http) if settings.google_configured and settings.google_login else None
     imap_connect = imap_connect or sync.real_connect(settings)
     ai_available_global = ai is not None
     ai_limiter = ai_mod.RateLimiter()
@@ -69,7 +79,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
     templates.env.filters["initials"] = lambda name: "".join(
         w[0] for w in re.findall(r"[^\W_]+", name or "")[:2]).upper() or "?"
-    templates.env.filters["stamp"] = lambda when: when.strftime("%Y-%m-%d %H:%M") if when else ""
+
+    @pass_context
+    def _when(context, when, with_time=True):
+        """The Mac's date wording in the signed-in user's time zone (slice 63); templates pass `tz` through render()."""
+        return datefmt.fmt(when, utcnow(), context.get("tz") or "UTC", with_time)
+
+    templates.env.filters["stamp"] = _when        # kept name: older templates use it
+    templates.env.filters["when"] = _when
+    templates.env.filters["day"] = pass_context(lambda context, when: _when(context, when, False))
     templates.env.filters["waiting_days"] = lambda days: conversations.waiting_text(days)
 
     # --- dependencies ------------------------------------------------------
@@ -116,7 +134,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/join", "/auth/", "/privacy", "/terms",
-                     "/subprocessors", "/dpa", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
+                     "/subprocessors", "/dpa", "/security", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
                      "/feedback", "/checkin", "/hi")
 
     def paywall(request: Request, db=Depends(get_db)):
@@ -134,7 +152,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # delete, AI, contact form or admin.
     DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
-                    "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
+                    "/subprocessors", "/dpa", "/security", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
 
     def demo_guard(request: Request, db=Depends(get_db)):
         if not request.cookies.get(auth.SESSION_COOKIE):
@@ -209,6 +227,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/login" + (f"?next={quote(nxt, safe='')}" if nxt else ""),
                                 status_code=303)
 
+    def _tz_of(request, user):
+        saved = (user.timezone if user is not None else "") or "UTC"
+        guess = unquote(request.cookies.get("mr_tz", ""))
+        return saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "UTC")
+
     def render(request, name, user=None, status=200, **ctx):
         ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
@@ -224,6 +247,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     ctx["ai_available"] = TenantScope(adb, user, settings, secretbox).own_ai_active() is not None
             except Exception as e:
                 log.warning("ai availability failed error_type=%s", type(e).__name__)
+        # The saved zone wins. A user who never picked one has the default UTC: use the zone the browser reported
+        # (cookie set by static/dates.js), and until it has, leave data-tz empty so the script uses the browser's own.
+        saved = (user.timezone if user is not None else "") or "UTC"
+        guess = unquote(request.cookies.get("mr_tz", ""))
+        ctx["tz_saved"] = saved if saved != "UTC" else ""
+        ctx["tz"] = saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "")
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others
@@ -232,6 +261,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 with session_factory() as ndb:
                     nscope = TenantScope(ndb, user, settings, secretbox)
                     ctx["nav_counts"] = nscope.nav_counts()
+                    ctx["no_mailboxes"] = not nscope.mailboxes()
                     npr = nscope.prefs()
                     ctx["nav_tabs"] = prefs_mod.tabs(npr)
                     own = npr.get("words", {})
@@ -442,8 +472,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if rid is not None:
             rem = scope.reminder(rid)
             if rem:
-                return {"text": "Later: it comes back on "
-                        f"{rem.remind_on.strftime('%d %b')}.",
+                return {"text": "Later: it comes back "
+                        f"{datefmt.on(datefmt.fmt(rem.remind_on.date(), utcnow(), _tz_of(request, scope.user)))}.",
                         "action": f"/reminders/{rid}/undo"}
         rid = _id_param(request, "pile")
         if rid is not None:
@@ -465,7 +495,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
-        data = (today.build_today(scope, utcnow()) if boxes else
+        data = (today.build_today(scope, utcnow(), _tz_of(request, scope.user)) if boxes else
                 {"next_due": scope.next_steps_due(utcnow()), "waiting": [], "back": [], "later": 0,
                  "pile_rows": {}, "counts": {},
                  "summary": ""})
@@ -501,7 +531,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/m/api/digest")
     def m_api_digest(request: Request, scope=Depends(scope_for)):
         boxes = scope.mailboxes()
-        data = (today.build_today(scope, utcnow()) if boxes else
+        data = (today.build_today(scope, utcnow(), _tz_of(request, scope.user)) if boxes else
                 {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {},
                  "next_due": scope.next_steps_due(utcnow())})
         out = carbon.digest_json(scope, data, boxes)
@@ -571,10 +601,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"ok": True})
 
     @app.post("/m/api/messages/{message_id}/later")
-    def m_api_later(message_id: int, choice: str = Form(""), date: str = Form(""),
+    def m_api_later(request: Request, message_id: int, choice: str = Form(""), date: str = Form(""),
                     scope=Depends(scope_for)):
         target = _needs_target(scope, message_id)
-        when = today.parse_later(choice, date, utcnow())
+        when = today.parse_later(choice, date, utcnow(), _tz_of(request, scope.user))
         if when is None:
             raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
         rem = scope.set_reminder(target, when)
@@ -1012,16 +1042,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         names = scope.bucket_names()
         if pile not in names:
             raise HTTPException(404, "Not found")
-        data = today.build_today(scope, utcnow())
+        data = today.build_today(scope, utcnow(), _tz_of(request, scope.user))
         return render(request, "pile.html", user=scope.user, pile=pile,
                       title=names[pile], rows=data["pile_rows"].get(pile, []),
                       piles=names, note=_note(request, scope))
 
     @app.post("/messages/{message_id}/later")
-    def message_later(message_id: int, choice: str = Form(""), date: str = Form(""),
+    def message_later(request: Request, message_id: int, choice: str = Form(""), date: str = Form(""),
                       scope=Depends(scope_for)):
         scope.message(message_id)                      # 404 for anyone else's
-        when = today.parse_later(choice, date, utcnow())
+        when = today.parse_later(choice, date, utcnow(), _tz_of(request, scope.user))
         if when is None:
             raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
         rem = scope.set_reminder(message_id, when)
@@ -1588,14 +1618,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/unlock")
     def unlock_page(request: Request, user=Depends(require_user), db=Depends(get_db)):
-        if payments.is_unlocked(db, settings, user):
+        # An admin may look at the Buy page even when unlocked (?preview=1): the Buy button is shown disabled.
+        preview = request.query_params.get("preview") == "1" and user.email.lower() in settings.admin_emails
+        if payments.is_unlocked(db, settings, user) and not preview:
             return RedirectResponse("/", status_code=303)
         buy = settings.checkout_url
-        if buy:                                   # prefill the buyer's email and carry the account id
+        if buy and not preview:                   # prefill the buyer's email and carry the account id
             from urllib.parse import urlencode
             buy += ("&" if "?" in buy else "?") + urlencode({"prefilled_email": user.email,
                                                               "client_reference_id": user.id})
-        return render(request, "unlock.html", user=user, checkout_url=buy,
+        return render(request, "unlock.html", user=user, checkout_url=buy, preview=preview,
                       price=f"{settings.price_cents / 100:.0f}", bad=request.query_params.get("bad") == "1")
 
     @app.post("/unlock")
@@ -1747,14 +1779,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def admin_slash():
         raise HTTPException(404, "Not Found")          # the same page as any unknown address
 
-    # --- Legal pages (drafts, public) --------------------------------------------
+    # --- Legal pages (public) -----------------------------------------------------
     def legal_page(name):
         def page(request: Request, user=Depends(current_user)):
-            limits = dict(retention_months=round(settings.retention_days / 30.4), backup_days=settings.backup_days,
-                          ai_limit=settings.ai_monthly_limit, mailbox_limit=settings.mailbox_limit)
-            return render(request, f"legal/{name}.html", user=user, limits=limits)
+            return render(request, f"legal/{name}.html", user=user, limits=legal_limits(settings),
+                          price=f"{settings.price_cents / 100:.0f}")
         return page
-    for _name in ("privacy", "terms", "subprocessors", "dpa"):
+    for _name in ("privacy", "terms", "subprocessors", "dpa", "security"):
         app.add_api_route(f"/{_name}", legal_page(_name), methods=["GET"])
 
     # --- Your data ---------------------------------------------------------------

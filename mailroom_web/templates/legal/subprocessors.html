@@ -2,14 +2,18 @@
 {% block title %}Sub-processors - Mailroom{% endblock %}
 {% block legal %}
 <h1>Sub-processors</h1>
-<p>The companies that handle data for Mailroom, and why.</p>
-<ul>
-  <li><strong>Server host (Switzerland, Infomaniak)</strong>, a country with an EU adequacy decision. Runs the app and the database.</li>
-  <li><strong>Backup storage</strong> [Owner: name and country to be added; Switzerland (Infomaniak) is planned]. Holds a second copy of the nightly backup so your data survives the loss of the server. The backups are encrypted on our server before they leave it; this provider only ever holds unreadable files, and each is deleted after {{ limits.backup_days }} days.</li>
-  <li><strong>Transactional mail service</strong> [Owner: name to be added]. Sends sign-in links, the morning mail and the monthly export link. It sees your email address and the mail it delivers, which can include names and subjects (morning mail).</li>
-  <li><strong>Stripe</strong> (Stripe Managed Payments). Stripe is the merchant of record: it sells Mailroom to you, takes the one-time payment, collects and pays the VAT and handles refunds. It sees your payment details and billing address; Mailroom never does. Mailroom receives only a signed message with the order number, amount, status and the email you paid with.</li>
-  <li><strong>Anthropic</strong>, only when you press an AI draft button, or after you switch on AI sorting. For a draft it receives the subject and the newest message; for sorting the sender address, the subject and the first 200 characters of mail your rules did not sort, plus your category names and notes. Secrets are removed first (names and addresses stay). It does not train on API data and deletes it within 30 days [Owner: confirm]. Its processing is not limited to the EU.</li>
-</ul>
-<p>If you choose "My own AI" under Settings, your drafts and your mail sorting go to the provider you picked (Anthropic or OpenAI) using your own key and your own agreement with them. That provider is your choice, not a sub-processor of Mailroom. We only hold your encrypted key so the draft can be requested for you.</p>
-<p>We will update this page, and tell you, before adding a sub-processor.</p>
+<p>The companies that handle data for Mailroom, what they see and why. Last changed 20 November 2026.</p>
+<table class="sbs">
+<caption>Sub-processors of Mailroom by GvK</caption>
+<thead><tr><th scope="col">Company</th><th scope="col">Country</th><th scope="col">What it does</th><th scope="col">What it sees</th></tr></thead>
+<tbody>
+<tr><th scope="row">Infomaniak</th><td data-label="Country">Switzerland, a country with an EU adequacy decision</td><td data-label="What it does">Server host in Switzerland (Infomaniak): runs the app and the database, and holds the encrypted backups.</td><td data-label="What it sees">Everything Mailroom stores lives on its servers. The backups are encrypted on our server before they are stored, and each is deleted after {{ limits.backup_days }} days.</td></tr>
+<tr><th scope="row">Nederland Live</th><td data-label="Country">The Netherlands, in the EU</td><td data-label="What it does">Transactional mail service: delivers sign-in links, the morning mail and the export link.</td><td data-label="What it sees">Your email address and the mail it delivers, which can include names and subjects (morning mail).</td></tr>
+<tr><th scope="row">Stripe</th><td data-label="Country">Stripe group, which works internationally, including the USA</td><td data-label="What it does">Stripe Managed Payments is the merchant of record: it sells Mailroom to you, takes the one-time payment, collects and pays the VAT and handles refunds.</td><td data-label="What it sees">Your payment details and billing address, as its own controller under its own privacy policy; Mailroom never sees your card. Mailroom receives only a signed message with the order number, amount, status and the email you paid with.</td></tr>
+<tr><th scope="row">Anthropic</th><td data-label="Country">USA</td><td data-label="What it does">AI for drafts and sorting, only when AI runs on Mailroom's AI and only after you switched it on.</td><td data-label="What it sees">For a draft the subject and the newest message; for sorting the sender address, the subject and the stored preview of mail your rules did not sort, plus your category names and notes. Secrets are removed first; names and addresses stay. Covered by Anthropic's Data Processing Addendum with the EU Standard Contractual Clauses; its processing is not limited to the EU. It does not train on API data and deletes it within 30 days.</td></tr>
+</tbody>
+</table>
+<p>If you choose "My own AI" under Settings, your drafts and your mail sorting go to the provider you picked (Anthropic or OpenAI) using your own key and your own agreement with them. That provider is your choice and your processor, not a sub-processor of Mailroom. We only hold your encrypted key so the request can be made for you.</p>
+<p>The mail servers of your own mailboxes (for example your provider's IMAP and SMTP servers) are yours, not ours, and are not on this list.</p>
+<p>We tell you by email at least 30 days before we add or replace a sub-processor, and you can object (see the <a href="/dpa">data processing agreement</a>).</p>
 {% endblock %}

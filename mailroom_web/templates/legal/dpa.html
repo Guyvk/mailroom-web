@@ -2,18 +2,56 @@
 {% block title %}Data processing - Mailroom{% endblock %}
 {% block legal %}
 <h1>Data processing agreement</h1>
-<p>For customers who use Mailroom for their business and are the controller of the mail they connect. Mailroom is the processor.</p>
-<h2>What we process and why</h2>
-<p>Message headers and short previews, your settings and the sign-in details of your mailboxes, only to provide Mailroom as described in the privacy page.</p>
-<h2>Our promises</h2>
+<p>Under Article 28 of the General Data Protection Regulation (GDPR). Last changed 20 November 2026.</p>
+
+<h2>1. Parties and how this agreement binds</h2>
+<p><strong>Controller:</strong> the customer who uses Mailroom ("you"), as far as you use it for purposes for which you are the controller, for example your work.</p>
+<p><strong>Processor:</strong> Guy Quirinus Martinus van Koolwijk, self-employed (trabalhador independente) in Portugal, trading as "Mailroom by GvK", NIF 304692778, VAT ID PT304692778, Estrada do Penedo, Casa Shanti, Penedo do Lexim, 2640-362 Igreja Nova (Mafra), Portugal, <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a> ("we").</p>
+<p>This agreement is part of the <a href="/terms">terms</a>. It binds both parties when you accept the terms by creating an account or buying Mailroom, without a separate signature. If you need a signed copy, write to <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a>.</p>
+
+<h2>2. Subject matter and duration</h2>
+<p>We process personal data for you to provide Mailroom as described in the terms and on the <a href="/privacy">privacy page</a>. The agreement lasts as long as you have an account, and after that for as long as we still hold any of your data (at most {{ limits.backup_days }} days in backups).</p>
+
+<h2>3. Nature and purpose of the processing</h2>
+<p>Reading your connected mailboxes (read-only), storing message headers and short previews, showing them to you sorted into your categories; sending the replies you confirm and the welcome mail you switched on through your own mailbox; building and keeping your contacts and projects; receiving entries from your "Let's stay in contact" form; importing contacts you choose; making exports; and, only if you switch it on, sending cleaned text to an AI service for drafts and sorting. Storage, backup and deletion are part of all of these.</p>
+
+<h2>4. Types of data and people concerned</h2>
 <ul>
-  <li>We process the data only on your instructions (your use of the service).</li>
-  <li>People with access are bound to confidentiality; our policy is that the operator does not read customer mail (the software does not technically prevent access to headers and previews).</li>
-  <li>Passwords and tokens are encrypted; each customer's data is separated from everyone else's.</li>
-  <li>We use only the sub-processors on the sub-processors page, under written terms, and tell you before we add one.</li>
-  <li>We help you answer requests from the people whose data is in your mail: you can download the contacts and conversation list Mailroom holds, and delete everything yourself.</li>
-  <li>We tell you without undue delay if we learn of a breach affecting your data.</li>
-  <li>When you delete your data or the service ends, it is deleted, and backups are kept for at most {{ limits.backup_days }} days [Owner: backup job to enforce].</li>
+  <li><strong>Types of data:</strong> names and email addresses; message headers (sender, recipients, date, subject) and previews of at most 200 characters; the full text of a message only while it is open (not stored); contact details (organisation, title, phone, links, place, tags, custom fields, notes, follow-up dates); projects and notes; form entries (name, email, phone, company, role, note, catch-up day); the text of replies while they are sent; mailbox and CardDAV sign-in details (encrypted).</li>
+  <li><strong>People concerned:</strong> the people who write to you or whom you write to; the people in your CRM and projects; the people who fill in your form; you and your staff as users.</li>
 </ul>
-<p>[Owner: parties, signature block and any country-specific clauses to be added after legal review.]</p>
+<p>Mailroom is not meant for special categories of data (Article 9); if such data is in your mail, the measures below apply to it too.</p>
+
+<h2>5. Our duties</h2>
+<ul>
+  <li><strong>Instructions.</strong> We process the data only on your documented instructions, which are these terms and your use of the settings in Mailroom, unless the law of the EU or Portugal requires otherwise; then we tell you first, unless that law forbids it. We tell you if we think an instruction breaks the law.</li>
+  <li><strong>Confidentiality.</strong> Anyone who processes the data for us is bound to confidentiality. Today that is one person, the processor.</li>
+  <li><strong>Security.</strong> We take the technical and organisational measures of Article 32, summed up in the annex below and on the <a href="/security">security page</a>, and keep them up to date.</li>
+  <li><strong>Sub-processors.</strong> You give general permission for the sub-processors on the <a href="/subprocessors">sub-processors page</a>. We tell you by email at least 30 days before we add or replace one; you can object within that time, and if we cannot meet your objection you may end the agreement and get a refund of the price if you bought less than 12 months before. We bind every sub-processor in writing to the same data protection duties and remain responsible for them.</li>
+  <li><strong>Helping you.</strong> We help you answer requests from the people concerned (Articles 12 to 22): you can export, correct and delete data yourself in Mailroom, and we help with the rest. We help you with security, breach notices, data protection impact assessments and prior consultation (Articles 32 to 36), as far as our part of the processing goes.</li>
+  <li><strong>Breaches.</strong> We tell you of a personal data breach without undue delay and at the latest within 48 hours after we learn of it, with what we know, and keep you up to date.</li>
+  <li><strong>End of the processing.</strong> When the agreement ends you can download all your data first. Then we delete it; copies in backups are gone after at most {{ limits.backup_days }} days. We keep nothing unless the law requires it.</li>
+  <li><strong>Proof and audits.</strong> We give you the information you need to show that this agreement is kept. Audits are done with documents first (this agreement, the security annex, answers to your questions). If that is not enough, you or an auditor bound to confidentiality may check on site after at least 30 days' notice, during working hours and without access to other customers' data.</li>
+</ul>
+
+<h2>6. Your duties</h2>
+<p>You make sure you may process the data you bring into Mailroom, that the people concerned are informed, and you tell us without delay if you find a mistake or irregularity in the processing.</p>
+
+<h2>7. Transfers outside the EU</h2>
+<p>Data is stored in Switzerland, which has an EU adequacy decision. Data goes to a country outside the EU or Switzerland only through the sub-processors listed and with the safeguards stated there (for Anthropic in the USA: the EU Standard Contractual Clauses).</p>
+
+<h2>8. Law</h2>
+<p>Portuguese law applies to this agreement. If this agreement and the terms disagree on data protection, this agreement wins.</p>
+
+<h2>Annex: technical and organisational measures (summary)</h2>
+<ul>
+  <li>Hosting in Switzerland (Infomaniak); firewall, automatic security updates, encrypted connections (HTTPS) only.</li>
+  <li>Mailbox passwords, sign-in tokens, CardDAV app passwords and AI keys are encrypted on the server (AES-GCM, bound to the user) and never shown again.</li>
+  <li>Every query for customer data is limited to that customer; someone else's data cannot be opened.</li>
+  <li>Mail is read without changing anything; the full text is not stored; mail details are deleted after {{ limits.retention_months }} months.</li>
+  <li>Sign-in only by single-use links (stored as hashes, 15 minutes); sessions held on the server.</li>
+  <li>Logs hold ids, counts and error types, never mail content, addresses or passwords.</li>
+  <li>Nightly encrypted backups, kept {{ limits.backup_days }} days, with a regular restore test.</li>
+  <li>Honest limit today: message headers, previews, contacts, notes, projects and form entries are not yet encrypted per person in the database, so the person who runs the server could technically read them. No screen or export in Mailroom shows them to anyone but you. Encryption per person is being built.</li>
+</ul>
 {% endblock %}

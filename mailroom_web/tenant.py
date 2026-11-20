@@ -719,8 +719,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
     def nav_counts(self) -> dict:
         """Numbers for the tab bar: visible contacts, and projects that are not closed or archived."""
         contacts = self.db.scalar(select(func.count()).select_from(self._visible_contacts().subquery()))
-        projects = self.db.scalar(select(func.count()).select_from(
-            self._projects_q().where(Project.stage.not_in(self.final_keys())).subquery()))
+        projects = sum(self.board_counts().values())      # open cards on ALL your boards, each judged by its own final stage
         return {"contacts": contacts or 0, "projects": projects or 0, "people": self.people_count()}
 
     def contacts_list(self, q="", kind="", tag="", sort="last"):
@@ -1491,7 +1490,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
         # Accounting: the order number, amount and status stay; the email address goes.
-        self.db.execute(update(Payment).where(Payment.email == self.user.email.lower()).values(email=""))
+        self.db.execute(update(Payment).where((Payment.email == self.user.email.lower()) | (Payment.user_ref == uid)).values(email=""))
         self.db.execute(update(InviteCode).where(InviteCode.used_by_user_id == uid).values(used_by_user_id=None))
         self.db.execute(delete(User).where(User.id == uid))
         self.db.commit()

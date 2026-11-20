@@ -105,6 +105,9 @@ def test_build_applies_docs_site_live_edits_folder(tmp_path):
     work.mkdir(parents=True)
     for f in ("build.py", "siteedit.py", "upload-list.txt"):
         shutil.copy(DOCS / f, work / f)
+    legal = tmp_path / "mailroom_web/templates/legal"          # the one source of the privacy page (slice 66)
+    legal.mkdir(parents=True)
+    shutil.copy(DOCS.parent.parent / "mailroom_web/templates/legal/privacy_text.html", legal / "privacy_text.html")
     (work / "live-edits").mkdir()
     (work / "live-edits/privacy.json").write_text(json.dumps({"privacy-3": "Edited by Guy in the browser"}))
     subprocess.run([sys.executable, str(work / "build.py")], check=True, capture_output=True)

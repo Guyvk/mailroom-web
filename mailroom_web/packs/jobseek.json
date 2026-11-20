@@ -12,18 +12,8 @@
     "interview",
     "vacancy",
     "application",
-    "vacature",
-    "sollicitatie",
-    "bewerbung",
-    "stelle",
-    "vorstellungsgespräch",
-    "candidature",
-    "entretien",
-    "offre d'emploi",
-    "entrevista",
-    "vacante",
-    "candidatura",
-    "vaga"
+    "job candidate",
+    "job opening"
    ]
   },
   {
@@ -34,16 +24,9 @@
     "offer",
     "contract",
     "salary",
-    "aanbod",
-    "salaris",
-    "angebot",
-    "gehalt",
-    "offre",
-    "salaire",
-    "oferta",
-    "salario",
-    "proposta",
-    "salário"
+    "compensation package",
+    "employee benefits",
+    "start date"
    ]
   }
  ],

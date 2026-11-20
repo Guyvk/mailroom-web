@@ -11,17 +11,9 @@
     "quote",
     "job",
     "estimate",
-    "offerte",
-    "klus",
-    "angebot",
-    "auftrag",
-    "devis",
-    "chantier",
-    "presupuesto",
-    "trabajo",
-    "orçamento",
-    "serviço",
-    "obra"
+    "site visit",
+    "repair",
+    "installation"
    ]
   },
   {
@@ -32,20 +24,9 @@
     "supplier",
     "invoice",
     "order",
-    "leverancier",
-    "factuur",
-    "bestelling",
-    "lieferant",
-    "rechnung",
-    "bestellung",
-    "fournisseur",
-    "facture",
-    "commande",
-    "proveedor",
-    "factura",
-    "pedido",
-    "fornecedor",
-    "fatura"
+    "delivery note",
+    "materials order",
+    "order confirmation"
    ]
   }
  ],

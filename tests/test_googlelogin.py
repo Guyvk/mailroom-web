@@ -33,6 +33,7 @@ class FakeGoogle:
 
 def mk(claims=None, **kw):
     g = FakeGoogle(**(claims or {}))
+    kw.setdefault("google_login", True)
     return Site(google_http=g, google_client_id=CID, google_client_secret="shh", **kw), g
 
 
@@ -196,3 +197,14 @@ def test_join_page_google_button_carries_the_typed_invite_code():
     site, _ = mk(signup_mode="invite")
     html = site.client().get("/join").text
     assert 'formaction="/login/google/start"' in html and 'formmethod="get"' in html
+
+
+
+def test_google_login_is_off_until_the_flag_is_set():
+    """GOOGLE_LOGIN is off by default: Contacts import may set the Google client before the login redirect URI exists."""
+    site, g = mk(google_login=False)
+    c = site.client()
+    assert "/login/google/start" not in c.get("/login").text
+    assert c.get("/login/google/start", follow_redirects=False).status_code != 303 or \
+        "accounts.google.com" not in c.get("/login/google/start", follow_redirects=False).headers.get("location", "")
+    assert g.calls == []

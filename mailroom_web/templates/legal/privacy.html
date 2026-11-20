@@ -1,38 +1,6 @@
 {% extends "legal/_base.html" %}
 {% block title %}Privacy - Mailroom{% endblock %}
 {% block legal %}
-<h1>Privacy</h1>
-<h2>What Mailroom is</h2>
-<p>Mailroom is a follow-up desk. It reads the mailboxes you connect and shows you who is waiting on you for a reply. Your mail stays in your own mailbox.</p>
-<h2>What we keep</h2>
-<ul>
-  <li>Your email address, to sign you in.</li>
-  <li>For each connected mailbox: the server details you typed and the password (encrypted) or Microsoft sign-in token (encrypted).</li>
-  <li>For each message: who sent it and to whom (including Cc and Reply-To), the date, the subject, the message and thread identifiers, a few flags (read, list mail), and a preview of at most 200 characters. Never the full text. The full text is read from your mailbox only while you have the message open, and is not saved.</li>
-  <li>Your contacts: for people you have written to and heard back from (never newsletters or automated mail): name, email addresses, organisation, job title, phone, links, place, tags, notes and follow-up text (the ones you type), first and latest contact dates and message counts.</li>
-  <li>Your projects: what you type (title, next step and date, notes, stage, outcome) and which contact and conversations they link to. Never the text of a message.</li>
-  <li>If you connect another app (for example Mailroom on your Mac): a fingerprint (hash) of its access token, its name and when it was last used. The token works only to send and read your contacts and projects.</li>
-  <li>Your own settings: reminders, corrections, "needs no reply" rules, morning mail time and timezone, whether AI drafts are on and how many you used this month.</li>
-  <li>Replies you send through Mailroom: the text, recipients and subject are held only from the moment you press Send until it has been sent or undone, then erased. What stays is a record: time, status, number of recipients, the length of the reply and a fingerprint (hash) of it.</li>
-  <li>If you pay (Stripe, as merchant of record, takes the payment; we never see your card): the order number, amount and status (and the email you paid with, until you delete your account). After you delete your account the order number, amount and status are kept for accounting [Owner: confirm the retention period].</li>
-  <li>Sign-in: your session (a cookie), and the sign-in links you requested (stored as one-way hashes). A security cookie is also set for every visitor.</li>
-  <li>Our servers keep technical logs. The application writes only numbers and error types to its logs, never mail content, addresses or passwords. The web server may log IP addresses and the pages visited.</li>
-</ul>
-<p>Mail details (headers and previews) are deleted after {{ limits.retention_months }} months. Your contacts, projects, reminders, corrections and rules stay until you delete them or delete your account.</p>
-<h2>What we do with it</h2>
-<p>We use it to show your Today screen, to send replies you write and confirm, and to email you: sign-in links, the weekday morning mail (on unless you switch it off, with an unsubscribe link in every mail), a notice if a mailbox cannot be read for an hour, and the monthly data export link if you switch it on. We do not sell it and do not use it for advertising. Our policy is not to read customer mail; technically the operator can see headers and previews in the database, and nothing in the software hides them.</p>
-<h2>Your mailbox</h2>
-<p>Mailroom reads your mail and changes nothing in it. The only things it writes are a reply you wrote and pressed Send on, and a copy of that reply in your Sent folder.</p>
-<h2>AI drafts</h2>
-<p>Off unless you switch it on. When you press the button on a reply, the subject and the newest message (not the earlier mails quoted in it) are sent to Anthropic to write a first draft. Before that we remove secrets: passwords, codes, card and bank numbers, ID numbers, keys, long numbers and links with private parts. Names, email addresses and the rest of what the message says are still sent. We try never to send a message that mentions passwords, codes or card numbers, but that check is automatic and cannot be perfect. Anthropic does not train on this data and deletes it within 30 days [Owner: confirm against Anthropic's current terms].</p>
-<p>Your own AI (optional): under Settings you can instead use your own account at Anthropic or OpenAI. Then the same cleaned text goes to the provider you chose, with your own key, and not to Mailroom's AI. That provider is your choice and your agreement, not our sub-processor; its terms apply. Your key is checked with the provider, kept encrypted on our server, never shown again and never written to logs, and you can remove it at any time. If your key fails we say so; we never fall back to Mailroom's AI on our own.</p>
-<p>AI sorting (optional, off unless you switch it on under Settings): for mail that none of your own rules sorted, the sender address, the subject and the first 200 characters of the text, cleaned the same way, together with the names and notes of your categories, go to Mailroom's AI (Anthropic) or, if you chose it, to your own provider with your own key, and the answer only decides which of your categories lists the mail. A message that looks private is never sent. Nothing marks the mail as AI-sorted, your corrections and rules always win, and your mailbox is never changed. Mailroom's AI sorts up to 200 messages a month, separately from drafts, and at most 100 a day on either AI; if your own key fails, sorting pauses and Mailroom's AI is not used instead. Nothing from the mail or the answer is logged.</p>
-<h2>Signing in with Google</h2>
-<p>If you choose "Continue with Google" to log in, Google gives Mailroom only your name and email address. Nothing else from your Google account is read, and it does not connect your mailbox.</p>
-<h2>Your rights</h2>
-<p>Under Your data you can download your contacts, reminders, corrections, rules and the list of your conversations (headers only), see every change Mailroom made to your mailboxes, and delete everything yourself. Backups of deleted data are kept for at most {{ limits.backup_days }} days [Owner: the backup job must enforce this before launch].</p>
-<h2>Where it lives</h2>
-<p>Hosted in Switzerland (Infomaniak), a country with an EU adequacy decision. Exceptions: Anthropic (only when you press an AI draft button) and possibly the mail and payment services. See the list of sub-processors.</p>
-<h2>Contact</h2>
-<p>[Owner: contact address to be added before launch.]</p>
+{% set app = '' %}
+{% include "legal/privacy_text.html" %}
 {% endblock %}

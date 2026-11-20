@@ -112,7 +112,7 @@ def questions(sales_open):
         "You can change this with your own rules. If a message is in the wrong place, press Wrong bucket? and Mailroom learns from it."),
      "mailboxes": ("Which mailboxes can I connect?",
         "Up to 5. Gmail, iCloud, Yahoo and Fastmail connect with an app password, a separate password you can revoke at any time. "
-        "Any other provider or your own domain connects by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up and is not ready yet."),
+        "Any other provider or your own domain connects by IMAP and SMTP. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password."),
      "changes": ("Does it change anything in my mailbox?",
         "No. It reads your mail without marking anything as read, and it never moves, labels, deletes or archives. "
         "It writes only three things: a reply you wrote and confirmed, the copy of that reply in your Sent folder, "
@@ -270,47 +270,9 @@ def faq_html(items):
 
 
 # ---------------- page frame ----------------
-def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
-    """legacy=True gives the header, footer and tags exactly as before the sweep: only the privacy page (owned by
-    another team, kept byte for byte) uses it."""
+def head(title, desc, path, robots="index,follow", jsonld=None):
     url = BASE + path
-    ld = "".join('<script type="application/ld+json">%s</script>\n' % json.dumps(j, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") for j in ([ORG] + (jsonld or []) if not legacy else (jsonld or [])))
-    if legacy:
-        return f'''<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title>
-<meta name="description" content="{E(desc)}">
-<meta name="robots" content="{robots}">
-<link rel="canonical" href="{url}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#2563eb">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Mailroom">
-<meta property="og:title" content="{E(title)}">
-<meta property="og:description" content="{E(desc)}">
-<meta property="og:url" content="{url}">
-<meta property="og:image" content="{BASE}/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Mailroom: get through your mail, manage your contacts and track new projects">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{E(title)}">
-<meta name="twitter:description" content="{E(desc)}">
-<meta name="twitter:image" content="{BASE}/og.png">
-<link rel="stylesheet" href="/assets/style.css?v=2">
-{ld}</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap">
-<a class="brand" href="/">{LOGO}Mailroom</a>
-<div class="top-actions"><a class="login" href="{APP}/login">Log in</a>
-<a class="btn" href="/#join">Join the waitlist</a></div>
-</div></header>
-<main id="main">
-'''
+    ld = "".join('<script type="application/ld+json">%s</script>\n' % json.dumps(j, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") for j in [ORG] + (jsonld or []))
     links = [(h, t) for h, t in feature_links() if h]
     desk = "".join(f'<a href="{h}">{t}</a>' for h, t in links)
     mob = "".join(f'<a href="{h}">{t}</a>' for h, t in links)
@@ -355,19 +317,16 @@ def head(title, desc, path, robots="index,follow", jsonld=None, legacy=False):
 '''
 
 
-def foot(script=False, legacy=False):
-    s = '<script src="/assets/join.js?v=1" defer></script>\n' if script else ""
-    if legacy:
-        links = "".join(f'<li><a href="{h}">{E(t)}</a></li>' for h, t in NAV)
-        return f'''</main>
-<footer><div class="wrap">
-<div><b>Mailroom</b> · made by Guy van Koolwijk<br>
+# The legal line in every page's footer (slice 66), the same words as the app's footer.
+LEGAL_LINE = f'''<div><b>Mailroom by GvK</b> · NIF/VAT PT304692778<br>
 <a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
-<ul>{links}<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li></ul>
-</div></footer>
-{s}</body>
-</html>
-'''
+<ul>
+<li><a href="{APP}/terms">Terms</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>
+</ul>'''
+
+
+def foot(script=False):
+    s = '<script src="/assets/join.js?v=1" defer></script>\n' if script else ""
     cols = [
         ("Product", [("/multiple-inboxes-one-view/", "The morning view"), ("/simple-crm-for-freelancers/", "CRM"),
                      (href("/project-pipeline-for-freelancers/", "/#pipeline"), "Pipeline"),
@@ -392,11 +351,7 @@ def foot(script=False, legacy=False):
 <div class="fcols">
 {out}</div>
 <div class="legal">
-<div><b>Mailroom</b> · made by Guy van Koolwijk<br>
-<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>
-<ul>
-<li><a href="/privacy/">Privacy</a></li><li><a href="{APP}/terms">Terms</a></li><li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>
-</ul>
+{LEGAL_LINE}
 </div>
 </div></footer>
 {s}</body>
@@ -653,7 +608,7 @@ def home():
 <li>No invoices, quotes or contracts, and no deal values or forecasts.</li>
 <li>No team sharing. It is for one person.</li>
 <li>No email campaigns and no bulk sending.</li>
-<li>No Outlook or Microsoft 365 mailboxes yet. Sign-in for them is being set up.</li>
+<li>Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</li>
 <li>No Google sign-in for mail. You connect with an app password.</li>
 </ul>
 </div></section>
@@ -738,7 +693,7 @@ def pricing():
 <h2>Refund</h2>
 <p>Ask within 14 days of paying and you get your money back, no questions asked. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>.</p>
 <h2>VAT and who you buy from</h2>
-<p>The price is EUR 50 plus VAT. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout, depending on where you live. You buy from Mailroom by GvK, in Portugal. Mailroom is made by Guy van Koolwijk.</p>
+<p>The price is EUR 50 plus VAT. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout, depending on where you live. You buy from Mailroom by GvK, in Portugal.</p>
 <h2>How to get in today</h2>
 {access}
 <h2>Why a single payment</h2>
@@ -949,7 +904,7 @@ def digest_page():
      ("Which mailboxes connect, and how", '''<ul>
 <li><b>Gmail, iCloud, Yahoo and Fastmail</b> connect with an app password: a separate password you create in your provider's settings and can revoke at any time.</li>
 <li><b>Any other provider or your own domain</b> connects by IMAP and SMTP.</li>
-<li><b>Outlook, Hotmail and Microsoft 365</b>: sign-in is being set up and is not ready yet. There is no Google sign-in for mail.</li>
+<li><b>Outlook, Hotmail and Microsoft 365</b>: connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. There is no Google sign-in for mail.</li>
 </ul>
 <p>Mailroom only reads. It opens folders read-only and never marks mail as read, moves, labels, deletes or archives it. It writes only a reply you confirmed, its copy in Sent, and the welcome mail of the <a href="/lets-stay-in-contact/">contact form</a> if you switch that on. If one mailbox has a problem, the others carry on.</p>'''),
     ]
@@ -964,7 +919,7 @@ def digest_page():
            ("Does Mailroom mark my mail as read?",
             "No. It opens your folders read-only and fetches messages without setting the read flag. It never moves, labels, deletes or archives mail."),
            ("Does it work with Outlook and Microsoft 365?",
-            "Not yet. Sign-in for Outlook, Hotmail and Microsoft 365 mailboxes is being set up and is not ready. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work now.")]
+            "Yes. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work too.")]
     pillar_page("/multiple-inboxes-one-view/", "Multiple email accounts in one view | Mailroom",
         "See up to five mailboxes on one page, sorted into your own categories, with the mail that needs you first. Mailroom only reads. EUR 50 once, no subscription.",
         "Multiple email accounts in one view", "Several inboxes, one view", "The morning view",
@@ -1165,7 +1120,7 @@ def security_page():
 <li>The welcome mail of the contact form, if you switched that on. See below.</li>
 </ol>
 <p>Each of these rules has its own automated test.</p>'''),
-     ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Sign-in for Outlook and Microsoft 365 is being set up.</p>
+     ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
 <p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
 <p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 15 minutes. There is no Mailroom password to forget or leak.</p>'''),
      ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
@@ -1198,7 +1153,7 @@ def security_page():
 </ul>'''),
      ("Payment", '''<p>Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout. You enter your card at Stripe, not at Mailroom. Mailroom is told that an order is paid and never sees your card number. If you delete your account, the email on your order is blanked and only the order number, amount and status are kept for accounting.</p>'''),
      ("This website", '''<p>This website has no trackers, sets no cookies, shows no cookie banner and loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>'''),
-     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person, Guy van Koolwijk. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
+     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person at GvK. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
 <p>Last checked 20 November 2026.</p>'''),
     ]
     who = ('<p>You are deciding whether to connect your mail to a service run by one person, and you want the facts without the marketing. '
@@ -1269,7 +1224,7 @@ def creatives_page():
         "<b>For each person.</b> A card with a tag such as Booker or Press, a note about the room, and a reminder date, so you write to the festival again after the summer. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>."])),
      ("The starter pack for your trade", f'''<p>Music &amp; creative adds three categories to the Digest: Bookings &amp; gigs, Labels &amp; releases and Clients &amp; briefs. Each one sorts by words in the subject, such as booking, gig, festival, release, label, brief and proposal. It adds four tags (Booker, Label, Client and Press) and a Gigs board with the stages Enquiry, Talking, Waiting on them, Confirmed and Done, and the outcomes Played, Lost and Not now. {PACK_UNDO}</p>'''),
      ("What it does not do for you", '''<p>It is not a calendar, so a gig is a card with a date, not an entry in a diary. It does not write contracts or riders, send invoices or keep track of money. It has no mailing list for fans and sends no campaigns. Musicians and designers usually keep a calendar app, an invoicing tool or a spreadsheet for the money, and a newsletter service for their fans, next to a tool like this.</p>
-<p>If one of your mailboxes is Outlook or Microsoft 365, Mailroom cannot connect it yet. Sign-in for those is being set up.</p>'''),
+<p>Outlook, Hotmail and Microsoft 365 mailboxes connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</p>'''),
     ]
     faq = [("Can I use it for my band address, my studio address and my personal one?",
             "Yes. Connect up to five mailboxes. Gmail, iCloud, Yahoo and Fastmail connect with an app password, and any other provider or your own domain connects by IMAP and SMTP."),
@@ -1548,7 +1503,7 @@ def superhuman_page():
          "You want a CRM and a pipeline on the same page.",
          "You want to pay once."],
         "<p>Yes. Mailroom connects to your mailbox, not to your mail app, so it does not matter which app you read in. It reads the mailbox and changes nothing. You would pay for both.</p>",
-        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Not yet. Sign-in for them is being set up. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work now."),
+        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Yes. They work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and any provider with IMAP and SMTP work too."),
          ("Does Mailroom sort my mail with AI?", "No. It sorts into categories by rules you write, and Wrong bucket? teaches it. The only AI is an optional reply draft that you ask for, and you review it before sending."),
          ("Do I have to stop using my mail app?", "No. Mailroom sits beside the app you read mail in.")],
         [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/compare/", "Mailroom and the alternatives")],
@@ -1598,7 +1553,7 @@ def compare_hub():
      ("What Mailroom has and does not have", sbs("Mailroom only, with no other tool in the table.", ["What", "Mailroom"], [
         ("Works beside any mail app", "Yes"),
         ("Gmail, iCloud, Yahoo, Fastmail, any IMAP provider", "Yes, up to 5 mailboxes"),
-        ("Outlook and Microsoft 365 mailboxes", "Not yet. Sign-in is being set up"),
+        ("Outlook and Microsoft 365 mailboxes", "Yes, with a Microsoft sign-in"),
         ("Simple CRM, pipeline and contact form", "Yes"),
         ("AI reply drafts", "Optional, when you press the button. You review every draft"),
         ("Sharing with a team", "No. It is for one person"),
@@ -1623,26 +1578,34 @@ def compare_hub():
 
 
 
+# The privacy page is made from the same file as the app's /privacy (one source). Only {{ limits.NAME }} and {{ app }}
+# may appear in it; SITE_LIMITS must equal the app's legal_limits() for the default settings (tests/test_legal.py).
+PRIVACY_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mailroom_web", "templates", "legal", "privacy_text.html")
+# The server's autopilot builds the site from `git archive HEAD site docs/site` only, so mailroom_web/ is not there.
+# A full checkout refreshes this copy on every build; the autopilot reads it. tests/test_site.py keeps the two equal.
+PRIVACY_COPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "privacy_text.html")
+SITE_LIMITS = {"retention_months": 12, "backup_days": 30, "ai_limit": 100, "mailbox_limit": 5, "session_days": 30}
+
+
+def privacy_text():
+    import re
+    if os.path.exists(PRIVACY_SOURCE):
+        raw = open(PRIVACY_SOURCE, encoding="utf-8").read()
+        if not os.path.exists(PRIVACY_COPY) or open(PRIVACY_COPY, encoding="utf-8").read() != raw:
+            open(PRIVACY_COPY, "w", encoding="utf-8").write(raw)
+    else:
+        raw = open(PRIVACY_COPY, encoding="utf-8").read()
+    src = re.sub(r"\{#.*?#\}\n?", "", raw, flags=re.S)
+    src = re.sub(r"\{\{\s*limits\.(\w+)\s*\}\}", lambda m: str(SITE_LIMITS[m.group(1)]), src)
+    src = re.sub(r"\{\{\s*app\s*\}\}", APP, src)
+    if "{{" in src or "{%" in src:
+        raise SystemExit("privacy_text.html uses template code build.py cannot fill")
+    return src
+
+
 def privacy():
-    body = head("Privacy note for the Mailroom waitlist", "What happens to the email address you leave on the Mailroom waitlist: what is kept, why, for how long, and your rights.", "/privacy/", legacy=True) + '''<div class="wrap narrow prose">
-<p class="crumbs"><a href="/">Mailroom</a> / Privacy</p>
-<span class="label">Privacy note · waitlist · 17 November 2026</span>
-<h1>What happens to the address you leave</h1>
-<p>This note covers the waitlist only. The full privacy policy for the Mailroom app will be published before anyone connects a mailbox.</p>
-<h2>What is kept</h2>
-<p>Your email address, and if you filled them in: your name, how many mailboxes you use and what you use today. Also the time you signed up. Your IP address is not stored; a one-way hash of it is kept to stop abuse and removed at the first signup after an hour.</p>
-<h2>Why</h2>
-<p>To email you about Mailroom's launch and an early place, which you agreed to by ticking the box. The answers help decide what to build first. Nothing else.</p>
-<h2>Where, and who sees it</h2>
-<p>In a file on the web server that hosts mailroom.studio, outside the public web folder. A copy of each signup is also emailed to the hello@mailroom.studio mailbox. Only Guy van Koolwijk reads it. It is not sold, shared or used for advertising, and this site sets no cookies and has no trackers.</p>
-<h2>How long</h2>
-<p>Until launch plus six months, or until you ask for it to be removed, whichever comes first.</p>
-<h2>Your rights</h2>
-<p>You can ask to see, correct or delete what is kept, or withdraw your consent, at any time: email <a href="mailto:privacy@mailroom.studio">privacy@mailroom.studio</a>. You can also complain to the Dutch data protection authority, the Autoriteit Persoonsgegevens.</p>
-<h2>Who is responsible</h2>
-<p>Guy van Koolwijk, the Netherlands.</p>
-</div>
-''' + foot(legacy=True)
+    body = head("Privacy policy of Mailroom", "How Mailroom treats your data and the data of the people in your mail: what is kept, where, why, for how long, who can see it and your rights.", "/privacy/") + \
+        '<div class="wrap narrow prose">\n<p class="crumbs"><a href="/">Mailroom</a> / Privacy</p>\n' + privacy_text() + "</div>\n" + foot()
     write("privacy/index.html", body)
 
 
