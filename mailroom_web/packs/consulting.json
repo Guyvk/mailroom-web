@@ -1,0 +1,91 @@
+{
+ "id": "consulting",
+ "name": "Consultant or coach",
+ "description": "Leads, calls, proposals and invoices.",
+ "categories": [
+  {
+   "name": "Leads & calls",
+   "color": "#38bdf8",
+   "note": "New enquiries and call requests.",
+   "subject_contains": [
+    "enquiry",
+    "discovery call",
+    "intro call",
+    "aanvraag",
+    "kennismaking",
+    "anfrage",
+    "kennenlernen",
+    "demande",
+    "rendez-vous",
+    "consulta",
+    "llamada",
+    "reunião",
+    "contato"
+   ]
+  },
+  {
+   "name": "Proposals & contracts",
+   "color": "#f5c563",
+   "note": "Proposals, quotes and contracts.",
+   "subject_contains": [
+    "proposal",
+    "quote",
+    "contract",
+    "offerte",
+    "angebot",
+    "vertrag",
+    "devis",
+    "contrat",
+    "propuesta",
+    "contrato",
+    "proposta",
+    "orçamento"
+   ]
+  },
+  {
+   "name": "Invoices",
+   "color": "#fb923c",
+   "note": "Invoices and payments.",
+   "subject_contains": [
+    "invoice",
+    "payment",
+    "factuur",
+    "betaling",
+    "rechnung",
+    "zahlung",
+    "facture",
+    "paiement",
+    "factura",
+    "pago",
+    "fatura",
+    "pagamento"
+   ]
+  }
+ ],
+ "tags": [
+  "Lead",
+  "Client",
+  "Partner"
+ ],
+ "boards": [
+  {
+   "name": "Clients",
+   "stages": [
+    "Lead",
+    "Discovery call",
+    "Proposal",
+    "Signed",
+    "Closed"
+   ],
+   "outcomes": [
+    "Won",
+    "Lost",
+    "Not now"
+   ]
+  }
+ ],
+ "words": {
+  "projects": "Deals",
+  "project": "Deal"
+ }
+}

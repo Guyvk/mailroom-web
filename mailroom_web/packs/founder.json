@@ -1,0 +1,61 @@
+{
+ "id": "founder",
+ "name": "Founder fundraising",
+ "description": "Investors, team and customers.",
+ "categories": [
+  {
+   "name": "Investors",
+   "color": "#a78bfa",
+   "note": "Investor mail.",
+   "subject_contains": [
+    "investor",
+    "term sheet",
+    "pitch deck",
+    "due diligence",
+    "investeerder",
+    "investisseur",
+    "inversor",
+    "investidor",
+    "fundraising"
+   ]
+  },
+  {
+   "name": "Customers",
+   "color": "#38bdf8",
+   "note": "Customer mail.",
+   "subject_contains": [
+    "customer",
+    "demo",
+    "trial",
+    "klant",
+    "kunde",
+    "client",
+    "cliente",
+    "pilot"
+   ]
+  }
+ ],
+ "tags": [
+  "Investor",
+  "Customer",
+  "Advisor"
+ ],
+ "boards": [
+  {
+   "name": "Investors",
+   "stages": [
+    "Intro",
+    "Pitch",
+    "Diligence",
+    "Term sheet",
+    "Closed"
+   ],
+   "outcomes": [
+    "Invested",
+    "Passed",
+    "Later"
+   ]
+  }
+ ],
+ "words": {}
+}

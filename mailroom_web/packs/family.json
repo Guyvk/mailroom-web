@@ -1,0 +1,83 @@
+{
+ "id": "family",
+ "name": "Home & family",
+ "description": "School, health, bills and family.",
+ "categories": [
+  {
+   "name": "School",
+   "color": "#38bdf8",
+   "note": "School and childcare.",
+   "subject_contains": [
+    "school",
+    "teacher",
+    "parents",
+    "homework",
+    "leraar",
+    "ouders",
+    "schule",
+    "lehrer",
+    "eltern",
+    "école",
+    "enseignant",
+    "colegio",
+    "profesor",
+    "padres",
+    "escola",
+    "professor"
+   ]
+  },
+  {
+   "name": "Health",
+   "color": "#f87171",
+   "note": "Appointments and health.",
+   "subject_contains": [
+    "appointment",
+    "doctor",
+    "dentist",
+    "afspraak",
+    "huisarts",
+    "tandarts",
+    "termin",
+    "arzt",
+    "zahnarzt",
+    "rendez-vous",
+    "médecin",
+    "cita",
+    "médico",
+    "dentista",
+    "consulta"
+   ]
+  },
+  {
+   "name": "Household bills",
+   "color": "#f5c563",
+   "note": "Bills and utilities.",
+   "subject_contains": [
+    "bill",
+    "invoice",
+    "energy",
+    "rent",
+    "rekening",
+    "factuur",
+    "energie",
+    "huur",
+    "rechnung",
+    "strom",
+    "miete",
+    "facture",
+    "énergie",
+    "loyer",
+    "factura",
+    "alquiler",
+    "fatura",
+    "renda"
+   ]
+  }
+ ],
+ "tags": [],
+ "boards": [],
+ "words": {
+  "projects": "Things to sort",
+  "project": "Thing to sort"
+ }
+}

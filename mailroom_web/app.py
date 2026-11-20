@@ -295,7 +295,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         session_token = auth.start_session(db, settings, user)
         target = auth.safe_next(next)
         if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
-            target = "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
+            fresh = (utcnow() - user.created_at).total_seconds() < 900
+            target = "/start?first=1" if fresh and not user.is_demo else "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
         if not target:                         # the user's own start tab, at sign-in only
             start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
             target = {"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
@@ -1115,6 +1116,42 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def settings_prefs_reset(scope=Depends(scope_for)):
         scope.reset_prefs()
         return RedirectResponse("/settings?prefs=1", status_code=303)
+
+    # --- starter packs (slice 47) ---
+    def _pack_ids(form):
+        return [str(x)[:30] for x in form.getlist("pack")[:10]]
+
+    @app.get("/start")
+    def start_page(request: Request, scope=Depends(scope_for)):
+        return render(request, "start.html", user=scope.user, packs=scope.pack_list(), runs=scope.pack_runs(),
+                      first=request.query_params.get("first") == "1", preview=None, chosen=[],
+                      kept=request.query_params.get("kept", ""))
+
+    @app.post("/start/preview")
+    async def start_preview(request: Request, scope=Depends(scope_for)):
+        ids = _pack_ids(await request.form())
+        try:
+            pv = scope.pack_preview(ids)
+        except ValueError as e:
+            return render(request, "start.html", user=scope.user, packs=scope.pack_list(), runs=scope.pack_runs(),
+                          first=False, preview=None, chosen=[], kept="", error=str(e), status=400)
+        return render(request, "start.html", user=scope.user, packs=scope.pack_list(), runs=scope.pack_runs(),
+                      first=False, preview=pv, chosen=ids, kept="")
+
+    @app.post("/start/apply")
+    async def start_apply(request: Request, scope=Depends(scope_for)):
+        ids = _pack_ids(await request.form())
+        try:
+            scope.pack_apply(ids)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return RedirectResponse("/start?done=1", status_code=303)
+
+    @app.post("/start/runs/{run_id}/undo")
+    def start_undo(run_id: int, scope=Depends(scope_for)):
+        res = scope.pack_undo(run_id)
+        return RedirectResponse("/start?undone=1" + ("&kept=" + ",".join(sorted(set(res["kept"]))) if res["kept"] else ""),
+                                status_code=303)
 
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):

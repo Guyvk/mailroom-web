@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Start - Mailroom{% endblock %}
+{% block content %}
+<h1 class="lede">{% if first %}What do you use this mail for?{% else %}Start again{% endif %}</h1>
+<p class="sub">Pick one or more starters. You see what each adds before anything is saved, and one press undoes it. A starter only adds categories (that sort your mail on the Digest), tags, a board and words; it never touches your mailbox. Nothing here is required.{% if first %} <a href="/mailboxes/new">Skip, use the plain set</a>.{% endif %}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if request.query_params.get('done') %}<p class="note" role="status">Added. You can undo it below.</p>{% endif %}
+{% if request.query_params.get('undone') %}<p class="note" role="status">Undone.{% if kept %} Kept because they are in use: {{ kept }}.{% endif %}</p>{% endif %}
+{% if preview %}
+<section class="card"><h2>This will add</h2>
+{% for p in preview %}<h3>{{ p.name }}</h3>
+<ul>{% for c in p.categories %}<li>Category: {{ c }}</li>{% endfor %}{% for t in p.tags %}<li>Tag: {{ t }}</li>{% endfor %}{% for b in p.boards %}<li>Board: {{ b }}</li>{% endfor %}{% for k, v in p.words.items() %}<li>Word: {{ k }} becomes &ldquo;{{ v }}&rdquo;</li>{% endfor %}</ul>
+{% if p.existing %}<p class="hint show">Already there, left alone: {{ p.existing|join(', ') }}.</p>{% endif %}
+{% endfor %}
+<form method="post" action="/start/apply"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% for i in chosen %}<input type="hidden" name="pack" value="{{ i }}">{% endfor %}
+<div class="actions"><button class="primary" type="submit">Add these</button> <a class="btn" href="/start">Back</a></div></form></section>
+{% else %}
+<form method="post" action="/start/preview" class="card"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{% for p in packs %}<p><label><input type="checkbox" name="pack" value="{{ p.id }}"> <strong>{{ p.name }}</strong></label><br><span class="hint show">{{ p.description }}</span></p>{% endfor %}
+<div class="actions"><button class="primary" type="submit">Show me what it adds</button></div></form>
+{% endif %}
+{% if runs %}<section class="card"><h2>Added before</h2>
+{% for r in runs %}<div class="srow"><span>{{ r.pack_ids }}</span> <span class="hint show">{{ r.created_at.strftime('%Y-%m-%d') }}</span>
+{% if r.undone_at %}<span>Undone</span>{% else %}<form method="post" action="/start/runs/{{ r.id }}/undo" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Undo</button></form>{% endif %}</div>{% endfor %}</section>{% endif %}
+<p><a href="/settings">Back to Settings</a></p>
+{% endblock %}

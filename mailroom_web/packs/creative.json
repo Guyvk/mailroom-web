@@ -1,0 +1,86 @@
+{
+ "id": "creative",
+ "name": "Music & creative",
+ "description": "Bookings, labels and clients for freelancers in music, design or film.",
+ "categories": [
+  {
+   "name": "Bookings & gigs",
+   "color": "#a78bfa",
+   "note": "Shows, bookings and rider requests.",
+   "subject_contains": [
+    "booking",
+    "gig",
+    "festival",
+    "optreden",
+    "boeking",
+    "auftritt",
+    "buchung",
+    "concert",
+    "spectacle",
+    "actuación",
+    "reserva",
+    "show",
+    "contrato"
+   ]
+  },
+  {
+   "name": "Labels & releases",
+   "color": "#6366f1",
+   "note": "Labels, releases and distribution.",
+   "subject_contains": [
+    "release",
+    "label",
+    "single",
+    "album",
+    "distribution",
+    "distributie",
+    "veröffentlichung",
+    "sortie",
+    "lanzamiento",
+    "lançamento"
+   ]
+  },
+  {
+   "name": "Clients & briefs",
+   "color": "#38bdf8",
+   "note": "Client work and briefs.",
+   "subject_contains": [
+    "brief",
+    "client",
+    "klant",
+    "kunde",
+    "cliente",
+    "proposal",
+    "offerte",
+    "angebot",
+    "devis",
+    "propuesta",
+    "proposta"
+   ]
+  }
+ ],
+ "tags": [
+  "Booker",
+  "Label",
+  "Client",
+  "Press"
+ ],
+ "boards": [
+  {
+   "name": "Gigs",
+   "stages": [
+    "Enquiry",
+    "Talking",
+    "Waiting on them",
+    "Confirmed",
+    "Done"
+   ],
+   "outcomes": [
+    "Played",
+    "Lost",
+    "Not now"
+   ]
+  }
+ ],
+ "words": {}
+}

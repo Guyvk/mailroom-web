@@ -1,0 +1,87 @@
+{
+ "id": "academic",
+ "name": "Academic",
+ "description": "Students, co-authors, reviews and grants.",
+ "categories": [
+  {
+   "name": "Students",
+   "color": "#38bdf8",
+   "note": "Student mail.",
+   "subject_contains": [
+    "thesis",
+    "supervision",
+    "student",
+    "scriptie",
+    "begeleiding",
+    "abschlussarbeit",
+    "betreuung",
+    "mémoire",
+    "encadrement",
+    "tesis",
+    "tutoría",
+    "tese",
+    "orientação"
+   ]
+  },
+  {
+   "name": "Reviews & grants",
+   "color": "#a78bfa",
+   "note": "Reviews, submissions and grants.",
+   "subject_contains": [
+    "review",
+    "manuscript",
+    "grant",
+    "deadline",
+    "submission",
+    "beoordeling",
+    "subsidie",
+    "gutachten",
+    "förderung",
+    "évaluation",
+    "subvention",
+    "revisión",
+    "subvención",
+    "revisão",
+    "bolsa"
+   ]
+  },
+  {
+   "name": "Conferences",
+   "color": "#6366f1",
+   "note": "Conferences and workshops.",
+   "subject_contains": [
+    "conference",
+    "workshop",
+    "congres",
+    "konferenz",
+    "tagung",
+    "conférence",
+    "congreso",
+    "conferência"
+   ]
+  }
+ ],
+ "tags": [
+  "Student",
+  "Co-author",
+  "Reviewer",
+  "Funder"
+ ],
+ "boards": [
+  {
+   "name": "Grants",
+   "stages": [
+    "Idea",
+    "Drafting",
+    "Submitted",
+    "Decision"
+   ],
+   "outcomes": [
+    "Funded",
+    "Declined",
+    "Withdrawn"
+   ]
+  }
+ ],
+ "words": {}
+}
