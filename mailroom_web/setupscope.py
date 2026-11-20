@@ -15,6 +15,13 @@ MAX_FILE_ITEMS = 40
 
 def validate(data) -> dict:
     """Clean the file; raises ValueError with a plain sentence."""
+    try:
+        return _validate(data)
+    except (AttributeError, TypeError, KeyError):
+        raise ValueError("The setup file is not in the expected shape.") from None
+
+
+def _validate(data) -> dict:
     if not isinstance(data, dict):
         raise ValueError("The setup file must be a JSON object.")
     cats, tags = data.get("categories", []), data.get("tags", [])
@@ -59,13 +66,30 @@ class SetupMixin:
         data = validate(data)
         cats = self.categories()
         tagkeys = {t.name_key: t for t in self.tags()}
-        plan = {"categories_new": [], "categories_updated": [], "tags_new": [], "tags_updated": [], "data": data}
+        plan = {"categories_new": [], "categories_updated": [], "rules_added": [], "reordered": [],
+                "tags_new": [], "tags_updated": [], "data": data}
+        rules = self.category_rules()
+        normals = [c for c in cats if c.kind == "normal"]
+        n_new = sum(1 for i in data["categories"] if self._setup_match(i, cats) is None)
+        if len(cats) + n_new > cat_mod.MAX_CATEGORIES:
+            raise ValueError(f"You can have at most {cat_mod.MAX_CATEGORIES} categories.")
+        if len(self.tags()) + sum(1 for i in data["tags"] if tg.norm(i["name"]) not in tagkeys) > tg.MAX_TAGS:
+            raise ValueError(f"You can have at most {tg.MAX_TAGS} tags.")
         for item in data["categories"]:
             c = self._setup_match(item, cats)
             if c is None:
                 plan["categories_new"].append(item["name"])
-            elif (c.name, c.color, c.note) != (item["name"], item["color"], item["note"] or c.note):
-                plan["categories_updated"].append(item["name"])
+                plan["rules_added"] += [item["name"]] * len(item["rules"])
+            else:
+                if (c.name, c.color, c.note) != (item["name"], item["color"], item["note"] or c.note):
+                    plan["categories_updated"].append(item["name"])
+                have = {(r.field, cat_mod.norm(r.value)) for r in rules.get(c.id, [])}
+                if c.kind == "normal":
+                    plan["rules_added"] += [item["name"] for f, v in item["rules"] if (f, cat_mod.norm(v)) not in have]
+        want = [i["name"] for i in data["categories"] if i["kind"] == "normal"]
+        now = [c.name for c in normals if c.name in want]
+        if want != now or any(c.name not in want for c in normals[:len(want)]):
+            plan["reordered"].append("categories")
         for item in data["tags"]:
             t = tagkeys.get(tg.norm(item["name"]))
             if t is None:
@@ -74,10 +98,35 @@ class SetupMixin:
                 plan["tags_updated"].append(item["name"])
         return plan
 
-    def setup_apply(self, data) -> PackRun:
+    def setup_apply(self, data):
+        """One undoable step. A failure midway still records a run for what was already saved, so it can be undone.
+        A file that changes nothing records nothing (returns None)."""
+        self.setup_plan(data)                      # validates the raw file; refuses a file that would pass a limit, before anything is saved
         data = validate(data)
-        made = {"categories": [], "tags": [], "boards": [], "words": {}, "updated_categories": [],
+        made = {"categories": [], "tags": [], "boards": [], "words": {}, "updated_categories": [], "added_rules": [],
                 "updated_tags": [], "positions": {}, "tag_positions": {}}
+        try:
+            self._setup_body(data, made)
+        except HTTPException:
+            self.db.rollback()
+            self._setup_record(made)
+            raise ValueError("The setup could not be finished; what was saved can be undone.") from None
+        except Exception:
+            self.db.rollback()
+            self._setup_record(made)
+            raise
+        return self._setup_record(made)
+
+    def _setup_record(self, made):
+        if not any(made[k] for k in ("categories", "tags", "updated_categories", "updated_tags", "added_rules")) \
+                and made["positions"] == made.get("positions_after") and made["tag_positions"] == made.get("tag_positions_after"):
+            return None
+        run = PackRun(user_id=self.user.id, pack_ids="setup", journal=json.dumps(made), created_at=utcnow())
+        self.db.add(run)
+        self.db.commit()
+        return run
+
+    def _setup_body(self, data, made):
         # tags first: a rule can name one of them
         existing = {t.name_key: t for t in self.tags()}
         before_tag_pos = {str(t.id): t.position for t in existing.values()}
@@ -95,6 +144,7 @@ class SetupMixin:
         for pos, t in enumerate(ordered_tags + rest, 1):
             t.position = pos
         made["tag_positions"] = before_tag_pos
+        made["tag_positions_after"] = {str(t.id): t.position for t in self._tag_rows()}
         self.db.commit()
 
         cats = self.categories()
@@ -139,10 +189,8 @@ class SetupMixin:
         for pos, c in enumerate(first + [c for c in normals if c.id not in {x.id for x in first}], 1):
             c.position = pos
         made["positions"] = before_pos
-        run = PackRun(user_id=self.user.id, pack_ids="setup", journal=json.dumps(made), created_at=utcnow())
-        self.db.add(run)
         self.db.commit()
-        return run
+        made["positions_after"] = {str(c.id): c.position for c in self.categories()}
 
     def setup_undo_extras(self, j) -> list:
         """Put back what a setup run changed (only when untouched since); the created ones are removed by pack_undo."""
@@ -156,6 +204,9 @@ class SetupMixin:
             if {"name": c.name, "color": c.color, "note": c.note} != u["after"]:
                 kept.append("category")
                 continue
+            if any(o.id != c.id and cat_mod.norm(o.name) == cat_mod.norm(u["before"]["name"]) for o in self.categories()):
+                kept.append("category")             # the old name is taken now: keep the new one
+                continue
             c.name, c.color, c.note = u["before"]["name"], u["before"]["color"], u["before"]["note"]
         for rid in j.get("added_rules", []):
             self.db.execute(delete(CategoryRule).where(CategoryRule.id == rid, CategoryRule.user_id == self.user.id))
@@ -167,11 +218,15 @@ class SetupMixin:
                 kept.append("tag")
                 continue
             t.color = u["before"]
-        for k, pos in j.get("positions", {}).items():
+        moved = j.get("positions_after") is not None and {
+            str(c.id): c.position for c in self.categories()} != j["positions_after"]
+        for k, pos in ({} if moved else j.get("positions", {})).items():
             c = self.db.scalar(select(Category).where(Category.id == int(k), Category.user_id == self.user.id))
             if c is not None:
                 c.position = pos
-        for k, pos in j.get("tag_positions", {}).items():
+        tag_moved = j.get("tag_positions_after") is not None and {
+            str(t.id): t.position for t in self._tag_rows()} != j["tag_positions_after"]
+        for k, pos in ({} if tag_moved else j.get("tag_positions", {})).items():
             t = self.db.scalar(select(Tag).where(Tag.id == int(k), Tag.user_id == self.user.id))
             if t is not None:
                 t.position = pos

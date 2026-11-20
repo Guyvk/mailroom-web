@@ -89,3 +89,62 @@ def test_one_account_only_and_bad_input(site):
         go(site, "nobody@example.com", True)
     with pytest.raises(ValueError):
         go(site, "owner@example.com", True, {"categories": [{"name": "A", "color": "red", "kind": "normal", "rules": []}]})
+
+
+def test_second_identical_apply_records_no_run_and_plan_shows_rules_and_order(site):
+    import pytest
+    site.login("owner@example.com")
+    f = {"categories": [{"name": "People", "color": "#94a3b8", "kind": "normal", "note": "",
+                         "rules": [{"field": "subject_contains", "value": "hello"}]}], "tags": []}
+    plan = go(site, "owner@example.com", False, f)
+    assert plan["rules_added"] == ["People"] and plan["reordered"] == ["categories"]
+    assert go(site, "owner@example.com", True, f)["run_id"]
+    assert go(site, "owner@example.com", True, f)["run_id"] is None
+    with site.factory() as db:
+        assert len(list(db.scalars(select(PackRun)))) == 1
+    with pytest.raises(ValueError):
+        go(site, "owner@example.com", False, {"categories": ["x"]})
+    with pytest.raises(ValueError):
+        go(site, "owner@example.com", False, {"categories": [{"name": 5, "color": "#000000", "rules": "x"}]})
+
+
+def test_failure_midway_is_recorded_and_undoable_and_limits_refused_up_front(site):
+    import pytest
+    site.login("owner@example.com")
+    bad = {"categories": [
+        {"name": "A1", "color": "#111111", "kind": "normal", "note": "", "rules": []},
+        {"name": "A2", "color": "#111111", "kind": "normal", "note": "",
+         "rules": [{"field": "mailbox", "value": "99999"}]}], "tags": [{"name": "T1", "color": "#222222"}]}
+    with pytest.raises(ValueError):
+        go(site, "owner@example.com", True, bad)
+    with site.factory() as db:
+        s = scope(site, db)
+        assert "A1" in [c.name for c in s.categories()]
+        rid = db.scalar(select(PackRun.id))
+        assert rid is not None
+        s.pack_undo(rid)
+    with site.factory() as db:
+        s = scope(site, db)
+        assert "A1" not in [c.name for c in s.categories()] and s.tag_names() == []
+    with site.factory() as db:
+        s = scope(site, db)
+        for i in range(23):
+            s.create_category("X%d" % i, "#333333")
+    with pytest.raises(ValueError):
+        go(site, "owner@example.com", True)
+    with site.factory() as db:
+        assert "Music industry" not in [c.name for c in scope(site, db).categories()]
+
+
+def test_undo_keeps_order_the_user_changed_afterwards(site):
+    site.login("owner@example.com")
+    out = go(site, "owner@example.com", True)
+    with site.factory() as db:
+        s = scope(site, db)
+        pid = next(c.id for c in s.categories() if c.name == "People")
+        for _ in range(8):
+            s.move_category(pid, "up")
+        s.pack_undo(out["run_id"])
+    with site.factory() as db:
+        names = [c.name for c in scope(site, db).categories()]
+        assert names.index("People") < names.index("Money & admin")

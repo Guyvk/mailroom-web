@@ -25,7 +25,8 @@ def run(session_factory, settings, email, data, apply) -> dict:
         plan = scope.setup_plan(data)
         plan.pop("data")
         if apply:
-            plan["run_id"] = scope.setup_apply(data).id
+            run = scope.setup_apply(data)
+            plan["run_id"] = run.id if run else None
         return plan
 
 
