@@ -798,7 +798,7 @@ PAGES = [
 <p>It lists the replies you owe. It does not yet chase people who owe <em>you</em> an answer.</p>'''),
  dict(path="/email-follow-up-reminders/",
   title="Email follow-up reminders: Remind me, on the right day",
-  desc="What email follow-up reminders are, the two kinds (replies you owe and answers you wait for), and how the Remind me button in Mailroom brings a message back on the day you pick.",
+  desc="The two kinds of email follow-up reminder, replies you owe and answers you wait for, and how Mailroom's Remind me button brings a message back.",
   h1="Email follow-up reminders",
   lead="A reminder is only useful if it comes back when you can act on it. Two different needs share the name.",
   faq=[("What is the difference between the two kinds of follow-up?", "One is chasing: you sent something and nobody answered. The other is owing: someone wrote to you and you have not answered. Mailroom covers the second."),
