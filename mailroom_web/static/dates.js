@@ -22,7 +22,8 @@
     var delta = utcDay(ty, tm, td) - utcDay(y, m, d);
     if (delta === 0) return "today";
     if (delta === 1) return "yesterday";
-    if (delta >= -6 && delta <= 6) return DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+    if (delta === -1) return "tomorrow";
+    if (delta >= 2 && delta <= 6) return DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
     return d + " " + MONTHS[m - 1] + (y === ty ? "" : " " + y);
   }
   function fmt(value, withTime, now) {
@@ -35,5 +36,19 @@
     var p = parts(dt, tz), w = word(p.y, p.m, p.d, t.y, t.m, t.d);
     return w === "today" && withTime !== false ? w + " " + p.hh + ":" + p.mm : w;
   }
-  window.MrDates = { fmt: fmt };
+  /* A user who never saved a zone gets the browser's, remembered in a cookie so the server pages agree. */
+  function remember() {
+    try {
+      var z = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (z && !document.body.getAttribute("data-tz") && !/(^|; )mr_tz=/.test(document.cookie))
+        document.cookie = "mr_tz=" + encodeURIComponent(z) + "; path=/; max-age=31536000; SameSite=Lax";
+    } catch (e) { /* no cookie, no zone: the page still reads right */ }
+  }
+  remember();
+  /* Today's calendar day (YYYY-MM-DD) in the same zone. */
+  function todayIso() {
+    var p = parts(new Date(), zone());
+    return p.y + "-" + ("0" + p.m).slice(-2) + "-" + ("0" + p.d).slice(-2);
+  }
+  window.MrDates = { fmt: fmt, todayIso: todayIso };
 })();

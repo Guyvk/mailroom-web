@@ -22,11 +22,11 @@
    "note": "Customer mail.",
    "subject_contains": [
     "customer",
+    "client",
     "demo",
     "trial",
     "pilot",
-    "onboarding",
-    "subscription"
+    "customer onboarding"
    ]
   }
  ],

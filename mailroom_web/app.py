@@ -229,7 +229,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     ctx["ai_available"] = TenantScope(adb, user, settings, secretbox).own_ai_active() is not None
             except Exception as e:
                 log.warning("ai availability failed error_type=%s", type(e).__name__)
-        ctx["tz"] = (user.timezone if user is not None else "") or "UTC"
+        # The saved zone wins. A user who never picked one has the default UTC: use the zone the browser reported
+        # (cookie set by static/dates.js), and until it has, leave data-tz empty so the script uses the browser's own.
+        saved = (user.timezone if user is not None else "") or "UTC"
+        guess = request.cookies.get("mr_tz", "")
+        ctx["tz"] = saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "")
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others
@@ -389,7 +393,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             rem = scope.reminder(rid)
             if rem:
                 return {"text": "Later: it comes back on "
-                        f"{rem.remind_on.strftime('%d %b')}.",
+                        f"{datefmt.fmt(rem.remind_on.date(), utcnow(), 'UTC')}.",
                         "action": f"/reminders/{rid}/undo"}
         rid = _id_param(request, "pile")
         if rid is not None:

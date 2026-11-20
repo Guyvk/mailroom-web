@@ -12,8 +12,8 @@
     "teacher",
     "parents",
     "homework",
-    "class",
-    "pupil"
+    "school trip",
+    "parents evening"
    ]
   },
   {
@@ -24,7 +24,7 @@
     "appointment",
     "doctor",
     "dentist",
-    "clinic",
+    "clinic visit",
     "vaccination",
     "prescription"
    ]
@@ -38,8 +38,8 @@
     "invoice",
     "energy",
     "rent",
-    "utility",
-    "insurance"
+    "utility bill",
+    "insurance renewal"
    ]
   }
  ],

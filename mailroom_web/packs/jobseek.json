@@ -12,8 +12,8 @@
     "interview",
     "vacancy",
     "application",
-    "candidate",
-    "position"
+    "job candidate",
+    "job opening"
    ]
   },
   {
@@ -24,8 +24,8 @@
     "offer",
     "contract",
     "salary",
-    "compensation",
-    "benefits",
+    "compensation package",
+    "employee benefits",
     "start date"
    ]
   }

@@ -14,13 +14,23 @@ def zone(name):
         return timezone.utc
 
 
+def known_zone(name) -> bool:
+    try:
+        ZoneInfo(name or "")
+        return bool(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return False
+
+
 def _word(day: date, today: date) -> str:
     delta = (today - day).days
     if delta == 0:
         return "today"
     if delta == 1:
         return "yesterday"
-    if -6 <= delta <= 6:
+    if delta == -1:
+        return "tomorrow"
+    if 2 <= delta <= 6:                      # only the past reads as a weekday; a future day is never ambiguous
         return DAYS[day.weekday()]
     if day.year == today.year:
         return f"{day.day} {MONTHS[day.month - 1]}"
@@ -29,8 +39,15 @@ def _word(day: date, today: date) -> str:
 
 def fmt(when, now, tz_name="UTC", with_time=True) -> str:
     """A datetime (aware, any zone) or a plain date. Today shows the time (14:05); other days show only the day."""
-    if when is None:
+    if when is None or when == "":
         return ""
+    if isinstance(when, str):                # a due date typed as YYYY-MM-DD (anything else is shown as typed)
+        try:
+            when = date.fromisoformat(when[:10]) if len(when) >= 10 else None
+        except ValueError:
+            when = None
+        if when is None:
+            return ""
     zi = zone(tz_name)
     today = now.astimezone(zi).date()
     if isinstance(when, datetime):

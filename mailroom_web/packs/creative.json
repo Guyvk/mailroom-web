@@ -13,7 +13,7 @@
     "festival",
     "concert",
     "show",
-    "performance"
+    "live performance"
    ]
   },
   {
@@ -26,7 +26,7 @@
     "single",
     "album",
     "distribution",
-    "licence"
+    "licence request"
    ]
   },
   {
@@ -37,9 +37,9 @@
     "brief",
     "client",
     "proposal",
-    "quote",
-    "commission",
-    "project"
+    "quote request",
+    "commission request",
+    "project brief"
    ]
   }
  ],

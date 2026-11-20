@@ -12,8 +12,8 @@
     "inquiry",
     "discovery call",
     "intro call",
-    "introduction",
-    "consultation"
+    "introduction call",
+    "consultation request"
    ]
   },
   {
@@ -24,9 +24,9 @@
     "proposal",
     "quote",
     "contract",
-    "agreement",
+    "service agreement",
     "statement of work",
-    "estimate"
+    "fee estimate"
    ]
   },
   {
@@ -36,10 +36,10 @@
    "subject_contains": [
     "invoice",
     "payment",
-    "overdue",
-    "receipt",
-    "reminder",
-    "balance"
+    "overdue invoice",
+    "payment reminder",
+    "payment received",
+    "outstanding balance"
    ]
   }
  ],

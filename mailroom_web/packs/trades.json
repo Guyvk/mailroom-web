@@ -24,9 +24,9 @@
     "supplier",
     "invoice",
     "order",
-    "delivery",
-    "stock",
-    "materials"
+    "delivery note",
+    "materials order",
+    "order confirmation"
    ]
   }
  ],

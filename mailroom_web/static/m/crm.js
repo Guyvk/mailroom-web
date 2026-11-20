@@ -111,6 +111,7 @@
   /* ---- plain helpers ---- */
   function contactLabel(c) { return c.name || c.company || c.email || "(unnamed contact)"; }
   function todayIso() {
+    if (window.MrDates) return MrDates.todayIso();
     var d = new Date();
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
   }
@@ -119,9 +120,8 @@
   function isDue(text) { var d = dueDate(text); return !!d && d <= todayIso(); }
   function daysUntil(date) {
     var p = date.split("-").map(Number);
-    var then = new Date(p[0], p[1] - 1, p[2]), now = new Date();
-    now.setHours(0, 0, 0, 0);
-    return Math.round((then - now) / 86400000);
+    var q = todayIso().split("-").map(Number);
+    return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(q[0], q[1] - 1, q[2])) / 86400000);
   }
   function whenText(text) {
     var d = dueDate(text);

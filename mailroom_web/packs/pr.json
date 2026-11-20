@@ -23,10 +23,10 @@
    "subject_contains": [
     "client",
     "campaign",
-    "coverage",
-    "brief",
-    "retainer",
-    "report"
+    "media coverage",
+    "campaign brief",
+    "monthly retainer",
+    "coverage report"
    ]
   }
  ],

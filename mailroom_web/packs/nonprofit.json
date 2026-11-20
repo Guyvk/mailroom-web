@@ -10,10 +10,10 @@
    "subject_contains": [
     "volunteer",
     "shift",
-    "rota",
-    "roster",
-    "sign-up",
-    "training"
+    "volunteer rota",
+    "volunteer roster",
+    "sign-up sheet",
+    "volunteer training"
    ]
   },
   {
@@ -39,7 +39,7 @@
     "gala",
     "fundraising dinner",
     "open day",
-    "agm"
+    "annual general meeting"
    ]
   }
  ],

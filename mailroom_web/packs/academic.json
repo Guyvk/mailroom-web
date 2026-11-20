@@ -12,8 +12,8 @@
     "supervision",
     "student",
     "dissertation",
-    "advisor",
-    "coursework"
+    "coursework",
+    "reference letter"
    ]
   },
   {
@@ -26,7 +26,7 @@
     "grant",
     "deadline",
     "submission",
-    "funding"
+    "peer review"
    ]
   },
   {
@@ -37,9 +37,9 @@
     "conference",
     "workshop",
     "symposium",
-    "keynote",
-    "abstract",
-    "call for papers"
+    "call for papers",
+    "keynote speaker",
+    "conference registration"
    ]
   }
  ],
