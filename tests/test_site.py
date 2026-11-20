@@ -385,7 +385,7 @@ COMPARES = ["compare/streak/index.html", "compare/folk/index.html", "compare/hon
             "compare/superhuman-fyxer/index.html", "compare/spreadsheet-notion/index.html"]
 NEW_PAGES = USECASES + [COMPARE_HUB] + COMPARES
 
-CHECKED_LINE = "Checked on 20 November 2026 from the makers' own public pages. Tools change: look at their site for today's features and prices."
+CHECKED_LINE = "As of 20 November 2026, from what the makers say about their own tools in public. Tools change: look at their site for today's features and prices."
 WRONG_LINE = "Something here wrong or out of date? Write to support@mailroom.studio and it gets fixed."
 
 
