@@ -78,6 +78,7 @@ def init_db(engine, managed=None):
     _add_morning_columns(engine)
     _add_login_token_columns(engine)
     _add_payment_columns(engine)
+    _add_contact_columns(engine)
 
 
 def _store_less_cleanup(engine):
@@ -184,6 +185,19 @@ def _add_payment_columns(engine):
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_payments_payment_ref ON payments (payment_ref)"))
     except Exception:
         if "payment_ref" not in {c["name"] for c in inspect(engine).get_columns("payments")}:
+            raise
+
+
+def _add_contact_columns(engine):
+    """Databases made before slice 42: the contact's own "confirmed" tick."""
+    from sqlalchemy import inspect, text
+    if "confirmed" in {c["name"] for c in inspect(engine).get_columns("contacts")}:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE contacts ADD COLUMN confirmed BOOLEAN NOT NULL DEFAULT FALSE"))
+    except Exception:
+        if "confirmed" not in {c["name"] for c in inspect(engine).get_columns("contacts")}:
             raise
 
 

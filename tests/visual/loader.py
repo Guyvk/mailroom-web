@@ -62,7 +62,7 @@ def load_into(factory, settings, box, email="visual@example.com", fx=None):
         cids = {}
         for c in fx["contacts"]:
             row = Contact(user_id=user.id, name=c["display_name"], kind=c["kind"], email=c["email"], org_name=c["company"],
-                          notes=c["notes"], follow_up=c["follow_up"], tags=c["discipline"], source="visual",
+                          notes=c["notes"], follow_up=c["follow_up"], tags=c["discipline"], confirmed=bool(c.get("confirmed")), source="visual",
                           external_id=c["id"], first_contact=_dt(c["first_seen"]), last_contact=_dt(c["last_seen"]),
                           msg_in=c["message_count"], msg_out=c["message_count"] // 2)
             db.add(row)

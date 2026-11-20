@@ -333,6 +333,7 @@ class Contact(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)   # last push applied (slice 33)
     imported_from: Mapped[str] = mapped_column(String(300), default="", server_default="")   # slice 37
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())   # slice 42: "I checked this person" (only the user sets it)
 
 
 class ContactEmail(Base):

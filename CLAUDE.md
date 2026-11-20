@@ -143,7 +143,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     automated senders. A contact holds only what the user can see and edit (name, addresses, organisation, title, phone, https links,
     place, tags, notes, follow-up) plus dates and counts; no message text. Every query filters by `user_id` (someone else's contact is
     a 404); "Not a contact" hides it and stops auto-adding its addresses; edits and merges are undoable (merge: 30 seconds) and every
-    merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. Tests: `tests/test_contacts.py`.
+    merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. "Confirmed" (the Mac's tick) is only ever set by the user (never by sync or import); "+ New contact" saves nothing until Save, is tenant-scoped, refuses an address that already belongs to a contact, and its undo removes only a hand-made contact nothing points at; an edit's undo restores only the fields that edit touched. Tests: `tests/test_contacts.py`, `tests/test_carbon_crm.py`.
 
 24. **Projects are the user's own notes.** A project (`projects.py`, `TenantScope`) holds only what the user typed (title, next step and
     date, notes, stage, outcome) plus a link to a contact and to conversations by key; conversation headers are read from the stored

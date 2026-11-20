@@ -7,7 +7,7 @@ from .carbon import initials
 def _row(c, emails, now, hidden=False):
     return {"id": c.id, "name": c.name or "", "email": c.email, "emails": emails or ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
-            "tags": contacts_mod.tag_list(c.tags), "follow_up": c.follow_up, "hidden": hidden,
+            "tags": contacts_mod.tag_list(c.tags), "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
             "notes": (c.notes or "")[:1000], "imported": bool(c.imported_from),
             "last": c.last_contact.isoformat() if c.last_contact else "",
             "ago": timeago.ago(c.last_contact, now) if c.last_contact else "",

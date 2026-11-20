@@ -33,7 +33,14 @@
     body.set("csrf_token", csrf);
     return fetch(url, { method: "POST", credentials: "same-origin", body: body,
       headers: { Accept: "application/json" } }).then(function (r) {
-      if (!r.ok) throw new Error("http " + r.status);
+      if (!r.ok) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          var err = new Error("http " + r.status);
+          err.status = r.status;
+          err.detail = r.status < 500 && typeof j.detail === "string" ? j.detail : "";   // the server's fixed words, never mail text
+          throw err;
+        });
+      }
       return (r.headers.get("content-type") || "").indexOf("json") > -1 ? r.json() : {};
     });
   }
@@ -70,7 +77,9 @@
     host.appendChild(t);
     setTimeout(drop, ms || (kind.indexOf("bad") > -1 ? 12000 : 8000));
   }
-  function failed() { toast("bad", "That did not work", "Nothing was changed. Try again."); }
+  function failed(e) {
+    toast("bad", "That did not work", e && e.detail ? e.detail + ". Nothing was changed." : "Nothing was changed. Try again.");
+  }
 
   /* ---- modal (the Mac's askModal) ---- */
   function askModal(title, body, actions, choices) {
@@ -124,10 +133,12 @@
     return n < 0 ? (-n) + " days overdue" : "in " + n + " days";
   }
   function reminderHint(text) {
-    if (!text) return "Empty. Start with a date, like 2026-11-21, and it shows as due on that day.";
+    if (!text) return "Empty. Set a date and a reminder appears on the day.";
     var w = whenText(text);
-    return w ? "Due " + w + "." : "No date at the start, so it never shows as due.";
+    return w ? "Due " + w + ". It shows in the Reminders column of the Pipeline and stays there until you clear it or set a new date."
+      : "No date at the start, so it never shows as due.";
   }
+  function noteOf(text) { var d = dueDate(text); return (d ? String(text).slice(d.length) : String(text || "")).trim(); }
   function fmtDay(v) {
     var d = new Date(String(v).slice(0, 10) + "T12:00:00");
     return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString(undefined,
@@ -185,7 +196,8 @@
     co: function (c) { return (c.company || LAST).toLowerCase(); },
     ad: function (c) { return (c.email || LAST).toLowerCase(); },
     st: function (c) { return -(Date.parse(c.last) || 0); },
-    rem: function (c) { return c.follow_up || LAST; }
+    rem: function (c) { return c.follow_up || LAST; },
+    tick: function (c) { return c.confirmed ? 0 : 1; }
   };
   function sorter() {
     var key = SORT_KEYS[SORT.key] || SORT_KEYS.name, shuffled = SORT.key === "shuffle";
@@ -209,6 +221,10 @@
     if (c.hidden) return false;
     if (f === "person" || f === "organisation" || f === "unknown") return c.kind === f;
     if (f === "imported") return c.imported;
+    if (f === "addressed") return !!c.email;
+    if (f === "unaddressed") return !c.email;
+    if (f === "confirmed") return !!c.confirmed;
+    if (f === "unconfirmed") return !c.confirmed;
     if (f === "followup") return !!c.follow_up;
     if (f === "due") return isDue(c.follow_up);
     return true;
@@ -221,7 +237,7 @@
   function fillTags() {
     var sel = $("ftag"), keep = sel.value || WANT_TAG;
     WANT_TAG = "";
-    sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
+    sel.innerHTML = '<option value="">Any discipline</option><option value="none">No discipline set</option>' +
       D.tags.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + "</option>"; }).join("");
     sel.value = keep;
     if (sel.value !== keep) sel.value = "";
@@ -230,15 +246,15 @@
 
   function colHead() {
     var rem = remindersShowing();
-    function th(key, label, cls) {
+    function th(key, label, cls, title) {
       var on = SORT.key === key;
       return '<button type="button" class="so' + (on ? " on" : "") + " " + (cls || "") + '" data-sort="' + key +
-        '" title="Sort by ' + label.toLowerCase() + '">' + label + ' <span class="ar">' +
+        '" title="' + (title || "Sort by " + label.toLowerCase()) + '">' + label + ' <span class="ar">' +
         (on ? (SORT.dir > 0 ? "&#9650;" : "&#9660;") : "") + "</span></button>";
     }
     return '<div class="chead"><span><input type="checkbox" class="selbox" id="selAll" data-pickall="1" ' +
       'title="Select everything the filter is showing"></span>' +
-      th("name", "Name") + th("co", "Company", "co") + th("ad", "Address") +
+      th("tick", "&#10003;", "", "Sort by confirmed") + th("name", "Name") + th("co", "Company", "co") + th("ad", "Address") +
       (rem ? th("rem", "Reminder", "rm") : "") + th("st", "Status", "st") + "</div>";
   }
 
@@ -246,10 +262,10 @@
     if (!D) return;
     var all = D.contacts, total = all.length;
     var withAddr = all.filter(function (c) { return !!c.email; }).length;
-    var withRem = all.filter(function (c) { return !!c.follow_up; }).length;
+    var confirmed = all.filter(function (c) { return c.confirmed; }).length;
     $("crmLede").innerHTML = "<b>" + plural(total, "contact", "contacts") + ".</b> " + withAddr + " with an address.";
-    $("crmSub").textContent = "Only people you have written to and heard back from; newsletters never show here. " +
-      "Click any contact to open it. Edits are saved at once and can be undone.";
+    $("crmSub").textContent = (total - confirmed) + " not confirmed yet. Click any contact to open it. " +
+      "Edits are saved to your account at once and can be undone.";
     var tc = document.querySelector("#tabs .tc");
     if (tc) tc.textContent = total;
 
@@ -261,7 +277,7 @@
     var shown = pool.filter(function (c) { return matchesQuery(c, q) && passesFilter(c, f) && passesTag(c, tg); });
     $("crmCount").textContent = (f === "hidden" ? plural(shown.length, "removed contact", "removed contacts") + " shown"
       : (shown.length === total ? shown.length + " shown" : shown.length + " of " + total + " shown")) +
-      " · " + withRem + " with a reminder";
+      " · " + confirmed + " confirmed";
     shown.sort(sorter());
     visible = shown.map(function (c) { return c.id; });
 
@@ -273,15 +289,14 @@
       return '<div class="crow' + (CUR === c.id ? " sel" : "") + (c.hidden ? " gone" : "") + '" data-row="' + c.id + '" tabindex="0">' +
         '<label class="pickcell" aria-label="Select ' + esc(contactLabel(c)) + '"><input type="checkbox" class="selbox" data-pick="' +
         c.id + '"' + (SELECTED[c.id] ? " checked" : "") + "></label>" +
+        '<span class="tick' + (c.confirmed ? "" : " off") + '" title="' + (c.confirmed ? "Confirmed" : "Not confirmed") + '">&#10003;</span>' +
         '<span class="nm">' + esc(contactLabel(c)) + "</span>" +
         '<span class="co">' + esc(c.company || "") + "</span>" +
         '<span class="ad' + (c.email ? "" : " none") + '">' + esc(c.email || "no address") + "</span>" +
         (rem ? '<span class="rm' + (due ? " due" : "") + '">' + (c.follow_up ? esc(dueDate(c.follow_up) || c.follow_up) +
           (whenText(c.follow_up) ? " <i>" + esc(whenText(c.follow_up)) + "</i>" : "") : "—") + "</span>" : "") +
         '<span class="st">' + (c.hidden ? '<span class="gone-tag">not a contact</span>' : "") +
-        (c.imported ? '<span class="new-tag">imported</span>' : "") +
-        (c.tags || []).slice(0, 2).map(function (t) { return '<span class="chat-tag">' + esc(t) + "</span>"; }).join("") +
-        (c.ago ? '<span class="tag">' + esc(c.ago) + "</span>" : "") + "</span></div>";
+        "</span></div>";
     }).join("") : '<div class="empty emptybox"></div>');
     if (!shown.length) {
       var e = list.firstChild;
@@ -309,8 +324,12 @@
     if (!n) { bar.innerHTML = ""; return; }
     var live = ps.filter(function (c) { return !c.hidden; }).length;
     var gone = n - live;
+    var toConfirm = ps.filter(function (c) { return !c.hidden && !c.confirmed; }).length;
+    var toUnconfirm = ps.filter(function (c) { return !c.hidden && c.confirmed; }).length;
     bar.innerHTML = '<span class="n">' + n + " selected</span>" +
-      (live ? '<button type="button" class="btn primary" data-act="bulk-tag">Tag ' + live + "</button>" : "") +
+      '<button type="button" class="btn primary" data-act="bulk-confirm"' + (toConfirm ? "" : " disabled") + ">Confirm " + (toConfirm || "") + "</button>" +
+      '<button type="button" class="btn" data-act="bulk-unconfirm"' + (toUnconfirm ? "" : " disabled") + ">Unconfirm " + (toUnconfirm || "") + "</button>" +
+      (live ? '<button type="button" class="btn" data-act="bulk-tag">Tag ' + live + "</button>" : "") +
       (live > 1 ? '<button type="button" class="btn" data-act="bulk-merge">Merge ' + live + "</button>" : "") +
       (gone ? '<button type="button" class="btn" data-act="bulk-restore">Restore ' + gone + "</button>" : "") +
       (live ? '<button type="button" class="btn danger" data-act="bulk-hide">Not a contact ' + live + "</button>" : "") +
@@ -354,6 +373,23 @@
       else toast("ok", "Removed", plural(ids.length, "contact is", "contacts are") + " gone from your contacts. Mailroom will not add " +
         (ids.length === 1 ? "it" : "them") + " again.", [["Undo", function () { undoAll(undo); }]]);
     }).then(load);
+  }
+  /* Confirm / Unconfirm: one write per contact that would change; if one fails the ones done keep their Undo. */
+  function bulkConfirm(value) {
+    var todo = picked().filter(function (c) { return !c.hidden && !!c.confirmed !== value; });
+    if (!todo.length) return;
+    var undo = [], bad = false;
+    todo.reduce(function (p, c) {
+      return p.then(function () {
+        return post("/m/api/contacts/" + c.id + "/edit", { confirmed: value ? "1" : "0" }).then(function (r) { undo.push(r.undo); });
+      });
+    }, Promise.resolve()).catch(function () { bad = true; }).then(function () {
+      if (undo.length && !bad) SELECTED = {};
+      if (bad && !undo.length) failed();
+      else if (bad) partial(undo, todo.length, value ? "confirmed" : "unconfirmed");
+      else toast("ok", value ? "Confirmed" : "Unconfirmed", plural(todo.length, "contact is", "contacts are") + (value ? " now confirmed." : " no longer confirmed."),
+        [["Undo", function () { undoAll(undo); }]]);
+    }).then(refresh);
   }
   function bulkRestore() {
     var ids = picked().filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
@@ -448,12 +484,19 @@
       renderCrm();
     }).catch(function () { if (!quiet) failed(); });
   }
+  /* A NEW contact is saved only by Save: leaving a non-empty new form asks first (Keep editing is the default). */
+  function newFormDirty() { return mode === "edit" && detail && detail.id === null && Object.keys(draft).length > 0; }
+  function askDiscardNew(go) {
+    askModal("Discard this contact?", "It has not been saved yet. Nothing is added unless you press Save.",
+      [{ label: "Discard", cls: "danger", fn: go }, { label: "Keep editing", safe: true }]);
+  }
   function closeContact(force) {
     var go = function () {
       CUR = null; detail = null; draft = {}; mode = "view";
       closeDrawer();
       renderCrm();
     };
+    if (!force && newFormDirty()) { askDiscardNew(go); return; }
     if (!force && mode === "edit" && Object.keys(draft).length) { saveContact().then(function (ok) { if (ok !== false) go(); }); return; }   // closing saves, like the Mac
     go();
   }
@@ -511,12 +554,14 @@
     }).join(""), "multi"));
     var tags = (c.tags || []).map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; });
     if (c.kind && c.kind !== "unknown") tags.unshift('<span class="vtag">' + esc(c.kind) + "</span>");
+    if (c.confirmed) tags.push('<span class="vtag on">confirmed</span>');
     if (tags.length) rows.push(row("Filed", tags.join("")));
     if (!c.hidden) {
-      rows.push(row("Reminder", '<div class="vrem"><input type="text" id="f_follow_up" maxlength="2000" value="' + esc(c.follow_up) +
-        '" placeholder="2026-11-21 call about it" aria-label="Reminder">' +
+      var note = noteOf(c.follow_up);
+      rows.push(row("Reminder", '<div class="vrem"><input type="date" id="f_follow_up" data-datebox="1" value="' + esc(dueDate(c.follow_up)) +
+        '" aria-label="Reminder date">' +
         (c.follow_up ? '<button type="button" class="fixb" data-act="clear-reminder">Clear</button>' : "") +
-        '<span class="at">' + esc(reminderHint(c.follow_up)) + "</span></div>", "multi"));
+        '<span class="at">' + (note ? "“" + esc(note) + "” · " : "") + esc(reminderHint(c.follow_up)) + "</span></div>", "multi"));
     }
     if (c.notes) rows.push(row("Notes", linkifyNotes(c.notes), "multi"));
     h += rows.length ? '<dl class="vdl">' + rows.join("") + "</dl>" :
@@ -533,6 +578,7 @@
   }
   function editFields(c) {
     var kind = draft.kind !== undefined ? draft.kind : c.kind;
+    var isNew = c.id === null;
     var h = '<div class="fsec">Who</div>';
     h += field("name", "Name", c.name);
     h += '<div class="frow">' + field("job_title", "Job title", c.job_title, null, null, 'maxlength="200"') +
@@ -543,7 +589,8 @@
         return '<option value="' + k + '"' + (k === kind ? " selected" : "") + ">" + (k === "unknown" ? "not sure yet" : k) + "</option>";
       }).join("") + "</select></div></div>";
     h += '<div class="fsec">How to reach them</div>';
-    h += '<div class="f"><label>Email</label><div class="vrow multi plain"><dd>' +
+    if (isNew) h += field("email", "Email", "", "Optional. One address; more arrive with your mail.", null, 'type="email" maxlength="320" autocomplete="off"');
+    else h += '<div class="f"><label>Email</label><div class="vrow multi plain"><dd>' +
       (c.emails.length ? c.emails.map(function (e) { return "<div>" + esc(e) + "</div>"; }).join("") : "<div>no address</div>") +
       '</dd></div><div class="hint">Addresses come from your mail and are not edited here.</div></div>';
     h += field("phone", "Phone", c.phone, null, null, 'maxlength="100"');
@@ -551,6 +598,12 @@
     h += '<div class="fsec">Filing</div>';
     h += field("tags", "Tags", (c.tags || []).join(", "), "Comma separated.", null, 'maxlength="500"');
     h += field("follow_up", "Reminder", c.follow_up, "Start with a date, like 2026-11-21, to see it become due.");
+    var on = draft.confirmed !== undefined ? draft.confirmed === "1" : !!c.confirmed;
+    h += '<div class="f' + (draft.confirmed !== undefined ? " changed" : "") + '"><label>Confirmed</label>' +
+      '<button type="button" class="btn' + (on ? " on" : "") + '" id="f_confirmed" data-act="toggle-confirmed" aria-pressed="' + on + '">' +
+      (on ? "&#10003; Confirmed" : "Mark as confirmed") + '</button><div class="hint" id="f_confirmed_hint">' +
+      (on ? "You have verified this contact. Press again to withdraw that."
+          : "Press this once you have checked the person yourself. Mailroom never sets it.") + "</div></div>";
     h += '<div class="fsec">Notes</div>';
     h += field("notes", "Notes", c.notes, null, "textarea");
     return h;
@@ -559,28 +612,32 @@
   function drawContact() {
     var c = detail;
     if (!c) return;
-    $("dTitle").textContent = contactLabel(c);
+    var isNew = c.id === null;
+    $("dTitle").textContent = isNew ? "New contact" : contactLabel(c);
     var html = mode === "edit" ? editFields(c) : viewFields(c);
     if (mode !== "edit") {
-      if (!c.hidden) html += oppsBlock(c) + conversationsBlock(c);
-      var ro = '<div class="ro"><b>From your mail</b><dl class="rodl">' +
+      if (!c.hidden) html += oppsBlock(c);
+      var seen = (c.first || c.last) ? (c.first || "?").slice(0, 10) + " \u2192 " + (c.last || "?").slice(0, 10) : "\u2014";
+      var more = (c.emails || []).slice(1).join(", ");
+      html += '<div class="ro"><b>From your mail</b><dl class="rodl">' +
+        "<dt>seen</dt><dd>" + esc(seen) + "</dd>" +
         "<dt>messages</dt><dd>" + c.msg_in + " from them, " + c.msg_out + " to them</dd>" +
-        (c.first ? "<dt>first</dt><dd>" + esc(fmtDay(c.first)) + "</dd>" : "") +
-        (c.last ? "<dt>latest</dt><dd>" + esc(fmtDay(c.last)) + "</dd>" : "") +
+        "<dt>alt addresses</dt><dd>" + (esc(more) || "\u2014") + "</dd>" +
         (c.imported_from ? "<dt>source</dt><dd>" + esc(c.imported_from) + "</dd>" : "") + "</dl></div>";
-      html += ro;
+      if (!c.hidden) html += conversationsBlock(c);
     }
-    if (c.hidden) html += '<button type="button" class="btn cundel" data-act="show-one">Restore contact</button>';
+    if (isNew) { /* nothing to remove yet */ }
+    else if (c.hidden) html += '<button type="button" class="btn cundel" data-act="show-one">Restore contact</button>';
     else if (mode !== "edit") html += '<button type="button" class="cdel" data-act="hide-one" title="Takes it out of your contacts. Undo is in the toast.">Not a contact</button>';
     $("dBody").innerHTML = html;
     updateDrawerState();
   }
   function updateDrawerState() {
     var n = Object.keys(draft).length, editing = mode === "edit";
-    $("dEdit").hidden = editing || !detail || detail.hidden;
+    $("dEdit").hidden = editing || !detail || detail.hidden || detail.id === null;
     $("dFoot").hidden = !editing;
     $("dSave").disabled = n === 0;
-    $("dRevert").textContent = n ? "Discard changes" : "Revert to stored";
+    $("dRevert").textContent = n ? "Discard changes" : (detail && detail.id === null ? "Start over" : "Revert to stored");
     $("dState").textContent = editing ? (n ? n + " unsaved " + (n === 1 ? "change" : "changes") : "no changes yet") : "";
   }
   function enterEdit() { mode = "edit"; draft = {}; drawContact(); var f = $("f_name"); if (f) f.focus(); }
@@ -592,6 +649,8 @@
     if (key === "org_name") return c.company;
     if (key === "links") return c.links.join("\n");
     if (key === "tags") return (c.tags || []).join(", ");
+    if (key === "confirmed") return c.confirmed ? "1" : "0";
+    if (key === "email") return "";
     return c[key] || "";
   }
   function onField(e) {
@@ -616,16 +675,63 @@
   function saveContact() {
     if (!Object.keys(draft).length) { mode = "view"; drawContact(); return Promise.resolve(true); }
     var id = CUR;
+    if (id === null) return createContact();
     /* Resolves true when saved, false when not: on failure the draft and the panel stay as they are. */
     return post("/m/api/contacts/" + id + "/edit", draft).then(function (r) { return applySaved(r).then(function () { return true; }); })
-      .catch(function () { failed(); return false; });
+      .catch(function (e) { failed(e); return false; });
   }
+  /* "+ New contact": nothing exists until Save. On a refusal the form, the panel and what was typed stay. */
+  function blankContact() {
+    return { id: null, name: "", email: "", emails: [], company: "", job_title: "", kind: "unknown", location: "", tags: [], notes: "",
+      follow_up: "", phone: "", links: [], confirmed: false, hidden: false, projects: [], archived_projects: [], waiting: [], recent: [],
+      msg_in: 0, msg_out: 0, org: null };
+  }
+  function newContact() {
+    closeNewMenu();
+    var go = function () {
+      CUR = null; detail = blankContact(); mode = "edit"; draft = {};
+      drawContact(); openDrawer(); renderCrm();
+      var f = $("f_name"); if (f) f.focus();
+    };
+    if (newFormDirty()) { askDiscardNew(go); return; }
+    if (mode === "edit" && Object.keys(draft).length) { saveContact().then(function (ok) { if (ok !== false) go(); }); return; }
+    go();
+  }
+  function createContact() {
+    var sent = JSON.parse(JSON.stringify(draft));
+    return post("/m/api/contacts/new", sent).then(function (r) {
+      /* Saved. Only now is the form cleared; a failed reload below still counts as success. */
+      CUR = null; detail = null; draft = {}; mode = "view";
+      var undone = false;
+      toast("ok", "Added", "The contact is in your list.", [["Undo", function () {
+        post(r.undo).then(function () {
+          undone = true;
+          if (CUR === r.id) closeContact(true);      // never close a different panel or drop its draft
+          return load();
+        }).catch(failed);
+      }]]);
+      var retried = false;
+      function show() {
+        return load().then(function () { return openContact(r.id); });
+      }
+      return show().catch(function () {
+        if (!retried) { retried = true; setTimeout(function () { if (!undone && CUR === null) show().catch(function () {}); }, 2000); }
+      }).then(function () { return true; });
+    }, function (e) { failed(e); return false; });
+  }
+  function toggleConfirmed() {
+    var c = detail, was = draft.confirmed !== undefined ? draft.confirmed === "1" : !!c.confirmed;
+    var v = was ? "0" : "1";
+    if (v === stored("confirmed")) delete draft.confirmed; else draft.confirmed = v;
+    drawContact();
+  }
+  function closeNewMenu() { var m = $("newMenu"), b = $("newBtn"); if (m) m.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
   /* Reminder: writes straight through, no Save (the Mac does the same). */
   function setReminder(value) {
     if (!detail || value === detail.follow_up) return;
     post("/m/api/contacts/" + CUR + "/edit", { follow_up: value }).then(function (r) {
       return applySaved(r, value ? "Reminder set." : "Reminder cleared.");
-    }).catch(failed);
+    }).catch(function (e) { failed(e); drawContact(); });             // the box goes back to what is stored
   }
 
   function hideOne() {
@@ -658,11 +764,20 @@
     var a = t.closest("[data-act]");
     if (a) {
       var act = a.getAttribute("data-act");
-      ({ "bulk-tag": bulkTag, "bulk-merge": bulkMerge, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
+      ({ "bulk-confirm": function () { bulkConfirm(true); }, "bulk-unconfirm": function () { bulkConfirm(false); },
+        "new-contact": newContact, "toggle-confirmed": toggleConfirmed, "bulk-tag": bulkTag, "bulk-merge": bulkMerge, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
         "bulk-clear": clearPick, "hide-one": hideOne, "show-one": showOne,
         "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
       return;
     }
+    if (t.closest("#newBtn")) {
+      var m = $("newMenu"), open = m.hidden;
+      m.hidden = !open; $("newBtn").setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { var first = m.querySelector("button,a"); if (first) first.focus(); }
+      return;
+    }
+    if (!t.closest("#newMenu")) closeNewMenu();
+    if (t.matches && t.matches("input[type=date]") && t.showPicker) { try { t.showPicker(); } catch (x) { /* not allowed here: the box still works by keyboard */ } }
     if (t.closest("#shuffle")) { reshuffle(true); return; }
     if (t.closest("#dEdit")) { enterEdit(); return; }
     if (t.closest("#dSave")) { saveContact(); return; }
@@ -673,6 +788,7 @@
     if (r) { var id = parseInt(r.getAttribute("data-row"), 10); if (id !== CUR) { guardedOpen(id); } }
   });
   function guardedOpen(id) {
+    if (newFormDirty()) { askDiscardNew(function () { openContact(id); }); return; }
     if (mode === "edit" && Object.keys(draft).length) saveContact().then(function (ok) { if (ok !== false) openContact(id); }); else openContact(id);
   }
   document.addEventListener("change", function (e) {
@@ -680,7 +796,11 @@
     if (t.matches("[data-pick]")) { pick(parseInt(t.getAttribute("data-pick"), 10), t.checked); return; }
     if (t.matches("[data-pickall]")) { pickAll(t.checked); return; }
     if (t.id === "filter" || t.id === "ftag") { renderCrm(); return; }
-    if (t.id === "f_follow_up" && mode !== "edit") { setReminder(t.value.trim()); return; }   // in edit it is just part of the draft
+    if (t.id === "f_follow_up" && mode !== "edit") {      // the date box keeps the words after the date
+      var note = detail ? noteOf(detail.follow_up) : "";
+      setReminder(t.value ? t.value + (note ? " " + note : "") : note);
+      return;
+    }   // in edit it is just part of the draft
     if (t.matches("[data-field]")) onField(e);
   });
   document.addEventListener("input", function (e) {
@@ -689,7 +809,8 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
-      if ($("modal").classList.contains("on")) closeModal();
+      if (!$("newMenu").hidden) { closeNewMenu(); $("newBtn").focus(); }
+      else if ($("modal").classList.contains("on")) closeModal();
       else if ($("panel").classList.contains("on")) closeContact();
     } else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-row]")) {
       guardedOpen(parseInt(e.target.getAttribute("data-row"), 10));

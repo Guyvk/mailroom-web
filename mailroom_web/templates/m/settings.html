@@ -6,19 +6,19 @@
   ('handled', 'Handled', (handled|length + never|length)|string),
   ('archived', 'Archived projects', archived|length|string),
   ('tags', 'Disciplines and tags', tags|length|string),
-  ('display', 'Display', ''),
   ('morning', 'Morning mail', 'on' if user.morning_enabled else 'off'),
   ('mailboxes', 'Mailboxes', mailboxes|length|string),
+  ('display', 'Display', ''),
+  ('sent', 'Sent', outbox|length|string),
   ('ai', 'AI drafts', ('not yet' if not ai_available else ('on' if user.ai_enabled else 'off'))),
   ('apps', 'Connected apps', api_tokens|length|string),
-  ('sent', 'Sent', outbox|length|string),
   ('corrections', 'Bucket corrections', corrections|length|string),
   ('imports', 'Imports', import_runs|length|string),
   ('data', 'Your data', ''),
 ] %}
 <section class="view on" id="view-settings" data-open="{{ open_section }}">
   <p class="lede">Settings</p>
-  <p class="sub">Reminders and what you have handled first, then how Mailroom looks and talks to you.{% if saved %} <b class="ok" role="status">Saved.</b>{% endif %}</p>
+  <p class="sub">Reminders and what you have handled first, then how Mailroom looks and talks to you. Your choices are saved to your account; only which cards are open is remembered by each browser.{% if saved %} <b class="ok" role="status">Saved.</b>{% endif %}</p>
   <div class="setwrap">
     <nav class="setnav" aria-label="Settings sections">
       <div class="setnavh"><span>All settings</span><span class="setnavb"><button class="fixb" type="button" id="setAll" title="Open every section">All</button><button class="fixb" type="button" id="setNone" title="Fold every section back up">None</button></span></div>

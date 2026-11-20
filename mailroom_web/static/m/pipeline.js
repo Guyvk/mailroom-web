@@ -274,7 +274,7 @@
     var q = $("pq").value.trim().toLowerCase(), dq = $("pdisc").value;
     var remC = D.reminders.contacts.map(function (id) { return C[id]; }).filter(function (c) {
       return c && (!q || [contactLabel(c), c.company, c.email].filter(Boolean).join(" ").toLowerCase().indexOf(q) > -1) && tagOk(c.id, dq);
-    }).sort(function (a, b) { return (dueDate(a.follow_up) || "9999").localeCompare(dueDate(b.follow_up) || "9999"); });
+    }).sort(function (a, b) { return (dueDate(a.follow_up) || "9999").localeCompare(dueDate(b.follow_up) || "9999") || a.id - b.id; });   // same date: the order they were added, like the Mac
     var remM = D.reminders.mails.filter(function (r) {
       return (!q || [r.subject, r.sender].filter(Boolean).join(" ").toLowerCase().indexOf(q) > -1) && (!dq || tagOk(r.contact_id, dq));
     });

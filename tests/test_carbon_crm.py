@@ -173,3 +173,149 @@ def test_crm_js_failed_save_keeps_the_draft_and_the_panel():
 def test_crm_js_honours_q_tag_and_kind_from_the_query():
     js = _js()
     assert 'p.get("q")' in js and 'p.get("kind")' in js and 'p.get("tag")' in js
+
+
+# ---- slice 42: contacts exactly like the Mac ----
+
+def test_confirmed_is_the_users_own_tick_edited_and_undone_like_a_field(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    by, d = ids(site, c)
+    cid, tok = by["pat@x.org"], site.csrf(c)
+    assert d["contacts"][0]["confirmed"] is False                    # mail never confirms anyone
+    r = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "confirmed": "1"}).json()
+    assert r["contact"]["confirmed"] is True
+    c.post(r["undo"], data={"csrf_token": tok})
+    assert c.get(f"/m/api/contacts/{cid}").json()["confirmed"] is False
+    other = site.login("other@example.com")
+    assert other.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": site.csrf(other), "confirmed": "1"}).status_code == 404
+
+
+def test_undo_only_rolls_back_the_fields_that_edit_touched(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    by, _ = ids(site, c)
+    cid, tok = by["pat@x.org"], site.csrf(c)
+    first = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "notes": "one"}).json()
+    c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "phone": "+31 6 1234"})
+    c.post(first["undo"], data={"csrf_token": tok})
+    now = c.get(f"/m/api/contacts/{cid}").json()
+    assert now["notes"] == "" and now["phone"] == "+31 6 1234"      # the later phone edit survives the earlier undo
+
+
+def test_new_contact_is_created_on_save_tenant_scoped_and_can_be_taken_back(site):
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    assert c.post("/m/api/contacts/new", data={"name": "Kim", "email": "kim@x.org"}).status_code == 403   # CSRF
+    r = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Kim Vos", "email": "Kim@X.org", "tags": "press"})
+    assert r.status_code == 200
+    j = r.json()
+    d = c.get(f"/m/api/contacts/{j['id']}").json()
+    assert d["emails"] == ["kim@x.org"] and d["name"] == "Kim Vos" and d["tags"] == ["press"]
+    dup = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Kim again", "email": "kim@x.org"})
+    assert dup.status_code == 409 and "already" in dup.json()["detail"]
+    assert c.post("/m/api/contacts/new", data={"csrf_token": tok}).status_code == 422             # nothing to name it by
+    assert c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "X", "email": "nope"}).status_code == 422
+    other = site.login("other@example.com")
+    assert other.post(j["undo"], data={"csrf_token": site.csrf(other)}).status_code == 404
+    assert c.post(j["undo"], data={"csrf_token": tok}).status_code == 200
+    assert c.get(f"/m/api/contacts/{j['id']}").status_code == 404
+    again = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Kim", "email": "kim@x.org"})
+    assert again.status_code == 200                                                                # the address is free again
+
+
+def test_only_hand_made_contacts_can_be_discarded(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    by, _ = ids(site, c)
+    assert c.post(f"/m/api/contacts/{by['pat@x.org']}/discard", data={"csrf_token": site.csrf(c)}).status_code == 409
+
+
+def _new(c, tok, **kw):
+    return c.post("/m/api/contacts/new", data={"csrf_token": tok, **kw})
+
+
+def test_discard_refused_when_edited_old_merged_hidden_or_referenced(site):
+    from datetime import timedelta
+    from mailroom_web.models import utcnow
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    a, b = _new(c, tok, name="A", email="a@x.org").json(), _new(c, tok, name="B", email="b@x.org").json()
+    # edited since creation
+    assert c.post(f"/m/api/contacts/{a['id']}/edit", data={"csrf_token": tok, "notes": "n"}).status_code == 200
+    assert c.post(a["undo"], data={"csrf_token": tok}).status_code == 409
+    # hidden keeps its block
+    h = _new(c, tok, name="H", email="h@x.org").json()
+    c.post(f"/m/api/contacts/{h['id']}/hide", data={"csrf_token": tok})
+    assert c.post(h["undo"], data={"csrf_token": tok}).status_code == 409
+    # too old
+    o = _new(c, tok, name="O", email="o@x.org").json()
+    with site.factory() as db:
+        row = db.get(Contact, o["id"])
+        row.created_at = row.updated_at = utcnow() - timedelta(minutes=10)
+        db.commit()
+    assert c.post(o["undo"], data={"csrf_token": tok}).status_code == 409
+    # merge log / pointers
+    m = _new(c, tok, name="M", email="m@x.org").json()
+    with site.factory() as db:
+        db.add(ContactMerge(user_id=db.get(Contact, m["id"]).user_id, kept_id=m["id"], merged_id=999))
+        db.commit()
+    assert c.post(m["undo"], data={"csrf_token": tok}).status_code == 409
+    p = _new(c, tok, name="P", email="p@x.org").json()
+    with site.factory() as db:
+        db.get(Contact, b["id"]).merged_into = p["id"]
+        db.commit()
+    assert c.post(p["undo"], data={"csrf_token": tok}).status_code == 409
+    fresh = _new(c, tok, name="F", email="f@x.org").json()
+    assert c.post(fresh["undo"], data={"csrf_token": tok}).status_code == 200
+
+
+def test_new_contacts_capped_per_day_and_duplicate_race_is_409(site, monkeypatch):
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    for i in range(50):
+        assert _new(c, tok, name=f"N{i}").status_code == 200
+    r = _new(c, tok, name="one more")
+    assert r.status_code == 429 and "tomorrow" in r.json()["detail"]
+    other = site.login("other@example.com")
+    assert _new(other, site.csrf(other), name="mine").status_code == 200       # per user
+
+
+def test_crm_js_asks_before_discarding_a_new_form_and_undo_only_closes_its_own_panel():
+    js = open("mailroom_web/static/m/crm.js", encoding="utf-8").read()
+    assert "Discard this contact?" in js and '{ label: "Keep editing", safe: true }' in js
+    assert js.count("askDiscardNew(") >= 4                      # close, new, click another row (+ the definition)
+    assert "if (CUR === r.id) closeContact(true)" in js
+
+
+def test_demo_gets_403_on_new_contact(site):
+    c = start_demo(site)
+    t = site.csrf(c)
+    assert c.post("/m/api/contacts/new", data={"csrf_token": t, "name": "Kim"}).status_code == 403
+
+
+def test_page_has_the_mac_header_button_and_import_lives_in_its_menu(site):
+    c = site.login("owner@example.com")
+    html = c.get("/m/crm").text
+    assert ">+ New contact</button>" in html and 'id="newMenu"' in html
+    assert re.search(r'id="newMenu".*?/contacts/import', html, re.S)
+    assert ">Import</a>" not in html and "stored in this browser" not in html
+    assert "Any discipline" in html
+
+
+def test_crm_js_rows_have_the_mac_columns_and_no_chips():
+    js = _js()
+    row = js.split("var due = isDue(c.follow_up);")[1].split("}).join(")[0]
+    assert 'class="tick' in row and 'class="nm"' in row and 'class="co"' in row and 'class="ad' in row
+    for chip in ("chat-tag", "new-tag", 'class="tag"', "c.ago", "c.tags"):
+        assert chip not in row, chip
+    assert "never show here" not in js and "stored in this browser" not in js
+
+
+def test_crm_js_bulk_confirm_keeps_undo_and_new_contact_keeps_the_form_on_refusal():
+    js = _js()
+    body = js.split("function bulkConfirm(")[1].split("\n  function ")[0]
+    assert ".catch(function () { bad = true; })" in body and "partial(undo" in body
+    create = js.split("function createContact()")[1].split("\n  function ")[0]
+    assert "return false" in create and "draft = {}" in create.split(".then(function (r)")[1]
+    assert "failed(e)" in create

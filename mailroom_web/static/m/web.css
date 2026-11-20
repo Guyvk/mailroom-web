@@ -19,22 +19,12 @@ a.tab,a.act{text-decoration:none}
   .rtext{font-size:16px}                                /* no zoom-in on focus */
 }
 
-/* CRM (slice 39): the Mac list has a "confirmed" tick column this app has no equivalent for, so the grid
-   loses that one column. Everything else is the copied Mac CSS. */
+/* CRM (slice 39, 42): the Mac list is copied as it is, tick column included. Only what the web needs on top. */
 [hidden]{display:none!important}
-.crow,.chead{grid-template-columns:16px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.4fr) 150px}
-.withrem .crow,.withrem .chead{grid-template-columns:16px minmax(0,1.4fr) minmax(0,0.9fr) minmax(0,1.2fr) 150px 150px}
-.crow .st .chat-tag,.crow .st .met{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crow .rm{white-space:normal}
 a.oppline{text-decoration:none}
 .vrem input[type=text]{min-width:0;flex:1 1 180px}
-@media (max-width:820px){
-  .crow,.chead{grid-template-columns:16px minmax(0,1.4fr) minmax(0,1.4fr) 96px}
-  .withrem .crow,.withrem .chead{grid-template-columns:16px minmax(0,1.3fr) minmax(0,1.3fr) 120px 96px}
-}
 @media (max-width:899px){
-  .crow .st .chat-tag,.crow .st .new-tag{display:none}
-  .crow .st .tag{white-space:nowrap}
   .crmhead .toolbar{width:100%}
   .crmhead .toolbar select,.btn.shuf{min-height:44px}
   .crow{min-height:44px}
@@ -76,6 +66,9 @@ a.btn{text-decoration:none;display:inline-block}
   .pcard[draggable=true]{cursor:pointer}
   body[data-view=pipeline] header .hslot{display:flex;flex:1 1 100%;margin:8px 0 0;flex-wrap:wrap}   /* + New opportunity stays reachable */
   body[data-view=pipeline] .hslot .hsearch{flex:1 1 140px;min-width:0}
+  body[data-view=crm] header .hslot{display:flex;flex:1 1 100%;margin:8px 0 0;flex-wrap:wrap}   /* + New contact and search stay reachable */
+  body[data-view=crm] .hslot .hsearch{flex:1 1 140px;min-width:0}
+  .newmenu{right:auto;left:0}
   .pcard .pact a.btn{display:inline-flex;align-items:center;min-height:44px}
   header .hslot .hsel,header .hslot .btn{min-height:44px}
   .opp input,.opp select,.opp textarea{font-size:16px}
@@ -103,3 +96,13 @@ a.fixb{text-decoration:none}
   .sdrop{min-width:44px;min-height:44px}
 }
 .secbody .cf select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--ink);max-width:100%}
+
+/* "+ New contact" (slice 42): the Mac button, with a small menu under it for the web's extra way in (Import). */
+.newwrap{position:relative;display:inline-block}
+.newmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:240px;background:var(--surface);
+  border:1px solid var(--border-strong);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;
+  display:flex;flex-direction:column;gap:2px}
+.newmenu>*{display:block;text-align:left;padding:9px 12px;border:0;background:none;color:var(--ink);font:inherit;
+  font-size:14px;border-radius:calc(var(--r) - 2px);cursor:pointer;text-decoration:none}
+.newmenu>*:hover,.newmenu>*:focus-visible{background:var(--surface-high)}
+@media (max-width:899px){.newmenu>*{min-height:44px}}

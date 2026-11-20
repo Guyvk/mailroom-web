@@ -438,8 +438,13 @@ table with tick boxes and sortable headers, the bulk bar (Tag, Merge, Not a cont
 (`edit`, `hide`, `show`, `merge`, with their undo routes) is a CSRF POST that returns an Undo for the toast. Merges stay undoable for 30
 seconds and logged; "Not a contact" rows are listed under the filter of that name; demo accounts get 403. `/contacts` and `/contacts/{id}`
 redirect here while `CARBON_VIEWS` contains `crm` (default); the old pages and their POST routes stay for the tests and old links.
-Left out (no equivalent here): the Mac's confirmed tick, candidate addresses, meetings, chat export, profile, "+ New contact" (contacts come
-from mail or Import). Screenshots and the visual compare: `venv/bin/python -m tests.visual.compare crm contact` ->
+Left out (no equivalent here): candidate addresses, meetings, chat export, profile.
+
+Slice 42 makes the list match the Mac exactly: tick column (`contacts.confirmed`, set only by the user: panel Confirmed button, bulk
+Confirm / Unconfirm), Name, Company, Address, Status (empty unless a row is "Not a contact"), no date or tag chips, the header button
+`+ New contact` (menu: Write one yourself / Import from a file or account; `POST /m/api/contacts/new` saves only on Save, its undo
+`/discard` removes a hand-made contact), the reminder as a date box, and a field-scoped Undo for edits. Check: `venv/bin/python -m
+tests.visual.compare digest pipeline opp crm contact settings` (all at most 3 %; Mac-only extras are left out, not faked). Screenshots and the visual compare: `venv/bin/python -m tests.visual.compare crm contact` ->
 `docs/screens/carbon/{crm,contact}/`. Tests: `tests/test_carbon_crm.py`.
 
 ## Carbon copy of the Mac page: Pipeline and opportunity panel (slice 40)
