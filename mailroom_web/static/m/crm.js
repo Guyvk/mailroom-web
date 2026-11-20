@@ -484,12 +484,19 @@
       renderCrm();
     }).catch(function () { if (!quiet) failed(); });
   }
+  /* A NEW contact is saved only by Save: leaving a non-empty new form asks first (Keep editing is the default). */
+  function newFormDirty() { return mode === "edit" && detail && detail.id === null && Object.keys(draft).length > 0; }
+  function askDiscardNew(go) {
+    askModal("Discard this contact?", "It has not been saved yet. Nothing is added unless you press Save.",
+      [{ label: "Discard", cls: "danger", fn: go }, { label: "Keep editing", safe: true }]);
+  }
   function closeContact(force) {
     var go = function () {
       CUR = null; detail = null; draft = {}; mode = "view";
       closeDrawer();
       renderCrm();
     };
+    if (!force && newFormDirty()) { askDiscardNew(go); return; }
     if (!force && mode === "edit" && Object.keys(draft).length) { saveContact().then(function (ok) { if (ok !== false) go(); }); return; }   // closing saves, like the Mac
     go();
   }
@@ -686,20 +693,31 @@
       drawContact(); openDrawer(); renderCrm();
       var f = $("f_name"); if (f) f.focus();
     };
+    if (newFormDirty()) { askDiscardNew(go); return; }
     if (mode === "edit" && Object.keys(draft).length) { saveContact().then(function (ok) { if (ok !== false) go(); }); return; }
     go();
   }
   function createContact() {
     var sent = JSON.parse(JSON.stringify(draft));
     return post("/m/api/contacts/new", sent).then(function (r) {
+      /* Saved. Only now is the form cleared; a failed reload below still counts as success. */
       CUR = null; detail = null; draft = {}; mode = "view";
-      return load().then(function () { return openContact(r.id); }).then(function () {
-        toast("ok", "Added", "The contact is in your list.", [["Undo", function () {
-          post(r.undo).then(function () { closeContact(true); return load(); }).catch(failed);
-        }]]);
-        return true;
-      });
-    }).catch(function (e) { failed(e); return false; });
+      var undone = false;
+      toast("ok", "Added", "The contact is in your list.", [["Undo", function () {
+        post(r.undo).then(function () {
+          undone = true;
+          if (CUR === r.id) closeContact(true);      // never close a different panel or drop its draft
+          return load();
+        }).catch(failed);
+      }]]);
+      var retried = false;
+      function show() {
+        return load().then(function () { return openContact(r.id); });
+      }
+      return show().catch(function () {
+        if (!retried) { retried = true; setTimeout(function () { if (!undone && CUR === null) show().catch(function () {}); }, 2000); }
+      }).then(function () { return true; });
+    }, function (e) { failed(e); return false; });
   }
   function toggleConfirmed() {
     var c = detail, was = draft.confirmed !== undefined ? draft.confirmed === "1" : !!c.confirmed;
@@ -770,6 +788,7 @@
     if (r) { var id = parseInt(r.getAttribute("data-row"), 10); if (id !== CUR) { guardedOpen(id); } }
   });
   function guardedOpen(id) {
+    if (newFormDirty()) { askDiscardNew(function () { openContact(id); }); return; }
     if (mode === "edit" && Object.keys(draft).length) saveContact().then(function (ok) { if (ok !== false) openContact(id); }); else openContact(id);
   }
   document.addEventListener("change", function (e) {

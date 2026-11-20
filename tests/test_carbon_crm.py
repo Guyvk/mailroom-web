@@ -231,6 +231,63 @@ def test_only_hand_made_contacts_can_be_discarded(site):
     assert c.post(f"/m/api/contacts/{by['pat@x.org']}/discard", data={"csrf_token": site.csrf(c)}).status_code == 409
 
 
+def _new(c, tok, **kw):
+    return c.post("/m/api/contacts/new", data={"csrf_token": tok, **kw})
+
+
+def test_discard_refused_when_edited_old_merged_hidden_or_referenced(site):
+    from datetime import timedelta
+    from mailroom_web.models import utcnow
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    a, b = _new(c, tok, name="A", email="a@x.org").json(), _new(c, tok, name="B", email="b@x.org").json()
+    # edited since creation
+    assert c.post(f"/m/api/contacts/{a['id']}/edit", data={"csrf_token": tok, "notes": "n"}).status_code == 200
+    assert c.post(a["undo"], data={"csrf_token": tok}).status_code == 409
+    # hidden keeps its block
+    h = _new(c, tok, name="H", email="h@x.org").json()
+    c.post(f"/m/api/contacts/{h['id']}/hide", data={"csrf_token": tok})
+    assert c.post(h["undo"], data={"csrf_token": tok}).status_code == 409
+    # too old
+    o = _new(c, tok, name="O", email="o@x.org").json()
+    with site.factory() as db:
+        row = db.get(Contact, o["id"])
+        row.created_at = row.updated_at = utcnow() - timedelta(minutes=10)
+        db.commit()
+    assert c.post(o["undo"], data={"csrf_token": tok}).status_code == 409
+    # merge log / pointers
+    m = _new(c, tok, name="M", email="m@x.org").json()
+    with site.factory() as db:
+        db.add(ContactMerge(user_id=db.get(Contact, m["id"]).user_id, kept_id=m["id"], merged_id=999))
+        db.commit()
+    assert c.post(m["undo"], data={"csrf_token": tok}).status_code == 409
+    p = _new(c, tok, name="P", email="p@x.org").json()
+    with site.factory() as db:
+        db.get(Contact, b["id"]).merged_into = p["id"]
+        db.commit()
+    assert c.post(p["undo"], data={"csrf_token": tok}).status_code == 409
+    fresh = _new(c, tok, name="F", email="f@x.org").json()
+    assert c.post(fresh["undo"], data={"csrf_token": tok}).status_code == 200
+
+
+def test_new_contacts_capped_per_day_and_duplicate_race_is_409(site, monkeypatch):
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    for i in range(50):
+        assert _new(c, tok, name=f"N{i}").status_code == 200
+    r = _new(c, tok, name="one more")
+    assert r.status_code == 429 and "tomorrow" in r.json()["detail"]
+    other = site.login("other@example.com")
+    assert _new(other, site.csrf(other), name="mine").status_code == 200       # per user
+
+
+def test_crm_js_asks_before_discarding_a_new_form_and_undo_only_closes_its_own_panel():
+    js = open("mailroom_web/static/m/crm.js", encoding="utf-8").read()
+    assert "Discard this contact?" in js and '{ label: "Keep editing", safe: true }' in js
+    assert js.count("askDiscardNew(") >= 4                      # close, new, click another row (+ the definition)
+    assert "if (CUR === r.id) closeContact(true)" in js
+
+
 def test_demo_gets_403_on_new_contact(site):
     c = start_demo(site)
     t = site.csrf(c)

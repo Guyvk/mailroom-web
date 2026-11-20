@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 
 from .config import Settings
 from . import sender
@@ -711,6 +711,10 @@ class TenantScope(ImportMixin):
                 ContactEmail.user_id == self.user.id, ContactEmail.email == addr)):
             raise HTTPException(409, "That address already belongs to a contact")
         now = utcnow()
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        if (self.db.scalar(select(func.count(Contact.id)).where(
+                Contact.user_id == self.user.id, Contact.source == "manual", Contact.created_at >= day_start)) or 0) >= 50:
+            raise HTTPException(429, "That is enough new contacts for today. Try again tomorrow.")
         c = Contact(user_id=self.user.id, email=addr, source="manual", created_at=now, updated_at=now)
         for k, v in fields.items():
             setattr(c, k, v)
@@ -721,14 +725,24 @@ class TenantScope(ImportMixin):
         if addr:
             self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=addr))
         self._link_org(c)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            raise HTTPException(409, "That address already belongs to a contact")
         return c
 
     def discard_contact(self, contact_id: int) -> None:
         """Undo of create_contact: only a hand-made one, and only while nothing points at it."""
         c = self.contact(contact_id, hidden_ok=True)
-        if c.source != "manual" or self.db.scalar(select(Project.id).where(
-                Project.user_id == self.user.id, Project.contact_id == c.id)):
+        uid = self.user.id
+        if (c.source != "manual" or c.hidden or c.updated_at != c.created_at
+                or utcnow() - c.created_at > timedelta(minutes=5)
+                or self.db.scalar(select(Project.id).where(Project.user_id == uid, Project.contact_id == c.id))
+                or self.db.scalar(select(ContactMerge.id).where(
+                    ContactMerge.user_id == uid, or_(ContactMerge.kept_id == c.id, ContactMerge.merged_id == c.id)))
+                or self.db.scalar(select(Contact.id).where(
+                    Contact.user_id == uid, or_(Contact.merged_into == c.id, Contact.org_contact_id == c.id)))):
             raise HTTPException(409, "This contact can no longer be taken back")
         self.db.execute(delete(ContactEmail).where(ContactEmail.user_id == self.user.id,
                                                    ContactEmail.contact_id == c.id))
