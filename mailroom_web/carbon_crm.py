@@ -27,9 +27,17 @@ def list_json(scope, now):
             "kinds": list(contacts_mod.KINDS)}
 
 
-def _project(p):
-    return {"id": p.id, "title": p.title, "stage": p.stage, "stage_name": projects_mod.STAGE_NAMES.get(p.stage, p.stage),
-            "outcome": p.outcome, "outcome_name": projects_mod.OUTCOME_NAMES.get(p.outcome, ""),
+def _names(scope):
+    defs = scope.board_defs()
+    return ({s["key"]: s["name"] for d in defs for s in d["stages"]},
+            {o["key"]: o["name"] for d in defs for o in d["outcomes"]}, {d["final"] for d in defs})
+
+
+def _project(p, names):
+    sn, on, finals = names
+    return {"id": p.id, "title": p.title, "stage": p.stage, "stage_name": sn.get(p.stage, p.stage),
+            "outcome": p.outcome, "outcome_name": on.get(p.outcome, ""),
+            "board_id": p.board_id, "final": p.stage in finals,
             "next_step": p.next_step, "due": p.due, "archived": bool(p.archived)}
 
 
@@ -53,8 +61,8 @@ def detail_json(scope, contact_id, now):
         "notes": c.notes, "links": c.links.splitlines(), "phone": c.phone, "org": org,
         "first": c.first_contact.isoformat() if c.first_contact else "",
         "imported_from": c.imported_from,
-        "projects": [_project(p) for p in scope.contact_projects(c.id)],
-        "archived_projects": [_project(p) for p in scope.contact_projects(c.id, archived=True)],
+        "projects": [_project(p, _names(scope)) for p in scope.contact_projects(c.id)],
+        "archived_projects": [_project(p, _names(scope)) for p in scope.contact_projects(c.id, archived=True)],
         "waiting": [{"id": w.message.id, "subject": w.message.subject, "date": w.message.date.isoformat() if w.message.date else ""}
                     for w in waiting],
         "recent": [{"id": m.id, "subject": m.subject, "direction": m.direction,

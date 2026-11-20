@@ -1948,3 +1948,8 @@ body.boardwide.docked .board{padding-right:min(480px,92vw)}
   main{padding-left:12px;padding-right:12px}
   .btn,button{min-height:44px}
 }
+
+/* slice 45: board tabs (only drawn when the user has more than one board) */
+.boardtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.boardtabs[hidden]{display:none}
+.boardtabs .btab[aria-pressed="true"]{font-weight:600;border-color:var(--accent,#2563eb)}

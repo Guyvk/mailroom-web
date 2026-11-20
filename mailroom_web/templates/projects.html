@@ -35,7 +35,7 @@
     <ul class="rows cards">
     {% for p in board[key] %}
       <li class="row card-row" data-project="{{ p.id }}" draggable="true">
-        <div class="who"><a href="/projects/{{ p.id }}">{{ p.title }}</a>{% if p.outcome %} <span class="otag">{{ {'won':'Won','lost':'Lost','not_now':'Not now'}[p.outcome] }}</span>{% endif %}</div>
+        <div class="who"><a href="/projects/{{ p.id }}">{{ p.title }}</a>{% if p.outcome %} <span class="otag">{{ outcome_names.get(p.outcome, '') }}</span>{% endif %}</div>
         {% if names.get(p.contact_id) %}<div class="with">{{ names.get(p.contact_id) }}</div>{% endif %}
         {% if p.org_name %}<div class="porg">{{ p.org_name }}</div>{% endif %}
         {% if p.next_step %}<div class="pnext"><b>Next</b> {{ p.next_step }}{% if p.due %} ({{ p.due }}){% endif %}</div>{% endif %}

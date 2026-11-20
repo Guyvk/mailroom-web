@@ -147,8 +147,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 
 24. **Projects are the user's own notes.** A project (`projects.py`, `TenantScope`) holds only what the user typed (title, next step and
     date, notes, stage, outcome) plus a link to a contact and to conversations by key; conversation headers are read from the stored
-    messages, never text. Stages are Open, Talking, Waiting on them, Active, Closed; an outcome (Won, Lost, Not now) exists only on
-    Closed. Every change (edit, move, archive, delete) is undoable and every query filters by `user_id` (someone else's project, edit or
+    messages, never text. Stages and outcomes are per user (slice 45, owner decision Guy 19 Nov): a user has up to 10 boards
+    (`boards`, `board_stages`, `board_outcomes`, `boardscope.py`, `TenantScope`), each with 2-12 stages of their own naming (the last
+    is the one final stage) and 1-6 outcomes that exist only on the final stage; the first board starts as Open, Talking, Waiting on
+    them, Active, Closed with Won, Lost, Not now. A stage or outcome that still holds a card can never be removed, and an undo goes
+    through the same checks (409), so a card is never stranded; moving a card between boards maps its stage by position and is undoable;
+    only an empty board can be deleted, never the last; board changes are journalled in `board_edits` and undoable; boards are in
+    the export and in delete-everything; the sync API still speaks the Mac's five fixed stages (mapped by position); demo accounts may
+    use the board JSON routes, not Settings. Boards only organise cards: they never send, schedule or touch mail (`boardscope.py`
+    imports no IMAP/SMTP code and logs nothing). Tests: `tests/test_boards.py`. Every change (edit, move, archive, delete) is undoable and every query filters by `user_id` (someone else's project, edit or
     contact is a 404); no project field sends, schedules or changes mail. Projects are in the export and in delete-everything; demo
     accounts get 403. Tests: `tests/test_projects.py`.
 

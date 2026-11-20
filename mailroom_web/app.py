@@ -118,7 +118,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
     # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
     # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/demo", "/login", "/join", "/auth/", "/unsubscribe")
 
@@ -754,8 +754,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "m/pipeline.html", user=user, view="pipeline")
 
     @app.get("/m/api/pipeline")
-    def m_api_pipeline(scope=Depends(scope_for)):
-        return JSONResponse(carbon_pipeline.board_json(scope, utcnow()))
+    def m_api_pipeline(board: str = "", opp: str = "", scope=Depends(scope_for)):
+        return JSONResponse(carbon_pipeline.board_json(scope, utcnow(), board_id=board or None, opp_id=opp or None))
 
     @app.get("/m/api/projects/{project_id}")
     def m_api_project(project_id: int, scope=Depends(scope_for)):
@@ -771,12 +771,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/m/api/projects")
     def m_api_project_create(title: str = Form(""), contact_id: str = Form(""), org_name: str = Form(""),
                              next_step: str = Form(""), due: str = Form(""), notes: str = Form(""),
-                             stage: str = Form("open"), message_id: str = Form(""), scope=Depends(scope_for)):
+                             stage: str = Form(""), message_id: str = Form(""), board_id: str = Form(""),
+                             scope=Depends(scope_for)):
         """A new opportunity (the Mac's "+ New opportunity" dialog). It needs a title and a contact; it goes
         into Open or another live stage; a message id links that conversation. Undo = the delete route."""
         if not contact_id.strip().isdecimal():
             raise HTTPException(400, "An opportunity is with a contact.")
-        if stage not in projects_mod.STAGE_KEYS or stage == "closed":
+        bdef = scope.board_def(board_id.strip() or None)          # someone else's board is a 404
+        stage = stage or bdef["stages"][0]["key"]
+        if stage not in bdef["keys"] or stage == bdef["final"]:
             raise HTTPException(400, "A new opportunity goes into a live stage.")
         if due.strip() and not projects_mod.clean_due(due):
             raise HTTPException(400, "That date is not a date.")
@@ -784,8 +787,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if mid is not None:
             scope.message(mid)                                  # someone else's message is a 404, before anything is made
         p = scope.create_project(dict(title=title, org_name=org_name, next_step=next_step, due=due, notes=notes),
-                                 contact_id=contact_id.strip())
-        if stage != "open":
+                                 contact_id=contact_id.strip(), board_id=bdef["id"])
+        if stage != bdef["stages"][0]["key"]:
             scope.move_project(p.id, stage)
         if mid is not None:
             scope.link_conversation(p.id, mid)
@@ -810,15 +813,38 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_project_move(project_id: int, stage: str = Form(""), outcome: str | None = Form(None),
                            before_id: str = Form(""), scope=Depends(scope_for)):
         """Move between stages or reorder inside one. Into Closed an outcome is required; elsewhere there is none."""
-        if stage not in projects_mod.STAGE_KEYS:
-            raise HTTPException(400, "Unknown stage.")
-        if outcome and outcome not in projects_mod.OUTCOME_NAMES:
-            raise HTTPException(400, "Unknown outcome.")
         was = scope.project(project_id)
-        if stage == "closed" and not outcome and was.stage != "closed":
-            raise HTTPException(400, "Closing needs an outcome: Won, Lost or Not now.")
+        bdef = scope.board_def(was.board_id)
+        if stage not in bdef["keys"]:
+            raise HTTPException(400, "Unknown stage.")
+        if outcome and outcome not in {o["key"] for o in bdef["outcomes"]}:
+            raise HTTPException(400, "Unknown outcome.")
+        if stage == bdef["final"] and not outcome and was.stage != bdef["final"]:
+            raise HTTPException(400, "Closing needs an outcome: " + ", ".join(o["name"] for o in bdef["outcomes"]) + ".")
         e = scope.move_project(project_id, stage, outcome or None, before_id or None)
         return _project_answer(scope, project_id, e)
+
+    @app.post("/m/api/projects/{project_id}/board")
+    def m_api_project_board(project_id: int, board_id: str = Form(""), stage: str = Form(""),
+                            scope=Depends(scope_for)):
+        """Move an opportunity to another of your boards; its stage maps by position. Undoable like any move."""
+        e = scope.move_project_to_board(project_id, board_id, stage or None)
+        return _project_answer(scope, project_id, e)
+
+    @app.post("/m/api/boards")
+    def m_api_board_new(name: str = Form(""), scope=Depends(scope_for)):
+        b, e = scope.create_board(name)
+        return JSONResponse({"board": b.id, "undo": f"/m/api/boards/edits/{e.id}/undo"})
+
+    @app.post("/m/api/boards/{board_id}/delete")
+    def m_api_board_delete(board_id: int, scope=Depends(scope_for)):
+        e = scope.delete_board(board_id)
+        return JSONResponse({"undo": f"/m/api/boards/edits/{e.id}/undo"})
+
+    @app.post("/m/api/boards/edits/{edit_id}/undo")
+    def m_api_board_undo(edit_id: int, scope=Depends(scope_for)):
+        scope.undo_board_edit(edit_id)
+        return JSONResponse({"ok": True})
 
     @app.post("/m/api/projects/{project_id}/archive")
     def m_api_project_archive(project_id: int, scope=Depends(scope_for)):
@@ -1000,6 +1026,55 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except HTTPException:
             return None
 
+    def _board_undo(request, scope):
+        eid = _id_param(request, "board_undo")
+        try:
+            return scope.board_edit(eid).id if eid is not None else None
+        except HTTPException:
+            return None
+
+    def _rows(keys, names, orders=None):
+        """Form columns to [(key, name)] in the order asked (blank name = taken out); extra names are new rows."""
+        n = max(len(keys), len(names))
+        keys, names = list(keys) + [""] * (n - len(keys)), list(names) + [""] * (n - len(names))
+        orders = list(orders or []) + [""] * (n - len(orders or []))
+        rows = [(i, (keys[i] or "").strip(), (names[i] or "").strip(), orders[i]) for i in range(n)]
+
+        def num(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+        top = max([num(r[3]) for r in rows if num(r[3]) is not None] or [0.0])
+
+        def okey(r):                               # a row with no number goes just before the last one
+            v = num(r[3])
+            return (v if v is not None else top - 0.5, r[0])
+        return [(k, nm) for _, k, nm, _o in sorted(rows, key=okey) if nm]
+
+    @app.post("/settings/boards")
+    def board_new(name: str = Form(""), scope=Depends(scope_for)):
+        b, e = scope.create_board(name)
+        return RedirectResponse(f"/settings?board={b.id}&board_undo={e.id}", status_code=303)
+
+    @app.post("/settings/boards/{board_id}/save")
+    def board_save(board_id: int, name: str = Form(""), stage_key: list[str] = Form([]),
+                   stage_name: list[str] = Form([]), stage_order: list[str] = Form([]),
+                   outcome_key: list[str] = Form([]), outcome_name: list[str] = Form([]),
+                   scope=Depends(scope_for)):
+        e = scope.save_board(board_id, name, _rows(stage_key, stage_name, stage_order), _rows(outcome_key, outcome_name))
+        return RedirectResponse(f"/settings?board={board_id}&board_undo={e.id}", status_code=303)
+
+    @app.post("/settings/boards/{board_id}/delete")
+    def board_delete(board_id: int, scope=Depends(scope_for)):
+        e = scope.delete_board(board_id)
+        return RedirectResponse(f"/settings?board=1&board_undo={e.id}", status_code=303)
+
+    @app.post("/settings/boards/edits/{edit_id}/undo")
+    def board_undo(edit_id: int, scope=Depends(scope_for)):
+        scope.undo_board_edit(edit_id)
+        return RedirectResponse("/settings?board=1&saved=1", status_code=303)
+
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):
         zones = list(morning.COMMON_ZONES)
@@ -1015,8 +1090,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       archived=scope.archived_projects(), tags=scope.contact_tags(),
                       mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(),
                       corrections=scope.correction_rows(),
+                      board_defs=scope.board_defs(), board_counts=scope.board_counts(),
+                      board_undo=_board_undo(request, scope),
                       open_section="apps" if request.query_params.get("tokens") == "full" else (
-                          "imports" if request.query_params.get("undone") else ""),
+                          "boards" if request.query_params.get("board") else (
+                              "imports" if request.query_params.get("undone") else "")),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
@@ -1608,7 +1686,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "contact.html", user=scope.user, c=c, emails=scope.contact_emails(c.id),
                       waiting=waiting, recent=recent, org=org, kinds=contacts_mod.KINDS,
                       others=[o for o in scope.contacts_list(sort="name") if o.id != c.id],
-                      projects=scope.contact_projects(c.id), stage_names=projects_mod.STAGE_NAMES,
+                      projects=scope.contact_projects(c.id), stage_names=_all_names(scope)[0],
                       tag_list=contacts_mod.tag_list(c.tags), links=c.links.splitlines(),
                       note=_contact_note(request, scope))
 
@@ -1665,13 +1743,19 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.sync_contacts()
         return scope.contacts_list(sort="name")
 
+    def _all_names(scope):
+        defs = scope.board_defs()
+        return ({s["key"]: s["name"] for d in defs for s in d["stages"]},
+                {o["key"]: o["name"] for d in defs for o in d["outcomes"]})
+
     @app.get("/projects")
     def projects_page(request: Request, archived: str = "", scope=Depends(scope_for)):
         if "pipeline" in settings.carbon_views:        # CARBON_VIEWS=pipeline: the carbon-copy board replaces this page
             return RedirectResponse("/m/pipeline?archived=1" if archived == "1" else "/m/pipeline", status_code=303)
         show_archived = archived == "1"
         return render(request, "projects.html", user=scope.user, board=scope.projects_board(show_archived),
-                      stages=projects_mod.STAGES, names=scope.project_contact_names(),
+                      stages=[(x["key"], x["name"]) for x in scope.board_def()["stages"]],
+                      outcome_names=_all_names(scope)[1], names=scope.project_contact_names(),
                       archived=show_archived, note=_project_note(request, scope))
 
     @app.post("/projects")
@@ -1684,8 +1768,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         p = scope.project(project_id)
         if "pipeline" in settings.carbon_views:
             return RedirectResponse(f"/m/pipeline?opp={p.id}", status_code=303)
-        return render(request, "project.html", user=scope.user, p=p, stages=projects_mod.STAGES,
-                      outcomes=projects_mod.OUTCOMES, contacts=_contact_choices(scope),
+        return render(request, "project.html", user=scope.user, p=p,
+                      stages=[(x["key"], x["name"]) for x in scope.board_def(p.board_id)["stages"]],
+                      outcomes=[(x["key"], x["name"]) for x in scope.board_def(p.board_id)["outcomes"]],
+                      outcome_names=_all_names(scope)[1], contacts=_contact_choices(scope),
                       contact=(scope.contact(p.contact_id, hidden_ok=True) if p.contact_id else None),
                       convs=scope.project_conversations(p.id), note=_project_note(request, scope))
 

@@ -144,8 +144,10 @@
       return '<a href="' + (/^www\./i.test(u) ? "https://" + u : u) + '" target="_blank" rel="noopener">' + u + "</a>";
     }).replace(/\n/g, "<br>");
   }
-  function stageLabel(s) { var f = D.stages.filter(function (x) { return x[0] === s; })[0]; return f ? f[1] : s; }
-  function outcomeLabel(o) { var f = D.outcomes.filter(function (x) { return x[0] === o; })[0]; return f ? f[1] : o; }
+  function stageLabel(s) { var f = D.stages.filter(function (x) { return x[0] === s; })[0]; return f ? f[1] : ((D.names && D.names.stages[s]) || s); }
+  function isFinal(s) { return (D.finals || [D.final]).indexOf(s) > -1; }
+  function liveFirst() { return D.stages[0][0]; }
+  function outcomeLabel(o) { var f = D.outcomes.filter(function (x) { return x[0] === o; })[0]; return f ? f[1] : ((D.names && D.names.outcomes[o]) || o); }
   /* A tag's colour is the one set in Settings; a tag nobody coloured keeps the hue the board always gave it (same
      hash, computed by the server when the tag was made), so the default board looks as it did. */
   function colorOf(tag) {
@@ -160,9 +162,24 @@
     DUP = {};
     D.contacts.forEach(function (c) { C[c.id] = c; { var l = baseLabel(c); DUP[l] = (DUP[l] || 0) + 1; } });
   }
+  var BOARD = "";                                 // chosen board id ("" = the first, or the card's own)
+  function drawTabs() {
+    var box = $("boardTabs");
+    if (!box) return;
+    if (D.boards.length < 2) { box.innerHTML = ""; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = D.boards.map(function (b) {
+      return '<button type="button" class="btn btab" data-board="' + b.id + '" aria-pressed="' + (b.id === D.board ? "true" : "false") + '">' + esc(b.name) +
+        (b.count ? " <b>" + b.count + "</b>" : "") + "</button>";
+    }).join("") + '<a class="btn" href="/settings?board=1" title="Rename stages, add boards">Edit boards</a>';
+  }
   function load() {
-    return getJson("/m/api/pipeline").then(function (d) {
-      D = d; index();
+    var qs0 = new URLSearchParams(window.location.search), url = "/m/api/pipeline";
+    if (BOARD) url += "?board=" + encodeURIComponent(BOARD);
+    else if (first && qs0.get("opp")) url += "?opp=" + encodeURIComponent(qs0.get("opp"));
+    return getJson(url).then(function (d) {
+      D = d; BOARD = String(d.board); index();
+      drawTabs();
       fillTags();
       renderPipeline();
       if (first) {
@@ -220,7 +237,7 @@
       }).join("") + "</select>";
   }
   function oppCard(o) {
-    var c = C[o.contact_id], known = !!c, closed = o.stage === "closed";
+    var c = C[o.contact_id], known = !!c, closed = isFinal(o.stage);
     var acts;
     if (CLOSING === o.id) {
       acts = '<span class="at">Closed as</span>' + D.outcomes.map(function (x) {
@@ -285,16 +302,17 @@
     D.stages.forEach(function (s) {
       var key = s[0];
       var list = D.projects.filter(function (o) { return o.stage === key && oppMatches(o, q) && tagOk(o.contact_id, dq); });
-      if (key === "closed") list.sort(function (a, b) { return String(b.closed_at || "").localeCompare(String(a.closed_at || "")); });
+      if (isFinal(key)) list.sort(function (a, b) { return String(b.closed_at || "").localeCompare(String(a.closed_at || "")); });
       cols.push(pipeColumn(key, s[1], list.length, list.map(oppCard).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches."
-        : key === "open" ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or drag a reminder in."
-        : key === "closed" ? "Nothing closed yet." : "Drag a card here.") + "</div>"));
+        : key === liveFirst() ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or drag a reminder in."
+        : isFinal(key) ? "Nothing finished yet." : "Drag a card here.") + "</div>"));
     });
     box.innerHTML = cols.join("");
+    box.style.gridTemplateColumns = "repeat(" + cols.length + ",272px)";
     Array.prototype.forEach.call(box.querySelectorAll(".pcard[data-hue]"), function (card) {
       card.style.setProperty("border-top-color", card.getAttribute("data-hue"));
     });
-    var live = D.projects.filter(function (o) { return o.stage !== "closed"; }).length, closed = D.projects.length - live;
+    var live = D.projects.filter(function (o) { return !isFinal(o.stage); }).length, closed = D.projects.length - live;
     $("pipeSub").textContent = cards.length + " " + (cards.length === 1 ? "reminder" : "reminders") + ", " + live + " " +
       (live === 1 ? "opportunity" : "opportunities") + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. Drag to move, sideways or up and down.";
   }
@@ -308,7 +326,7 @@
       return '<div class="pcard" data-opp="' + o.id + '" tabindex="0" title="Open this beside the board">' +
         '<div class="ptop"><div class="ptitle">' + esc(o.title || "(unnamed)") + "</div></div>" +
         '<div class="pwho pwith"><span class="pname">' + (c ? esc(contactLabel(c)) : "(contact gone)") + "</span></div>" +
-        '<div class="pnext"><b>Got to</b>' + esc(o.stage === "closed" ? "Closed" + (o.outcome ? " · " + outcomeLabel(o.outcome) : "") : stageLabel(o.stage)) + "</div></div>";
+        '<div class="pnext"><b>Got to</b>' + esc(stageLabel(o.stage) + (isFinal(o.stage) && o.outcome ? " · " + outcomeLabel(o.outcome) : "")) + "</div></div>";
     }).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches." : "Nothing archived.") + "</div>").replace(' data-drop="1"', "");
     $("pipeSub").textContent = D.archived.length + " archived. Open one to put it back on the board.";
   }
@@ -388,8 +406,8 @@
     if (d.kind === "opp") {
       var o = P[d.id];
       if (!o || d.id === beforeId) return;
-      if (stage === "closed" && o.stage !== "closed") { askClosing(d.id); return; }   // into Closed is a question, not a position
-      moveOpp(d.id, stage, o.stage === "closed" && stage === "closed" ? o.outcome : "", beforeId);
+      if (isFinal(stage) && !isFinal(o.stage)) { askClosing(d.id); return; }   // into Closed is a question, not a position
+      moveOpp(d.id, stage, isFinal(o.stage) && isFinal(stage) ? o.outcome : "", beforeId);
     } else if (d.kind === "contact") promoteContact(d.id, stage);
     else promoteMail(d.id, stage);
   });
@@ -420,8 +438,8 @@
       esc(value || "") + '" placeholder="' + esc(placeholder || "") + '"></div>';
   }
   function oppDialog(seed) {
-    SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "open", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
-    if (SEED.stage === "closed") SEED.stage = "open";
+    SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
+    if (isFinal(SEED.stage) || D.stages.every(function (s) { return s[0] !== SEED.stage; })) SEED.stage = liveFirst();
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
     var who = sc ? pickLabel(sc) : (SEED.who || "");
     if (!SEED.base) SEED.base = dialogState(SEED, who);        // what the dialog opened with, to tell a typed draft from an untouched one
@@ -473,7 +491,7 @@
     };
     if (!seed.title) return complain("Say what it is", "An opportunity needs a title before it goes on the board.", "opp_title");
     if (!seed.contact_id) return complain("Who is it with?", seed.who ? seed.who + "\nis not a contact in the CRM. Pick one from the list." : "Pick a contact from the list.", "opp_who");
-    var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || "open" };
+    var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || liveFirst(), board_id: String(D.board) };
     if (seed.message_id) data.message_id = String(seed.message_id);
     post("/m/api/projects", data).then(function (r) {
       var p = r.project, undo = [r.undo];
@@ -520,6 +538,9 @@
   function closeDrawer() { $("panel").classList.remove("on"); document.body.classList.remove("docked"); }
   function openOpp(id) {
     return getJson("/m/api/projects/" + id).then(function (d) {
+      if (d.board_id && String(d.board_id) !== BOARD) { BOARD = String(d.board_id); return load().then(function () { return d; }); }
+      return d;
+    }).then(function (d) {
       OPP = id; detail = d; EDIT = false; PENDING = false; FAILED = {};
       drawOpp();
       openDrawer();
@@ -559,7 +580,7 @@
       : '<span class="btn" aria-disabled="true" title="No mail on record for this">Open mail</span>';
   }
   function oppView(o, c) {
-    var closed = o.stage === "closed", rows = [];
+    var closed = isFinal(o.stage), rows = [];
     rows.push(row("With", c ? '<a href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">' + esc(contactLabel(c)) + "</a>" : "(contact gone)"));
     var org = o.org || (c && c.company) || "";
     if (org) rows.push(row("Organisation", esc(org)));
@@ -581,7 +602,7 @@
     return '<input data-ofield="' + key + '" value="' + esc(value) + '" ' + (attrs || "") + (FAILED[key] ? ' class="bad"' : "") + ">";
   }
   function oppEditor(o, c) {
-    var closed = o.stage === "closed", stageNow = PENDING ? "closed" : o.stage;
+    var closed = isFinal(o.stage), stageNow = PENDING ? D.final : o.stage;
     var h = '<div class="opp' + (!closed && isDue(o.due) ? " due" : "") + '" id="opp-' + o.id + '">';
     h += '<label class="ol">Title</label>' + inp("title", o.title, 'maxlength="300"');
     h += '<label class="ol">With</label><div class="oppwho"><input data-owho value="' + esc(contactLabel(c)) + '" autocomplete="off" spellcheck="false" data-name="' + esc(contactLabel(c)) +
@@ -591,6 +612,9 @@
       '" title="Empty means the contact\'s company. Set it here and it stays with this opportunity."') + "</div></div>";
     h += '<label class="ol">Next step</label>' + inp("next_step", o.next_step, 'maxlength="500" placeholder="The one thing to do next"');
     h += '<div class="orow"><div><label class="ol">When</label><input type="date" data-ofield="due" value="' + esc(o.due) + '"></div>' +
+      (D.boards.length > 1 ? '<div><label class="ol">Board</label><select data-oboard>' + D.boards.map(function (b) {
+        return '<option value="' + b.id + '"' + (b.id === D.board ? " selected" : "") + ">" + esc(b.name) + "</option>";
+      }).join("") + "</select></div>" : "") +
       '<div><label class="ol">Where it is</label><select data-ostage>' + D.stages.map(function (s) {
         return '<option value="' + esc(s[0]) + '"' + (s[0] === stageNow ? " selected" : "") + ">" + esc(s[1]) + "</option>";
       }).join("") + "</select></div>";
@@ -611,7 +635,7 @@
     var rr = function (k, v) { return v ? '<label class="ol">' + k + '</label><div class="oro">' + esc(v) + "</div>" : ""; };
     return '<div class="opp gone" id="opp-' + o.id + '"><div class="oarch">Archived. Off the board; everything on it is kept.</div>' +
       rr("Title", o.title || "(unnamed)") + rr("With", contactLabel(c)) + rr("Organisation", o.org || (c && c.company) || "") +
-      rr("Where it got to", o.stage === "closed" ? "Closed" + (o.outcome ? " · " + outcomeLabel(o.outcome) : "") : stageLabel(o.stage)) +
+      rr("Where it got to", stageLabel(o.stage) + (isFinal(o.stage) && o.outcome ? " · " + outcomeLabel(o.outcome) : "")) +
       rr("Next step", o.next_step) + rr("When", o.due) +
       (o.notes ? '<label class="ol">Notes</label><div class="oro onotes">' + esc(o.notes) + "</div>" : "") +
       '<div class="oact"><span class="at">Since ' + esc(o.created) + '</span><span class="sp"></span>' + mailLink(o) +
@@ -664,16 +688,16 @@
   }
   function changeStage(select) {
     var id = OPP, to = select.value;
-    if (to === "closed") {
+    if (isFinal(to)) {
       if (!detail.outcome) { PENDING = true; drawOpp(); var s = document.querySelector("[data-ooutcome]"); if (s) s.focus(); return; }
-      return moveOpp(id, "closed", detail.outcome);
+      return moveOpp(id, D.final, detail.outcome);
     }
     PENDING = false;
     moveOpp(id, to, "");
   }
   function changeOutcome(select) {
     if (!select.value) return;
-    moveOpp(OPP, "closed", select.value);
+    moveOpp(OPP, D.final, select.value);
   }
   function changeWho(input) {
     var who = input.value.trim(), id = OPP;
@@ -723,6 +747,8 @@
     if (m) { modalPick(parseInt(m.getAttribute("data-modal"), 10)); return; }
     if (t.id === "mscrim") { dismissModal(); return; }
     if (t.closest("#pArch")) { setArch(!ARCH); return; }
+    var bt = t.closest && t.closest("[data-board]");
+    if (bt) { BOARD = bt.getAttribute("data-board"); closeOpp(true); ARCH = false; load(); return; }
     if (t.closest("#newOpp")) { oppDialog({}); return; }
     if (t.closest("#dClose")) { closeOpp(); return; }
     if (t.closest("#dEdit")) { EDIT = true; drawOpp(); var f = document.querySelector("[data-ofield=title]"); if (f) f.focus(); return; }
@@ -746,9 +772,9 @@
     var a2 = t.closest("[data-act]");
     if (a2) {
       var act = a2.getAttribute("data-act"), id = parseInt(a2.getAttribute("data-id"), 10);
-      if (act === "close-as") { CLOSING = null; moveOpp(id, "closed", a2.getAttribute("data-outcome")); }
+      if (act === "close-as") { CLOSING = null; moveOpp(id, D.final, a2.getAttribute("data-outcome")); }
       else if (act === "close-cancel") { CLOSING = null; renderPipeline(); }
-      else if (act === "reopen") moveOpp(id, "open", "");
+      else if (act === "reopen") moveOpp(id, liveFirst(), "");
       else if (act === "promote-contact") promoteContact(id);
       else if (act === "promote-mail") promoteMail(id);
       else if (act === "archive") archive(true);
@@ -766,11 +792,21 @@
       var id = parseInt(t.getAttribute("data-moveto"), 10), to = t.value;
       t.value = "";
       if (!to) return;
-      if (to === "closed") askClosing(id); else moveOpp(id, to, "");
+      if (isFinal(to)) askClosing(id); else moveOpp(id, to, "");
       return;
     }
     if (!detail) return;
     if (t.matches("[data-ofield]")) saveField(t);
+    else if (t.matches("[data-oboard]")) {
+      var oid = OPP;
+      if (String(t.value) === BOARD) return;
+      post("/m/api/projects/" + oid + "/board", { board_id: t.value }).then(function (r) {
+        toast("ok", "Moved to another board", (detail.title || "") + "\nIt kept its place by position.", [["Undo", function () {
+          post(r.undo).then(function () { return load(); }).then(function () { return reloadDetail(); }).catch(function (e) { failed(e); });
+        }]]);
+        BOARD = t.value; return load().then(function () { return reloadDetail(); });
+      }).catch(function (e) { failed(e); t.value = BOARD; });
+    }
     else if (t.matches("[data-ostage]")) changeStage(t);
     else if (t.matches("[data-ooutcome]")) changeOutcome(t);
     else if (t.matches("[data-owho]")) changeWho(t);

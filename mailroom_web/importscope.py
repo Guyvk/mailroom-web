@@ -12,7 +12,7 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import delete, func, select, update
 
-from . import contacts as contacts_mod, importer, security
+from . import contacts as contacts_mod, importer, projects as projects_mod, security
 from .models import (Contact, ContactAccount, ContactEdit, ContactEmail, ContactMerge, ImportDraft,
                      ImportRun, Project, ProjectEdit, ProjectThread, User, utcnow)
 
@@ -215,12 +215,14 @@ class ImportMixin:
                     n_skip += 1
                     continue
                 cid = self._project_contact(rec, owners, names, made_c, label, now)
-                p = Project(user_id=self.user.id, title=rec["title"], contact_id=cid,
+                bdef = self.board_def()
+                skey, sout = self.fit_stage(bdef, rec["stage"], rec.get("outcome", ""))
+                p = Project(user_id=self.user.id, title=rec["title"], contact_id=cid, board_id=bdef["id"],
                             org_name=rec.get("org_name", ""), notes=rec.get("notes", ""),
                             next_step=rec.get("next_step", ""), due=rec.get("due", ""),
-                            stage=rec["stage"], outcome=rec.get("outcome", ""), source="import",
-                            rank=self._end_rank(rec["stage"]), created_at=now, updated_at=now,
-                            closed_at=now if rec["stage"] == "closed" else None)
+                            stage=skey, outcome=sout, source="import",
+                            rank=self._end_rank(skey, bdef["id"]), created_at=now, updated_at=now,
+                            closed_at=now if skey == bdef["final"] else None)
                 self.db.add(p)
                 self.db.flush()
                 made_p.append(p.id)
