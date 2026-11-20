@@ -738,7 +738,7 @@ def pricing():
 <h2>How to get in today</h2>
 {access}
 <h2>Why a single payment</h2>
-<p>Most tools in this space charge every month, per person. Mailroom charges once, for one person. This page names no other tool and prints no other price, because prices change: check theirs.</p>
+<p>Most tools in this space charge every month, per person. Mailroom charges once, for one person. Pay for a subscription for two or three years and compare the total. With Mailroom the total is the number at the top of this page.</p>
 <h2>Questions about the price</h2>
 <div class="faq">{faq_html(items)}</div>
 <p class="related">More questions: <a href="/faq/">all questions and answers</a>.</p>
