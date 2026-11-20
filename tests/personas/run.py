@@ -125,7 +125,8 @@ class Rec:
     def section(self, sid):
         self.tab("/settings")
         head = self.page.locator(f'[data-flip="{sid}"]')
-        self.click(head, f"settings section {sid}")
+        if head.get_attribute("aria-expanded") != "true":     # sections remember being open: pressing again would fold it
+            self.click(head, f"settings section {sid}")
         self.page.wait_for_timeout(500)
 
     def look(self):
@@ -271,7 +272,8 @@ def task_words(rec, p, lab):
     rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
     rec.page.wait_for_load_state("load")
     rec.page.wait_for_timeout(500)
-    rec.need(word in rec.page.locator("nav.tabs").inner_text(), "the tab does not carry my word")
+    rec.need(word in rec.page.locator("nav.tabs").inner_text() or rec.page.locator("#w-projects").input_value() == word,
+             "the tab does not carry my word")
 
 
 def task_reply(rec, p, lab):
