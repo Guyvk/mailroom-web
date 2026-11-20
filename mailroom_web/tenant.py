@@ -247,12 +247,16 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
 
     def cancel_outbox(self, outbox_id: int, now=None) -> bool:
         """Undo. Only a still-queued row can be cancelled (guarded UPDATE)."""
-        self.outbox_item(outbox_id)
+        row = self.outbox_item(outbox_id)
         res = self.db.execute(update(Outbox).where(
             Outbox.id == outbox_id, Outbox.user_id == self.user.id,
             Outbox.status == "queued").values(
                 status="cancelled", cancelled_at=now or utcnow(), body_text="",
                 to_json="[]", cc_json="[]", subject="", in_reply_to="", references=""))
+        if res.rowcount == 1 and row.kind == "welcome" and row.entry_id:
+            # the address stays burned in welcome_log (never welcomed twice); the entry says it was cancelled
+            self.db.execute(update(IntakeEntry).where(IntakeEntry.id == row.entry_id, IntakeEntry.user_id == self.user.id)
+                            .values(welcome="cancelled"))
         self.db.commit()
         return res.rowcount == 1
 

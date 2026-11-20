@@ -128,9 +128,14 @@ def test_once_per_address_ever_and_only_a_hash_is_kept(site):
     assert len(box(site)) == 1 and [e.welcome for e in entries(site)] == ["sent", "skipped", "skipped"]
     with site.factory() as db:
         (log,) = list(db.scalars(select(WelcomeLog)))
-        assert log.addr_hash == welcome.address_hash("ada@example.org") and len(log.addr_hash) == 64
+        assert log.addr_hash == welcome.address_hash(site.settings.secret_key, log.user_id, "ada@example.org") and len(log.addr_hash) == 64
         assert "ada" not in repr([c.name for c in WelcomeLog.__table__.columns]) and "ada@example.org" not in repr(log.__dict__)
-    assert welcome.address_hash("Ａda@Example.org ") == welcome.address_hash("ada@example.org")   # NFKC, case, trim
+    K = site.settings.secret_key
+    h = lambda a, u=1: welcome.address_hash(K, u, a)       # noqa: E731
+    assert h("Ａda@Example.org ") == h("ada@example.org")   # NFKC, case, trim
+    assert h("ada+news@example.org") == h("ada@example.org") == h("ada@example.org.")   # +tag and trailing dot
+    assert h("ada@example.org", 1) == h("ada@example.org", 1) and h("ada@example.org", 1) != h("ada@example.org", 2)
+    assert h("ada@example.org") != welcome.text_hash("ada@example.org")                  # keyed, not a plain SHA-256
 
 
 def test_daily_cap_is_30_per_user(site):
@@ -184,7 +189,7 @@ def test_crlf_in_guest_name_cannot_inject_headers(site):
     assert rcpts == ["ada@example.org"] and msg["Bcc"] is None
     assert "\n" not in msg["Subject"] and "evil" not in str(msg.keys())
     # and a name that reads {first_name} is not filled twice
-    assert welcome.render("{first_name}", "{first_name}", "{first_name} X")[0] == "{first_name}"
+    assert welcome.render("{first_name}", "{first_name}", "{first_name} X")[0] == "there"
     assert welcome.render("a", "b", "")[1] == "b" and welcome.render("{first_name}", "", "")[0] == "there"
     # the template itself is stored without line breaks in the subject
     assert "\n" not in welcome.clean_subject("a\r\nBcc: x@y.z")
@@ -299,7 +304,7 @@ def test_export_and_delete_everything(site):
         scope = TenantScope(db, u, site.settings, site.box)
         wj = scope.welcome_json()
         assert wj["subject"] == SUBJECT and wj["welcomed"] == 1
-        assert welcome.address_hash("ada@example.org") not in json.dumps(wj) and "ada@example.org" not in json.dumps(wj)
+        assert "addr_hash" not in json.dumps(wj) and "ada@example.org" not in json.dumps(wj)
         scope.delete_everything()
         assert db.scalar(select(func.count()).select_from(WelcomeLog)) == 0
         assert db.scalar(select(func.count()).select_from(WelcomeSetting)) == 0
@@ -311,3 +316,76 @@ def test_welcome_modules_import_no_mail_code_and_log_nothing():
         src = (root / name).read_text()
         assert not re.search(r"^\s*(import|from)\s+\S*(imap|smtp|sender|logging|mailer)", src, re.I | re.M), name
         assert not re.search(r"\blog\.|send_message|sendmail", src), name
+
+
+# --- review fixes ----------------------------------------------------------------------------------------
+def test_first_name_only_when_name_like():
+    f = welcome.first_name
+    assert f("Ada Lovelace") == "Ada" and f("Zoë") == "Zoë" and f("Jean-Luc P") == "Jean-Luc"
+    assert f("O\u2019Brien") == "O\u2019Brien" and f("D'Arcy x") == "D'Arcy" and f("José") == "José"
+    for bad in ("https://evil.example/x Smith", "evil.com Smith", "a@b.c", "www.evil.com", "Ada1", "mailto:x", "x/y", "1234"):
+        assert f(bad) == "", bad
+    assert welcome.render("Hi {first_name}", "Dear {first_name}", "evil.example/phish Bob") == ("Hi there", "Dear there")
+
+
+def test_url_name_in_a_real_mail_reads_there(site):
+    c, link, mid = setup(site)
+    guest_send(site, link, name="http://evil.example/login Bob")
+    tr = FakeTransport()
+    run_worker(site, tr)
+    (_, msg, _), = tr.sent
+    assert "evil" not in msg.get_content() and "Hi there," in msg.get_content()
+
+
+def test_plus_tag_and_trailing_dot_do_not_get_a_second_welcome(site):
+    c, link, mid = setup(site)
+    guest_send(site, link, email="ada@example.org")
+    guest_send(site, link, email="ada+again@example.org")
+    guest_send(site, link, email="ada@example.org.")
+    assert len(box(site)) == 1
+
+
+def test_auto_submitted_header_on_welcome_not_on_replies(site):
+    c, link, mid = setup(site)
+    guest_send(site, link)
+    tr = FakeTransport()
+    run_worker(site, tr)
+    assert tr.sent[0][1]["Auto-Submitted"] == "auto-generated"
+    assert sender.build_message(from_address="a@x.org", to=["b@x.org"], cc=[], subject="s", body="b")["Auto-Submitted"] is None
+
+
+def test_cancelling_a_welcome_row_marks_the_entry_and_keeps_the_address_burned(site):
+    c, link, mid = setup(site)
+    guest_send(site, link, email="ada@example.org")
+    (row,) = box(site)
+    assert site.post(c, f"/outbox/{row.id}/undo").status_code == 303
+    assert entries(site)[0].welcome == "cancelled" and box(site)[0].status == "cancelled"
+    guest_send(site, link, email="ada@example.org")
+    assert len(box(site)) == 1                                   # burned: not welcomed again
+    tr = FakeTransport()
+    run_worker(site, tr)
+    assert tr.sent == []
+
+
+def test_queue_failure_frees_the_address_and_marks_failed(site, monkeypatch):
+    from mailroom_web.welcomescope import WelcomeMixin
+    real = WelcomeMixin._welcome_mark
+
+    def boom(self, entry_id, value):
+        if value == "queued":
+            raise RuntimeError("db down")
+        return real(self, entry_id, value)
+
+    c, link, mid = setup(site)
+    monkeypatch.setattr(WelcomeMixin, "_welcome_mark", boom)
+    assert guest_send(site, link, email="ada@example.org").status_code == 303     # the entry is still stored
+    assert box(site) == [] and entries(site)[0].welcome == "failed"
+    with site.factory() as db:
+        assert db.scalar(select(func.count()).select_from(WelcomeLog)) == 0
+
+
+def test_mailbox_id_parsing_is_strict(site):
+    c, link, mid = setup(site, enable=False)
+    for bad in ("1\u0663", "-1", "1.5", "9" * 30, "\u0661"):
+        r = site.post(c, "/settings/welcome", {"welcome_enabled": "yes", "mailbox_id": bad, "subject": "a", "body": "b"})
+        assert r.status_code == 400, bad

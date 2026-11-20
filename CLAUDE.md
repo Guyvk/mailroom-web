@@ -248,13 +248,18 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     with the guest's first word as plain text, control characters and line breaks stripped, filled in one pass, a preview with "Alex").
     After an entry is stored (never before; a failure here never loses the entry) one outbox row (kind `welcome`) is queued for the
     address typed on the form: ONE recipient, no Cc, no Bcc, no attachments, nothing a request can set except that address. At most
-    once per address ever: `welcome_log` holds only the SHA-256 of the cleaned address (NFKC, trimmed, lower case), unique per user,
-    inserted first so parallel posts cannot both win; 30 a day per user (counted after inserting; over the cap the log row is
-    removed and the entry marked `skipped`). Demo, unknown, off and locked accounts never get one (the form answers 404 for locked
+    once per address ever: `welcome_log` holds only an HMAC-SHA256 (keyed from `MAILROOM_SECRET_KEY` and the user id, so the same
+    address hashes alike for one user and differently across users) of the address cleaned (NFKC, trimmed, lower case) with a `+tag`
+    dropped from the local part and a trailing dot from the domain (mail still goes to the address as typed), unique per user,
+    inserted first so parallel posts cannot both win; 30 a day per user (all committed rows of the UTC day are counted after the
+    insert, so it can only under-admit; over the cap the log row is removed and the entry marked `skipped`). Only a name-like first
+    word (letters, marks, hyphen, apostrophes) is filled in; anything else (dots, slashes, colons, @, digits) reads "there". The mail
+    carries `Auto-Submitted: auto-generated`. Cancelling a queued welcome row (the outbox undo) marks the entry `cancelled` and leaves
+    the address burned; if queuing fails after the log row, the log row is deleted and the entry marked `failed`. Demo, unknown, off and locked accounts never get one (the form answers 404 for locked
     and demo; the worker skips locked users). `sender.py` is still the only place that sends: the worker hands the row to SMTP by the
     same guarded UPDATE (queued -> sending), at most once; a crash ends `uncertain`, a refusal `failed`, never retried; the content is
     wiped when the row is final; a copy is filed in Sent by the one APPEND like a reply (a failed APPEND never causes a resend); the
-    entry carries a mark (`welcome`: queued, sent, failed, uncertain, skipped); Settings > Sent shows "Welcome mail to <name>" with
+    entry carries a mark (`welcome`: queued, sent, failed, uncertain, skipped, cancelled); Settings > Sent shows "Welcome mail to <name>" with
     the time (the name is read from the entry, so no new content is stored). A failure is one quiet log line (class name only) and
     that mark. Welcome settings and the count of welcomed addresses are in the export (never the hashes), settings and log hashes are
     removed by delete-everything. Neither module imports IMAP/SMTP code or logs. Tests: `tests/test_welcome_mail.py`.

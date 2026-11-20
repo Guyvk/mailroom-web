@@ -2,6 +2,7 @@
 address hash. Nothing here sends, imports mail code or logs; the one sending path is the outbox module."""
 
 import hashlib
+import hmac
 import re
 import unicodedata
 
@@ -39,7 +40,10 @@ def clean_body(value) -> str:
 def first_name(full_name) -> str:
     """The guest's first word, as plain text (a guest's name is untrusted: no control characters, no line breaks)."""
     words = _plain(full_name, 100).split()
-    return words[0][:NAME_MAX] if words else ""
+    word = words[0][:NAME_MAX] if words else ""
+    # only a name-like word is filled in (letters, marks, hyphen, apostrophes); no dots, slashes, colons, @ or
+    # digits, so a guest cannot put a link or an address into the mail. Anything else reads as "there".
+    return word if word and all(unicodedata.category(ch)[0] in "LM" or ch in "-'\u2019" for ch in word) else ""
 
 
 def render(subject, body, full_name) -> tuple:
@@ -55,8 +59,21 @@ def clean_address(address) -> str:
     return a if len(a) <= 254 and _ADDR_RE.match(a) else ""
 
 
-def address_hash(address) -> str:
-    return hashlib.sha256(clean_address(address).encode("utf-8")).hexdigest()
+def hash_form(address) -> str:
+    """The address as compared for "once ever": the cleaned form with a +tag dropped from the local part and a
+    trailing dot dropped from the domain (mail is still delivered to the address as typed)."""
+    a = clean_address(address)
+    if not a:
+        return ""
+    local, _, domain = a.rpartition("@")
+    return local.split("+", 1)[0] + "@" + domain.rstrip(".")
+
+
+def address_hash(secret_key, user_id, address) -> str:
+    """HMAC-SHA256 of the comparison form, keyed from MAILROOM_SECRET_KEY and the user id: stable per user and
+    address, different between users, and not reversible by guessing addresses without the key."""
+    key = hmac.new(secret_key.encode("utf-8"), b"welcome-log:" + str(int(user_id)).encode(), hashlib.sha256).digest()
+    return hmac.new(key, hash_form(address).encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def text_hash(text) -> str:

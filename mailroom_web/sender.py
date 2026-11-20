@@ -153,7 +153,7 @@ def body_hash(body):
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def build_message(*, from_address, to, cc, subject, body, in_reply_to="", references=""):
+def build_message(*, from_address, to, cc, subject, body, in_reply_to="", references="", auto=False):
     msg = EmailMessage()
     msg["From"] = from_address
     msg["To"] = ", ".join(to)
@@ -162,6 +162,8 @@ def build_message(*, from_address, to, cc, subject, body, in_reply_to="", refere
     msg["Subject"] = subject
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=from_address.split("@")[-1])
+    if auto:
+        msg["Auto-Submitted"] = "auto-generated"      # the welcome mail: no auto-replies, no vacation loops
     if in_reply_to:
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = references or in_reply_to
@@ -331,7 +333,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
         message = build_message(from_address=mbs["username"], to=snap["to"],
                                 cc=snap["cc"], subject=snap["subject"],
                                 body=snap["body"], in_reply_to=snap["irt"],
-                                references=snap["refs"])
+                                references=snap["refs"], auto=snap["kind"] == "welcome")
         transport.send(params, message, snap["to"] + snap["cc"])
     except SendRefused as e:
         _finish(session_factory, outbox_id, "sending", status="failed",

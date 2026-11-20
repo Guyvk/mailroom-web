@@ -37,7 +37,10 @@ class WelcomeMixin:
     def set_welcome(self, enabled: bool, mailbox_id, subject: str, body: str):
         subject, body = welcome_mod.clean_subject(subject), welcome_mod.clean_body(body)
         mb = None
-        if str(mailbox_id or "").isdigit():
+        mid = str(mailbox_id or "").strip()
+        if mid and not (mid.isascii() and mid.isdigit() and len(mid) <= 9):
+            raise welcome_mod.WelcomeError("Pick the mailbox from the list.")
+        if mid:
             mb = self.db.scalar(select(Mailbox).where(Mailbox.id == int(mailbox_id), Mailbox.user_id == self.user.id))
         if enabled:
             if mb is None:
@@ -88,7 +91,7 @@ class WelcomeMixin:
         if not addr or not row.subject or not row.body:
             return
         # The log row goes in first (unique per user and address, so only one caller can win), then the cap is counted.
-        log_row = WelcomeLog(user_id=self.user.id, addr_hash=welcome_mod.address_hash(addr), created_at=now)
+        log_row = WelcomeLog(user_id=self.user.id, addr_hash=welcome_mod.address_hash(self.settings.secret_key, self.user.id, addr), created_at=now)
         self.db.add(log_row)
         try:
             self.db.commit()
@@ -99,7 +102,7 @@ class WelcomeMixin:
             return
         day = now.replace(hour=0, minute=0, second=0, microsecond=0)
         today = self.db.scalar(select(func.count()).select_from(WelcomeLog).where(
-            WelcomeLog.user_id == self.user.id, WelcomeLog.created_at >= day, WelcomeLog.id <= log_row.id)) or 0
+            WelcomeLog.user_id == self.user.id, WelcomeLog.created_at >= day)) or 0
         if today > welcome_mod.DAILY_CAP:
             self.db.execute(sql_delete(WelcomeLog).where(WelcomeLog.id == log_row.id, WelcomeLog.user_id == self.user.id))
             self._welcome_mark(entry_id, "skipped")
@@ -109,9 +112,16 @@ class WelcomeMixin:
         out = Outbox(user_id=self.user.id, mailbox_id=mb.id, kind="welcome", entry_id=entry_id, status="queued",
                      created_at=now, send_after=now, body_hash=welcome_mod.text_hash(body), body_len=len(body),
                      to_count=1, cc_count=0, body_text=body, to_json=json.dumps([addr]), cc_json="[]", subject=subject)
-        self.db.add(out)
-        self.db.flush()
-        log_row.outbox_id = out.id
-        self._welcome_mark(entry_id, "queued")
-        self.db.commit()
+        try:
+            self.db.add(out)
+            self.db.flush()
+            log_row.outbox_id = out.id
+            self._welcome_mark(entry_id, "queued")
+            self.db.commit()
+        except Exception:
+            # nothing was queued: free the address and mark the entry, then let the caller carry on (never silent)
+            self.db.rollback()
+            self.db.execute(sql_delete(WelcomeLog).where(WelcomeLog.id == log_row.id, WelcomeLog.user_id == self.user.id))
+            self._welcome_mark(entry_id, "failed")
+            self.db.commit()
 
