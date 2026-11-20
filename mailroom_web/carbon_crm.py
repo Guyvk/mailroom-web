@@ -30,14 +30,14 @@ def list_json(scope, now):
 def _names(scope):
     defs = scope.board_defs()
     return ({s["key"]: s["name"] for d in defs for s in d["stages"]},
-            {o["key"]: o["name"] for d in defs for o in d["outcomes"]})
+            {o["key"]: o["name"] for d in defs for o in d["outcomes"]}, {d["final"] for d in defs})
 
 
 def _project(p, names):
-    sn, on = names
+    sn, on, finals = names
     return {"id": p.id, "title": p.title, "stage": p.stage, "stage_name": sn.get(p.stage, p.stage),
             "outcome": p.outcome, "outcome_name": on.get(p.outcome, ""),
-            "board_id": p.board_id,
+            "board_id": p.board_id, "final": p.stage in finals,
             "next_step": p.next_step, "due": p.due, "archived": bool(p.archived)}
 
 

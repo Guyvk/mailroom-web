@@ -135,8 +135,8 @@ def test_board_count_name_and_delete_rules(site):
     b = mkboard(site, c, "Temp")
     card = new_card(site, c, "In temp", board=b)
     assert post(site, c, f"/m/api/boards/{b}/delete").status_code == 409                                   # has cards
-    post(site, c, f"/m/api/projects/{card['id']}/delete")
-    for i in range(boardscope.MAX_BOARDS - 2):
+    b = mkboard(site, c, "Empty one")
+    for i in range(boardscope.MAX_BOARDS - 3):
         mkboard(site, c, f"B{i}")
     assert post(site, c, "/m/api/boards", {"name": "One too many"}).status_code == 409
     r = post(site, c, f"/m/api/boards/{b}/delete")
@@ -266,3 +266,64 @@ def test_migration_makes_the_board_tables(tmp_path):
     assert "board_id" in {c["name"] for c in insp.get_columns("projects")}
     command.downgrade(alembic_cfg(url), "0013")
     assert "boards" not in inspect(create_engine(url)).get_table_names()
+
+
+# --- review fixes -------------------------------------------------------------------------------------
+
+def test_undo_of_a_move_never_strands_a_card_in_a_removed_stage_or_deleted_board(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    b = mkboard(site, c)
+    st, outs = rows(defn(site, b))
+    card = new_card(site, c, "Held", board=b)
+    r = post(site, c, f"/m/api/projects/{card['id']}/move", {"stage": st[1][0]})
+    assert save(site, c, b, "Job hunt", [st[1], st[2]], outs).status_code == 303          # stage 0 is empty now
+    assert post(site, c, r.json()["undo"]).status_code == 409
+    with site.factory() as db:
+        assert db.get(Project, card["id"]).stage == st[1][0]
+    other = mkboard(site, c, "Other")
+    r = post(site, c, f"/m/api/projects/{card['id']}/board", {"board_id": str(other)})
+    assert post(site, c, f"/m/api/boards/{b}/delete").status_code == 200
+    assert post(site, c, r.json()["undo"]).status_code == 409                               # its board is gone
+
+
+def test_a_board_with_a_deleted_but_undoable_card_cannot_be_deleted(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    b = mkboard(site, c)
+    card = new_card(site, c, "Gone", board=b)
+    post(site, c, f"/m/api/projects/{card['id']}/delete")
+    assert post(site, c, f"/m/api/boards/{b}/delete").status_code == 409
+
+
+def test_the_macs_stage_and_outcome_map_back_by_position_and_survive_renames(site):
+    from .test_syncapi import make_token, push
+    c = site.login("owner@example.com")
+    first = pipe(c)["board"]
+    d = defn(site, first)
+    st, outs = rows(d)
+    assert save(site, c, first, "Pipeline", st, [(outs[0][0], "Signed")] + outs[1:]).status_code == 303
+    tok = make_token(site, c)
+    assert push(site, tok, [], [{"external_id": "o2", "title": "T", "stage": "closed", "outcome": "won"}]).status_code == 200
+    with site.factory() as db:
+        assert db.scalar(select(Project.outcome).where(Project.external_id == "o2")) == "won"
+    b = mkboard(site, c)
+    with site.factory() as db:
+        s = scope_of(site, db)
+        bd = s.board_def(b)
+        assert s.fit_stage(bd, "waiting")[0] == bd["stages"][1]["key"]
+        assert s.fit_stage(bd, "closed", "lost") == (bd["final"], bd["outcomes"][1]["key"])
+
+
+def test_a_deleted_board_never_breaks_the_sync_feed(site):
+    from .test_syncapi import make_token, hdr
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    b = mkboard(site, c)
+    card = new_card(site, c, "Gone", board=b)
+    with site.factory() as db:
+        s = scope_of(site, db)
+        s.board(b).deleted = True                       # as if it had been removed while the card was undoable
+        db.commit()
+        from mailroom_web import syncapi
+        assert syncapi._legacy(s, db.get(Project, card["id"]))[0] == "open"

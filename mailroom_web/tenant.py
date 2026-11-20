@@ -1110,7 +1110,18 @@ class TenantScope(BoardMixin, ImportMixin, CategoryMixin, TagMixin):
         if e is None or e.undone:
             raise HTTPException(404, "Not found")
         p = self.project(e.project_id, deleted_ok=True)
-        for k, v in json.loads(e.before_json).items():
+        before = json.loads(e.before_json)
+        if any(k in before for k in ("board_id", "stage", "outcome")):     # never strand a card (slice 45)
+            try:
+                bdef = self.board_def(before.get("board_id", p.board_id))
+            except HTTPException:
+                raise HTTPException(409, "That board is gone, so this can't be undone.")
+            stage = before.get("stage", p.stage)
+            outcome = before.get("outcome", p.outcome)
+            if stage not in bdef["keys"] or (outcome and (stage != bdef["final"] or outcome not in
+                                                         {o["key"] for o in bdef["outcomes"]})):
+                raise HTTPException(409, "That stage is gone, so this can't be undone.")
+        for k, v in before.items():
             if k not in projects_mod.EDITABLE:
                 continue
             if k == "closed_at":

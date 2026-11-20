@@ -521,7 +521,7 @@
   function row(label, value, cls) { return '<div class="vrow' + (cls ? " " + cls : "") + '"><dt>' + label + "</dt><dd>" + value + "</dd></div>"; }
 
   function oppLine(o) {
-    var closed = o.stage === "closed";
+    var closed = !!o.final;
     var when = o.archived ? "archived" : (!closed && o.due ? "next " + fmtDay(o.due) : "");
     var where = closed ? "Closed" + (o.outcome_name ? " · " + o.outcome_name : "") : o.stage_name;
     var cls = ["oppline"];

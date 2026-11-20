@@ -216,7 +216,7 @@ class ImportMixin:
                     continue
                 cid = self._project_contact(rec, owners, names, made_c, label, now)
                 bdef = self.board_def()
-                skey, sout = self.fit_stage(bdef, rec["stage"], projects_mod.OUTCOME_NAMES.get(rec.get("outcome"), ""))
+                skey, sout = self.fit_stage(bdef, rec["stage"], rec.get("outcome", ""))
                 p = Project(user_id=self.user.id, title=rec["title"], contact_id=cid, board_id=bdef["id"],
                             org_name=rec.get("org_name", ""), notes=rec.get("notes", ""),
                             next_step=rec.get("next_step", ""), due=rec.get("due", ""),

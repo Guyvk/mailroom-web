@@ -109,8 +109,12 @@ class BoardMixin:
             key = stage
         elif stage == "closed":
             key = bdef["final"]
+        elif stage in pj.STAGE_KEYS:                       # the Mac's fixed stages map back by position
+            key = bdef["stages"][min(pj.STAGE_KEYS.index(stage), len(bdef["stages"]) - 2)]["key"]
         else:
             key = bdef["stages"][0]["key"]
+        if key == bdef["final"] and outcome in pj.OUTCOME_NAMES and outcome not in {o["key"] for o in bdef["outcomes"]}:
+            outcome = bdef["outcomes"][min([k for k, _ in pj.OUTCOMES].index(outcome), len(bdef["outcomes"]) - 1)]["key"]
         return key, self.fix_outcome(bdef, key, outcome)
 
     @staticmethod
@@ -237,8 +241,8 @@ class BoardMixin:
         if len(self.boards()) < 2:
             raise HTTPException(409, "You need at least one board.")
         if self.db.scalar(select(func.count()).select_from(Project).where(
-                Project.user_id == self.user.id, Project.board_id == b.id, Project.deleted.is_(False))):
-            raise HTTPException(409, "Move or remove the cards on this board first.")
+                Project.user_id == self.user.id, Project.board_id == b.id)):      # a deleted card can still be undone
+            raise HTTPException(409, "Move or remove the cards on this board first (a card deleted today still counts).")
         e = self._journal(b.id, "delete", {})
         b.deleted = True
         self.db.commit()

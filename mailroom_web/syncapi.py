@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 
 from . import contacts as contacts_mod, projects as projects_mod
+from fastapi import HTTPException
 from .models import Contact, ContactEmail, Project, SyncConflict, utcnow
 
 MAX_BODY = 5 * 1024 * 1024
@@ -168,10 +169,10 @@ def _apply_project(scope, rec, o: dict, now):
     rec.title, rec.org_name, rec.notes, rec.next_step = o["title"], o["organisation"], o["notes"], o["next_step"]
     rec.due = projects_mod.clean_due(o["due"])
     rec.contact_id = cid
-    bdef = scope.board_def(rec.board_id)
+    bdef = _board_or_first(scope, rec.board_id)
     rec.board_id = bdef["id"]
     was_closed = rec.stage == bdef["final"]
-    rec.stage, rec.outcome = scope.fit_stage(bdef, o["stage"], projects_mod.OUTCOME_NAMES.get(o["outcome"], ""))
+    rec.stage, rec.outcome = scope.fit_stage(bdef, o["stage"], o["outcome"])
     rec.archived = bool(o["archived"])
     if o.get("rank") is not None:
         rec.rank = float(o["rank"])
@@ -267,9 +268,16 @@ def changes(scope, source: str, since: str | None) -> dict:
                               for p in sorted(projects, key=lambda p: p.updated_at)]}
 
 
+def _board_or_first(scope, board_id):
+    try:
+        return scope.board_def(board_id)
+    except HTTPException:                          # a board that is gone never breaks the feed
+        return scope.board_def(None)
+
+
 def _legacy(scope, p):
     """The Mac knows five fixed stages and three outcomes: a card on any board is told to it by position."""
-    bdef = scope.board_def(p.board_id)
+    bdef = _board_or_first(scope, p.board_id)
     keys = [x["key"] for x in bdef["stages"]]
     if p.stage == bdef["final"]:
         names = [o["key"] for o in bdef["outcomes"]]

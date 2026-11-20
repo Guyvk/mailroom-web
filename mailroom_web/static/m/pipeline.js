@@ -439,7 +439,7 @@
   }
   function oppDialog(seed) {
     SEED = Object.assign({ contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
-    if (isFinal(SEED.stage) || !SEED.stage || SEED.stage === "open") SEED.stage = liveFirst();
+    if (isFinal(SEED.stage) || D.stages.every(function (s) { return s[0] !== SEED.stage; })) SEED.stage = liveFirst();
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
     var who = sc ? pickLabel(sc) : (SEED.who || "");
     if (!SEED.base) SEED.base = dialogState(SEED, who);        // what the dialog opened with, to tell a typed draft from an untouched one
