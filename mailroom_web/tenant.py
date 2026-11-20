@@ -540,13 +540,13 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 "hint": ai_mod.key_hint(row.last4), "model": row.model, "active": row.active,
                 "models": json.loads(row.models_json or "[]")}
 
-    def _own_provider(self, row, http, model=None):
+    def _own_provider(self, row, http, model=None, timeout=60):
         try:
             key = self.box.decrypt(row.key_enc, self.user.id)
         except DecryptError:
             raise ai_mod.AiError(ai_mod.ERROR_TEXT["unreadable"], "unreadable")
         return ai_mod.make_provider(row.provider, key, row.model if model is None else model, http,
-                                    self.settings.allow_private_hosts)
+                                    self.settings.allow_private_hosts, timeout)
 
     def save_own_key(self, provider, raw_key, http=None):
         """Check the key with the provider (GET /v1/models), keep it encrypted, keep the model list.
@@ -597,10 +597,16 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if own and (row is None or not row.key_enc):
             raise ai_mod.AiError(ai_mod.ERROR_TEXT["no_key"], "no_key")
         if row is not None:
+            if row.active and not own:                 # leaving the user's own AI: sorting must be switched on again on purpose
+                self.user.ai_sort_enabled = False
+                self.db.merge(self.user)
             row.active = own
             self.db.commit()
 
     def remove_own_key(self):
+        if self.own_ai_active() is not None:           # sorting was going to that key: off until switched on again
+            self.user.ai_sort_enabled = False
+            self.db.merge(self.user)
         self.db.execute(delete(AiKey).where(AiKey.user_id == self.user.id))
         self.db.commit()
 

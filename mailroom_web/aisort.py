@@ -11,6 +11,32 @@ BATCH = 20            # messages asked about per sync
 DAILY_CAP = 100       # per user per UTC day, whichever AI
 PAUSE_MINUTES = 30    # after a provider failure: no new questions for this long (no retry storm)
 SUBJECT_MAX, PREVIEW_MAX = 300, 200
+SORT_TIMEOUT = 10     # seconds for one provider call while sorting (the worker loop must never stall)
+SWEEP_BUDGET = 60     # seconds of AI sorting per worker sweep, all users together
+BREAKER_FAILS = 3     # consecutive provider failures (any users) that pause all AI sorting ...
+BREAKER_MINUTES = 10  # ... for this long
+
+
+class Breaker:
+    """Process-wide: after BREAKER_FAILS failures in a row, across users, nobody is asked for BREAKER_MINUTES."""
+
+    def __init__(self):
+        self.fails, self.until = 0, None
+
+    def open(self, now):
+        return self.until is not None and now < self.until
+
+    def ok(self):
+        self.fails = 0
+
+    def failed(self, now):
+        from datetime import timedelta
+        self.fails += 1
+        if self.fails >= BREAKER_FAILS:
+            self.until, self.fails = now + timedelta(minutes=BREAKER_MINUTES), 0
+
+
+BREAKER = Breaker()
 
 
 def _clean(text):
@@ -22,6 +48,15 @@ def _clean(text):
     if counts.get("card"):
         return None
     return out.strip()
+
+
+def not_offered(categories):
+    """(left out, offered without their note): category names only, for Settings. Redaction can change a name or
+    a note (digits, codes, private-looking words); such a name is never sent, such a note is sent as nothing."""
+    offered = {c.id: note for c, _, note in options(categories)}
+    shown = [c for c in categories if c.kind == "normal" and not c.hidden]
+    return ([c.name for c in shown if c.id not in offered],
+            [c.name for c in shown if c.id in offered and (c.note or "").strip() and not offered[c.id]])
 
 
 def options(categories):

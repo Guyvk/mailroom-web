@@ -197,10 +197,12 @@ class AnthropicClient:
     def __init__(self, settings, http=None):
         self.s = settings
         self.http = http or self._http
+        # Sorting runs inside the worker loop: a short timeout, so a slow provider cannot stall it.
+        self.sort_http = http or (lambda url, headers, payload: self._http(url, headers, payload, 10))
 
-    def _http(self, url, headers, payload):
+    def _http(self, url, headers, payload, timeout=60):
         req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers)
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode())
 
     def draft(self, subject, text) -> str:
@@ -226,7 +228,7 @@ class AnthropicClient:
         headers = {"x-api-key": self.s.anthropic_api_key, "anthropic-version": "2023-06-01",
                    "content-type": "application/json"}
         try:
-            out = self.http(self.URL, headers, payload)
+            out = self.sort_http(self.URL, headers, payload)
             return "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text").strip()
         except (urllib.error.URLError, OSError, ValueError, AttributeError, TypeError):
             raise AiError("The AI service could not answer right now.")
@@ -257,7 +259,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def default_transport(allow_private=False):
+def default_transport(allow_private=False, timeout=60):
     """`http(method, url, headers, payload) -> dict`: https to a fixed provider host only, private
     and loopback addresses refused (invariant 10), no redirects followed, errors without any body."""
     from .imap_client import check_host
@@ -270,7 +272,7 @@ def default_transport(allow_private=False):
         data = json.dumps(payload).encode() if payload is not None else None
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as resp:
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
                 return json.loads(resp.read(2_000_000).decode())
         except urllib.error.HTTPError as e:
             raise ProviderHttpError(e.code) from None
@@ -293,9 +295,9 @@ class Provider:
     """One user's key at one provider. `draft(subject, text)` is the same call as Mailroom's own client."""
     kind = ""
 
-    def __init__(self, key, model="", http=None, allow_private=False):
+    def __init__(self, key, model="", http=None, allow_private=False, timeout=60):
         self._key, self.model = key, model
-        self.http = http or default_transport(allow_private)
+        self.http = http or default_transport(allow_private, timeout)
 
     @property
     def name(self):
@@ -396,8 +398,8 @@ class OpenAIProvider(Provider):
         return out["choices"][0]["message"]["content"] or ""
 
 
-def make_provider(kind, key, model="", http=None, allow_private=False):
+def make_provider(kind, key, model="", http=None, allow_private=False, timeout=60):
     cls = {"anthropic": AnthropicProvider, "openai": OpenAIProvider}.get(kind)
     if cls is None:
         raise AiError("Choose Anthropic or OpenAI.", "bad_provider")
-    return cls(key, model, http, allow_private)
+    return cls(key, model, http, allow_private, timeout)

@@ -23,6 +23,16 @@ from .test_today import add as _add
 ROOT = Path(__file__).resolve().parents[1]
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _fresh_breaker():
+    aisort.BREAKER.__init__()
+    yield
+    aisort.BREAKER.__init__()
+
+
 class FakeSorter:
     """Mailroom's AI: `sort(system, user)` returns whatever `answer` says."""
 
@@ -484,3 +494,172 @@ def test_the_worker_sorts_after_a_sync(site):
     assert len(rows) == 1 and rows[0].pile == "people" and rows[0].asked
     with s2.factory() as db:                                                    # the stored text is still only the preview
         assert db.scalar(select(Message.body_text)) == ""
+
+
+# --- review fixes: bounded in the worker, stale picks, switching off ---------------------------------
+
+def test_sorting_calls_use_a_short_timeout(monkeypatch):
+    import urllib.request
+    from mailroom_web import ai as ai_mod
+    seen = []
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"content": [{"type": "text", "text": "none"}]}'
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=None: (seen.append(timeout), Resp())[1])
+    from mailroom_web.config import Settings
+    assert ai_mod.AnthropicClient(Settings(secret_key="x" * 20, anthropic_api_key="k")).sort("s", "u") == "none"
+    assert seen == [aisort.SORT_TIMEOUT] == [10]
+    got = []
+    monkeypatch.setattr(ai_mod, "default_transport", lambda allow_private=False, timeout=60: got.append(timeout) or (lambda *a, **k: {}))
+    site, c, u, mb, ai, http, call = own_site()
+    with site.factory() as db:
+        s = TenantScope(db, db.get(User, u), site.settings, site.box)
+        s._own_provider(s.own_ai(), None, timeout=aisort.SORT_TIMEOUT)
+    assert got[-1] == 10
+
+
+def test_the_sweep_budget_stops_the_batch_and_each_call_beats_the_heart():
+    site, c, u, mb, ai = setup()
+    for n in range(1, 9):
+        add(site, u, mb, n)
+    ticks = iter(range(0, 1000, 5))
+    beats = []
+    with site.factory() as db:
+        s = TenantScope(db, db.get(User, u), site.settings, site.box)
+        out = s.ai_sort_run(ai, None, utcnow(), deadline=12, beat=lambda: beats.append(1), clock=lambda: next(ticks))
+    assert out["asked"] == 3 and len(beats) == 3                               # 0, 5, 10 are before 12; 15 is not
+
+
+def test_the_worker_gives_sorting_a_budget_and_sends_replies_first(monkeypatch):
+    site, c, u, mb, ai = setup()
+    add(site, u, mb, 1)
+    order = []
+    from mailroom_web import sender
+    monkeypatch.setattr(sender, "process_due", lambda *a, **k: order.append("replies"))
+    monkeypatch.setattr(aisort, "SWEEP_BUDGET", -1)                             # already used up
+    def boom(*a, **k): raise OSError
+    worker.sweep(site.factory, site.settings, site.box, boom, now=NOW, force=True, ai=ai, transport=object())
+    assert order == ["replies"] and ai.calls == []
+
+
+def test_three_failures_in_a_row_pause_all_sorting_for_ten_minutes():
+    ai = FakeSorter()
+    ai.fail = RuntimeError("down")
+    site, c, u, mb, ai = setup(ai=ai)
+    uids = [(u, "owner@example.com")]
+    for i in range(2, 5):
+        em = f"u{i}@example.com"
+        site.login(em)
+        ui, mi = make_mailbox(site, email=em, username=em)
+        with site.factory() as db:
+            s = TenantScope(db, db.get(User, ui), site.settings, site.box)
+            s.set_ai_sort(True)
+        add(site, ui, mi, i)
+        uids.append((ui, em))
+    add(site, u, mb, 1)
+    for _, em in uids[:3]:
+        run(site, ai, email=em)
+    assert len(ai.calls) == 3 and aisort.BREAKER.open(utcnow())
+    run(site, ai, email=uids[3][1])
+    assert len(ai.calls) == 3                                                  # the fourth user is not even tried
+    ai.fail = None
+    assert run(site, ai, now=utcnow() + timedelta(minutes=11), email=uids[3][1])["asked"] == 1
+    assert not aisort.BREAKER.open(utcnow() + timedelta(minutes=11))
+
+
+def test_nothing_is_built_when_there_is_nothing_new(monkeypatch):
+    site, c, u, mb, ai = setup()
+    from mailroom_web import digest
+    monkeypatch.setattr(digest, "build_digest", lambda *a, **k: (_ for _ in ()).throw(AssertionError("built")))
+    assert run(site, ai)["asked"] == 0                                         # no messages at all
+    monkeypatch.undo()
+    add(site, u, mb, 1)
+    assert run(site, ai)["asked"] == 1
+    monkeypatch.setattr(digest, "build_digest", lambda *a, **k: (_ for _ in ()).throw(AssertionError("built")))
+    assert run(site, ai)["asked"] == 0                                         # everything already looked at
+
+
+def test_deleting_a_category_forgets_its_picks_and_the_mail_is_asked_again():
+    site, c, u, mb, ai = setup(ai=FakeSorter("Clients"))
+    mid = add(site, u, mb, 1)
+    run(site, ai)
+    assert [r.pile for r in sorts(site)] != [] and pile_of(site, mid) == "Clients"
+    with site.factory() as db:
+        s = TenantScope(db, db.get(User, u), site.settings, site.box)
+        e = s.delete_category(next(x.id for x in s.categories() if x.name == "Clients"))
+        eid = e.id
+    assert sorts(site) == []                                                    # undecided again
+    ai.answer = "Suppliers"
+    assert run(site, ai)["assigned"] == 1 and pile_of(site, mid) == "Suppliers"
+    with site.factory() as db:                                                  # undo of the delete restores the category, not the old pick
+        TenantScope(db, db.get(User, u), site.settings, site.box).undo_category_edit(eid)
+    assert pile_of(site, mid) == "Suppliers"
+
+
+def test_a_pick_that_points_at_a_vanished_category_is_asked_again():
+    site, c, u, mb, ai = setup(ai=FakeSorter("Clients"))
+    mid = add(site, u, mb, 1)
+    with site.factory() as db:
+        db.add(AiSort(user_id=u, message_id=mid, pile="c9999", asked=True, created_at=utcnow()))
+        db.commit()
+    assert run(site, ai)["assigned"] == 1 and [r.pile for r in sorts(site)] != ["c9999"]
+
+
+def test_undoing_the_creation_of_a_category_drops_its_picks():
+    site, c, u, mb, ai = setup(ai=FakeSorter("Fresh"))
+    r = site.post(c, "/m/api/categories", {"name": "Fresh", "color": "#38bdf8", "note": ""})
+    assert r.status_code == 200, r.text
+    mid = add(site, u, mb, 1)
+    run(site, ai)
+    assert pile_of(site, mid) == "Fresh"
+    with site.factory() as db:
+        from mailroom_web.models import CategoryEdit
+        eid = db.scalars(select(CategoryEdit.id).where(CategoryEdit.action == "create").order_by(CategoryEdit.id.desc())).first()
+        TenantScope(db, db.get(User, u), site.settings, site.box).undo_category_edit(eid)
+    assert sorts(site) == [] and pile_of(site, mid) == "Not classified"
+
+
+def test_removing_the_own_key_or_leaving_own_ai_switches_sorting_off():
+    site, c, u, mb, ai, http, call = own_site()
+    assert user(site).ai_sort_enabled
+    site.post(c, "/settings/ai", {"ai_enabled": "no", "ai_source": "mailroom"})
+    assert user(site).ai_sort_enabled is False
+    site.post(c, "/settings/ai/sort", {"ai_sort": "yes"})
+    site.post(c, "/settings/ai", {"ai_enabled": "no", "ai_source": "own"})
+    assert user(site).ai_sort_enabled is True                                   # going TO own AI changes nothing
+    site.post(c, "/settings/ai/key/remove")
+    assert user(site).ai_sort_enabled is False
+    site.post(c, "/settings/ai/sort", {"ai_sort": "yes"})
+    site.post(c, "/settings/ai/key/remove")                                      # no key in use: Mailroom's AI keeps sorting
+    assert user(site).ai_sort_enabled is True
+    text = c.get("/settings").text
+    assert "switches sorting off" in text and "stops applying at once" in text
+
+
+def test_switching_sorting_off_stops_the_picks_at_once_and_on_brings_them_back():
+    site, c, u, mb, ai = setup(ai=FakeSorter("Clients"))
+    mid = add(site, u, mb, 1)
+    run(site, ai)
+    assert pile_of(site, mid) == "Clients"
+    site.post(c, "/settings/ai/sort", {"ai_sort": "no"})
+    assert pile_of(site, mid) == "Not classified" and len(sorts(site)) == 1
+    site.post(c, "/settings/ai/sort", {"ai_sort": "yes"})
+    assert pile_of(site, mid) == "Clients"
+
+
+def test_settings_names_the_categories_redaction_changes():
+    site, c, u, mb, ai = setup()
+    with site.factory() as db:
+        s = TenantScope(db, db.get(User, u), site.settings, site.box)
+        s.create_category("Code 482913 club", "#f87171", "")
+        s.create_category("Plain", "#f87171", "Ref AB12CD34 matters")
+    page = c.get("/settings").text
+    assert "Not offered to the AI" in page and "Code 482913 club" in page
+    assert "Offered by name only" in page and "Plain" in page and "AB12CD34" not in page.split("Offered by name only")[1][:300]
+
+
+def test_subprocessors_page_names_sorting_for_own_ai(site):
+    c = site.client()
+    assert "your mail sorting go to the provider you picked" in c.get("/subprocessors").text

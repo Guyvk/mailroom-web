@@ -59,7 +59,9 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             ok += 1
         else:
             failed += 1
-    if ids:                         # AI sorting (slice 62): one small batch per user whose mail was just read
+    # Replies (above) go first. AI sorting (slice 62) comes last among the mailbox work and is bounded: a short
+    # timeout per call, one time budget for the whole sweep, a heartbeat per call, and a breaker across users.
+    if ids:
         _ai_sort(session_factory, settings, secretbox, ids, locked, ai, own_ai_http, now)
     if mailer is not None:
         try:
@@ -104,17 +106,28 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
 def _ai_sort(session_factory, settings, secretbox, mailbox_ids, locked, ai, own_ai_http, now):
     """Each user is handled on their own, through their own TenantScope; one failing never affects another.
     Demo and locked accounts are never touched; a user who has not switched it on costs nothing."""
+    from . import aisort
     from .models import User
     from .tenant import TenantScope
+    deadline = time.monotonic() + aisort.SWEEP_BUDGET
+
+    def beat():
+        if settings.state_dir:
+            alerts.write_heartbeat(settings.state_dir)
+    if aisort.BREAKER.open(now):
+        return
     with session_factory() as db:
         uids = sorted({mb.user_id for mb in db.scalars(select(Mailbox).where(Mailbox.id.in_(mailbox_ids)))} - set(locked))
         uids = [i for i in uids if db.scalar(select(User.ai_sort_enabled).where(User.id == i))]
     for uid in uids:
+        if time.monotonic() >= deadline or aisort.BREAKER.open(now):
+            break
+        beat()
         try:
             with session_factory() as db:
                 user = db.get(User, uid)
                 if user is not None and not user.is_demo:
-                    TenantScope(db, user, settings, secretbox).ai_sort_run(ai, own_ai_http, now)
+                    TenantScope(db, user, settings, secretbox).ai_sort_run(ai, own_ai_http, now, deadline=deadline, beat=beat)
         except Exception as e:
             log.warning("ai sort pass failed user=%s error_type=%s", uid, type(e).__name__)
 

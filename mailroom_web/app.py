@@ -1236,7 +1236,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         intake_info = scope.intake_state()
         return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
                       ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
-                      ai_sort_used=scope.ai_sort_usage(utcnow())[0],
+                      ai_sort_used=scope.ai_sort_usage(utcnow())[0], ai_sort_unoffered=scope.ai_sort_unoffered(),
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),

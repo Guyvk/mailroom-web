@@ -8,11 +8,11 @@ import logging
 from datetime import timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import aisort, ai as ai_mod, categories as cat_mod
-from .models import AiSort, User, utcnow
+from .models import AiSort, Message, User, utcnow
 
 log = logging.getLogger("mailroom_web.aisort")
 
@@ -26,7 +26,10 @@ class AiSortMixin:
         self.db.commit()
 
     def ai_sort_map(self) -> dict:
-        """{message id: category id} the AI picked (not the "none" answers)."""
+        """{message id: category id} the AI picked (not the "none" answers). Empty while sorting is switched off:
+        the picks stop applying at once (and come back if it is switched on again)."""
+        if not self.user.ai_sort_enabled:
+            return {}
         return {r.message_id: r.pile for r in self.db.execute(
             select(AiSort.message_id, AiSort.pile).where(AiSort.user_id == self.user.id, AiSort.pile != ""))}
 
@@ -56,6 +59,10 @@ class AiSortMixin:
         self.db.commit()
         self.db.refresh(self.user)
 
+    def ai_sort_unoffered(self):
+        """(names left out, names offered without their note) for Settings."""
+        return aisort.not_offered(self.categories())
+
     def _sort_client(self, ai, own_http):
         """The AI to use: the user's own when chosen (and never Mailroom's instead), else Mailroom's. None = skip."""
         own = self.own_ai_active()
@@ -64,18 +71,41 @@ class AiSortMixin:
             if own.model not in json.loads(own.models_json or "[]"):
                 return None, True
             try:
-                return self._own_provider(own, own_http), True
+                return self._own_provider(own, own_http, timeout=aisort.SORT_TIMEOUT), True
             except ai_mod.AiError:
                 return None, True
         return ai, False
 
-    def ai_sort_run(self, ai, own_http=None, now=None) -> dict:
-        """One batch for this user (the worker calls it after a sync). Never raises, never retries in a loop."""
+    def _has_undecided(self, now) -> bool:
+        """Cheap: any stored inbox message in the digest window that the AI has not looked at yet?"""
+        since = now - timedelta(days=self.settings.digest_days)
+        return bool(self.db.scalar(select(exists().where(
+            Message.user_id == self.user.id, Message.direction == "inbox",
+            func.coalesce(Message.date, Message.fetched_at) >= since,
+            ~exists().where(and_(AiSort.user_id == self.user.id, AiSort.message_id == Message.id))))))
+
+    def ai_sort_run(self, ai, own_http=None, now=None, deadline=None, beat=None, clock=None) -> dict:
+        """One batch for this user (the worker calls it after a sync). Never raises, never retries in a loop.
+        `deadline` (on `clock()`, default time.monotonic) stops the batch when the sweep's time is used;
+        `beat()` is called before each provider call (the worker's heartbeat)."""
+        import time
         from . import digest
+        clock = clock or time.monotonic
         now = now or utcnow()
         out = {"asked": 0, "assigned": 0, "skipped": 0}
         u = self.user
-        if u.is_demo or not u.ai_sort_enabled or (u.ai_sort_pause_until and now < u.ai_sort_pause_until):
+        if u.is_demo or not u.ai_sort_enabled or (u.ai_sort_pause_until and now < u.ai_sort_pause_until) \
+                or aisort.BREAKER.open(now):
+            return out
+        # Picks for a category that no longer exists: forgotten, so that mail is asked about again.
+        known = self.all_bucket_ids()
+        stale = [r for r in self.db.scalars(select(AiSort).where(AiSort.user_id == u.id, AiSort.pile != ""))
+                 if r.pile not in known]
+        for r in stale:
+            self._drop(r)
+        if stale:
+            self.db.commit()
+        if not self._has_undecided(now):
             return out
         client, own = self._sort_client(ai, own_http)
         if client is None:
@@ -96,7 +126,7 @@ class AiSortMixin:
                 continue
             if sorter.bucket_for(r) != sorter.catch_all:
                 continue                                   # only what would land in the catch-all
-            if out["asked"] >= room:
+            if out["asked"] >= room or (deadline is not None and clock() >= deadline) or aisort.BREAKER.open(now):
                 break
             req = aisort.build_request(r.from_addr, r.subject if r.subject != "(no subject)" else "", r.preview, opts)
             if req is None:                                # looks private: never sent, not asked again
@@ -105,9 +135,13 @@ class AiSortMixin:
                 continue
             if not own and not self._reserve_sort(now):
                 break                                      # the month's allowance is used
+            if beat is not None:
+                beat()
             try:
                 answer = client.sort(*req)
-            except Exception as e:                         # skip quietly: no content, no fallback, pause
+                aisort.BREAKER.ok()
+            except Exception as e:
+                aisort.BREAKER.failed(now)                         # skip quietly: no content, no fallback, pause
                 if not own:
                     self._refund_sort()
                 u.ai_sort_pause_until = now + timedelta(minutes=aisort.PAUSE_MINUTES)

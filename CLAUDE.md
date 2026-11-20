@@ -206,8 +206,13 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     (redacted, fail closed) plus category names and notes; the answer is accepted only if it is exactly one of those names (else none).
     The pick is stored as a plain assignment (message id + category id, `ai_sorts`), shown like any sorted mail: NO tag, mark, export
     column or wording reveals it, and the user's correction is an ordinary correction. It never touches a mailbox, never runs for demo or
-    locked accounts, a provider error skips quietly and pauses 30 minutes (class name only in the log), and an own-AI failure never falls
-    back to Mailroom's AI. Deleted with the message, the category and the account. Tests: `tests/test_ai_sorting.py`.
+    locked accounts, a provider error skips quietly and pauses that user 30 minutes (class name only in the log), and an own-AI failure never falls
+    back to Mailroom's AI. It cannot stall the worker (invariant 8): replies are handed to SMTP first, each sorting call times out after
+    10 s, all sorting in one sweep shares a 60 s budget, the heartbeat is written per call, and 3 provider failures in a row (any users)
+    pause all sorting for 10 minutes. Switching sorting off makes the picks stop applying at once; removing the own key or leaving own AI
+    switches it off (the user turns it on again on purpose). Deleting a category (and undoing a create) deletes its picks, so that mail is
+    asked about again. Settings names the categories not offered (or offered without their note) because redaction changes them.
+    Deleted with the message, the category and the account. Tests: `tests/test_ai_sorting.py`.
     Categories are in the export and in delete-everything; demo accounts may use the JSON routes but not Settings. Tests:
     `tests/test_categories.py`.
 

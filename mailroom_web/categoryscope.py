@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import categories as cat_mod, contacts as contacts_mod
-from .models import Category, CategoryEdit, CategoryRule, ContactEmail, Contact, Message, PileRule, utcnow
+from .models import AiSort, Category, CategoryEdit, CategoryRule, ContactEmail, Contact, Message, PileRule, utcnow
 
 EDITABLE = ("name", "color", "note", "hidden")
 
@@ -188,6 +188,7 @@ class CategoryMixin:
         e = self._edit("delete", c.id, before)
         for r in fixes:
             self._drop(r)
+        self._forget_ai_picks(b)
         self.db.execute(delete(CategoryRule).where(CategoryRule.user_id == self.user.id, CategoryRule.category_id == c.id))
         self._drop(c)
         self.db.commit()
@@ -265,6 +266,7 @@ class CategoryMixin:
             if c is not None:
                 b = cat_mod.bid(c)
                 self.db.execute(delete(PileRule).where(PileRule.user_id == uid, PileRule.pile == b))
+                self._forget_ai_picks(b)
                 self.db.execute(delete(CategoryRule).where(CategoryRule.user_id == uid, CategoryRule.category_id == c.id))
                 self._drop(c)
         elif e.action == "update":
@@ -310,6 +312,10 @@ class CategoryMixin:
         e.undone = True
         self.db.commit()
 
+    def _forget_ai_picks(self, b):
+        """Slice 62: the AI's picks for a category that goes away are dropped, so that mail is asked about again."""
+        self.db.execute(delete(AiSort).where(AiSort.user_id == self.user.id, AiSort.pile == b))
+
     def _check_rules_room(self, extra):
         total = self.db.scalar(select(func.count()).select_from(CategoryRule).where(CategoryRule.user_id == self.user.id)) or 0
         if total + extra > cat_mod.MAX_RULES:
@@ -337,6 +343,7 @@ class CategoryMixin:
         for r in b["rules"]:
             self.db.add(CategoryRule(user_id=uid, category_id=c.id, position=r["position"], field=r["field"], value=r["value"]))
         new_bid = cat_mod.bid(c)
+        self._forget_ai_picks(new_bid)
         for addr in b["corrections"]:
             row = self.db.scalar(select(PileRule).where(PileRule.user_id == uid, PileRule.address == addr))
             if row is None:                    # a correction made since stays as it is
