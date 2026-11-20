@@ -63,10 +63,10 @@ def local_now(user, now):
         return now.astimezone(timezone.utc)
 
 
-def state(user, now):
+def state(user, now, days=(0, 1, 2, 3, 4)):
     """"send" | "skip" | "wait" for this user right now."""
     local = local_now(user, now)
-    if not user.morning_enabled or local.weekday() >= 5:
+    if not user.morning_enabled or local.weekday() not in days:
         return "wait"
     if user.morning_last_date == local.date().isoformat():
         return "wait"
@@ -141,7 +141,8 @@ def _one(session_factory, settings, secretbox, mailer, now, uid) -> int:
         from . import payments
         if not payments.is_unlocked(db, settings, user):
             return 0                              # no product mail for an account that is not unlocked
-        st = state(user, now)
+        from .tenant import TenantScope
+        st = state(user, now, TenantScope(db, user, settings, secretbox).prefs()["morning_days"])
         if st == "wait":
             return 0
         local_date = local_now(user, now).date().isoformat()

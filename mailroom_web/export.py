@@ -105,6 +105,7 @@ def make_zip(data) -> bytes:
               r["notes"], "yes" if r["archived"] else "", r["created"], r["closed"]) for r in projects],
             ["title", "contact", "organisation", "board", "stage", "outcome", "next_step", "due", "notes", "archived",
              "created", "closed"]))
+        z.writestr("preferences.json", json.dumps(data.get("preferences", {}), indent=1, ensure_ascii=False))
         z.writestr("boards.json", json.dumps(data.get("boards", []), indent=1, ensure_ascii=False))
         z.writestr("projects.json", json.dumps(projects, indent=1, ensure_ascii=False))
         z.writestr("reminders.csv", _csv(

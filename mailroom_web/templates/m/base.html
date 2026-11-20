@@ -14,13 +14,16 @@
 <header>
   <h1>The <span>Mailroom</span></h1>
   <nav class="tabs" id="tabs" aria-label="Main">
+    {% if user and user.is_demo %}
     <a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">Digest</a>
-    {% if not user.is_demo %}
-    <a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">CRM <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b></a>
-    <a class="tab{% if view == 'pipeline' %} on{% endif %}" href="{{ '/m/pipeline' if 'pipeline' in carbon_views else '/projects' }}">Pipeline <b class="tc">{{ nav_counts.projects if nav_counts else 0 }}</b></a>
-    <a class="tab{% if view == 'settings' %} on{% endif %}" href="/settings">Settings</a>
-    {% else %}
     <a class="tab" href="/help">Help</a>
+    {% else %}
+    {% for tk, tl in nav_tabs %}
+    {% if tk == 'today' %}<a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">{{ tl }}</a>
+    {% elif tk == 'crm' %}<a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">{{ tl }} <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b></a>
+    {% elif tk == 'pipeline' %}<a class="tab{% if view == 'pipeline' %} on{% endif %}" href="{{ '/m/pipeline' if 'pipeline' in carbon_views else '/projects' }}">{{ tl }} <b class="tc">{{ nav_counts.projects if nav_counts else 0 }}</b></a>
+    {% else %}<a class="tab{% if view == 'settings' %} on{% endif %}" href="/settings">{{ tl }}</a>{% endif %}
+    {% endfor %}
     {% endif %}
   </nav>
   <div class="hslot" id="hslot">{% block hslot %}{% endblock %}</div>

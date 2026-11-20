@@ -661,3 +661,12 @@ class BoardEdit(Base):
     before_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class UserPref(Base):
+    """One row per user (slice 46): words, tabs and rhythm as validated JSON (see prefs.py)."""
+    __tablename__ = "user_prefs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    data: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
