@@ -139,11 +139,7 @@
       : "No date at the start, so it never shows as due.";
   }
   function noteOf(text) { var d = dueDate(text); return (d ? String(text).slice(d.length) : String(text || "")).trim(); }
-  function fmtDay(v) {
-    var d = new Date(String(v).slice(0, 10) + "T12:00:00");
-    return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString(undefined,
-      { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-  }
+  function fmtDay(v) { return window.MrDates ? MrDates.fmt(v, false) : String(v).slice(0, 10); }
   function linkifyNotes(text) {
     return esc(text).replace(/\b(?:https?:\/\/|www\.)[^\s<>"'()]+[^\s<>"'().,;:!?]/gi, function (u) {
       return '<a href="' + (/^www\./i.test(u) ? "https://" + u : u) + '" target="_blank" rel="noopener">' + u + "</a>";
@@ -748,7 +744,7 @@
     var html = mode === "edit" ? editFields(c) : viewFields(c);
     if (mode !== "edit") {
       if (!c.hidden) html += oppsBlock(c);
-      var seen = (c.first || c.last) ? (c.first || "?").slice(0, 10) + " \u2192 " + (c.last || "?").slice(0, 10) : "\u2014";
+      var seen = (c.first || c.last) ? (c.first ? fmtDay(c.first) : "?") + " \u2192 " + (c.last ? fmtDay(c.last) : "?") : "\u2014";
       var more = (c.emails || []).slice(1).join(", ");
       html += '<div class="ro"><b>From your mail</b><dl class="rodl">' +
         "<dt>seen</dt><dd>" + esc(seen) + "</dd>" +

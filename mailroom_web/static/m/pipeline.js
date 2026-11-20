@@ -134,11 +134,7 @@
     if (!d) return "";
     return '<span class="wtag' + (isDue(d) ? " due" : "") + '" title="' + esc(d) + '">' + esc(whenText(d)) + "</span>";
   }
-  function fmtDay(v) {
-    var d = new Date(String(v).slice(0, 10) + "T12:00:00");
-    return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString(undefined,
-      { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-  }
+  function fmtDay(v) { return window.MrDates ? MrDates.fmt(v, false) : String(v).slice(0, 10); }
   function linkifyNotes(text) {
     return esc(text).replace(/\b(?:https?:\/\/|www\.)[^\s<>"'()]+[^\s<>"'().,;:!?]/gi, function (u) {
       return '<a href="' + (/^www\./i.test(u) ? "https://" + u : u) + '" target="_blank" rel="noopener">' + u + "</a>";

@@ -9,18 +9,11 @@
    "note": "New enquiries and call requests.",
    "subject_contains": [
     "enquiry",
+    "inquiry",
     "discovery call",
     "intro call",
-    "aanvraag",
-    "kennismaking",
-    "anfrage",
-    "kennenlernen",
-    "demande",
-    "rendez-vous",
-    "consulta",
-    "llamada",
-    "reunião",
-    "contato"
+    "introduction",
+    "consultation"
    ]
   },
   {
@@ -31,15 +24,9 @@
     "proposal",
     "quote",
     "contract",
-    "offerte",
-    "angebot",
-    "vertrag",
-    "devis",
-    "contrat",
-    "propuesta",
-    "contrato",
-    "proposta",
-    "orçamento"
+    "agreement",
+    "statement of work",
+    "estimate"
    ]
   },
   {
@@ -49,16 +36,10 @@
    "subject_contains": [
     "invoice",
     "payment",
-    "factuur",
-    "betaling",
-    "rechnung",
-    "zahlung",
-    "facture",
-    "paiement",
-    "factura",
-    "pago",
-    "fatura",
-    "pagamento"
+    "overdue",
+    "receipt",
+    "reminder",
+    "balance"
    ]
   }
  ],

@@ -17,12 +17,15 @@ def scope_of(site, db, email="owner@example.com"):
     return TenantScope(db, db.scalar(select(User).where(User.email == email)), site.settings, site.box)
 
 
-def test_every_pack_file_is_valid_and_has_six_languages_of_words():
+def test_every_pack_file_is_valid_and_has_english_words_only():
     allp = packs.load_all()
     assert len(allp) >= 8
     for p in allp.values():
         assert p["categories"] or p["boards"] or p["words"]
         assert all(len(c["subject_contains"]) >= 6 for c in p["categories"])
+    for p in allp.values():
+        for c in p["categories"]:
+            assert all(w.isascii() for w in c["subject_contains"]), "English words only"
     assert "jobseek" in allp and any("Hired" in b["outcomes"] for b in allp["jobseek"]["boards"])
 
 

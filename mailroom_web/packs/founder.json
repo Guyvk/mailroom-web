@@ -12,11 +12,8 @@
     "term sheet",
     "pitch deck",
     "due diligence",
-    "investeerder",
-    "investisseur",
-    "inversor",
-    "investidor",
-    "fundraising"
+    "fundraising",
+    "seed round"
    ]
   },
   {
@@ -27,11 +24,9 @@
     "customer",
     "demo",
     "trial",
-    "klant",
-    "kunde",
-    "client",
-    "cliente",
-    "pilot"
+    "pilot",
+    "onboarding",
+    "subscription"
    ]
   }
  ],

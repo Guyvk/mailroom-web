@@ -719,8 +719,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
     def nav_counts(self) -> dict:
         """Numbers for the tab bar: visible contacts, and projects that are not closed or archived."""
         contacts = self.db.scalar(select(func.count()).select_from(self._visible_contacts().subquery()))
-        projects = self.db.scalar(select(func.count()).select_from(
-            self._projects_q().where(Project.stage.not_in(self.final_keys())).subquery()))
+        projects = sum(self.board_counts().values())      # open cards on ALL your boards, each judged by its own final stage
         return {"contacts": contacts or 0, "projects": projects or 0, "people": self.people_count()}
 
     def contacts_list(self, q="", kind="", tag="", sort="last"):

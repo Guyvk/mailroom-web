@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from urllib.parse import quote
 from pathlib import Path
 
+from jinja2 import pass_context
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
@@ -22,7 +23,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
-from . import security
+from . import security, datefmt
 from .security import SecretBox, csrf_ok, csrf_token_for
 from . import prefs as prefs_mod
 from .tenant import MailboxLimitReached, TenantScope
@@ -65,7 +66,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
     templates.env.filters["initials"] = lambda name: "".join(
         w[0] for w in re.findall(r"[^\W_]+", name or "")[:2]).upper() or "?"
-    templates.env.filters["stamp"] = lambda when: when.strftime("%Y-%m-%d %H:%M") if when else ""
+
+    @pass_context
+    def _when(context, when, with_time=True):
+        """The Mac's date wording in the signed-in user's time zone (slice 63); templates pass `tz` through render()."""
+        return datefmt.fmt(when, utcnow(), context.get("tz") or "UTC", with_time)
+
+    templates.env.filters["stamp"] = _when        # kept name: older templates use it
+    templates.env.filters["when"] = _when
+    templates.env.filters["day"] = pass_context(lambda context, when: _when(context, when, False))
     templates.env.filters["waiting_days"] = lambda days: conversations.waiting_text(days)
 
     # --- dependencies ------------------------------------------------------
@@ -220,6 +229,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     ctx["ai_available"] = TenantScope(adb, user, settings, secretbox).own_ai_active() is not None
             except Exception as e:
                 log.warning("ai availability failed error_type=%s", type(e).__name__)
+        ctx["tz"] = (user.timezone if user is not None else "") or "UTC"
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others

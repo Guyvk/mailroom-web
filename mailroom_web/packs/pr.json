@@ -12,14 +12,8 @@
     "pitch",
     "embargo",
     "interview",
-    "persbericht",
-    "pressemitteilung",
-    "presse",
-    "communiqué",
-    "prensa",
-    "entrevista",
-    "imprensa",
-    "comunicado"
+    "press release",
+    "journalist"
    ]
   },
   {
@@ -29,13 +23,10 @@
    "subject_contains": [
     "client",
     "campaign",
-    "klant",
-    "campagne",
-    "kunde",
-    "kampagne",
-    "cliente",
-    "campaña",
-    "campanha"
+    "coverage",
+    "brief",
+    "retainer",
+    "report"
    ]
   }
  ],

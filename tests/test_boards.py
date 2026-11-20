@@ -327,3 +327,22 @@ def test_a_deleted_board_never_breaks_the_sync_feed(site):
         db.commit()
         from mailroom_web import syncapi
         assert syncapi._legacy(s, db.get(Project, card["id"]))[0] == "open"
+
+
+def test_pipeline_tab_count_is_open_cards_across_all_boards(site):
+    """Slice 63: the tab number counts open cards on every board; archived and final-stage cards are not open."""
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    first = new_card(site, c, "On the first board")
+    b = mkboard(site, c)
+    second = new_card(site, c, "On the second board", board=b)
+    third = new_card(site, c, "Also second", board=b)
+    with site.factory() as db:
+        s = scope_of(site, db)
+        assert s.nav_counts()["projects"] == 3
+        s.set_project_archived(third["id"], True)
+        assert s.nav_counts()["projects"] == 2
+        s.move_project(first["id"], "closed", outcome="won")
+        assert s.nav_counts()["projects"] == 1       # the second board's own card is still live
+    html = c.get("/m/pipeline").text
+    assert '<b class="tc">1</b>' in html

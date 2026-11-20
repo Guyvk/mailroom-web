@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/static/m/web.css">
 {% block styles %}{% endblock %}
 </head>
-<body data-view="{{ view }}" data-csrf="{{ csrf_token }}">
+<body data-view="{{ view }}" data-csrf="{{ csrf_token }}" data-tz="{{ tz }}">
 <header>
   <h1>The <span>Mailroom</span></h1>
   <nav class="tabs" id="tabs" aria-label="Main">
@@ -54,6 +54,7 @@
     <span class="dstate" id="dState"></span>
   </div>
 </aside>
+<script src="/static/dates.js"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

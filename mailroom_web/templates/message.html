@@ -4,7 +4,7 @@
 <div class="card narrow wide">
   <h1>{{ msg.subject or "(no subject)" }}</h1>
   <p class="hint">From: {% if contact_id %}<a href="/contacts/{{ contact_id }}">{{ msg.from_name or msg.from_addr }}</a>{% else %}{{ msg.from_name or msg.from_addr }}{% endif %}{% if msg.from_name %} &lt;{{ msg.from_addr }}&gt;{% endif %}</p>
-  {% if msg.date %}<p class="hint"><time datetime="{{ msg.date.isoformat() }}">{{ msg.date|ago }}, {{ msg.date.strftime('%d %b %Y %H:%M') }}</time></p>{% endif %}
+  {% if msg.date %}<p class="hint"><time datetime="{{ msg.date.isoformat() }}">{{ msg.date|ago }}, {{ msg.date|when }}</time></p>{% endif %}
   {% if error %}
     <p class="error">{{ error }}</p>
     <p class="quote">{{ msg.preview }}</p>

@@ -10,13 +10,10 @@
    "subject_contains": [
     "volunteer",
     "shift",
-    "vrijwilliger",
-    "dienst",
-    "freiwillige",
-    "bénévole",
-    "voluntario",
-    "voluntário",
-    "turno"
+    "rota",
+    "roster",
+    "sign-up",
+    "training"
    ]
   },
   {
@@ -27,16 +24,9 @@
     "donation",
     "donor",
     "gift",
-    "donatie",
-    "schenking",
-    "spende",
-    "spender",
-    "don",
-    "donateur",
-    "donación",
-    "donante",
-    "doação",
-    "doador"
+    "pledge",
+    "fundraiser",
+    "sponsorship"
    ]
   },
   {
@@ -46,15 +36,10 @@
    "subject_contains": [
     "event",
     "meeting",
-    "evenement",
-    "vergadering",
-    "veranstaltung",
-    "treffen",
-    "événement",
-    "réunion",
-    "evento",
-    "reunión",
-    "reunião"
+    "gala",
+    "fundraising dinner",
+    "open day",
+    "agm"
    ]
   }
  ],

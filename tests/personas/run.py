@@ -262,7 +262,7 @@ def task_hide(rec, p, lab):
 
 def task_words(rec, p, lab):
     """Call 'projects' by my own word."""
-    word = {"en": "Things to sort", "nl": "Dossiers", "de": "Vorgänge", "pt": "Trabalhos", "es": "Asuntos"}[p["lang"]]
+    word = "Things to sort"
     rec.section("rhythm")
     rec.type(rec.page.locator("#w-projects"), word)
     rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
