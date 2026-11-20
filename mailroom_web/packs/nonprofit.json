@@ -1,0 +1,87 @@
+{
+ "id": "nonprofit",
+ "name": "Non-profit or community",
+ "description": "Volunteers, donors and events.",
+ "categories": [
+  {
+   "name": "Volunteers",
+   "color": "#86efac",
+   "note": "Volunteer mail.",
+   "subject_contains": [
+    "volunteer",
+    "shift",
+    "vrijwilliger",
+    "dienst",
+    "freiwillige",
+    "bénévole",
+    "voluntario",
+    "voluntário",
+    "turno"
+   ]
+  },
+  {
+   "name": "Donors",
+   "color": "#f5c563",
+   "note": "Donations and donors.",
+   "subject_contains": [
+    "donation",
+    "donor",
+    "gift",
+    "donatie",
+    "schenking",
+    "spende",
+    "spender",
+    "don",
+    "donateur",
+    "donación",
+    "donante",
+    "doação",
+    "doador"
+   ]
+  },
+  {
+   "name": "Events",
+   "color": "#6366f1",
+   "note": "Events and meetings.",
+   "subject_contains": [
+    "event",
+    "meeting",
+    "evenement",
+    "vergadering",
+    "veranstaltung",
+    "treffen",
+    "événement",
+    "réunion",
+    "evento",
+    "reunión",
+    "reunião"
+   ]
+  }
+ ],
+ "tags": [
+  "Volunteer",
+  "Donor",
+  "Board",
+  "Partner"
+ ],
+ "boards": [
+  {
+   "name": "Donations",
+   "stages": [
+    "Prospect",
+    "Asked",
+    "Pledged",
+    "Received"
+   ],
+   "outcomes": [
+    "Gave",
+    "Declined",
+    "Later"
+   ]
+  }
+ ],
+ "words": {
+  "projects": "Donations",
+  "project": "Donation"
+ }
+}

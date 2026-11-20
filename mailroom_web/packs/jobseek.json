@@ -1,0 +1,75 @@
+{
+ "id": "jobseek",
+ "name": "Job search",
+ "description": "Recruiters and applications.",
+ "categories": [
+  {
+   "name": "Recruiters",
+   "color": "#38bdf8",
+   "note": "Recruiters and interview invitations.",
+   "subject_contains": [
+    "recruiter",
+    "interview",
+    "vacancy",
+    "application",
+    "vacature",
+    "sollicitatie",
+    "bewerbung",
+    "stelle",
+    "vorstellungsgespräch",
+    "candidature",
+    "entretien",
+    "offre d'emploi",
+    "entrevista",
+    "vacante",
+    "candidatura",
+    "vaga"
+   ]
+  },
+  {
+   "name": "Offers",
+   "color": "#86efac",
+   "note": "Offers and contracts.",
+   "subject_contains": [
+    "offer",
+    "contract",
+    "salary",
+    "aanbod",
+    "salaris",
+    "angebot",
+    "gehalt",
+    "offre",
+    "salaire",
+    "oferta",
+    "salario",
+    "proposta",
+    "salário"
+   ]
+  }
+ ],
+ "tags": [
+  "Recruiter",
+  "Hiring manager",
+  "Referral"
+ ],
+ "boards": [
+  {
+   "name": "Applications",
+   "stages": [
+    "Applied",
+    "Interview",
+    "Offer",
+    "Closed"
+   ],
+   "outcomes": [
+    "Hired",
+    "Rejected",
+    "Withdrew"
+   ]
+  }
+ ],
+ "words": {
+  "projects": "Applications",
+  "project": "Application"
+ }
+}

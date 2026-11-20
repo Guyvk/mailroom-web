@@ -1,0 +1,76 @@
+{
+ "id": "trades",
+ "name": "Trade or small shop",
+ "description": "Quotes, jobs and supplier invoices.",
+ "categories": [
+  {
+   "name": "Quotes & jobs",
+   "color": "#fb923c",
+   "note": "Quote requests and jobs.",
+   "subject_contains": [
+    "quote",
+    "job",
+    "estimate",
+    "offerte",
+    "klus",
+    "angebot",
+    "auftrag",
+    "devis",
+    "chantier",
+    "presupuesto",
+    "trabajo",
+    "orçamento",
+    "serviço",
+    "obra"
+   ]
+  },
+  {
+   "name": "Suppliers",
+   "color": "#f5c563",
+   "note": "Supplier mail and invoices.",
+   "subject_contains": [
+    "supplier",
+    "invoice",
+    "order",
+    "leverancier",
+    "factuur",
+    "bestelling",
+    "lieferant",
+    "rechnung",
+    "bestellung",
+    "fournisseur",
+    "facture",
+    "commande",
+    "proveedor",
+    "factura",
+    "pedido",
+    "fornecedor",
+    "fatura"
+   ]
+  }
+ ],
+ "tags": [
+  "Customer",
+  "Supplier"
+ ],
+ "boards": [
+  {
+   "name": "Jobs",
+   "stages": [
+    "Enquiry",
+    "Quoted",
+    "Booked",
+    "Done"
+   ],
+   "outcomes": [
+    "Paid",
+    "Lost",
+    "Cancelled"
+   ]
+  }
+ ],
+ "words": {
+  "projects": "Jobs",
+  "project": "Job"
+ }
+}

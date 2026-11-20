@@ -1,0 +1,66 @@
+{
+ "id": "pr",
+ "name": "PR or agency",
+ "description": "Journalists, outlets, pitches and clients.",
+ "categories": [
+  {
+   "name": "Press & pitches",
+   "color": "#f472b6",
+   "note": "Journalists and pitches.",
+   "subject_contains": [
+    "press",
+    "pitch",
+    "embargo",
+    "interview",
+    "persbericht",
+    "pressemitteilung",
+    "presse",
+    "communiqué",
+    "prensa",
+    "entrevista",
+    "imprensa",
+    "comunicado"
+   ]
+  },
+  {
+   "name": "Clients",
+   "color": "#38bdf8",
+   "note": "Client mail.",
+   "subject_contains": [
+    "client",
+    "campaign",
+    "klant",
+    "campagne",
+    "kunde",
+    "kampagne",
+    "cliente",
+    "campaña",
+    "campanha"
+   ]
+  }
+ ],
+ "tags": [
+  "Journalist",
+  "Outlet",
+  "Client",
+  "Freelancer"
+ ],
+ "boards": [
+  {
+   "name": "Pitches",
+   "stages": [
+    "Idea",
+    "Pitched",
+    "Follow-up",
+    "Interested",
+    "Closed"
+   ],
+   "outcomes": [
+    "Covered",
+    "Declined",
+    "Not now"
+   ]
+  }
+ ],
+ "words": {}
+}
