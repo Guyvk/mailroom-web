@@ -1,0 +1,687 @@
+{
+ "creative": {
+  "id": "creative",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 5,
+  "words_made_sense": 4,
+  "phone_use": 4,
+  "frictions": [
+   {
+    "what": "Searching for 'Wit' says 'Nothing matches' although Fenna de Wit is sitting at the top of my list with a booking request. The search does not seem to look at the sender's name, or only looks at '7 archived messages'. I could not find a person by name.",
+    "severity": 3,
+    "where": "Digest search results (desktop)"
+   },
+   {
+    "what": "Under the failed search it says 'Everything is handled. Nothing is waiting on you.' That is untrue; I still owe replies. An empty search result should not tell me my desk is clear.",
+    "severity": 2,
+    "where": "Digest search results (desktop)"
+   },
+   {
+    "what": "On the phone I see no search box at all in the top bar, only Digest, Pipeline and Settings. The search task timed out because there was nothing to tap.",
+    "severity": 3,
+    "where": "Digest header (phone)"
+   },
+   {
+    "what": "Starting a new piece of work on the phone got stuck. The form opens pushed to the bottom with the top half of the screen an empty grey, the 'With' picker was the last thing touched, and the Save button is somewhere below the fold. It never got saved.",
+    "severity": 3,
+    "where": "New opportunity form (phone)"
+   },
+   {
+    "what": "The form is called 'New opportunity' and the button on each mail is '+ Opp'. I have gigs, commissions and licences, not 'opportunities', and 'Opp' is an abbreviation I would have to guess.",
+    "severity": 2,
+    "where": "Digest mail cards and Pipeline"
+   },
+   {
+    "what": "Tabs called 'Digest', 'CRM' and 'Pipeline' are sales-office words. I am a musician; I expected something like Today, People, Work. Settings adds 'Disciplines and tags', 'Category corrections', 'Words, tabs and rhythm', 'final stage', 'outcome', 'kind of rule', 'preview contains'.",
+    "severity": 2,
+    "where": "Top navigation and Settings"
+   },
+   {
+    "what": "The starter gave me a 'Gigs' board, but my new work card landed on the board called 'Pipeline' with the generic steps Open / Waiting on them. I wanted to follow a gig from first mail to paid and nothing asked me which board.",
+    "severity": 2,
+    "where": "Pipeline board (desktop)"
+   },
+   {
+    "what": "The Pipeline tab badge shows 0 while the page says '1 opportunity live'. I do not know what the little number counts.",
+    "severity": 1,
+    "where": "Top navigation, Pipeline"
+   },
+   {
+    "what": "Renaming a board step is buried in Settings > Pipelines as small unlabeled number and name boxes, with a paragraph of rules to read ('2 to 12 stages, the last one is final, empty a name to take a stage out'). It works but it feels like a form for an administrator, not for me.",
+    "severity": 2,
+    "where": "Settings > Pipelines"
+   },
+   {
+    "what": "Making my own category works, but the settings list is 19 items long and the page is a wall of 'Subject contains ...' lines. My new category 'Bookings (mine)' has an empty description box with no hint what it is for.",
+    "severity": 1,
+    "where": "Settings > Categories"
+   },
+   {
+    "what": "Headline 'N unread in what you are showing' and the line '4 declare themselves as list mail' are odd sentences. I understood the blue part and skipped the rest.",
+    "severity": 1,
+    "where": "Digest headline"
+   },
+   {
+    "what": "Dates are shown as 2026-11-14 22:35 in a typewriter font. I would read 'Sat 14 Nov' much faster.",
+    "severity": 1,
+    "where": "Digest mail cards"
+   },
+   {
+    "what": "Some grey text is too faint to read comfortably (the checker flagged contrast on almost every screen); the small counts and the 'Open mail' button on the card are the worst.",
+    "severity": 1,
+    "where": "Digest, Pipeline, Settings"
+   },
+   {
+    "what": "On the phone each mail card has five buttons wrapping onto two rows (CRM, Mail, Remind me, + Opp, Handled), so one mail fills most of the screen and I only see one and a half of the three people I owe.",
+    "severity": 1,
+    "where": "Digest (phone)"
+   }
+  ],
+  "in_my_words": "The first screen is good: it told me straight away that three people are waiting on me, with the booking request, the logo questions and the licence, and writing a reply and putting one off until tomorrow went without trouble. But when I typed 'Wit' in the search box it said nothing matches and that nothing is waiting on me, while Fenna de Wit was right there a minute ago, and on my phone I could not find a search box at all. Tracking a gig is half there: I can rename a step, but the thing is called an 'opportunity' in a 'Pipeline', my card went to the wrong board instead of Gigs, and on the phone I could not even finish adding one. The words feel made for a sales team, not for someone who plays shows and designs logos, so I would use it for the reply list and keep my gigs in my notebook for now."
+ },
+ "consultant": {
+  "id": "consultant",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 5,
+  "words_made_sense": 5,
+  "phone_use": 4,
+  "frictions": [
+   {
+    "what": "On the phone I could not start tracking a new piece of work. The 'New opportunity' form opens with the top half of the screen an empty grey block, the form runs off the bottom with no Save button in sight, and the run got stuck at the 'With' contact picker and timed out.",
+    "severity": 3,
+    "where": "Phone: New opportunity form (Pipeline/Deals)"
+   },
+   {
+    "what": "I renamed the tab to 'Deals', but the page heading still says 'Pipeline', the board is 'Pipeline 1', Settings calls it 'Pipelines', the button says '+ New opportunity' and Settings lists 'Archived projects'. That is four words for one thing, and my own word only reached the tab.",
+    "severity": 2,
+    "where": "Deals board and Settings (desktop and phone)"
+   },
+   {
+    "what": "The Deals tab shows a count of 0 while the board under it says '1 opportunity live' and shows my card. I do not know what the number counts.",
+    "severity": 2,
+    "where": "Desktop: Deals board, top navigation"
+   },
+   {
+    "what": "Making my own category is buried in Settings among 18 sections, not on the Digest where the mail is. After adding the rule, the 'Rule added / Undo' confirmation is half hidden under the top bar, and my new category sits there with an empty unlabeled box and no hint of what to type.",
+    "severity": 2,
+    "where": "Desktop: Settings > Categories"
+   },
+   {
+    "what": "Renaming a board step happens in Settings, not on the board. The step boxes are tiny plain inputs that look unfinished next to the rest, and 'change the number to reorder, empty a name to take a stage out' is a puzzle to read. Stages, outcomes and 'final stage' are not my words.",
+    "severity": 2,
+    "where": "Settings > Pipelines"
+   },
+   {
+    "what": "On the phone the Settings page starts with a wall of 18 section links that fills the whole first screen. I must scroll past it every time to reach the thing I just chose.",
+    "severity": 2,
+    "where": "Phone: Settings"
+   },
+   {
+    "what": "Shop talk everywhere: 'threads', 'Digest', 'CRM', '+ Opp', '7 declare themselves as list mail', 'Not list mail, and from an address you have written to before -- or a thread you named by hand', 'Disciplines', 'Category corrections', 'Words, tabs and rhythm'. I am a coach, I say leads, proposals, clients.",
+    "severity": 2,
+    "where": "Digest header and cards, Settings menu"
+   },
+   {
+    "what": "The overdue invoice is in 'Needs you' between a lead and a proposal question, although an Invoices category exists. I get no single place that shows me what is unpaid, which is one of my three goals.",
+    "severity": 2,
+    "where": "Desktop: Digest, Needs you / Invoices category"
+   },
+   {
+    "what": "Five small look-alike buttons on every mail (CRM, Mail, Remind me, + Opp, Handled) and none says 'Reply'. On the phone they wrap onto two rows and 'Handled' ends up alone. The category chips are also cut off at the right edge with no hint that more follow.",
+    "severity": 1,
+    "where": "Digest cards, desktop and phone"
+   },
+   {
+    "what": "Grey small text and the faded chips are low contrast on nearly every screen (the check flagged it on almost all of them); the tiny counts and timestamps are hard to read.",
+    "severity": 1,
+    "where": "Most screens"
+   },
+   {
+    "what": "Timestamps like '2026-11-13 02:37' read like a computer log. I want 'a week ago', so I can see at a glance that a lead is going cold.",
+    "severity": 1,
+    "where": "Digest cards"
+   }
+  ],
+  "in_my_words": "The first screen does what I came for: three people need me, a new lead, a proposal question and an overdue invoice, and I saw them in one click. After that it starts speaking a language that is not mine: Digest, CRM, threads, Opp, pipelines, disciplines, and when I renamed the tab to Deals the page underneath kept calling itself Pipeline. Sorting mail and renaming board steps both worked, but only after digging in a long Settings page, and I still have no simple view of what is unpaid. On my phone I could not even add a new piece of work, the form came up half off the screen and got stuck, so I would not trust it away from my desk."
+ },
+ "pr": {
+  "id": "pr",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 4,
+  "words_made_sense": 4,
+  "phone_use": 4,
+  "frictions": [
+   {
+    "what": "On the phone I could not start a new piece of work. The form opened as 'New opportunity' and the run got stuck there after one wrong turn and 7 seconds. The form starts far down the screen under a big grey empty area, and the save button is nowhere in sight.",
+    "severity": 3,
+    "where": "Phone: Pipeline, 'New opportunity' form"
+   },
+   {
+    "what": "On the phone there is no search box at all on the Digest. On the desktop it sits top right, on the phone I only see the tabs, so I could not look up the mail from one person.",
+    "severity": 3,
+    "where": "Phone: Digest (search)"
+   },
+   {
+    "what": "Sales words everywhere: 'CRM', 'Pipeline', '+ Opp', 'New opportunity', 'Someone in the CRM'. I do PR, a press release is not an 'opportunity', and as a Dutch speaker I have to guess what '+ Opp' means. I could rename the tab to 'Dossiers', but the form still says 'opportunity'.",
+    "severity": 2,
+    "where": "Digest card buttons, Pipeline tab, new work form"
+   },
+   {
+    "what": "Everything is in English only while my mail is in Dutch. Sentences like '4 declare themselves as list mail', '7 unread in what you are showing' and 'Not list mail, and from an address you have written to before - or a thread you named by hand' are hard to follow even in good English.",
+    "severity": 2,
+    "where": "Digest header and 'Needs you' explanation"
+   },
+   {
+    "what": "Tags for journalists are called 'Disciplines' ('Any discipline', 'Disciplines and tags'). I want to tag by medium (dagblad, radio); 'discipline' means nothing to me. After tagging, the list does not show the tag on the three people, only a toast says it worked, and that toast covers the page heading.",
+    "severity": 2,
+    "where": "CRM contact list"
+   },
+   {
+    "what": "Renaming a board step is hidden in Settings under 'Pipelines', with a long explanation ('change the number to reorder, empty a name to take a stage out') and tiny plain boxes that look unfinished. I would not have found this from the board itself.",
+    "severity": 2,
+    "where": "Settings > Pipelines"
+   },
+   {
+    "what": "Making my own category works, but it lives in a long Settings page with 19 sections, and the rule choices ('Sender is', 'Preview contains', 'kind of rule', 'looks like') read like a filter builder. My new category has an empty description box with no hint what goes there.",
+    "severity": 1,
+    "where": "Settings > Categories"
+   },
+   {
+    "what": "Dates are shown as 2026-11-16 05:39 and the date field asks mm/dd/yyyy. In the Netherlands we write 16-11-2026; the American order will make me enter wrong dates.",
+    "severity": 1,
+    "where": "Digest cards, new work form (When)"
+   },
+   {
+    "what": "Five buttons on every mail card ('+ CRM', 'Mail', 'Remind me', '+ Opp', 'Handled') and none of them says 'Reply'. On the phone they wrap onto two rows and take a lot of room.",
+    "severity": 1,
+    "where": "Digest cards, desktop and phone"
+   },
+   {
+    "what": "Grey small text is faint (the contrast check failed on almost every screen): the counts next to the tabs, the timestamps and the helper lines are hard to read.",
+    "severity": 1,
+    "where": "Most screens"
+   }
+  ],
+  "in_my_words": "I saw straight away who was waiting for my answer: three people at the top with their Dutch subject lines, one click, that part is good. Making my own category for journalists and tagging people by medium worked on the desktop, but I had to dig through a long Settings page and words like 'CRM', 'Pipeline', 'Opp', 'discipline' and 'opportunity' are sales language in English, not how a Dutch PR person talks. On my phone it let me down twice: I could not add a new press release to follow, and the search box was simply not there. I would use it at my desk for the reply list, but I would not trust it yet to keep track of my press releases, and certainly not on the go."
+ },
+ "jobseeker": {
+  "id": "jobseeker",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 5,
+  "words_made_sense": 4,
+  "phone_use": 4,
+  "frictions": [
+   {
+    "what": "On the phone I could not start tracking a new application: the 'New opportunity' sheet opened but the run timed out on a click and never saved (1 wrong turn, 7 s). The sheet starts two thirds down the screen under a large empty grey area, and its fields run off the bottom with no Save button in sight.",
+    "severity": 3,
+    "where": "Phone: Pipeline/Applications, New opportunity sheet"
+   },
+   {
+    "what": "Sales words for a job search. I renamed the tab to 'Applications', but the page still says 'Pipeline', the button says '+ New opportunity', the summary says '1 opportunity live', the mail rows say '+ Opp', and the form says 'Someone in the CRM'. I am applying for jobs, not selling.",
+    "severity": 2,
+    "where": "Applications board, New opportunity form, Digest row buttons"
+   },
+   {
+    "what": "The whole interface is English while my mail and my own labels (PRIVAT, BEWERBUNGEN) are German. 'Digest', 'Needs you', 'threads', 'declare themselves as list mail', 'Disciplines and tags' and 'Words, tabs and rhythm' are hard to guess for a German reader.",
+    "severity": 2,
+    "where": "Digest header and Settings menu"
+   },
+   {
+    "what": "The count on the tab says 'Applications 0' while the board right below shows 1 card in Open and '1 opportunity live'. I do not know what the 0 counts.",
+    "severity": 2,
+    "where": "Top navigation, Applications tab"
+   },
+   {
+    "what": "Two boards appear side by side, 'Pipeline 1' and 'Applications', and the starter I added did not replace the sales board. Its stages (Open, Waiting on them) are still not application steps such as applied, interview, offer; renaming one stage happens deep in Settings under 'Pipelines' in tiny unlabelled number and name boxes.",
+    "severity": 2,
+    "where": "Applications board and Settings > Pipelines"
+   },
+   {
+    "what": "The interview invitation (Thursday 10:00, 'please confirm') sits in Needs you like any other mail. Nothing picks out the date or offers to put it on a reminder, so I must remember to press 'Remind me' myself.",
+    "severity": 2,
+    "where": "Digest, Needs you"
+   },
+   {
+    "what": "The Offers category that the starter added mixes Dutch rule words (aanbod, salaris) with German and English ones, a long list I did not ask for. My own category 'Recruiter (mine)' has an empty unlabelled box above the rule, and the rule kinds ('Sender is', 'preview contains', 'kind of rule') are English form-speak.",
+    "severity": 1,
+    "where": "Settings > Categories"
+   },
+   {
+    "what": "On the phone the top bar is cut off: 'Settings' is clipped at the right edge and the category chips run off the side with no hint that they scroll. Settings opens with a wall of 18 links before any content.",
+    "severity": 2,
+    "where": "Phone: top navigation, Digest chips, Settings"
+   },
+   {
+    "what": "Dates are shown as 2026-11-17 04:40, not the German form and not 'Tuesday' or '3 days ago'. A recruiter mail that has waited since 11 November looks the same as one from yesterday.",
+    "severity": 1,
+    "where": "Digest message rows"
+   },
+   {
+    "what": "Grey text and small labels are too faint; a contrast failure was recorded on nearly every screen, phone and desktop.",
+    "severity": 1,
+    "where": "Almost all screens"
+   },
+   {
+    "what": "Five small buttons per message (CRM, Mail, Remind me, + Opp, Handled) and none says 'Reply'. I have to guess that 'Mail' opens the message to answer it, and on one row it is '+ CRM' while on others 'CRM'.",
+    "severity": 1,
+    "where": "Digest, Needs you rows"
+   }
+  ],
+  "in_my_words": "I saw straight away the three people waiting for me: the interview invitation, the recruiter and the offer, and that is the part I would come back for. But the app talks to me like a salesman in English: Pipeline, opportunity, CRM, lead, while I only want to keep my Bewerbungen in order, and renaming the tab did not change the words on the page. On the phone I could not even add a new application, because the form opened half off the screen and I got stuck, and that is exactly when I would need it, after a call with a recruiter. Making my own category worked, but the board feels like a borrowed sales tool, not my list of applications and interview dates."
+ },
+ "trades": {
+  "id": "trades",
+  "found_what_i_owe": 7,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 3,
+  "words_made_sense": 3,
+  "phone_use": 5,
+  "frictions": [
+   {
+    "what": "I could not start tracking a new job. The form opened as 'New opportunity' and the run got stuck on it (timeout, one wrong turn). The 'With' box only takes someone already 'in the CRM', and the form is long with no Save button in sight on my phone. A kitchen quote is a job, not an 'opportunity'.",
+    "severity": 3,
+    "where": "New opportunity form (project task, phone)"
+   },
+   {
+    "what": "I could not find the mail from one person. There is no search box anywhere on the first phone screen, and the run timed out looking for it.",
+    "severity": 3,
+    "where": "Digest (search task, phone)"
+   },
+   {
+    "what": "Everything is in English and I work in Portuguese. My customers' mails are in Portuguese but every button and explanation is not: 'Digest', 'CRM', 'Pipeline', '+ Opp', 'Handled', 'threads', 'declare themselves as list mail'. I would be guessing at half of these.",
+    "severity": 3,
+    "where": "Every screen"
+   },
+   {
+    "what": "The buttons on each mail are cryptic abbreviations: 'CRM', '+ CRM', '+ Opp'. I cannot tell what they will do before pressing. There are five small buttons crammed into two rows, and the obvious one I want, 'Reply', is not there; it seems to be hidden behind 'Mail'.",
+    "severity": 2,
+    "where": "Digest mail cards"
+   },
+   {
+    "what": "Settings is a wall of about twenty chips with office words: 'Pipelines', 'Disciplines and tags', 'Category corrections', 'Words, tabs and rhythm'. To rename a step on my board I have to know that my board is called 'Pipelines' here, while the tab at the top now says 'Jobs'. The same thing has three names.",
+    "severity": 2,
+    "where": "Settings (board task)"
+   },
+   {
+    "what": "Making my own category works, but the screen is a long stack of unlabelled boxes: an empty white box with no hint, a lone 'x' far from the rule it deletes, UP/DOWN/DELETE in tiny capitals. The page header covers the category name while I scroll. 'Hide on Today' talks about 'Today' while the tab is called 'Digest'.",
+    "severity": 2,
+    "where": "Settings > Categories"
+   },
+   {
+    "what": "The explanation under 'Needs you' is a riddle: 'Not list mail, and from an address you have written to before — or a thread you named by hand.' I just want it to say 'people waiting for your answer'.",
+    "severity": 2,
+    "where": "Digest, Needs you"
+   },
+   {
+    "what": "The category row at the top runs off the side of the screen with nothing telling me there is more to the right. My invoices pile (Suppliers) is off-screen in one view, and not losing invoices is one of my three reasons for being here.",
+    "severity": 2,
+    "where": "Digest category row (phone)"
+   },
+   {
+    "what": "Dates are shown as 2026-11-18 01:41 in computer style. I want 'quarta, 18 nov' or 'há 2 dias'.",
+    "severity": 1,
+    "where": "Digest mail cards"
+   },
+   {
+    "what": "The starter list opens with Academic, Consultant, Music, Home, Founder fundraising. I have to scroll past all of them to find one for a workshop, and the screen has a different bottom bar (Today, Contacts, Mailboxes) from the rest of the app.",
+    "severity": 1,
+    "where": "Start again (starter picker)"
+   },
+   {
+    "what": "Grey small text on a pale background is hard to read outdoors on a phone; the run flagged low contrast on nearly every screen.",
+    "severity": 1,
+    "where": "Most screens (helper text, counters, tags)"
+   },
+   {
+    "what": "The tabs changed under me: first Digest/CRM/Pipeline/Settings, later Digest/CRM/Jobs/Settings, later only Digest/Jobs/Settings. I asked for one of those changes, but nothing confirms what happened.",
+    "severity": 1,
+    "where": "Top tabs"
+   }
+  ],
+  "in_my_words": "I open it on my phone and straight away I see three people waiting for me, António about the site visit and Nuno about the invoice, and that part is good and fast. After I added the trades starter I got piles for Quotes and Suppliers, which is how I think, and I could put one customer in my own pile, even if that settings screen is a mess of boxes. But when I tried to write down a new job it called it an 'opportunity', wanted someone 'in the CRM', and I never got it saved; I also could not find where to search for one person's mail. And it is all in English with office words like Digest, Pipeline and Opp, so I would not trust myself with it on a busy day in the workshop."
+ },
+ "academic": {
+  "id": "academic",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 4,
+  "words_made_sense": 4,
+  "phone_use": 4,
+  "frictions": [
+   {
+    "what": "Search for a person by name fails. I typed \"Bernard\" and got \"Nothing matches\", although I had just made a rule for thomas.bernard@student.uni-lyon.example. The page then says \"Searching 15 archived messages\" and \"Everything is handled. Nothing is waiting on you\", which is false and reads as if my owed replies were gone.",
+    "severity": 3,
+    "where": "Digest search results (desktop)"
+   },
+   {
+    "what": "On the phone there is no search box visible at all in the header (only Digest, Pipeline, Settings); the search task timed out because there was nothing to press.",
+    "severity": 3,
+    "where": "Digest header (phone)"
+   },
+   {
+    "what": "Starting a new piece of work failed on the phone: the \"New opportunity\" sheet opens in the lower half of the screen under a large grey area, the form runs off the bottom, and the run got stuck at the \"With\" contact picker and timed out.",
+    "severity": 3,
+    "where": "Pipeline > New opportunity sheet (phone)"
+   },
+   {
+    "what": "Sales vocabulary everywhere: \"Pipeline\", \"CRM\", \"+ Opp\", \"New opportunity\", \"Organisation: empty means the contact's company\". I track reviews, grants and student theses, not deals; I would not guess that \"+ Opp\" means \"track this\".",
+    "severity": 2,
+    "where": "Top tabs, Needs you card buttons, New opportunity form"
+   },
+   {
+    "what": "The \"With\" field only accepts \"someone in the CRM, a person you have written to and heard back from\". A grant deadline or a review for a journal has no such person yet, so it is unclear whether I can track work without a contact.",
+    "severity": 2,
+    "where": "New opportunity form"
+   },
+   {
+    "what": "Renaming a board step is buried in Settings > Pipelines, with bare unlabelled number and name boxes that look like raw browser inputs, and a dense paragraph (\"change the number to reorder, empty a name to take a stage out\"). It worked, but I would never have found it from the board itself.",
+    "severity": 2,
+    "where": "Settings > Pipelines (desktop and phone)"
+   },
+   {
+    "what": "Settings is a wall of about eighteen sections with opaque names (\"Words, tabs and rhythm\", \"Start again\", \"Category corrections\", \"Disciplines and tags\"). On the phone the chip list fills the whole first screen before any setting appears, and three chips are highlighted at once so I cannot tell where I am.",
+    "severity": 2,
+    "where": "Settings (phone especially)"
+   },
+   {
+    "what": "The category I made (\"Students (mine)\") shows an empty unlabelled description box, and the built-in explanation \"Not list mail, and from an address you have written to before — or a thread you named by hand\" is hard to parse. The starter rules also list words in German and Spanish I did not ask for.",
+    "severity": 1,
+    "where": "Settings > Categories"
+   },
+   {
+    "what": "Headline wording is odd: \"16 unread in what you are showing\", \"11 declare themselves as list mail\", \"threads need you\". I understand it after a second read, but it is not plain English.",
+    "severity": 1,
+    "where": "Digest headline"
+   },
+   {
+    "what": "No deadline is visible on the owed cards. The student needs the letter \"avant le 5 décembre\" and Alice \"before Friday\", but the cards only show the date received in a raw 2026-11-18 04:42 format, the preview is cut off, and the order is by arrival, not by urgency.",
+    "severity": 2,
+    "where": "Digest > Needs you cards"
+   },
+   {
+    "what": "Small grey text and the pale tags fail colour contrast on nearly every screen; the tiny counts next to the tabs (\"CRM 4\", \"Pipeline 0\") are hard to read.",
+    "severity": 1,
+    "where": "Digest, Settings, Pipeline (both sizes)"
+   },
+   {
+    "what": "After I hid the CRM tab, the \"CRM\" button on every card and the hint \"Someone in the CRM\" are still worded as before, so the word stays even though the tab is gone.",
+    "severity": 1,
+    "where": "Digest cards and New opportunity form after hiding a tab"
+   }
+  ],
+  "in_my_words": "The first screen does the one thing I came for: I see at once that Pierre, Sofia and Alice are waiting for me, in French and in English, and replying or putting one off until tomorrow took a few clicks. But the app speaks like a sales tool, with \"Pipeline\", \"CRM\", \"+ Opp\" and \"New opportunity\", and none of that is how I think about a manuscript review, a grant or a student's chapter; nor does it show me the deadlines that sit right there in the messages. Search let me down completely: I typed a student's surname and was told nothing matches and that everything is handled, and on my phone I could not find a search box at all, nor finish adding a piece of work. I could make my own category and rename a board step, but only by digging through a very long Settings page, so I would keep it for the owed-replies list and not trust it yet for tracking deadlines."
+ },
+ "nonprofit": {
+  "id": "nonprofit",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 4,
+  "words_made_sense": 4,
+  "phone_use": 5,
+  "frictions": [
+   {
+    "what": "On the phone I could not start tracking a new piece of work. The 'New opportunity' sheet opened, then the run got stuck at the 'With' contact picker and timed out (1 wrong turn, 7 seconds, not done). The same task worked on desktop.",
+    "severity": 3,
+    "where": "Phone: Pipeline > New opportunity sheet"
+   },
+   {
+    "what": "The whole screen is English and full of sales words: 'CRM', 'Pipeline', '+ Opp', 'New opportunity', 'lead', 'Digest', 'threads'. I run a neighbourhood association and think in Spanish; a donation or a volunteer is not an 'opportunity'. The contact picker hint even says 'Someone in the CRM'.",
+    "severity": 3,
+    "where": "Top tabs, Digest row buttons, New opportunity sheet"
+   },
+   {
+    "what": "I renamed the tab to 'Donations' but the page under it still has the heading 'Pipeline', a board called 'Pipeline 1', a '+ New opportunity' button and '1 opportunity live'. The tab also shows 'Donations 0' while one card is on the board. My word only reached the tab.",
+    "severity": 2,
+    "where": "Desktop: board page (Donations tab)"
+   },
+   {
+    "what": "After adding the starter and opening 'one of my own piles', the Digest still only offered 'Needs you' and 'Newsletters'. I saw no pile of my own there (no Events, no Voluntarios chip), and a payment notice 'Pago recibido 46' sat under 'Newsletters & reading' instead of anything about donations.",
+    "severity": 2,
+    "where": "Desktop: Digest, pile chips"
+   },
+   {
+    "what": "Diego's mail 'Quiero ser voluntario' carries a 'DONACIONES' badge, and a donation mail carries 'ASOCIACIÓN'. I think these are my mailbox names, but they look like categories and they look wrong.",
+    "severity": 2,
+    "where": "Digest: Needs you rows (desktop and phone)"
+   },
+   {
+    "what": "The Events category came with rules for 'event', 'meeting', 'evenement', 'vergadering', 'veranstaltung', 'treffen', 'événement'. In what I could see there was no 'evento' or 'reunión', so my Spanish mail may not land there unless I add rules myself.",
+    "severity": 2,
+    "where": "Settings > Categories > Events"
+   },
+   {
+    "what": "Renaming a board step is hidden in Settings under 'Pipelines', with tiny plain boxes for number and name and an explanation about 'stages', 'outcomes' and 'final stage'. It worked, but I would not have guessed to look there, and the text is heavy for a second-language reader.",
+    "severity": 2,
+    "where": "Settings > Pipelines (stage editor)"
+   },
+   {
+    "what": "On the phone, Settings opens with a wall of 18 section names wrapped over six lines before anything useful, and the board editor is far below it. A lot of scrolling for one rename.",
+    "severity": 2,
+    "where": "Phone: Settings"
+   },
+   {
+    "what": "The explanation under 'Needs you' is hard to parse: 'Not list mail, and from an address you have written to before — or a thread you named by hand.' Also '6 unread in what you are showing' and 'declare themselves as list mail'. I understand the big blue number, not the sentences around it.",
+    "severity": 1,
+    "where": "Digest header and Needs you description"
+   },
+   {
+    "what": "Grey small text and pale badges are faint (the run flags colour contrast on almost every screen). The 'Open mail' button on the card looks disabled.",
+    "severity": 1,
+    "where": "Most screens; board card"
+   },
+   {
+    "what": "'Start again' and 'Categories' stay highlighted in the Settings list while I am working in 'Pipelines', so I am unsure which section I am in. 'Start again' also sounds like it might wipe my setup.",
+    "severity": 1,
+    "where": "Settings side list"
+   }
+  ],
+  "in_my_words": "I saw straight away that three people were waiting for me, Diego, Pablo and Elena, with their Spanish subjects and first lines, and writing a reply up to the review page was quick. But everything around it speaks English sales language: CRM, Pipeline, Opp, opportunity, lead; I renamed the tab to Donations and the page underneath still said Pipeline and New opportunity. I could make my Voluntarios category and teach it Diego's address, yet on the Digest I never saw a pile of my own, and a payment receipt sat under Newsletters. On the phone, where I would check between events, adding a new piece of work simply got stuck at the contact picker, so I would not trust it yet to follow my events and donations."
+ },
+ "family": {
+  "id": "family",
+  "found_what_i_owe": 7,
+  "sorted_my_mail_my_way": 5,
+  "tracked_my_work_my_way": 4,
+  "words_made_sense": 4,
+  "phone_use": 6,
+  "frictions": [
+   {
+    "what": "After adding the Home & family starter, my 'Household bills' pile holds a Swim club mail titled 'Parents evening on Tuesday', and 'Health' holds Swim club appointment reminders. The actual electricity bill is not in the bills pile. I cannot trust the piles to show me which bills are due or to catch a school note.",
+    "severity": 3,
+    "where": "Digest, own piles (digest_category, desktop)"
+   },
+   {
+    "what": "The same 'Appointment reminder for Leo' from Swim club shows three times in a row under Health. It looks like duplicates and I do not know which one counts.",
+    "severity": 2,
+    "where": "Digest, Health pile (desktop)"
+   },
+   {
+    "what": "Buttons on each mail say '+ CRM', 'CRM', '+ Opp', and the tabs say 'CRM' and 'Pipeline'. I run a household; I have no idea what an Opp or a CRM is, and I would be afraid to press them.",
+    "severity": 2,
+    "where": "Digest, Needs you cards and top tabs (desktop and phone)"
+   },
+   {
+    "what": "The headline says '3 threads need you. 14 unread in what you are showing' and then '7 declare themselves as list mail'. 'Threads', 'what you are showing' and 'list mail' are not how I talk; I had to read it twice. The line under Needs you ('Not list mail, and from an address you have written to before - or a thread you named by hand') is worse.",
+    "severity": 2,
+    "where": "Digest header and Needs you description"
+   },
+   {
+    "what": "Settings is a long list of things that are not mine: Pipelines, Disciplines and tags, Archived projects, Connected apps, Category corrections, 'Words, tabs and rhythm'. Hiding a tab took four clicks inside a section whose name I would never have guessed.",
+    "severity": 2,
+    "where": "Settings (hide / words tasks, desktop)"
+   },
+   {
+    "what": "The Household bills rules list foreign words I never typed ('rekening', 'factuur', 'energie') mixed with the English ones. It looks like a mistake and makes me doubt what else is in there.",
+    "severity": 1,
+    "where": "Settings > Categories, Household bills rules"
+   },
+   {
+    "what": "The tab names change between screens: Digest / CRM / Pipeline on one, Today / Contacts / Projects on the starter page, then Digest / Things to sort. The checkbox says 'Hide on Today' while the tab is called Digest. I was not sure I was in the same place.",
+    "severity": 2,
+    "where": "Top tabs on Digest vs Start again; Categories 'Hide on Today'"
+   },
+   {
+    "what": "I said I do not want a projects tab. After my changes there is still a board tab, just renamed to 'Things to sort' with a 0 on it, and the run never showed me using a board at all, so I cannot say it tracks anything for me.",
+    "severity": 2,
+    "where": "Top tabs after hide / words tasks"
+   },
+   {
+    "what": "On the phone the category editor is cut off under the top bar (my category name 'School (mine)' is sliced in half), the remove cross sits alone on its own line far from the rule, and Up / Down / Delete take a lot of room. The pile buttons on the Digest also run off the right edge.",
+    "severity": 2,
+    "where": "Settings > Categories (phone); Digest pile chips (phone)"
+   },
+   {
+    "what": "My new category has an empty unlabeled box under its name. I do not know what it is for. The rule picker ('Sender is', 'kind of rule', 'preview contains', 'looks like') is a lot to read for 'put school mail here'.",
+    "severity": 1,
+    "where": "Settings > Categories, new category (desktop and phone)"
+   },
+   {
+    "what": "Dates are shown as 2026-11-18 01:45. I want 'Wednesday' or '2 days ago', not a computer timestamp.",
+    "severity": 1,
+    "where": "Digest cards"
+   },
+   {
+    "what": "Grey small text and the faded 'Needs you' button are hard to read; the checker flagged low contrast on almost every screen.",
+    "severity": 1,
+    "where": "Digest, Settings (desktop and phone)"
+   },
+   {
+    "what": "The Start again page says 'Added. You can undo it below' but the Home & family box looks unticked and the undo is somewhere off the screen. I was not sure it had worked.",
+    "severity": 1,
+    "where": "Start again (starter page, desktop)"
+   }
+  ],
+  "in_my_words": "The first screen is good: three people need me, the electricity bill, the teacher and Grandma, and I saw them in one click, on the phone too. But when I added the family set and opened my own piles, a swim club mail about parents evening was sitting under Household bills and the real bill was not there, so I would not rely on it for school notes or bills. A lot of the words are for an office, not a home: CRM, Opp, Pipeline, threads, list mail, disciplines. Nobody showed me a board working and I did not want one anyway; I managed to rename it, but it is still sitting in my tabs."
+ },
+ "founder": {
+  "id": "founder",
+  "found_what_i_owe": 8,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 5,
+  "words_made_sense": 6,
+  "phone_use": 4,
+  "frictions": [
+   {
+    "what": "On the phone I could not start tracking a new piece of work. The 'New opportunity' sheet opens in the lower half of the screen under a grey overlay, the form runs off the bottom with no Save button in sight, and the run timed out after 7 seconds with one wrong turn.",
+    "severity": 3,
+    "where": "Pipeline > New opportunity (phone)"
+   },
+   {
+    "what": "On the phone I could not find mail from one person. There is no search box anywhere on the Digest screen (desktop has one in the top bar), and the run timed out.",
+    "severity": 3,
+    "where": "Digest (phone)"
+   },
+   {
+    "what": "The tab counter says 'Pipeline 0' while the page itself says '1 opportunity live' and shows my card in Open. I cannot trust the number in the tab.",
+    "severity": 2,
+    "where": "Pipeline (desktop), top navigation"
+   },
+   {
+    "what": "Making my own category is buried in a very long Settings page with about 19 sections. The category card has an unlabelled empty box, tiny UP/DOWN/DELETE buttons, and the 'Rule added' confirmation is half hidden under the top bar.",
+    "severity": 2,
+    "where": "Settings > Categories (desktop)"
+   },
+   {
+    "what": "After adding the starter and my own category I have 'Investors (mine)' next to another pile starting 'Invest...', cut off at the edge of the phone screen. Two near-identical investor piles, and the chip row scrolls sideways with no hint.",
+    "severity": 2,
+    "where": "Digest category chips (phone)"
+   },
+   {
+    "what": "Renaming a board step happens in Settings, not on the board. The stage fields are small, plain boxes with a number beside them and the explanation ('change the number to reorder, empty a name to take a stage out') is a paragraph I have to study. On the phone I must scroll past a wall of settings links and collapsed sections to reach it.",
+    "severity": 2,
+    "where": "Settings > Pipelines (desktop and phone)"
+   },
+   {
+    "what": "The words are a mix: Digest, Pipeline, CRM, '+ Opp', 'opportunity', 'Disciplines and tags', 'Words, tabs and rhythm', 'declare themselves as list mail', 'a thread you named by hand'. I know pipeline and CRM as a founder, but 'Disciplines' and '+ Opp' mean nothing to me, and the same thing is called project, opportunity, card and Opp in different places.",
+    "severity": 2,
+    "where": "Digest, Pipeline, Settings"
+   },
+   {
+    "what": "The headline '12 unread in what you are showing' and the grey explainer under it read awkwardly; after putting someone off it grows into a three-line sentence about 'a morning you picked, listed under Settings -> Reminders'.",
+    "severity": 1,
+    "where": "Digest header (desktop and phone)"
+   },
+   {
+    "what": "Each owed person carries five small look-alike buttons (CRM / + CRM, Mail, Remind me, + Opp, Handled). On the phone they wrap onto two lines and 'Handled' sits alone; nothing stands out as the main action, which for me is reply.",
+    "severity": 1,
+    "where": "Digest > Needs you cards"
+   },
+   {
+    "what": "Grey helper text and the small grey counters are faint; low contrast was flagged on nearly every screen.",
+    "severity": 1,
+    "where": "Most screens"
+   },
+   {
+    "what": "The board has a 'Pipeline 1' board and a separate 'Investors' board after the starter, and the columns run off the right edge on desktop already. It is not obvious which board my investors should live on.",
+    "severity": 1,
+    "where": "Pipeline (desktop)"
+   }
+  ],
+  "in_my_words": "The first screen does the one thing I came for: it tells me three people are waiting on me, with names, dates and a line of each mail, and I got there in one click on both laptop and phone. Making my own investor category and renaming a board step worked, but both sent me into a long Settings page full of odd labels like 'Disciplines and tags' and 'Words, tabs and rhythm', and I ended up with two investor piles and a tab that says 'Pipeline 0' while my card sits on the board. On my phone, which is where I actually chase investors between meetings, I could not add a new piece of work and could not search for a person at all, and those are not small things. I would keep it open on the laptop for the owed list, but I would not rely on it for running my round until the phone works and the board is editable where I look at it."
+ },
+ "lowvision": {
+  "id": "lowvision",
+  "found_what_i_owe": 7,
+  "sorted_my_mail_my_way": 6,
+  "tracked_my_work_my_way": 5,
+  "words_made_sense": 5,
+  "phone_use": 5,
+  "frictions": [
+   {
+    "what": "I could not reach a search box with the keyboard to find mail from one person. After about 150 key presses my focus was sitting on a '+ CRM' button on a club bulletin, and no search box is anywhere in view on the Digest. This task failed.",
+    "severity": 3,
+    "where": "Digest (search task)"
+   },
+   {
+    "what": "Text is too faint for me in night mode: the grey explanation lines, the small counts beside tabs and piles, and the dimmed 'Needs you' chip once it is switched off. The contrast check failed on 8 of the 12 tasks.",
+    "severity": 3,
+    "where": "Digest, Settings, later and search screens"
+   },
+   {
+    "what": "At 200 percent the fixed header takes a quarter to a third of my screen. On the board page it also carries the tag picker, search box, 'Archived' and '+ New opportunity', and the 'On the board' message then covers much of what is left, so I barely see the board.",
+    "severity": 2,
+    "where": "Board page (project task), Settings"
+   },
+   {
+    "what": "The headline says three threads need me, but at my zoom the first name is cut off at the bottom edge and the other two are below it. I have to scroll past the pile chips and an explanation line to see who they are.",
+    "severity": 2,
+    "where": "Digest (owed task)"
+   },
+   {
+    "what": "The same thing has several names: the tab says 'Pipeline' on one screen and 'Things to sort' on another, Settings calls it 'Pipelines', the message says 'On the board', and the button says '+ New opportunity'. I also met 'CRM', 'Digest', '+ Opp', 'Disciplines' and 'Category corrections', none of which is plain English to me.",
+    "severity": 2,
+    "where": "Top tabs, Settings list, board page"
+   },
+   {
+    "what": "Three items in the Settings list ('Pipelines', 'Start again', 'Categories') are outlined in blue at the same time, so I cannot tell which one my keyboard is on.",
+    "severity": 2,
+    "where": "Settings list (board task)"
+   },
+   {
+    "what": "Making one category and teaching it one sender took 240 key presses. The 'UP', 'DOWN' and 'DELETE' buttons are tiny spaced capitals, there is a wide empty box with no label, and the row for adding a rule is cut off at the bottom.",
+    "severity": 2,
+    "where": "Settings > Categories"
+   },
+   {
+    "what": "The small labels are hard to read at my zoom: the 'UNREAD', 'CLUB' and 'HOME' badges, the thin typewriter-style dates, and the pale 'top' link.",
+    "severity": 1,
+    "where": "Digest mail cards"
+   },
+   {
+    "what": "The menu changes between screens. The reply check page has a bottom bar reading 'Today, Contacts, Mailboxes, Feedback, More', while the other screens have top tabs reading 'Digest, CRM, Pipeline, Settings'. I lose my bearings.",
+    "severity": 1,
+    "where": "Reply review page versus Digest"
+   },
+   {
+    "what": "The 'Yes, send this reply' tick box is a dark grey square on a dark background and is easy to miss.",
+    "severity": 1,
+    "where": "Check before sending"
+   }
+  ],
+  "in_my_words": "I did eleven of the twelve jobs without touching a mouse, and the big line telling me three threads need me, along with the plain 'Check before sending' page, suited me well. But I could not get to a search box with the keyboard at all, and for a man who never uses a mouse that is a locked door. Too much of the small grey writing is faint in night mode, and at 200 percent the fixed header and pop-up messages eat the screen, so I am forever scrolling to find the thing I came for. The words also keep shifting between Pipeline, Things to sort, board and opportunity, with CRM and Digest on top, and I should not have to guess that these are the same thing."
+ }
+}

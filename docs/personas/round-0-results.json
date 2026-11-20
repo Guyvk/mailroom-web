@@ -1,0 +1,4795 @@
+[
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/desktop/owed.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/creative/desktop/start.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/desktop/digest_category.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 43,
+  "seconds": 3.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/desktop/category.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/desktop/board.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 8,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 65,
+  "seconds": 2.4,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/desktop/project.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/desktop/morning.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/desktop/hide.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/creative/desktop/reply.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/desktop/later.png"
+ },
+ {
+  "persona": "creative",
+  "size": "desktop",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "the person's name does not show",
+  "clicks": 2,
+  "keystrokes": 4,
+  "seconds": 1.8,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/desktop/search.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 1.0,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/phone/owed.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/creative/phone/start.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/phone/digest_category.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 43,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/phone/category.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/phone/board.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 8,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/phone/tag_contacts.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/phone/project.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/phone/morning.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/creative/phone/hide.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/creative/phone/reply.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/phone/later.png"
+ },
+ {
+  "persona": "creative",
+  "size": "phone",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 6.9,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/creative/phone/search.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/consultant/desktop/owed.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/consultant/desktop/start.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/consultant/desktop/digest_category.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 40,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/desktop/category.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 2.0,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/desktop/board.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 4,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/consultant/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 58,
+  "seconds": 2.4,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/consultant/desktop/project.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/desktop/morning.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/desktop/hide.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/consultant/desktop/reply.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/consultant/desktop/later.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "desktop",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 14,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/desktop/words.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/consultant/phone/owed.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/consultant/phone/start.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/consultant/phone/digest_category.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 40,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/phone/category.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 2.0,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/phone/board.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 4,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/consultant/phone/tag_contacts.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/consultant/phone/project.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/phone/morning.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/phone/hide.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/consultant/phone/reply.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/consultant/phone/later.png"
+ },
+ {
+  "persona": "consultant",
+  "size": "phone",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 14,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/consultant/phone/words.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/desktop/owed.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/pr/desktop/start.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/desktop/digest_category.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 45,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/desktop/category.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/desktop/board.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 7,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 65,
+  "seconds": 2.4,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/desktop/project.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/desktop/morning.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/desktop/hide.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/pr/desktop/reply.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 8,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/desktop/words.png"
+ },
+ {
+  "persona": "pr",
+  "size": "desktop",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 7,
+  "seconds": 1.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/pr/desktop/search.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/phone/owed.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/pr/phone/start.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/phone/digest_category.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 45,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/phone/category.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/phone/board.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 7,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/phone/tag_contacts.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/pr/phone/project.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/phone/morning.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/phone/hide.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/pr/phone/reply.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 8,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/pr/phone/words.png"
+ },
+ {
+  "persona": "pr",
+  "size": "phone",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 6.9,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/pr/phone/search.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/jobseeker/desktop/owed.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/jobseeker/desktop/start.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/jobseeker/desktop/digest_category.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 51,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/desktop/category.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/desktop/board.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 9,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/jobseeker/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 67,
+  "seconds": 2.4,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/jobseeker/desktop/project.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/desktop/morning.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/desktop/hide.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/jobseeker/desktop/reply.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/jobseeker/desktop/later.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/jobseeker/phone/owed.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/jobseeker/phone/start.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/jobseeker/phone/digest_category.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 51,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/phone/category.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/phone/board.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 9,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/jobseeker/phone/tag_contacts.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/jobseeker/phone/project.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/phone/morning.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/jobseeker/phone/hide.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/jobseeker/phone/reply.png"
+ },
+ {
+  "persona": "jobseeker",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/jobseeker/phone/later.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/trades/phone/owed.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/trades/phone/start.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/trades/phone/digest_category.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 41,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/trades/phone/category.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/trades/phone/board.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 7,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/trades/phone/tag_contacts.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/trades/phone/project.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/trades/phone/morning.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/trades/phone/hide.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/trades/phone/reply.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/trades/phone/later.png"
+ },
+ {
+  "persona": "trades",
+  "size": "phone",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 6.9,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/trades/phone/search.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/desktop/owed.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/academic/desktop/start.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/desktop/digest_category.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 54,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/desktop/category.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/desktop/board.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 7,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 62,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/desktop/project.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/desktop/morning.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/desktop/hide.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/academic/desktop/reply.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/desktop/later.png"
+ },
+ {
+  "persona": "academic",
+  "size": "desktop",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "the person's name does not show",
+  "clicks": 2,
+  "keystrokes": 8,
+  "seconds": 1.8,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/desktop/search.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/phone/owed.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/academic/phone/start.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/phone/digest_category.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 54,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/phone/category.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/phone/board.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 7,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/phone/tag_contacts.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/phone/project.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/phone/morning.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/academic/phone/hide.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/academic/phone/reply.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/phone/later.png"
+ },
+ {
+  "persona": "academic",
+  "size": "phone",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 6.9,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/academic/phone/search.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 1.0,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/nonprofit/desktop/owed.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/nonprofit/desktop/start.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/nonprofit/desktop/digest_category.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 48,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/desktop/category.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/desktop/board.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 10,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/nonprofit/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 66,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/nonprofit/desktop/project.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/desktop/morning.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/desktop/hide.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/nonprofit/desktop/reply.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "desktop",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 7,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/desktop/words.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/nonprofit/phone/owed.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/nonprofit/phone/start.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/nonprofit/phone/digest_category.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 48,
+  "seconds": 3.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/phone/category.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/phone/board.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 10,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/nonprofit/phone/tag_contacts.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/nonprofit/phone/project.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/phone/morning.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/phone/hide.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/nonprofit/phone/reply.png"
+ },
+ {
+  "persona": "nonprofit",
+  "size": "phone",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 7,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/nonprofit/phone/words.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/family/desktop/owed.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/family/desktop/start.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/family/desktop/hide.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 14,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/family/desktop/words.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/family/desktop/digest_category.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 42,
+  "seconds": 3.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/family/desktop/category.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/family/desktop/morning.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/family/desktop/reply.png"
+ },
+ {
+  "persona": "family",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/family/desktop/later.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/family/phone/owed.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/family/phone/start.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/family/phone/hide.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "words",
+  "label": "Call 'projects' by my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 3,
+  "keystrokes": 14,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/family/phone/words.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/family/phone/digest_category.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 42,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/family/phone/category.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/family/phone/morning.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/family/phone/reply.png"
+ },
+ {
+  "persona": "family",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/family/phone/later.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/desktop/owed.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/founder/desktop/start.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/desktop/digest_category.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 44,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/desktop/category.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/desktop/board.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 8,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 64,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/desktop/project.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/desktop/morning.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/desktop/hide.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/founder/desktop/reply.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/desktop/later.png"
+ },
+ {
+  "persona": "founder",
+  "size": "desktop",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 6,
+  "seconds": 1.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/desktop/search.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/phone/owed.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 0,
+  "seconds": 2.6,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/founder/phone/start.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/phone/digest_category.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 6,
+  "keystrokes": 44,
+  "seconds": 3.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/phone/category.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 11,
+  "seconds": 1.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/phone/board.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 7,
+  "keystrokes": 8,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "discipline",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/phone/tag_contacts.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 2,
+  "keystrokes": 0,
+  "seconds": 7.1,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/phone/project.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 5,
+  "seconds": 3.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/phone/morning.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 2.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/founder/phone/hide.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 5,
+  "keystrokes": 43,
+  "seconds": 1.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/founder/phone/reply.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 4,
+  "keystrokes": 0,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/phone/later.png"
+ },
+ {
+  "persona": "founder",
+  "size": "phone",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "TimeoutError: Locator.click: Timeout 6000ms exceeded.",
+  "clicks": 1,
+  "keystrokes": 0,
+  "seconds": 7.0,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/founder/phone/search.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "owed",
+  "label": "Find the three people I owe a reply.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 2,
+  "seconds": 0.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you",
+   "pipeline"
+  ],
+  "screenshot": "screens/lowvision/desktop/owed.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "start",
+  "label": "Pick the starter that fits my work, look at what it adds, add it.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 71,
+  "seconds": 3.1,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest"
+  ],
+  "screenshot": "screens/lowvision/desktop/start.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "digest_category",
+  "label": "Open one of my own piles on the Digest.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 8,
+  "seconds": 1.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/lowvision/desktop/digest_category.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "category",
+  "label": "Make a category of my own and teach it one sender.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 240,
+  "seconds": 5.5,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/lowvision/desktop/category.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "board",
+  "label": "Look at my board's steps and rename one to my own word.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 64,
+  "seconds": 2.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/lowvision/desktop/board.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "tag_contacts",
+  "label": "Tag the people I deal with by their kind.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 56,
+  "seconds": 2.9,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest",
+   "discipline"
+  ],
+  "screenshot": "screens/lowvision/desktop/tag_contacts.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "project",
+  "label": "Start tracking a new piece of work.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 108,
+  "seconds": 2.7,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [
+   "digest",
+   "opportunity",
+   "pipeline"
+  ],
+  "screenshot": "screens/lowvision/desktop/project.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "morning",
+  "label": "Set my morning mail to 7:30.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 75,
+  "seconds": 4.3,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/lowvision/desktop/morning.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "hide",
+  "label": "Hide the tab I never use.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 92,
+  "seconds": 3.2,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "correction",
+   "digest",
+   "discipline",
+   "final stage",
+   "kind of rule",
+   "looks like",
+   "needs you",
+   "outcome",
+   "pipeline",
+   "preview contains"
+  ],
+  "screenshot": "screens/lowvision/desktop/hide.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "reply",
+  "label": "Open the first person I owe and write a reply up to the review page.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 80,
+  "seconds": 1.8,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [],
+  "jargon": [],
+  "screenshot": "screens/lowvision/desktop/reply.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "later",
+  "label": "Put one person off until tomorrow, then mark another done.",
+  "done": true,
+  "why": "",
+  "clicks": 0,
+  "keystrokes": 81,
+  "seconds": 4.0,
+  "wrong_turns": 0,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/lowvision/desktop/later.png"
+ },
+ {
+  "persona": "lowvision",
+  "size": "desktop",
+  "task": "search",
+  "label": "Find the mail from one particular person with the search box.",
+  "done": false,
+  "why": "could not reach it with the keyboard: <Locator frame=<Frame name= url='http://127.0.0.1:48023/m/today'> selector='head",
+  "clicks": 0,
+  "keystrokes": 152,
+  "seconds": 2.2,
+  "wrong_turns": 1,
+  "errors": 0,
+  "axe": [
+   "color-contrast"
+  ],
+  "jargon": [
+   "digest",
+   "needs you"
+  ],
+  "screenshot": "screens/lowvision/desktop/search.png"
+ }
+]
