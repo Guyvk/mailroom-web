@@ -305,6 +305,9 @@ def legacy_rows(site):
     """Rows as an older version wrote them: plain text, no blind index, no data key."""
     eng = strict(site).kw["bind"]
     with eng.begin() as conn:
+        if eng.dialect.name == "postgresql":        # the raw 0/1 below stand for booleans; only this throwaway test database accepts them
+            conn.execute(text("UPDATE pg_cast SET castcontext = 'a' WHERE castsource = 'integer'::regtype"
+                              " AND casttarget = 'boolean'::regtype"))
         conn.execute(text("INSERT INTO users (email, created_at, morning_enabled, morning_time, timezone, ai_enabled, ai_count,"
                           " ai_sort_enabled, ai_sort_count, export_monthly, is_demo, checkin7_sent, checkin21_sent, checkin_optout)"
                           " VALUES ('old@example.com', '2026-01-01 00:00:00', 1, '08:00', 'UTC', 0, 0, 0, 0, 0, 0, 0, 0, 0)"))
