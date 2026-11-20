@@ -19,7 +19,7 @@ def project_json(p, mail_ids=None, names=None):
     sn, on = names or (projects_mod.STAGE_NAMES, projects_mod.OUTCOME_NAMES)
     return {"id": p.id, "title": p.title, "contact_id": p.contact_id, "org": p.org_name or "",
             "notes": p.notes or "", "next_step": p.next_step or "", "due": p.due or "",
-            "stage": p.stage, "board_id": p.board_id,
+            "stage": p.stage, "board_id": p.board_id, "discipline": p.discipline or "",
             "stage_name": sn.get(p.stage, p.stage),
             "outcome": p.outcome or "", "outcome_name": on.get(p.outcome, ""),
             "archived": bool(p.archived),
@@ -64,6 +64,8 @@ def board_json(scope, now, board_id=None, opp_id=None):
             "boards": [{"id": d["id"], "name": d["name"], "count": counts.get(d["id"], 0),
                         "stages": [[x["key"], x["name"]] for x in d["stages"]]} for d in defs],
             "names": {"stages": names[0], "outcomes": names[1]}, "finals": [d["final"] for d in defs],
+            "disc_colors": {tags_mod.norm(p["discipline"]): tags_mod.default_color(p["discipline"])
+                            for p in live + archived if p["discipline"]},    # the Mac rule: an unknown word keeps a hashed colour
             "projects": live, "archived": archived, "contacts": contacts, "tag_list": scope.tags_json(),
             "reminders": {"contacts": [c["id"] for c in contacts if c["follow_up"] and not c["hidden"]],
                           "mails": later}}
