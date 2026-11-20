@@ -18,12 +18,12 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (AiKey, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
 from . import security
-from .security import SecretBox
+from .security import DecryptError, SecretBox
 from .importscope import ImportMixin
 from .categoryscope import CategoryMixin
 from .tagscope import TagMixin
@@ -490,6 +490,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         """(used this month, monthly limit)."""
         now = now or utcnow()
         used = self.user.ai_count if self.user.ai_month == now.strftime("%Y-%m") else 0
+        if self.own_ai_active() is not None:
+            return used, 0                                # own key: no cap (0 = no limit)
         return used, self.settings.ai_monthly_limit
 
     def _reserve_draft(self, now) -> bool:
@@ -513,24 +515,112 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         self.db.commit()
         self.db.refresh(self.user)
 
-    def ai_draft(self, message_id: int, connect, ai, now=None) -> dict:
+    # --- bring your own AI (slice 61): the user's own key, encrypted, never returned ----------
+    def own_ai(self):
+        return self.db.scalar(select(AiKey).where(AiKey.user_id == self.user.id))
+
+    def own_ai_active(self):
+        row = self.own_ai()
+        return row if row is not None and row.active and row.key_enc else None
+
+    def own_ai_state(self):
+        """What the page may show: never the key, only provider, `sk-...last4`, model and list."""
+        row = self.own_ai()
+        if row is None:
+            return None
+        return {"provider": row.provider, "name": ai_mod.PROVIDERS[row.provider]["name"],
+                "hint": ai_mod.key_hint(row.last4), "model": row.model, "active": row.active,
+                "models": json.loads(row.models_json or "[]")}
+
+    def _own_provider(self, row, http, model=None):
+        try:
+            key = self.box.decrypt(row.key_enc, self.user.id)
+        except DecryptError:
+            raise ai_mod.AiError("Your saved AI key can no longer be read. Please paste it again.")
+        return ai_mod.make_provider(row.provider, key, row.model if model is None else model, http,
+                                    self.settings.allow_private_hosts)
+
+    def save_own_key(self, provider, raw_key, http=None):
+        """Check the key with the provider (GET /v1/models), keep it encrypted, keep the model list.
+        Raises AiError (safe to show); a key that fails is not stored."""
+        if self.user.is_demo:
+            raise HTTPException(403)
+        key = ai_mod.clean_key(raw_key)
+        if provider not in ai_mod.PROVIDERS:
+            raise ai_mod.AiError("Choose Anthropic or OpenAI.")
+        if key is None:
+            raise ai_mod.AiError("That does not look like an API key. Paste the whole key, without spaces.")
+        models = ai_mod.make_provider(provider, key, "", http, self.settings.allow_private_hosts).list_models()
+        row = self.own_ai()
+        if row is None:
+            row = AiKey(user_id=self.user.id, provider=provider)
+            self.db.add(row)
+        keep = row.model if row.provider == provider and row.model in models else ""
+        row.provider, row.key_enc = provider, self.box.encrypt(key, self.user.id)
+        row.last4, row.models_json, row.model = key[-4:], json.dumps(models), keep or models[0]
+        row.active, row.updated_at = True, utcnow()
+        self.db.commit()
+
+    def test_own_key(self, http=None):
+        """Ask the provider for the model list again (this proves the key still works) and refresh it."""
+        row = self.own_ai()
+        if row is None:
+            raise HTTPException(404)
+        models = self._own_provider(row, http).list_models()
+        row.models_json = json.dumps(models)
+        if row.model not in models:
+            row.model = models[0]
+        self.db.commit()
+
+    def set_own_model(self, model):
+        row = self.own_ai()
+        if row is None:
+            raise HTTPException(404)
+        if model not in json.loads(row.models_json or "[]"):
+            raise ai_mod.AiError("Pick a model from your provider's list.")
+        row.model, row.updated_at = model, utcnow()
+        self.db.commit()
+
+    def set_ai_source(self, own: bool):
+        row = self.own_ai()
+        if own and (row is None or not row.key_enc):
+            raise ai_mod.AiError("Paste your API key first.")
+        if row is not None:
+            row.active = own
+            self.db.commit()
+
+    def remove_own_key(self):
+        self.db.execute(delete(AiKey).where(AiKey.user_id == self.user.id))
+        self.db.commit()
+
+    def ai_draft(self, message_id: int, connect, ai, now=None, own_http=None) -> dict:
         """A first draft for a reply, from the live message text. 404 for someone
-        else's message. Raises ai_mod.AiError (safe to show)."""
+        else's message. Raises ai_mod.AiError (safe to show). With "My own AI" chosen the draft
+        goes to the user's own provider with their key: no monthly cap, and a failure is shown as
+        their key failing, never retried with Mailroom's key."""
         now = now or utcnow()
         self.reply_context(message_id)                    # 404 unless an inbox message of ours
-        if ai is None:
+        own = self.own_ai_active()
+        if own is None and ai is None:
             raise ai_mod.AiError("AI drafts are not available yet.")
         if not self.user.ai_enabled:
             raise ai_mod.AiError("AI drafts are switched off. Turn them on under Settings.")
-        if not self._reserve_draft(now):
-            raise ai_mod.AiError(f"You have used all {self.settings.ai_monthly_limit} AI "
-                                 "drafts for this month.")
+        if own is not None:
+            if own.model not in json.loads(own.models_json or "[]"):
+                raise ai_mod.AiError("Pick a model under Settings > AI first.")
+            client = self._own_provider(own, own_http)
+        else:
+            client = ai
+            if not self._reserve_draft(now):
+                raise ai_mod.AiError(f"You have used all {self.settings.ai_monthly_limit} AI "
+                                     "drafts for this month.")
         try:
             full = self.read_full_message(message_id, connect)
             subject, text, counts = ai_mod.build_request(full["message"].subject, full["text"])
-            body = ai.draft(subject, text)
+            body = client.draft(subject, text)
         except Exception as e:
-            self._refund_draft()
+            if own is None:
+                self._refund_draft()
             if isinstance(e, (ai_mod.AiError, HTTPException)):
                 raise
             raise ai_mod.AiError("Could not read the message to draft a reply. Try again "
@@ -1378,7 +1468,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (AiKey, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

@@ -16,7 +16,7 @@
   ('sent', 'Sent', outbox|length|string),
   ('intake', 'Let\'s stay in contact', 'on' if intake.enabled else 'off'),
   ('welcome', 'Welcome mail', 'on' if welcome.enabled else 'off'),
-  ('ai', 'AI drafts', ('not yet' if not ai_available else ('on' if user.ai_enabled else 'off'))),
+  ('ai', 'AI drafts', ('not yet' if not (mailroom_ai or own_ai) else ('on' if user.ai_enabled else 'off'))),
   ('apps', 'Connected apps', api_tokens|length|string),
   ('categories', 'Categories', ''),
   ('corrections', 'Category corrections', corrections|length|string),
@@ -162,14 +162,43 @@
     {% endif %}
     <p class="hint show">{{ welcome.welcomed }} {{ 'person' if welcome.welcomed == 1 else 'people' }} welcomed so far. Only a fingerprint of each address is kept, so nobody is welcomed twice.</p>
   {% elif sid == 'ai' %}
-    {% if not ai_available %}<p>AI drafts are not available yet.</p>{% else %}
-    <p>When you press a button on a reply, Mailroom can ask an AI (Anthropic) for a first draft. Only the newest message is sent (not earlier ones quoted in it), with passwords, codes, card and bank numbers and private links taken out first. Anthropic does not train on it. Nothing is sent on its own and the draft is never sent as an email until you review it and press Send. You can use {{ ai_limit }} drafts a month ({{ ai_used }} used).</p>
+    {% if ai_error %}<p class="error" role="alert">{{ ai_error }}</p>{% endif %}
+    {% set own_on = own_ai and own_ai.active %}
+    <p>When you press a button on a reply, an AI can write a first draft. Only the newest message is sent (not earlier ones quoted in it), with passwords, codes, card and bank numbers and private links taken out first. Nothing is sent on its own and the draft is never sent as an email until you review it and press Send.</p>
     <form method="post" action="/settings/ai">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="cf"><label for="ai_enabled">AI drafts</label>
       <select id="ai_enabled" name="ai_enabled"><option value="no" {% if not user.ai_enabled %}selected{% endif %}>Off</option><option value="yes" {% if user.ai_enabled %}selected{% endif %}>On</option></select></div>
+      <div class="cf"><label for="ai_source">Which AI</label>
+      <select id="ai_source" name="ai_source">
+        {% if mailroom_ai %}<option value="mailroom" {% if not own_on %}selected{% endif %}>Mailroom's AI ({{ ai_limit }} drafts a month, Anthropic)</option>{% endif %}
+        <option value="own" {% if own_on %}selected{% endif %}>My own AI (your key, no monthly limit)</option>
+      </select></div>
       <p><button class="btn primary" type="submit">Save</button></p>
-    </form>{% endif %}
+    </form>
+    {% if own_on %}<p class="hint show">Drafts go to {{ own_ai.name }} with your key and model {{ own_ai.model }}. {{ ai_used }} written this month. If your key fails you will be told; Mailroom's AI is never used instead.</p>
+    {% elif mailroom_ai %}<p class="hint show">{{ ai_used }} of {{ ai_limit }} drafts used this month. Mailroom's AI is Anthropic, which does not train on it.</p>{% endif %}
+    {% if not mailroom_ai %}<p class="hint show">Mailroom's AI is not available yet. You can already use your own AI below.</p>{% endif %}
+    <h3>My own AI</h3>
+    <p>Use your own account at Anthropic or OpenAI. Your key is checked with them, then kept encrypted and never shown again. What is sent to them is handled under their terms and your agreement with them, not as Mailroom's sub-processor.</p>
+    {% if own_ai %}
+    <div class="srow"><span class="ssub">{{ own_ai.name }}</span><span class="swho">key {{ own_ai.hint }}</span><span class="swhen">{{ 'in use' if own_ai.active else 'saved, not in use' }}</span></div>
+    <form method="post" action="/settings/ai/model">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="ai_model">Model</label>
+      <select id="ai_model" name="model">{% for m in own_ai.models %}<option value="{{ m }}" {% if m == own_ai.model %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+      <p><button class="btn" type="submit">Use this model</button></p>
+    </form>
+    <form method="post" action="/settings/ai/test"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><p><button class="btn" type="submit">Test the key</button></p></form>
+    <form method="post" action="/settings/ai/key/remove"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><p><button class="btn" type="submit">Remove my key</button></p></form>
+    {% endif %}
+    <form method="post" action="/settings/ai/key" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="ai_provider">Provider</label>
+      <select id="ai_provider" name="provider">{% for k, v in ai_providers.items() %}<option value="{{ k }}" {% if own_ai and own_ai.provider == k %}selected{% endif %}>{{ v.label }}</option>{% endfor %}</select></div>
+      <div class="cf"><label for="ai_key">API key</label><input id="ai_key" name="api_key" type="password" autocomplete="off" maxlength="300" placeholder="{{ 'Paste a new key to replace ' ~ own_ai.hint if own_ai else 'Paste your key' }}" required></div>
+      <p><button class="btn primary" type="submit">Check and save key</button></p>
+    </form>
   {% elif sid == 'apps' %}
     <p>Another app, like Mailroom on your Mac, can send your contacts and projects here and read back what you change here. It gets a token that works for that and nothing else (it cannot read or send your mail). You can have up to 5. The token is shown once.</p>
     {% if tokens_full %}<p class="error" role="alert">You already have 5 tokens. Revoke one first.</p>{% endif %}

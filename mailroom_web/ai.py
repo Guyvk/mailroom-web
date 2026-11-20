@@ -2,14 +2,17 @@
 
 What leaves for the AI service is one message (subject and text), cleaned by
 redact.py first. Nothing is stored, the draft only fills the reply box, and
-sending still needs the usual review and confirmation. The service is called
-with the Anthropic Messages API; tests use a fake client with the same
-`draft` method. Never log the text, the draft or the key.
+sending still needs the usual review and confirmation. Mailroom's own service is
+called with the Anthropic Messages API; tests use a fake client with the same
+`draft` method. A user may instead bring their own key (slice 61): `Provider`
+classes below (Anthropic Messages, OpenAI Chat Completions) have the same `draft`
+method. Never log the text, the draft or the key.
 """
 
 import json
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from .redact import _normalize, looks_private, redact
@@ -155,3 +158,160 @@ class AnthropicClient:
         if not draft:
             raise AiError("The AI service did not return a draft. Try again.")
         return draft
+
+
+# --- bring your own AI (slice 61) ---------------------------------------------------
+# The base address of each provider is fixed here. No user-typed URL ever reaches a request.
+PROVIDERS = {
+    "anthropic": {"label": "Anthropic (Claude)", "name": "Anthropic", "host": "api.anthropic.com"},
+    "openai": {"label": "OpenAI", "name": "OpenAI", "host": "api.openai.com"},
+}
+_OPENAI_SKIP = ("embedding", "whisper", "tts", "dall-e", "image", "audio", "realtime", "moderation",
+                "transcribe", "search", "instruct", "codex", "davinci", "babbage")
+
+
+class ProviderHttpError(Exception):
+    """A provider answered with an HTTP error status (the message holds the number only)."""
+
+    def __init__(self, status):
+        super().__init__(str(status))
+        self.status = status
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def default_transport(allow_private=False):
+    """`http(method, url, headers, payload) -> dict`: https to a fixed provider host only, private
+    and loopback addresses refused (invariant 10), no redirects followed, errors without any body."""
+    from .imap_client import check_host
+
+    def http(method, url, headers, payload=None):
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != "https" or u.hostname not in {v["host"] for v in PROVIDERS.values()} or u.username:
+            raise ValueError("not a provider address")
+        check_host(u.hostname, allow_private)
+        data = json.dumps(payload).encode() if payload is not None else None
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as resp:
+                return json.loads(resp.read(2_000_000).decode())
+        except urllib.error.HTTPError as e:
+            raise ProviderHttpError(e.code) from None
+    return http
+
+
+def clean_key(raw):
+    """The pasted key, or None when it cannot be a key (spaces, line breaks, odd length)."""
+    key = (raw or "").strip()
+    if not 16 <= len(key) <= 300 or not key.isascii() or not key.isprintable() or " " in key:
+        return None
+    return key
+
+
+def key_hint(last4):
+    return f"sk-...{last4}" if last4 else ""
+
+
+class Provider:
+    """One user's key at one provider. `draft(subject, text)` is the same call as Mailroom's own client."""
+    kind = ""
+
+    def __init__(self, key, model="", http=None, allow_private=False):
+        self._key, self.model = key, model
+        self.http = http or default_transport(allow_private)
+
+    @property
+    def name(self):
+        return PROVIDERS[self.kind]["name"]
+
+    def _fail(self, e, what):
+        status = getattr(e, "status", 0)
+        if status in (401, 403):
+            msg = f"{self.name} did not accept your API key."
+        elif status == 429:
+            msg = f"{self.name} says your account is out of credit or over its rate limit."
+        else:
+            msg = f"{self.name} could not {what} with your key right now."
+        # No exception text, no key: only this fixed wording reaches the user.
+        return AiError(msg + " Mailroom did not use its own AI instead.")
+
+    def _call(self, method, path, payload, what):
+        try:
+            return self.http(method, f"https://{PROVIDERS[self.kind]['host']}{path}", self._headers(), payload)
+        except Exception as e:                   # never show or log the text: it can echo the key
+            raise self._fail(e, what) from None
+
+    def list_models(self) -> list:
+        out = self._call("GET", self._models_path, None, "list models")
+        try:
+            ids = sorted({str(m["id"]) for m in out["data"] if isinstance(m.get("id"), str)})
+        except (KeyError, TypeError, AttributeError):
+            raise self._fail(ValueError(), "list models") from None
+        ids = [i for i in ids if self._wanted(i)][:200]
+        if not ids:
+            raise AiError(f"{self.name} accepted your key but lists no models Mailroom can use.")
+        return ids
+
+    def draft(self, subject, text) -> str:
+        if not self.model:
+            raise AiError("Pick a model under Settings > AI first.")
+        out = self._call("POST", self._chat_path, self._chat_payload(f"Subject: {subject}\n\n{text}"),
+                         "write a draft")
+        try:
+            draft = self._chat_text(out).strip()
+        except (KeyError, IndexError, TypeError, AttributeError):
+            draft = ""
+        if not draft:
+            raise AiError(f"{self.name} did not return a draft with your key. "
+                          "Mailroom did not use its own AI instead.")
+        return draft
+
+
+class AnthropicProvider(Provider):
+    kind = "anthropic"
+    _models_path, _chat_path = "/v1/models?limit=1000", "/v1/messages"
+
+    def _headers(self):
+        return {"x-api-key": self._key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+
+    @staticmethod
+    def _wanted(i):
+        return i.startswith("claude")
+
+    def _chat_payload(self, user):
+        return {"model": self.model, "max_tokens": 700, "system": SYSTEM,
+                "messages": [{"role": "user", "content": user}]}
+
+    @staticmethod
+    def _chat_text(out):
+        return "".join(b.get("text", "") for b in out["content"] if b.get("type") == "text")
+
+
+class OpenAIProvider(Provider):
+    kind = "openai"
+    _models_path, _chat_path = "/v1/models", "/v1/chat/completions"
+
+    def _headers(self):
+        return {"authorization": f"Bearer {self._key}", "content-type": "application/json"}
+
+    @staticmethod
+    def _wanted(i):
+        return (i.startswith(("gpt", "o1", "o3", "o4", "chatgpt")) and not any(w in i for w in _OPENAI_SKIP))
+
+    def _chat_payload(self, user):
+        return {"model": self.model, "max_completion_tokens": 700,
+                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]}
+
+    @staticmethod
+    def _chat_text(out):
+        return out["choices"][0]["message"]["content"] or ""
+
+
+def make_provider(kind, key, model="", http=None, allow_private=False):
+    cls = {"anthropic": AnthropicProvider, "openai": OpenAIProvider}.get(kind)
+    if cls is None:
+        raise AiError("Choose Anthropic or OpenAI.")
+    return cls(key, model, http, allow_private)

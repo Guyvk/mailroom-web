@@ -22,7 +22,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    folder after the send succeeded. No mark-read, drafts, flags, delete, move
    or archive, ever. Adding a third write is the owner's call.
 2. **No mail content or secrets in logs.** Log ids, counts and exception class
-   names only. Subjects, bodies, addresses and passwords count as content.
+   names only. Subjects, bodies, addresses, passwords and AI provider keys count as content (provider error text is never shown or logged: it can echo the key).
    `last_error` shown to users must also be content-free (scrub the password).
    Test: `test_no_message_content_or_password_in_logs`.
 3. **Tenant isolation.** Every customer table has `user_id`. Routes reach
@@ -35,7 +35,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted
    (key derived from `MAILROOM_SECRET_KEY`, bound to the user id). Pages show
    only "set (N characters)"; an empty password box on edit means keep.
-   Plaintext is decrypted only server-side (sync, Test connection, sending a reply).
+   Plaintext is decrypted only server-side (sync, Test connection, sending a reply, and an AI draft with the user's own AI key). The same holds for the user's own AI provider key (`AiKey`, slice 61, invariant 12): AES-GCM, bound to the user id, shown only as `sk-...last4`, never in the export, removed by delete-everything, re-encrypted by `rotate.py`.
 5. **Sending is narrow (replies only).** One reply, to the recipient(s) of the
    stored original (Reply-To, else From); no request field can set or add a To
    address. Cc can only be UNticked from the original's other To/Cc people
@@ -81,6 +81,12 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     one whose newest part cannot be told from the quoted history; a draft only fills the reply box and is never sent on its own (it still
     needs Review and `confirm=yes`); 100 per user per month, counted atomically
     before the call; nothing from the message or the draft is logged or stored.
+    Own AI (slice 61): a user may switch to "My own AI" (Settings > AI: provider
+    Anthropic or OpenAI, pasted key checked with GET /v1/models on save, model chosen only from that fetched list, validated again before
+    use). Provider hosts are fixed in `ai.py` (no user URL), https only, no redirects, private/loopback refused (invariant 10). Everything above
+    still applies (redact first, fail closed, newest message only, never sent on its own, nothing logged or stored); with an own key there is
+    no monthly cap; a provider failure says plainly that THEIR key failed and Mailroom's key is never used instead; demo accounts cannot set a key; the key
+    is not Mailroom's sub-processor data flow (privacy page and sub-processors say so). Tests: `tests/test_own_ai.py`.
     Tests: `tests/test_ai.py`, `tests/test_redact.py`.
 13. **Payment.** Off unless `PAYMENT_REQUIRED=1`; then an account needs a verified
     paid order (HMAC-checked webhook, idempotent by order id, a refund is final,
