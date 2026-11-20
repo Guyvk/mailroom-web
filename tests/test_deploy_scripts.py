@@ -371,3 +371,13 @@ def test_setup_recovers_when_the_settings_file_was_lost_after_the_role_was_made(
     log = "\n".join(log_lines(box))
     assert "ALTER ROLE mailroom PASSWORD" in log and "CREATE ROLE" not in log
     assert (box.etc / "mailroom" / "env").exists()
+
+
+def test_setup_on_an_existing_install_never_mints_a_key_file_it_cannot_justify(box):
+    assert setup(box, "v2026.01.01").returncode == 0
+    kek = box.etc / "mailroom" / "kek"
+    assert kek.exists() and stat.S_IMODE(kek.stat().st_mode) == 0o640          # a fresh install gets one
+    kek.unlink()
+    r = setup(box, "v2026.01.01")             # settings exist, key file gone, database cannot be asked (stand-in)
+    assert r.returncode == 1 and "no key file was made" in r.stderr
+    assert not kek.exists()

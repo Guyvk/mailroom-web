@@ -560,3 +560,19 @@ def _kekfile(tmp_path):
     p.write_text(crypto.new_kek_text())
     os.chmod(p, 0o600)
     return p
+
+
+def test_health_notices_open_nothing_for_a_locked_account(monkeypatch):
+    from mailroom_web import notify
+    s = Site(payment_required=True, stripe_webhook_secret="whsec_test")
+    from .helpers import make_mailbox
+    uid, mb = make_mailbox(s)
+    with s.factory() as db:
+        m = db.get(Mailbox, mb)
+        m.fail_count, m.failing_since = 5, utcnow() - timedelta(hours=3)
+        db.commit()
+    opened = []
+    real = crypto.unlock
+    monkeypatch.setattr(crypto, "unlock", lambda db, u: (opened.append(u), real(db, u))[1])
+    notify.check_health(strict(s), s.settings, s.mailer, utcnow())
+    assert uid not in opened
