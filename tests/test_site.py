@@ -1,7 +1,10 @@
 """Slice 29: the generated sales site says what is true now and never uploads the holding page."""
+import json
 import pathlib
+import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -49,16 +52,23 @@ def test_the_upload_list_leaves_out_the_holding_page():
     assert not any(f.startswith("backup-coming-soon") for f in listed)
 
 
-def test_home_carries_mail_contacts_and_projects_and_claims_only_what_is_built():
+def test_home_has_the_new_headline_sections_and_claims_only_what_is_built():
     home = (SITE / "index.html").read_text()
-    assert "Get through your mail easier, manage your contacts better, and track new project opportunities" in home
-    for section in ('id="mail"', 'id="contacts"', 'id="projects"'):
+    assert "<h1" in home and "Open one page each morning. Know who needs you." in home
+    for section in ('id="mail"', 'id="contacts"', 'id="projects"', 'id="form"', 'id="ai"', 'id="privacy"', 'id="price"', 'id="join"', 'id="faq"'):
         assert section in home
     assert "Log in" in home and "/login" in home                        # the Log in link stays
+    assert "https://app.mailroom.studio/demo" in home
     low = home.lower()
-    for not_built in ("import your contacts from", "team sharing is", "invoicing is included", "sync with google"):
+    for not_built in ("own ai key", "your own key", "ai sorting", "staff cannot", "testimonial", "trusted by",
+                      "team sharing is", "invoicing is included", "sync with google", "who you are waiting on", "off by default"):
         assert not_built not in low
     assert "being set up" in low                                        # Microsoft sign-in is still not live
+    assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in home
+    assert "merchant of record" in home and "Stripe" in home
+    for field in ('name="email"', 'name="name"', 'name="boxes"', 'name="now"', 'name="website"', 'name="consent"',
+                  'id="joinForm"', 'id="msg"', 'id="joinBtn"', 'action="/join.php"'):
+        assert field in home
 
 
 def test_the_simple_crm_guide_exists_is_in_nav_sitemap_upload_list_and_editor():
@@ -75,3 +85,197 @@ def test_pages_no_longer_say_it_is_not_a_crm_or_tracks_no_contacts():
     text = "\n".join(p.read_text() for p in pages()).lower()
     assert "does not track deals or contacts" not in text
     assert "or manage contacts" not in text
+
+
+# ---------- the whole site ----------
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.h1 = 0
+        self.title = ""
+        self.in_title = False
+        self.meta = {}
+        self.canonical = None
+        self.hrefs, self.srcs, self.imgs, self.scripts, self.ids = [], [], [], [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.append(a["id"])
+        if tag == "h1":
+            self.h1 += 1
+        elif tag == "title":
+            self.in_title = True
+        elif tag == "meta" and a.get("name"):
+            self.meta[a["name"]] = a.get("content", "")
+        elif tag == "link" and a.get("rel") == "canonical":
+            self.canonical = a.get("href")
+        if tag in ("a", "link") and a.get("href"):
+            self.hrefs.append(a["href"])
+        if tag in ("img", "script", "source", "link") and (a.get("src") or a.get("srcset") or (tag == "link" and a.get("rel") == "stylesheet")):
+            self.srcs.append(a.get("src") or a.get("srcset") or a.get("href"))
+        if tag == "img":
+            self.imgs.append(a)
+        if tag == "script":
+            self.scripts.append(a)
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+
+
+def parsed():
+    out = {}
+    for p in pages():
+        pg = Page()
+        pg.feed(p.read_text())
+        out[p.relative_to(SITE).as_posix()] = pg
+    return out
+
+
+def target_exists(path):
+    path = path.split("#")[0].split("?")[0]
+    if not path.startswith("/"):
+        return True
+    f = SITE / path.lstrip("/")
+    return f.is_file() or (f.is_dir() and (f / "index.html").is_file())
+
+
+def test_every_internal_link_and_file_points_at_something_that_exists():
+    for rel, pg in parsed().items():
+        for h in pg.hrefs + pg.srcs:
+            for part in h.split(","):
+                part = part.strip().split(" ")[0]
+                if part.startswith("/") and not part.startswith("//"):
+                    assert target_exists(part), (rel, part)
+
+
+def test_every_page_has_one_h1_a_unique_title_and_description_and_a_canonical():
+    titles, descs = {}, {}
+    for rel, pg in parsed().items():
+        assert pg.h1 == 1, rel
+        assert pg.title.strip() and pg.meta.get("description"), rel
+        titles.setdefault(pg.title, []).append(rel)
+        descs.setdefault(pg.meta["description"], []).append(rel)
+        if rel != "404.html":
+            assert pg.canonical and pg.canonical.startswith("https://mailroom.studio/"), rel
+        if rel not in ("404.html", "privacy/index.html"):     # the privacy page belongs to another team
+            assert len(pg.title) <= 60, (rel, len(pg.title))
+            assert 140 <= len(pg.meta["description"]) <= 160, (rel, len(pg.meta["description"]))
+    assert all(len(v) == 1 for v in titles.values()), titles
+    assert all(len(v) == 1 for v in descs.values()), descs
+
+
+def test_ids_are_unique_on_every_page_and_there_is_one_waitlist_form_at_most():
+    for rel, pg in parsed().items():
+        assert len(pg.ids) == len(set(pg.ids)), rel
+        assert (SITE / rel).read_text().count('id="joinForm"') <= 1, rel
+
+
+def test_sitemap_lists_every_indexable_page():
+    sm = (SITE / "sitemap.xml").read_text()
+    listed = set(re.findall(r"<loc>https://mailroom.studio(/[^<]*)</loc>", sm))
+    for rel, pg in parsed().items():
+        if rel == "404.html" or "noindex" in pg.meta.get("robots", ""):
+            continue
+        path = "/" + rel.removesuffix("index.html")
+        assert path in listed, path
+    assert all(target_exists(u) for u in listed)
+    assert "<lastmod>2026-11-20</lastmod>" in sm
+
+
+def test_nothing_is_loaded_from_another_domain_and_only_join_js_runs():
+    for rel, pg in parsed().items():
+        for s in pg.srcs:
+            assert not re.match(r"(https?:)?//", s), (rel, s)
+        for sc in pg.scripts:
+            assert sc.get("type") == "application/ld+json" or sc.get("src", "").startswith("/assets/join.js"), (rel, sc)
+        for h in pg.hrefs:
+            if re.match(r"https?://", h):
+                assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio")) , (rel, h)
+        if 'id="joinForm"' not in (SITE / rel).read_text():
+            assert not any(sc.get("src") for sc in pg.scripts), rel
+    text = "\n".join(p.read_text() for p in pages())
+    assert "<style" not in text and "onclick=" not in text
+
+
+def test_every_image_has_alt_width_height_and_a_made_up_data_caption():
+    n = 0
+    for rel, pg in parsed().items():
+        for a in pg.imgs:
+            n += 1
+            assert a.get("alt") and a.get("width") and a.get("height"), (rel, a)
+            assert (SITE / a["src"].lstrip("/")).is_file(), (rel, a["src"])
+        text = (SITE / rel).read_text()
+        assert text.count("<img") <= text.count("Screenshot of Mailroom with made-up data."), rel
+    assert n >= 4
+
+
+def test_the_hero_picture_is_not_lazy_and_the_others_are():
+    home = (SITE / "index.html").read_text()
+    imgs = re.findall(r"<img [^>]*>", home)
+    assert 'loading="lazy"' not in imgs[0] and "<picture>" in home
+    assert all('loading="lazy"' in i for i in imgs[1:])
+
+
+def test_json_ld_is_present_where_the_plan_wants_it():
+    def blocks(rel):
+        t = (SITE / rel).read_text()
+        return [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', t)]
+    for rel in ("index.html", "pricing/index.html", "faq/index.html", "simple-crm-for-freelancers/index.html"):
+        types = {b["@type"] for b in blocks(rel)}
+        assert "Organization" in types, rel
+    org = [b for b in blocks("index.html") if b["@type"] == "Organization"][0]
+    assert org["name"] == "Mailroom by GvK" and org["address"]["addressCountry"] == "PT"
+    for rel in ("index.html", "pricing/index.html"):
+        app = [b for b in blocks(rel) if b["@type"] == "SoftwareApplication"][0]
+        assert app["offers"]["price"] == "50" and app["offers"]["priceSpecification"]["valueAddedTaxIncluded"] is False
+    assert "BreadcrumbList" not in {b["@type"] for b in blocks("index.html")}
+    assert "BreadcrumbList" in {b["@type"] for b in blocks("faq/index.html")}
+    # FAQPage text is exactly the visible text
+    for rel in ("index.html", "pricing/index.html", "faq/index.html"):
+        text = (SITE / rel).read_text()
+        import html as h
+        visible = [h.unescape(m) for m in re.findall(r"<summary[^>]*>(.*?)</summary><p[^>]*>(.*?)</p>", text) for m in m]
+        faq = [b for b in blocks(rel) if b["@type"] == "FAQPage"][0]
+        for q in faq["mainEntity"]:
+            assert q["name"] in visible and q["acceptedAnswer"]["text"] in visible, (rel, q["name"])
+        assert len(faq["mainEntity"]) * 2 == len(visible), rel
+    assert len(blocks("faq/index.html")[1]["mainEntity"]) in range(25, 31)
+
+
+def test_copy_rules_no_hype_no_em_dash_no_exclamation_no_invented_proof():
+    for rel in ("index.html", "pricing/index.html", "faq/index.html"):
+        body = (SITE / rel).read_text().split("<main", 1)[1].split("</main>")[0]
+        text = re.sub(r"<[^>]+>", " ", body).lower()
+        assert "\u2014" not in text and "!" not in text, rel
+        for bad in ("revolutionary", "seamless", "supercharge", "effortless", "game-changing", "unlock", "cutting-edge",
+                    "trusted by", "testimonial", "own ai key", "ai sorting", "staff cannot", "limited time", "seats left"):
+            assert bad not in text, (rel, bad)
+
+
+def test_the_legal_footer_line_and_the_privacy_page_are_left_alone():
+    for rel in ("index.html", "pricing/index.html", "faq/index.html"):
+        t = re.sub(r' data-e="[^"]+"', "", (SITE / rel).read_text())
+        assert '<div><b>Mailroom</b> · made by Guy van Koolwijk<br>\n<a href="mailto:support@mailroom.studio">support@mailroom.studio</a></div>' in t
+        assert '<li><a href="/privacy/">Privacy</a></li><li><a href="https://app.mailroom.studio/terms">Terms</a></li>' in t
+    assert "Join the waitlist" in (SITE / "pricing/index.html").read_text()
+    # links to pages that later chunks build are not drawn yet
+    home = (SITE / "index.html").read_text()
+    if not (SITE / "security/index.html").exists():
+        assert 'href="/security/"' not in home
+    if not (SITE / "compare/index.html").exists():
+        assert 'href="/compare/' not in home
+
+
+def test_pricing_page_states_the_numbers_and_the_promises():
+    t = (SITE / "pricing/index.html").read_text()
+    for must in ("EUR 50 once. No subscription.", "5 mailboxes", "12 months", "100 AI drafts", "14 days", "90 days", "merchant of record",
+                 "Mailroom by GvK", "Portugal", "Most tools in this space charge every month, per person"):
+        assert must in t, must
+    assert not re.search(r"(\$|€|EUR )\s?\d+\s*(/|a|per) ?(month|mo|user|seat)", t)
