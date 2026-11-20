@@ -393,8 +393,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if rid is not None:
             rem = scope.reminder(rid)
             if rem:
-                return {"text": "Later: it comes back on "
-                        f"{datefmt.fmt(rem.remind_on.date(), utcnow(), 'UTC')}.",
+                return {"text": "Later: it comes back "
+                        f"{datefmt.on(datefmt.fmt(rem.remind_on.date(), utcnow(), 'UTC'))}.",
                         "action": f"/reminders/{rid}/undo"}
         rid = _id_param(request, "pile")
         if rid is not None:

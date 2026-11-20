@@ -39,7 +39,7 @@
   {% if sid == 'reminders' %}
     <p>Conversations you put off with Later, and people you set a follow-up date for. They come back on their day.</p>
     {% for r, m in later %}<div class="srow"><span class="ssub">{{ m.subject or '(no subject)' }}</span><span class="swho">{{ m.from_name or m.from_addr }}</span><span class="swhen">back {{ r.remind_on.date()|day }}</span><button class="sdrop" type="button" data-post="/m/api/reminders/{{ r.id }}/undo" title="Stop this reminder" aria-label="Stop this reminder">&times;</button></div>{% endfor %}
-    {% for c in followups %}<div class="srow"><span class="ssub"><a href="/m/crm?open={{ c.id }}">{{ c.name or c.email }}</a></span><span class="swho">follow-up</span><span class="swhen">{{ c.follow_up }}</span></div>{% endfor %}
+    {% for c in followups %}<div class="srow"><span class="ssub"><a href="/m/crm?open={{ c.id }}">{{ c.name or c.email }}</a></span><span class="swho">follow-up</span><span class="swhen">{{ (c.follow_up or '').split(' ', 1)[0]|day }}{% if (c.follow_up or '').split(' ', 1)|length > 1 %} {{ c.follow_up.split(' ', 1)[1] }}{% endif %}</span></div>{% endfor %}
     {% if not later and not followups %}<p class="hint show">Nothing is waiting for a day.</p>{% endif %}
   {% elif sid == 'handled' %}
     <p>Conversations you marked Done and senders whose mail never needs a reply. Press &times; to bring one back.</p>

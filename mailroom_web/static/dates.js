@@ -50,5 +50,6 @@
     var p = parts(new Date(), zone());
     return p.y + "-" + ("0" + p.m).slice(-2) + "-" + ("0" + p.d).slice(-2);
   }
-  window.MrDates = { fmt: fmt, todayIso: todayIso };
+  function on(text) { return /^(today|tomorrow|yesterday)( |$)/.test(text) ? text : "on " + text; }
+  window.MrDates = { fmt: fmt, on: on, todayIso: todayIso };
 })();

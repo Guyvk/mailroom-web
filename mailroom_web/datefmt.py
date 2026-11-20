@@ -42,12 +42,13 @@ def fmt(when, now, tz_name="UTC", with_time=True) -> str:
     if when is None or when == "":
         return ""
     if isinstance(when, str):                # a due date typed as YYYY-MM-DD (anything else is shown as typed)
+        raw = when
         try:
             when = date.fromisoformat(when[:10]) if len(when) >= 10 else None
         except ValueError:
             when = None
         if when is None:
-            return ""
+            return raw
     zi = zone(tz_name)
     today = now.astimezone(zi).date()
     if isinstance(when, datetime):
@@ -59,3 +60,8 @@ def fmt(when, now, tz_name="UTC", with_time=True) -> str:
             text += f" {local:%H:%M}"
         return text
     return _word(when, today)
+
+
+def on(text: str) -> str:
+    """"on 13 Nov" but "today" / "tomorrow" / "yesterday" stand alone."""
+    return text if text in ("today", "tomorrow", "yesterday") or text.startswith("today ") else f"on {text}"

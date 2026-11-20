@@ -269,7 +269,7 @@
   function later(row, choice) {
     post("/m/api/messages/" + row.id + "/later", { choice: choice }).then(function (r) {
       doneIds[row.id] = true; render();
-      toast("ok", "Back on " + (window.MrDates ? MrDates.fmt(r.date, false) : r.date), "It comes back in the same place.",
+      toast("ok", "Back " + (window.MrDates ? MrDates.on(MrDates.fmt(r.date, false)) : "on " + r.date), "It comes back in the same place.",
         [["Undo", function () {
           post(r.undo).then(function () { delete doneIds[row.id]; load(); }).catch(failed);
         }]]);

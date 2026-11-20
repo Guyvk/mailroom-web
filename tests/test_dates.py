@@ -49,7 +49,7 @@ def test_plain_dates_and_naive_values():
     assert datefmt.fmt(date(2026, 11, 21), NOW) == "tomorrow"           # a future day never reads like a past weekday
     assert datefmt.fmt(date(2026, 11, 25), NOW) == "25 Nov"
     assert datefmt.fmt("2026-11-25", NOW) == "25 Nov" and datefmt.fmt("2026-11-20", NOW) == "today"
-    assert datefmt.fmt("not a date", NOW) == ""
+    assert datefmt.fmt("not a date", NOW) == "not a date"
     assert datefmt.fmt(date(2027, 3, 1), NOW) == "1 Mar 2027"
     assert datefmt.fmt(datetime(2026, 11, 20, 8, 0), NOW) == "today 08:00"   # naive means UTC
     assert datefmt.fmt(at(2026, 11, 20, 8, 0), NOW, with_time=False) == "today"
@@ -106,3 +106,11 @@ def test_user_without_a_saved_zone_gets_the_browser_zone_from_a_cookie(site):
         db.scalar(select(User).where(User.email == "owner@example.com")).timezone = "Europe/Amsterdam"
         db.commit()
     assert 'data-tz="Europe/Amsterdam"' in c.get("/m/crm").text    # a saved zone always wins
+
+
+def test_on_wording_and_raw_text_kept():
+    from mailroom_web import datefmt
+    assert datefmt.on("tomorrow") == "tomorrow"
+    assert datefmt.on("today 14:05") == "today 14:05"
+    assert datefmt.on("13 Nov") == "on 13 Nov"
+    assert datefmt.fmt("soon-ish text", datetime(2026, 11, 20, tzinfo=timezone.utc)) == "soon-ish text"
