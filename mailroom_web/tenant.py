@@ -19,7 +19,7 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (AiKey, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (AiKey, AiSort, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -27,6 +27,7 @@ from . import security
 from .security import DecryptError, SecretBox
 from .importscope import ImportMixin
 from .categoryscope import CategoryMixin
+from .aisortscope import AiSortMixin
 from .tagscope import TagMixin
 from .boardscope import BoardMixin
 from .prefscope import PrefMixin
@@ -48,7 +49,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, TagMixin):
+class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, AiSortMixin, TagMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
@@ -539,13 +540,13 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 "hint": ai_mod.key_hint(row.last4), "model": row.model, "active": row.active,
                 "models": json.loads(row.models_json or "[]")}
 
-    def _own_provider(self, row, http, model=None):
+    def _own_provider(self, row, http, model=None, timeout=60):
         try:
             key = self.box.decrypt(row.key_enc, self.user.id)
         except DecryptError:
             raise ai_mod.AiError(ai_mod.ERROR_TEXT["unreadable"], "unreadable")
         return ai_mod.make_provider(row.provider, key, row.model if model is None else model, http,
-                                    self.settings.allow_private_hosts)
+                                    self.settings.allow_private_hosts, timeout)
 
     def save_own_key(self, provider, raw_key, http=None):
         """Check the key with the provider (GET /v1/models), keep it encrypted, keep the model list.
@@ -596,10 +597,16 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if own and (row is None or not row.key_enc):
             raise ai_mod.AiError(ai_mod.ERROR_TEXT["no_key"], "no_key")
         if row is not None:
+            if row.active and not own:                 # leaving the user's own AI: sorting must be switched on again on purpose
+                self.user.ai_sort_enabled = False
+                self.db.merge(self.user)
             row.active = own
             self.db.commit()
 
     def remove_own_key(self):
+        if self.own_ai_active() is not None:           # sorting was going to that key: off until switched on again
+            self.user.ai_sort_enabled = False
+            self.db.merge(self.user)
         self.db.execute(delete(AiKey).where(AiKey.user_id == self.user.id))
         self.db.commit()
 
@@ -1479,7 +1486,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (AiKey, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (AiSort, AiKey, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
