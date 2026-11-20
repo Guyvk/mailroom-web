@@ -137,18 +137,13 @@
     var unread = 0;
     D.buckets.forEach(function (b) { if (!off[b.id]) live(b.items).forEach(function (r) { if (r.unread) unread++; }); });
     if (query) {
-      if (pool.length) {
-        bold(lede, pool.length + (pool.length === 1 ? " message matches" : " messages match"));
-        lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
-      } else {
-        var lh = laterHits();
-        bold(lede, lh.length ? lh.length + (lh.length === 1 ? " message matches" : " messages match") : "Nothing matches");
-        lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
-        if (lh.length) {
-          lede.appendChild(document.createTextNode(" Put off until later: " + lh.map(function (r) {
-            return r.from + " \u2014 " + r.subject;
-          }).join("; ") + "."));
-        }
+      var lh = laterHits(), n = pool.length + lh.length;
+      bold(lede, n ? n + (n === 1 ? " message matches" : " messages match") : "Nothing matches");
+      lede.appendChild(document.createTextNode(" \u201c" + query + "\u201d."));
+      if (lh.length) {
+        lede.appendChild(document.createTextNode(" Put off until later: " + lh.map(function (r) {
+          return r.from + " \u2014 " + r.subject;
+        }).join("; ") + "."));
       }
       sub.textContent = "Searching " + D.total + " archived messages. " +
         (pool.length - lv.length) + " of the matches " + (pool.length - lv.length === 1 ? "is" : "are") + " handled.";
