@@ -206,6 +206,7 @@
       h += '<div class="pact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
         (p.dup ? '<button type="button" class="btn" data-pact="merge" data-pid="' + p.id + '">Merge into them</button>' +
           '<button type="button" class="btn" data-pact="not-same" data-pid="' + p.id + '">Not the same person</button>' : "") +
+'<button type="button" class="btn" data-pact="dismiss" data-pid="' + p.id + '">Dismiss</button>' +
         '</div></div>';
     });
     box.innerHTML = h;
@@ -221,13 +222,14 @@
     post("/m/api/people/" + id + "/" + act).then(function (r) {
       var words = { add: ["Added", "They are in your contacts, with a reminder on the day you chose."],
         merge: ["Merged", "Their details are on the contact you already had. You can undo this for 30 seconds."],
-        "not-same": ["Kept apart", "They stay in New people as a separate person."] }[act];
+        "not-same": ["Kept apart", "They stay in New people as a separate person."],
+        dismiss: ["Cleared", "They are gone from New people. You can undo this for 30 seconds."] }[act];
       return load().then(function () {
         toast("ok", words[0], words[1], [["Undo", function () {
           post(r.undo).then(load).catch(failed);
-        }]], act === "merge" ? 30000 : 10000);
+        }]], act === "merge" || act === "dismiss" ? 30000 : 10000);
       });
-    }).catch(failed);
+    }).catch(function (e) { failed(e); load(); });
   }
   function undoNote(action) {
     post(action).then(function () { load(); if (CUR) openContact(CUR, true); }).catch(failed);

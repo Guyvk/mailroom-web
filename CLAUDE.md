@@ -227,9 +227,16 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     in contact on <date>" plus their note, and web addresses in their note moved to links; undo = `discard_contact` (same limits as a
     hand-made contact). "Merge into them" fills only empty fields, adds the address and the note through one journalled contact edit,
     undoable for 30 seconds. "Not the same person" is undoable. Each action is one guarded UPDATE on `collected_at` (an entry is taken
-    care of once), every query filters by `user_id` (someone else's entry is a 404), demo accounts get 403. Entries nobody collected
+    care of once, and the claim, the contact write and the entry's links to it are ONE transaction: a failure leaves the entry
+    untouched), every query filters by `user_id` (someone else's entry is a 404), demo accounts get 403. Entries nobody collected
     for 90 days are deleted by the worker (`intake.purge_uncollected`: a system-level job like the other purges, a count only, no row
-    read or logged). Collected rows stay (export, delete-everything). No entry text is logged.
+    read or logged). Never a dead end: Add on an entry whose address already belongs to a hidden contact (or when the user said "Not the
+    same person") creates the contact without that address and keeps it in the note; when it belongs to a visible contact Add is refused
+    (409) and that contact is stored as the possible duplicate so Merge is offered. "Dismiss" clears an entry with no contact (undo 30
+    seconds). Auto-add has its own ceiling of 50 per user per UTC day (`AUTO_ADD_DAILY`); beyond it entries wait for a press. Nothing the
+    guest typed is silently cut: Merge is refused (409, entry left waiting) when notes or links would not fit the contact's limits, and
+    links that do not fit on a new contact stay in its note. Only https:// and www. addresses become links (www. needs a word boundary;
+    http:// stays in the note). Collected rows stay (export, delete-everything). No entry text is logged.
     Tests: `tests/test_intake.py`, `tests/test_intake_people.py`.
 
 ## Working notes

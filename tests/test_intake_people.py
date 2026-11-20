@@ -122,15 +122,127 @@ def test_add_undo_removes_exactly_that_contact_and_the_entry_waits_again(site):
     assert site.post(c, undo).status_code == 404
 
 
-def test_add_refused_when_address_belongs_to_a_hidden_contact_and_entry_keeps_waiting(site):
+def test_add_never_dead_ends_on_an_address_that_belongs_to_a_hidden_contact(site):
     c, link = turn_on(site)
     hid = make_contact(site)
     with site.factory() as db:
         scope_of(site, db).set_contact_hidden(hid, True)
     send(site, link)
     eid = people(c)[0]["id"]
-    assert act(site, c, eid, "add").status_code == 409
+    assert act(site, c, eid, "add").status_code == 200
+    with site.factory() as db:
+        new = db.scalar(select(Contact).where(Contact.id != hid))
+        assert new.email == "" and "ada@example.org" in new.notes and new.name == "Ada Lovelace"
+        assert [e.email for e in db.scalars(select(ContactEmail))] == ["ada@example.org"]      # still the hidden one's
+    assert people(c) == []
+
+
+def test_add_refused_for_a_visible_owner_created_after_arrival_and_merge_is_then_offered(site):
+    c, link = turn_on(site)
+    send(site, link)
+    kid = make_contact(site)                                  # appears after the entry arrived
+    eid = people(c)[0]["id"]
+    assert people(c)[0]["dup"] is None
+    r = act(site, c, eid, "add")
+    assert r.status_code == 409 and "Merge" in r.json()["detail"]
+    assert people(c)[0]["dup"]["id"] == kid and len(people(c)) == 1
+    assert act(site, c, eid, "merge").status_code == 200
+
+
+def test_after_not_the_same_person_add_still_works_without_the_address(site):
+    c, link = turn_on(site)
+    kid = make_contact(site)
+    send(site, link)
+    eid = people(c)[0]["id"]
+    act(site, c, eid, "not-same")
+    assert act(site, c, eid, "add").status_code == 200
+    with site.factory() as db:
+        assert len(db.scalars(select(Contact)).all()) == 2 and db.get(Contact, kid).notes == ""
+
+
+def test_a_failed_add_or_merge_leaves_the_entry_untouched(site, monkeypatch):
+    c, link = turn_on(site)
+    kid = make_contact(site)
+    send(site, link)
+    send(site, link, name="Grace Hopper", email="g@example.org", phone="")
+    ids = [p["id"] for p in people(c)]
+    def boom(self, *a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(TenantScope, "update_contact", boom)
+    try:
+        act(site, c, ids[0], "merge")
+    except RuntimeError:
+        pass
+    monkeypatch.setattr(TenantScope, "create_contact", boom)
+    try:
+        act(site, c, ids[1], "add")
+    except RuntimeError:
+        pass
+    with site.factory() as db:
+        assert all(e.collected_at is None and e.contact_id is None for e in db.scalars(select(IntakeEntry)))
+        assert db.get(Contact, kid).notes == ""
+
+
+def test_dismiss_clears_an_entry_and_can_be_undone_for_30_seconds(site):
+    c, link = turn_on(site)
+    send(site, link)
+    eid = people(c)[0]["id"]
+    r = act(site, c, eid, "dismiss")
+    assert people(c) == [] and r.json()["seconds"] == 30
+    with site.factory() as db:
+        assert db.scalars(select(Contact)).all() == []
+    assert act(site, c, eid, "undo-add").status_code == 404 and act(site, c, eid, "undo-merge").status_code == 404
+    assert site.post(c, r.json()["undo"]).status_code == 200 and len(people(c)) == 1
+    r = act(site, c, eid, "dismiss")
+    with site.factory() as db:
+        e = db.scalar(select(IntakeEntry))
+        e.collected_at = e.collected_at - timedelta(seconds=31)
+        db.commit()
+    assert site.post(c, r.json()["undo"]).status_code == 409 and people(c) == []
+    assert act(site, c, 9999, "dismiss").status_code == 404
+
+
+def test_auto_add_has_a_daily_ceiling_beyond_which_entries_wait(site, monkeypatch):
+    monkeypatch.setattr(intake, "FLOOD_MAX", 1000)
+    c, link = turn_on(site)
+    site.post(c, "/settings/intake", {"intake_enabled": "yes", "display_name": "Guy", "intro": "", "auto_add": "yes"})
+    with site.factory() as db:
+        scope = scope_of(site, db)
+        for i in range(intake.AUTO_ADD_DAILY + 3):
+            e = dict(name=f"Person{i} Test", email=f"p{i}@example.org", phone="", company="", role="", note="", catch_up_on="")
+            scope.add_intake_entry(e)
+        assert db.scalar(select(func.count()).select_from(Contact)) == intake.AUTO_ADD_DAILY
+        assert len(scope.new_people()) == 3
+        first = scope.new_people()[0]["id"]
+        scope.add_person(first)                              # a press still works beyond the ceiling
+        assert db.scalar(select(func.count()).select_from(Contact)) == intake.AUTO_ADD_DAILY + 1
+
+
+def test_merge_refuses_when_guest_text_would_be_cut_and_leaves_the_entry_waiting(site):
+    c, link = turn_on(site)
+    kid = make_contact(site, notes="n" * 9990)
+    send(site, link, note="a short note")
+    r = act(site, c, people(c)[0]["id"], "merge")
+    assert r.status_code == 409 and "do not fit" in r.json()["detail"]
     assert len(people(c)) == 1
+    with site.factory() as db:
+        assert db.get(Contact, kid).notes == "n" * 9990
+        assert db.scalar(select(IntakeEntry.collected_at)) is None
+    # links beyond ten are refused too
+    kid2 = make_contact(site, name="Grace Hopper", addr="g@example.org", links="\n".join(f"https://e.org/{i}" for i in range(10)))
+    send(site, link, name="Grace Hopper", email="gg@example.org", phone="", note="https://new.example/x")
+    p = [p for p in people(c) if p["name"] == "Grace Hopper"][0]
+    assert act(site, c, p["id"], "merge").status_code == 409
+
+
+def test_add_keeps_links_that_do_not_fit_in_the_note(site):
+    c, link = turn_on(site)
+    urls = [f"https://e.org/{i}" for i in range(12)]
+    send(site, link, note=" ".join(urls))
+    act(site, c, people(c)[0]["id"], "add")
+    with site.factory() as db:
+        k = db.scalar(select(Contact))
+        assert len(k.links.splitlines()) == 10 and urls[11] in k.notes and urls[10] in k.notes
 
 
 def test_adding_many_is_not_stopped_by_the_hand_made_daily_cap(site):
@@ -323,6 +435,8 @@ def test_no_entry_text_in_logs_when_people_are_handled(site, caplog):
 def test_split_links_and_keys():
     assert intake.split_links("see https://a.b/c, and www.d.e. ok") == ("see and ok", ["https://a.b/c", "https://www.d.e"])
     assert intake.split_links("") == ("", [])
+    assert intake.split_links("http://a.b/c and awww.x.y and http://www.q.r") == (
+        "http://a.b/c and awww.x.y and http://www.q.r", [])               # only https; www needs a word boundary
     assert intake.phone_key("+31 6 12345678") == intake.phone_key("0612345678") == "612345678"
     assert intake.phone_key("12") == ""
     assert intake.name_key("Ada") == "" and intake.name_key(" ADA  Lovelace") == "ada lovelace"

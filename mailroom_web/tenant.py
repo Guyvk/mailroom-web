@@ -678,7 +678,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
                     c.org_contact_id = o.id
                     break
 
-    def update_contact(self, contact_id: int, form: dict) -> ContactEdit:
+    def update_contact(self, contact_id: int, form: dict, commit: bool = True) -> ContactEdit:
         c = self.contact(contact_id)
         new = contacts_mod.clean_fields(form)
         cf = self._clean_cf(form)                                    # checked before anything is written
@@ -702,7 +702,10 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
             setattr(c, k, v)
         self._link_org(c)
         c.updated_at = utcnow()
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
         return edit
 
     @staticmethod
@@ -723,7 +726,8 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
         except ValueError as err:
             raise HTTPException(422, str(err)) from None
 
-    def create_contact(self, form: dict, email: str = "", source: str = "manual", capped: bool = True) -> Contact:
+    def create_contact(self, form: dict, email: str = "", source: str = "manual", capped: bool = True,
+                       commit: bool = True) -> Contact:
         """A contact the user typed in (the Mac's "+ New contact"). The address is optional; one already
         tied to a contact of this user (also a hidden one) is refused. Undo is discard_contact."""
         fields = contacts_mod.clean_fields(form)
@@ -759,7 +763,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
             self.apply_field_values(c, cf)
         self._link_org(c)
         try:
-            self.db.commit()
+            self.db.commit() if commit else self.db.flush()
         except IntegrityError:
             self.db.rollback()
             raise HTTPException(409, "That address already belongs to a contact")

@@ -107,7 +107,7 @@ class IntakeMixin:
         row = self._intake_row()
         if dup is None and row is not None and row.auto_add:
             try:
-                self.add_person(entry_id, now)
+                self.add_person(entry_id, now, auto=True)
             except HTTPException:
                 self.db.rollback()               # it simply waits for the user
 
@@ -170,37 +170,78 @@ class IntakeMixin:
             self.db.rollback()
             raise HTTPException(409, "That person was already taken care of.")
 
-    def add_person(self, entry_id: int, now=None) -> Contact:
+    def _fit_links(self, existing: str, new: list):
+        """(links text, links that did not fit). Nothing the guest typed is lost: what does not fit stays in the note."""
+        have = [ln for ln in (existing or "").splitlines() if ln.strip()]
+        kept = contacts_mod.clean_links("\n".join(have + [u for u in new if u not in have])).splitlines()
+        return "\n".join(kept), [u for u in new if u not in kept]
+
+    def _auto_added_today(self, now) -> int:
+        day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return self.db.scalar(select(func.count()).select_from(IntakeEntry).where(
+            IntakeEntry.user_id == self.user.id, IntakeEntry.collected_at >= day,
+            IntakeEntry.undo_json.like('%"auto"%'))) or 0
+
+    def _email_owner(self, addr):
+        """The contact of this user (any state) the address belongs to, or None."""
+        if not addr:
+            return None
+        cid = self.db.scalar(select(ContactEmail.contact_id).where(
+            ContactEmail.user_id == self.user.id, ContactEmail.email == addr))
+        if cid is None:
+            cid = self.db.scalar(select(Contact.id).where(Contact.user_id == self.user.id, Contact.email == addr))
+        return self.db.scalar(select(Contact).where(Contact.id == cid, Contact.user_id == self.user.id)) if cid else None
+
+    def add_person(self, entry_id: int, now=None, auto=False) -> Contact:
         """Add: the entry becomes a contact, the catch-up day its follow-up (a reminder), the note says where it
-        came from, web addresses in their note become links. Undo: discard_contact (via undo_add_person)."""
+        came from, web addresses in their note become links. One transaction. Never a dead end: an address that
+        already belongs to a contact is left off (and kept in the note) unless that contact is visible and is
+        who the entry might be, then it is refused (409) and Merge is offered. Undo: undo_add_person."""
         now = now or utcnow()
         e = self._intake_entry(entry_id, waiting=True)
+        addr = (e.email or "").lower()
+        owner = self._email_owner(addr)
+        if owner is not None and not owner.hidden and owner.merged_into is None and e.not_same_of is None:
+            if e.dup_contact_id != owner.id:                     # it appeared after arrival: offer Merge now
+                e.dup_contact_id = owner.id
+                self.db.commit()
+            raise HTTPException(409, "That address already belongs to a contact in your CRM. Merge into them instead.")
+        if auto and self._auto_added_today(now) >= intake_mod.AUTO_ADD_DAILY:
+            raise HTTPException(409, "Enough added automatically today.")
         text, links = intake_mod.split_links(e.note)
-        note = intake_mod.origin_line(now.date()) + (("\n\n" + text) if text else "")
-        form = {"name": e.name, "org_name": e.company, "job_title": e.role, "phone": e.phone, "links": "\n".join(links),
+        kept, overflow = self._fit_links("", links)
+        lines = [intake_mod.origin_line(now.date())]
+        if owner is not None:
+            lines.append(f"Email: {e.email} (already on another contact, so not added here).")
+        note = "\n".join(lines) + ("\n\n" + text if text else "") + ("\n" + "\n".join(overflow) if overflow else "")
+        form = {"name": e.name, "org_name": e.company, "job_title": e.role, "phone": e.phone, "links": kept,
                 "notes": note, "follow_up": e.catch_up_on}
         self._claim(entry_id, now)
         try:
-            c = self.create_contact(form, e.email, source="intake", capped=False)
+            c = self.create_contact(form, "" if owner is not None else e.email, source="intake", capped=False,
+                                    commit=False)
+            e = self._intake_entry(entry_id)
+            e.contact_id = c.id
+            e.undo_json = json.dumps({"auto": True}) if auto else ""
+            self.db.commit()
         except HTTPException:
             self.db.rollback()
             raise
-        e = self._intake_entry(entry_id)
-        e.contact_id = c.id
-        self.db.commit()
         return c
 
     def undo_add_person(self, entry_id: int) -> None:
         e = self._intake_entry(entry_id)
-        if e.collected_at is None or e.contact_id is None or e.undo_json:
+        saved = json.loads(e.undo_json or "{}")
+        if e.collected_at is None or e.contact_id is None or "edit" in saved:
             raise HTTPException(404, "Not found")
         self.discard_contact(e.contact_id)                      # 409 when it was changed or is too old
-        e.collected_at, e.contact_id = None, None
+        e.collected_at, e.contact_id, e.undo_json = None, None, ""
         self.db.commit()
 
     def merge_person(self, entry_id: int, now=None):
-        """Merge into them: fill what is empty on the existing contact, add the address, add the note. One edit
-        (undoable for 30 seconds, like a merge of two contacts)."""
+        """Merge into them: fill what is empty on the existing contact, add the address and the note, in one
+        transaction and one journalled contact edit (undoable for 30 seconds). Refused (409, entry untouched)
+        when what they typed would not fit the contact's limits."""
         now = now or utcnow()
         e = self._intake_entry(entry_id, waiting=True)
         c = self._visible_dup(e)
@@ -211,19 +252,22 @@ class IntakeMixin:
         if e.phone and c.phone and intake_mod.phone_key(e.phone) != intake_mod.phone_key(c.phone):
             line += f" Phone: {e.phone}."
         added = f"{line}\n\n{text}".strip() if text else line
-        form = {"notes": f"{c.notes}\n\n{added}".strip(),
-                "links": "\n".join(filter(None, [c.links, *links]))}
+        notes = f"{c.notes}\n\n{added}".strip()
+        joined, overflow = self._fit_links(c.links, links)
+        if len(notes) > contacts_mod.LIMITS["notes"] or overflow:
+            raise HTTPException(409, "Their details do not fit on that contact (its notes or links are full). "
+                                     "Add them as a separate person instead.")
+        form = {"notes": notes, "links": joined}
         for field, val in (("name", e.name), ("org_name", e.company), ("job_title", e.role),
                            ("phone", e.phone), ("follow_up", e.catch_up_on)):
             if val and not (getattr(c, field) or "").strip():
                 form[field] = val
         self._claim(entry_id, now)
         try:
-            edit = self.update_contact(c.id, form)
+            edit = self.update_contact(c.id, form, commit=False)
             email_id, set_primary = None, False
             addr = (e.email or "").lower()
-            if addr and not self.db.scalar(select(ContactEmail.id).where(
-                    ContactEmail.user_id == self.user.id, ContactEmail.email == addr)):
+            if addr and not self._email_owner(addr):
                 row = ContactEmail(user_id=self.user.id, contact_id=c.id, email=addr)
                 self.db.add(row)
                 self.db.flush()
@@ -242,11 +286,11 @@ class IntakeMixin:
     def undo_merge_person(self, entry_id: int, now=None) -> None:
         now = now or utcnow()
         e = self._intake_entry(entry_id)
-        if e.collected_at is None or not e.undo_json:
+        saved = json.loads(e.undo_json or "{}")
+        if e.collected_at is None or "edit" not in saved:
             raise HTTPException(404, "Not found")
         if now - e.collected_at > timedelta(seconds=contacts_mod.MERGE_UNDO_SECONDS):
             raise HTTPException(409, "That can no longer be undone.")
-        saved = json.loads(e.undo_json)
         c = self.contact(e.contact_id)
         self.undo_contact_edit(saved["edit"])
         if saved.get("email"):
@@ -258,6 +302,24 @@ class IntakeMixin:
                 self.db.execute(sql_delete(ContactEmail).where(
                     ContactEmail.id == row.id, ContactEmail.user_id == self.user.id))
         e.collected_at, e.contact_id, e.undo_json = None, None, ""
+        self.db.commit()
+
+    def dismiss_person(self, entry_id: int, now=None) -> None:
+        """Clear an entry without a contact (spam, a mistake). Undoable for 30 seconds."""
+        now = now or utcnow()
+        self._intake_entry(entry_id, waiting=True)
+        self._claim(entry_id, now)
+        self._intake_entry(entry_id).undo_json = json.dumps({"dismissed": True})
+        self.db.commit()
+
+    def undo_dismiss_person(self, entry_id: int, now=None) -> None:
+        now = now or utcnow()
+        e = self._intake_entry(entry_id)
+        if e.collected_at is None or "dismissed" not in json.loads(e.undo_json or "{}"):
+            raise HTTPException(404, "Not found")
+        if now - e.collected_at > timedelta(seconds=contacts_mod.MERGE_UNDO_SECONDS):
+            raise HTTPException(409, "That can no longer be undone.")
+        e.collected_at, e.undo_json = None, ""
         self.db.commit()
 
     def not_same_person(self, entry_id: int) -> None:

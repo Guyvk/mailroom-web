@@ -19,6 +19,7 @@ MAX_BODY = 16 * 1024            # a form is a few hundred bytes; refuse anything
 FLOOD_WINDOW = timedelta(minutes=10)
 FLOOD_MAX = 30                  # entries per user per window
 UNCOLLECTED_MAX = 500           # entries waiting per user
+AUTO_ADD_DAILY = 50             # people added straight away per user per UTC day (slice 58); beyond it they wait for a press
 KEEP_DAYS = 90                  # an entry nobody collected is deleted after this long (slice 58)
 IP_MAX = 10                     # posts per IP per window
 IP_BAD_MAX = 30                 # unknown links tried per IP per window
@@ -197,7 +198,7 @@ def qr_svg(url: str) -> str:
 
 
 # --- slice 58: new people in the CRM -----------------------------------------------------------------------
-_URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.I)
+_URL_RE = re.compile(r"(?<![A-Za-z0-9/.@:_-])(?:https://|www\.)[^\s<>\"']+", re.I)     # https only; http stays in the note
 
 
 def phone_key(phone) -> str:
@@ -213,7 +214,7 @@ def name_key(name) -> str:
 
 
 def split_links(note: str):
-    """(note without web addresses, [https links]). A bare www. address gets https://."""
+    """(note without https/www addresses, [https links]); an http:// address stays in the note. A bare www. address gets https://."""
     links = []
     for m in _URL_RE.finditer(note or ""):
         url = m.group(0).rstrip(".,;:!?)]}")

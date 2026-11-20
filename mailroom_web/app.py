@@ -792,6 +792,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.undo_merge_person(entry_id)
         return JSONResponse({"ok": True})
 
+    @app.post("/m/api/people/{entry_id}/dismiss")
+    def m_api_person_dismiss(entry_id: int, scope=Depends(scope_for)):
+        scope.dismiss_person(entry_id)
+        return JSONResponse({"undo": f"/m/api/people/{entry_id}/undo-dismiss", "seconds": contacts_mod.MERGE_UNDO_SECONDS})
+
+    @app.post("/m/api/people/{entry_id}/undo-dismiss")
+    def m_api_person_undo_dismiss(entry_id: int, scope=Depends(scope_for)):
+        scope.undo_dismiss_person(entry_id)
+        return JSONResponse({"ok": True})
+
     @app.post("/m/api/people/{entry_id}/not-same")
     def m_api_person_not_same(entry_id: int, scope=Depends(scope_for)):
         scope.not_same_person(entry_id)
