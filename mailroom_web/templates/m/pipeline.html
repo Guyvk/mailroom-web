@@ -5,6 +5,7 @@
 <section class="view on" id="view-pipeline">
   <p class="lede">{{ words_projects }}</p>
   <p class="sub" id="pipeSub"></p>
+  {% if no_mailboxes %}<p class="sub"><a class="btn primary" href="/mailboxes/new">Add a mailbox</a></p>{% endif %}
   <div class="boardtabs" id="boardTabs" hidden></div>
   <div class="board" id="board"></div>
 </section>

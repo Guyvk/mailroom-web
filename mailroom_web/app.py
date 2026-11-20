@@ -228,6 +228,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 with session_factory() as ndb:
                     nscope = TenantScope(ndb, user, settings, secretbox)
                     ctx["nav_counts"] = nscope.nav_counts()
+                    ctx["no_mailboxes"] = not nscope.mailboxes()
                     npr = nscope.prefs()
                     ctx["nav_tabs"] = prefs_mod.tabs(npr)
                     own = npr.get("words", {})
