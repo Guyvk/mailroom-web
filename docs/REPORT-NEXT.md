@@ -53,3 +53,5 @@ Open questions already mailed (1-5: object storage, unpaid accounts at end of se
   - Orders paid with an email that never became an account keep that email (no end date yet).
   - The site's /security/ page still links "privacy note for this website" (the site sweep owns that page); the link now leads to the full privacy policy.
   - Help pages were not changed.
+
+- Slice 66 decisions for Guy (reviewer found these; defaults chosen): (1) payment records are kept to the end of the 10th year after the year of the sale (the spec said "10 years after deletion"); (2) log retention is stated as "at most one month" because that is what the server setup enforces, 14 days needs a setup change; (3) the DPA promises a refund if a sub-processor objection cannot be met within 12 months of purchase (an addition: confirm or remove); (4) backups are described as kept at the host or, if the off-site copy is on, in EU storage (not "always Switzerland"). Slice 67 is not built: the privacy page says plainly that the server operator could technically read stored content today.

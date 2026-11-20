@@ -186,7 +186,7 @@ def test_admin_can_preview_the_buy_page_with_the_button_switched_off():
 
 
 # --- no phone number anywhere --------------------------------------------------------------------
-PHONE = re.compile(r"\+(351|31)[\s\-().]*\d")
+PHONE = re.compile(r"(?:\+|\b00)(351|31)[\s\-().]*\d")
 MAIL_MODULES = ("mailer.py", "morning.py", "auth.py", "alerts.py", "beta.py", "exports_mail.py", "notify.py",
                 "welcome.py", "ending.py", "app.py", "config.py")
 
@@ -203,19 +203,21 @@ def test_no_portuguese_or_dutch_phone_number_in_templates_site_or_mails():
 # --- payment records: 10 years after the year of the sale, for deleted accounts ---------------------
 def test_orders_of_deleted_accounts_go_after_ten_years_and_live_accounts_keep_theirs():
     from mailroom_web import payments
-    from mailroom_web.models import Payment
+    from mailroom_web.models import Payment, User
     from .conftest import Site
     site = Site()
     t = lambda y: datetime(y, 6, 1, tzinfo=timezone.utc)
     with site.factory() as db:
         db.add_all([Payment(order_id="old-gone", email="", status="paid", created_at=t(2015)),
                     Payment(order_id="recent-gone", email="", status="paid", created_at=t(2016)),
-                    Payment(order_id="old-live", email="x@example.com", status="paid", created_at=t(2010))])
+                    Payment(order_id="old-live", email="x@example.com", status="paid", created_at=t(2010)),
+                    Payment(order_id="old-ref-live", email="", user_ref=1, status="paid", created_at=t(2010))])
+        db.add(User(id=1, email="live@example.com"))
         db.commit()
         assert payments.purge_old(db, datetime(2026, 11, 20, tzinfo=timezone.utc)) == 1
         db.commit()
         left = {p.order_id for p in db.query(Payment)}
-    assert left == {"recent-gone", "old-live"}
+    assert left == {"recent-gone", "old-live", "old-ref-live"}
 
 
 def test_a_card_number_in_the_subject_stops_the_ai_too():

@@ -36,7 +36,7 @@ def send(site, path, **over):
 # --- cleaning ------------------------------------------------------------------------------------------
 def test_phone_is_plus_and_digits():
     p = intake.clean_phone
-    assert p("06 25084017", "NL") == "+31625084017"          # national 0 dropped
+    assert p("06 12345678", "NL") == "+31612345678"          # national 0 dropped
     assert p("+44 20 7946 0958", "NL") == "+442079460958"     # a typed + wins over the picked country
     assert p("0044 20 7946 0958", "NL") == "+442079460958"    # so does 00
     assert p("0612345678", "IT") == "+390612345678"          # Italy keeps its 0
@@ -292,12 +292,12 @@ def test_intake_modules_import_no_mail_code_and_log_nothing():
 # --- review fixes ----------------------------------------------------------------------------------
 def test_phone_unicode_and_country_code_zero():
     p = intake.clean_phone
-    assert p("+31 (0)6 25084017", "NL") == "+31625084017"
-    assert p("0031 (0) 6 25084017", "NL") == "+31625084017"
-    assert p("+31 ( 0 )6 25084017", "NL") == "+31625084017"
-    assert p("+31 (0 )6 25084017", "NL") == "+31625084017"
-    assert p("\uff0b31 6 25084017", "NL") == "+31625084017"                      # full-width plus counts as a typed +
-    assert p("\uff10\uff16\uff12\uff15\uff10\uff18\uff14\uff10\uff11\uff17", "NL") == "+31625084017"   # full-width digits
+    assert p("+31 (0)6 12345678", "NL") == "+31612345678"
+    assert p("0031 (0) 6 12345678", "NL") == "+31612345678"
+    assert p("+31 ( 0 )6 12345678", "NL") == "+31612345678"
+    assert p("+31 (0 )6 12345678", "NL") == "+31612345678"
+    assert p("\uff0b31 6 12345678", "NL") == "+31612345678"                      # full-width plus counts as a typed +
+    assert p("\uff10\uff16\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18", "NL") == "+31612345678"   # full-width digits
     for arabic in ("\u0660\u0666\u0662\u0665\u0660\u0668\u0664\u0660\u0661\u0667", "06 \u0662\u0665\u0660\u0668\u0664\u0660\u0661\u0667"):
         with pytest.raises(intake.IntakeError):                                 # never silently dropped digits
             p(arabic, "NL")

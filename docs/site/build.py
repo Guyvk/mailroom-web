@@ -693,7 +693,7 @@ def pricing():
 <h2>Refund</h2>
 <p>Ask within 14 days of paying and you get your money back, no questions asked. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>.</p>
 <h2>VAT and who you buy from</h2>
-<p>The price is EUR 50 plus VAT. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout, depending on where you live. You buy from Mailroom by GvK, in Portugal. Mailroom is made by Guy van Koolwijk.</p>
+<p>The price is EUR 50 plus VAT. Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout, depending on where you live. You buy from Mailroom by GvK, in Portugal.</p>
 <h2>How to get in today</h2>
 {access}
 <h2>Why a single payment</h2>
@@ -1153,7 +1153,7 @@ def security_page():
 </ul>'''),
      ("Payment", '''<p>Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout. You enter your card at Stripe, not at Mailroom. Mailroom is told that an order is paid and never sees your card number. If you delete your account, the email on your order is blanked and only the order number, amount and status are kept for accounting.</p>'''),
      ("This website", '''<p>This website has no trackers, sets no cookies, shows no cookie banner and loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>'''),
-     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person, Guy van Koolwijk. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
+     ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person at GvK. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
 <p>Last checked 20 November 2026.</p>'''),
     ]
     who = ('<p>You are deciding whether to connect your mail to a service run by one person, and you want the facts without the marketing. '
