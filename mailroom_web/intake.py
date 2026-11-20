@@ -75,7 +75,7 @@ def clean_phone(typed, country):
         if raw:
             raise IntakeError("That phone number does not look right.")
         return ""
-    compact = re.sub(r"[\s().\u2010-\u2015-]", "", raw.replace("(0)", "").replace("( 0 )", "")) \
+    compact = re.sub(r"[\s().\u2010-\u2015-]", "", re.sub(r"\(\s*0\s*\)", "", raw)) \
         if re.match(r"\s*(\+|00)", raw) else re.sub(r"[\s().\u2010-\u2015-]", "", raw)
     digits = re.sub(r"[^0-9]", "", compact)
     if compact.startswith("+"):

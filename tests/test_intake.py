@@ -294,6 +294,8 @@ def test_phone_unicode_and_country_code_zero():
     p = intake.clean_phone
     assert p("+31 (0)6 25084017", "NL") == "+31625084017"
     assert p("0031 (0) 6 25084017", "NL") == "+31625084017"
+    assert p("+31 ( 0 )6 25084017", "NL") == "+31625084017"
+    assert p("+31 (0 )6 25084017", "NL") == "+31625084017"
     assert p("\uff0b31 6 25084017", "NL") == "+31625084017"                      # full-width plus counts as a typed +
     assert p("\uff10\uff16\uff12\uff15\uff10\uff18\uff14\uff10\uff11\uff17", "NL") == "+31625084017"   # full-width digits
     for arabic in ("\u0660\u0666\u0662\u0665\u0660\u0668\u0664\u0660\u0661\u0667", "06 \u0662\u0665\u0660\u0668\u0664\u0660\u0661\u0667"):
