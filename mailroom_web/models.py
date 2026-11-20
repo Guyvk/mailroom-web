@@ -682,3 +682,35 @@ class PackRun(Base):
     journal: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     undone_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class IntakeSetting(Base):
+    """One row per user (slice 57): the "Let's stay in contact" form. The link token is stored hashed (for the
+    lookup) and encrypted (so the owner can see the link again); the form answers only while `enabled`."""
+    __tablename__ = "intake_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    token_enc: Mapped[str] = mapped_column(Text, default="")
+    display_name: Mapped[str] = mapped_column(String(60), default="")
+    intro: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class IntakeEntry(Base):
+    """What a visitor typed into the form. Waits here (collected_at empty) until the user takes it into
+    their contacts (slice 58). Only the typed fields: no address of the visitor is kept."""
+    __tablename__ = "intake_entries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    name: Mapped[str] = mapped_column(String(100), default="")
+    email: Mapped[str] = mapped_column(String(254), default="")
+    phone: Mapped[str] = mapped_column(String(20), default="")
+    company: Mapped[str] = mapped_column(String(100), default="")
+    role: Mapped[str] = mapped_column(String(100), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    catch_up_on: Mapped[str] = mapped_column(String(10), default="")
+    collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

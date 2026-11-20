@@ -1,0 +1,195 @@
+"""The intake form, "Let's stay in contact" (slice 57; invariant 29).
+
+A public page a user shows on their phone or as a QR code: a new acquaintance types their own details and they
+land in `intake_entries` (see `intakescope.py`). This module holds the pure parts: cleaning, the country list, the
+catch-up dates, the rate limiter and the one system-level lookup (link token -> its user). Nothing here logs."""
+
+import re
+import unicodedata
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import select
+
+from .models import IntakeSetting, User
+from .security import hash_token
+
+PATH = "/hi/"
+POST_RE = re.compile(r"/hi/[A-Za-z0-9_-]{22,64}")   # the one route whose POST needs no CSRF token
+MAX_BODY = 16 * 1024            # a form is a few hundred bytes; refuse anything bigger before it is read
+FLOOD_WINDOW = timedelta(minutes=10)
+FLOOD_MAX = 30                  # entries per user per window
+UNCOLLECTED_MAX = 500           # entries waiting per user
+IP_MAX = 10                     # posts per IP per window
+IP_BAD_MAX = 30                 # unknown links tried per IP per window
+LIMITS = {"name": 100, "email": 254, "company": 100, "role": 100, "note": 1000, "intro": 200, "display": 60}
+CHIPS = {"week": 7, "month": 30, "quarter": 91}
+CHIP_LABELS = [("week", "Next week"), ("month", "In a month"), ("quarter", "In 3 months")]
+
+# Netherlands first, then alphabetical. (ISO code, name, dial code)
+COUNTRIES = [("NL", "Netherlands", "31")] + sorted([
+    ("AT", "Austria", "43"), ("AU", "Australia", "61"), ("BE", "Belgium", "32"), ("BR", "Brazil", "55"),
+    ("CA", "Canada", "1"), ("CH", "Switzerland", "41"), ("CN", "China", "86"), ("CZ", "Czechia", "420"),
+    ("DE", "Germany", "49"), ("DK", "Denmark", "45"), ("ES", "Spain", "34"), ("FI", "Finland", "358"),
+    ("FR", "France", "33"), ("GB", "United Kingdom", "44"), ("GR", "Greece", "30"), ("HU", "Hungary", "36"),
+    ("IE", "Ireland", "353"), ("IL", "Israel", "972"), ("IN", "India", "91"), ("IT", "Italy", "39"),
+    ("JP", "Japan", "81"), ("KR", "South Korea", "82"), ("LU", "Luxembourg", "352"), ("MA", "Morocco", "212"),
+    ("MX", "Mexico", "52"), ("NO", "Norway", "47"), ("NZ", "New Zealand", "64"), ("PL", "Poland", "48"),
+    ("PT", "Portugal", "351"), ("RO", "Romania", "40"), ("SE", "Sweden", "46"), ("SG", "Singapore", "65"),
+    ("SR", "Suriname", "597"), ("TR", "Turkey", "90"), ("UA", "Ukraine", "380"), ("US", "United States", "1"),
+    ("ZA", "South Africa", "27"),
+], key=lambda c: c[1])
+DIAL = {c: d for c, _n, d in COUNTRIES}
+KEEP_ZERO = {"IT"}              # Italian numbers keep their leading 0 when written with the country code
+
+
+class IntakeError(ValueError):
+    """A message the guest may see; never contains what they typed."""
+
+
+def _text(value, limit, multiline=False):
+    s = unicodedata.normalize("NFC", str(value or ""))
+    keep = "\n" if multiline else ""
+    s = "".join(ch if (ch in keep or unicodedata.category(ch)[0] != "C") else " " for ch in s.replace("\r\n", "\n").replace("\r", "\n"))
+    s = re.sub(r"[ \t]+", " ", s)
+    if multiline:
+        s = re.sub(r"\n{3,}", "\n\n", s)
+    return s.strip()[:limit]
+
+
+def clean_line(value, kind):
+    return _text(value, LIMITS[kind])
+
+
+def clean_note(value):
+    return _text(value, LIMITS["note"], multiline=True)
+
+
+def clean_phone(typed, country):
+    """Phone as '+' and digits. A typed '+' (also full-width) or '00' wins over the picked country; a '(0)' after a
+    country code and a national leading 0 are dropped (Italy keeps its 0). Only ASCII digits count: other scripts'
+    digits are refused rather than silently dropped. '' for an empty box; IntakeError for what cannot be a number."""
+    raw = unicodedata.normalize("NFKC", str(typed or "")).strip()[:40]
+    if any(ch.isdigit() and not "0" <= ch <= "9" for ch in raw):
+        raise IntakeError("Please type the phone number with the digits 0 to 9.")
+    if not re.search(r"[0-9]", raw):
+        if raw:
+            raise IntakeError("That phone number does not look right.")
+        return ""
+    compact = re.sub(r"[\s().\u2010-\u2015-]", "", re.sub(r"\(\s*0\s*\)", "", raw)) \
+        if re.match(r"\s*(\+|00)", raw) else re.sub(r"[\s().\u2010-\u2015-]", "", raw)
+    digits = re.sub(r"[^0-9]", "", compact)
+    if compact.startswith("+"):
+        number = digits
+    elif compact.startswith("00"):
+        number = digits[2:]
+    else:
+        code = DIAL.get(str(country or "").upper())
+        if code is None:
+            raise IntakeError("Pick the country of the phone number.")
+        number = code + (digits if country.upper() in KEEP_ZERO else digits.lstrip("0"))
+    if not 8 <= len(number) <= 15 or number[0] == "0":
+        raise IntakeError("That phone number does not look right.")
+    return "+" + number
+
+
+def nearest_monday(d: date) -> date:
+    back = d.weekday()                       # Monday = 0
+    return d - timedelta(days=back) if back <= 3 else d + timedelta(days=7 - back)
+
+
+def chip_date(chip: str, today: date) -> date:
+    """Next week / In a month / In 3 months: the nearest Monday to that day, and never today or earlier."""
+    target = nearest_monday(today + timedelta(days=CHIPS[chip]))
+    return target if target > today else target + timedelta(days=7)
+
+
+def max_date(today: date) -> date:
+    try:
+        return today.replace(year=today.year + 3)
+    except ValueError:                       # 29 February
+        return today.replace(year=today.year + 3, day=28)
+
+
+def catch_up(chip, picked, today: date) -> str:
+    """The chosen day as YYYY-MM-DD, or '' when neither a chip nor a date was given. A typed date wins."""
+    picked = str(picked or "").strip()
+    if picked:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", picked):
+            raise IntakeError("Pick a day from today to three years ahead.")
+        try:
+            d = date.fromisoformat(picked)
+        except ValueError:
+            raise IntakeError("Pick a day from today to three years ahead.")
+        if not today <= d <= max_date(today):
+            raise IntakeError("Pick a day from today to three years ahead.")
+        return d.isoformat()
+    chip = str(chip or "")
+    if chip in CHIPS:
+        return chip_date(chip, today).isoformat()
+    if chip:
+        raise IntakeError("Pick one of the choices or a date.")
+    return ""
+
+
+def clean_entry(form, today: date) -> dict:
+    """Validate a submitted form. Name is needed, and an email address or a phone number to reach them."""
+    from .auth import clean_email
+    name = clean_line(form.get("name"), "name")
+    if not name:
+        raise IntakeError("Please type your name.")
+    typed_email = clean_line(form.get("email"), "email")
+    email = clean_email(typed_email) if typed_email else ""
+    if typed_email and email is None:
+        raise IntakeError("That does not look like an email address.")
+    phone = clean_phone(form.get("phone"), form.get("country"))
+    if not email and not phone:
+        raise IntakeError("Please give an email address or a phone number.")
+    return {"name": name, "email": email or "", "phone": phone, "company": clean_line(form.get("company"), "company"),
+            "role": clean_line(form.get("role"), "role"), "note": clean_note(form.get("note")),
+            "catch_up_on": catch_up(form.get("when"), form.get("when_date"), today)}
+
+
+def new_link_token() -> str:
+    import secrets
+    return secrets.token_urlsafe(24)         # 32 characters
+
+
+def lookup(db, token: str):
+    """The one system-level lookup: link token -> (IntakeSetting, User) when the form is switched on, else None.
+    Everything after this goes through TenantScope."""
+    if not (isinstance(token, str) and token.isascii() and 22 <= len(token) <= 64
+            and re.fullmatch(r"[A-Za-z0-9_-]+", token)):
+        return None
+    row = db.scalar(select(IntakeSetting).where(IntakeSetting.token_hash == hash_token(token),
+                                                IntakeSetting.enabled.is_(True)))
+    if row is None:
+        return None
+    user = db.get(User, row.user_id)
+    return (row, user) if user is not None and not user.is_demo else None
+
+
+class Limiter:
+    """Hits per key inside a window, kept in memory (one server process). Small and self-pruning."""
+
+    def __init__(self, window=FLOOD_WINDOW, cap=5000):
+        self.window, self.cap, self.hits = window, cap, {}
+
+    def allow(self, key, limit, now: datetime, count=True) -> bool:
+        recent = [t for t in self.hits.get(key, []) if now - t < self.window]
+        if len(recent) >= limit:
+            self.hits[key] = recent
+            return False
+        if count:
+            recent.append(now)
+        self.hits[key] = recent
+        if len(self.hits) > self.cap:
+            for k in [k for k, v in self.hits.items() if not v or now - v[-1] >= self.window]:
+                del self.hits[k]
+        return True
+
+
+def qr_svg(url: str) -> str:
+    """The link as an inline SVG QR code, made here (nothing is sent to a QR service). No style attribute."""
+    import segno
+    return segno.make(url, error="m", micro=False).svg_inline(
+        scale=1, border=2, dark="#000000", light="#ffffff", omitsize=True, svgclass="qr", lineclass=None, title=None)
