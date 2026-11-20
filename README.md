@@ -108,6 +108,7 @@ mailroom_web/
   msauth.py     Sign in with Microsoft: OAuth2 code + PKCE, refresh, XOAUTH2 helpers
   morning.py    the weekday morning mail (time + timezone per user, unsubscribe token)
   realcheck.py  read-only real-mailbox check (scripts/real_check.py): whitelist of IMAP commands, counts only
+  setupscope.py, setupfile.py  apply one account's setup file (categories, tag colours), dry run first (scripts/apply_setup.py)
   demo.py       the try-it demo: seeds a throw-away account with made-up mail, nightly purge
   beta.py       beta kit: invite mail, day-7/day-21 check-ins, feedback helpers
   ai.py         AI reply drafts (Anthropic Messages API, fake in tests)

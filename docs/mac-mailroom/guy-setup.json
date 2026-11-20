@@ -1,0 +1,116 @@
+{
+ "categories": [
+  {
+   "name": "Needs you",
+   "color": "#00e599",
+   "kind": "needs_you",
+   "note": "",
+   "rules": []
+  },
+  {
+   "name": "Money & admin",
+   "color": "#f5c563",
+   "kind": "normal",
+   "note": "",
+   "rules": [
+    {
+     "field": "smart",
+     "value": "money"
+    }
+   ]
+  },
+  {
+   "name": "Security & account alerts",
+   "color": "#a78bfa",
+   "kind": "normal",
+   "note": "",
+   "rules": [
+    {
+     "field": "smart",
+     "value": "security"
+    }
+   ]
+  },
+  {
+   "name": "Events & invitations",
+   "color": "#6366f1",
+   "kind": "normal",
+   "note": "",
+   "rules": [
+    {
+     "field": "smart",
+     "value": "events"
+    }
+   ]
+  },
+  {
+   "name": "Music industry",
+   "color": "#22d3ee",
+   "kind": "normal",
+   "note": "",
+   "rules": [
+    {
+     "field": "contact_tag",
+     "value": "Music"
+    }
+   ]
+  },
+  {
+   "name": "Product & service mail",
+   "color": "#94a3b8",
+   "kind": "normal",
+   "note": "",
+   "rules": [
+    {
+     "field": "smart",
+     "value": "automated"
+    }
+   ]
+  },
+  {
+   "name": "Newsletters & reading",
+   "color": "#86efac",
+   "kind": "normal",
+   "note": "",
+   "rules": [
+    {
+     "field": "smart",
+     "value": "newsletters"
+    }
+   ]
+  },
+  {
+   "name": "Not classified",
+   "color": "#6b7280",
+   "kind": "catch_all",
+   "note": "",
+   "rules": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "Music",
+   "color": "#22d3ee"
+  },
+  {
+   "name": "PR",
+   "color": "#f59e0b"
+  },
+  {
+   "name": "PR.co",
+   "color": "#f97316"
+  },
+  {
+   "name": "web3",
+   "color": "#a855f7"
+  },
+  {
+   "name": "regen",
+   "color": "#16a34a"
+  },
+  {
+   "name": "Vibecoding",
+   "color": "#3b82f6"
+  }
+ ]
+}

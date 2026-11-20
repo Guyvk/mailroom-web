@@ -110,6 +110,7 @@ class PackMixin:
             raise HTTPException(409, "Already undone.")
         j = json.loads(run.journal)
         kept = []
+        extras = self.setup_undo_extras(j) if run.pack_ids == "setup" else []
         rules = self.category_rules()
         from .models import PileRule
         for c in j["categories"]:
@@ -124,6 +125,7 @@ class PackMixin:
                 continue
             self.delete_category(cat.id)
         counts = self.tag_counts()
+        rules = self.category_rules()               # after the categories above are gone
         used_in_rules = {cat_mod.norm(r.value) for rs in rules.values() for r in rs if r.field == "contact_tag"}
         for tid in j["tags"]:
             try:
@@ -154,4 +156,4 @@ class PackMixin:
             self.set_prefs({"words": left})
         run.undone_at = utcnow()
         self.db.commit()
-        return {"kept": kept}
+        return {"kept": kept + extras}
