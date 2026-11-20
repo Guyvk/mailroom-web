@@ -15,6 +15,7 @@
   ('start', 'Start again', ''),
   ('sent', 'Sent', outbox|length|string),
   ('intake', 'Let\'s stay in contact', 'on' if intake.enabled else 'off'),
+  ('welcome', 'Welcome mail', 'on' if welcome.enabled else 'off'),
   ('ai', 'AI drafts', ('not yet' if not ai_available else ('on' if user.ai_enabled else 'off'))),
   ('apps', 'Connected apps', api_tokens|length|string),
   ('categories', 'Categories', ''),
@@ -140,6 +141,26 @@
     <p class="hint show">{{ intake.waiting }} waiting for you in your <a href="/m/crm">CRM</a>.</p>
     <form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button> <span class="hint show">The old link and its QR code stop working.</span></form>
     {% endif %}
+  {% elif sid == 'welcome' %}
+    <p>When someone fills in your "Let's stay in contact" form with an email address, Mailroom can send them one short hello from your own mailbox. It is off until you switch it on. It is the only mail Mailroom ever sends without you pressing Send: one mail to the address they typed (no Cc, no attachments), once per person ever, at most 30 a day. A copy is filed in your Sent folder.</p>
+    <form method="post" action="/settings/welcome">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="welcome_enabled">Welcome mail</label>
+      <select id="welcome_enabled" name="welcome_enabled"><option value="no" {% if not welcome.enabled %}selected{% endif %}>Off</option><option value="yes" {% if welcome.enabled %}selected{% endif %}>On</option></select></div>
+      <div class="cf"><label for="welcome_mailbox">Send it from</label>
+      <select id="welcome_mailbox" name="mailbox_id"><option value="">Pick a mailbox</option>{% for m in welcome.mailboxes %}<option value="{{ m.id }}" {% if welcome.mailbox_id == m.id %}selected{% endif %}>{{ m.label }} ({{ m.username }}){% if not m.can_send %} - cannot send{% endif %}</option>{% endfor %}</select></div>
+      {% if welcome.problem %}<p class="error" role="status">{{ welcome.problem }}</p>{% endif %}
+      <div class="cf"><label for="welcome_subject">Subject</label><input id="welcome_subject" name="subject" maxlength="{{ welcome.subject_max }}" value="{{ welcome.subject }}"></div>
+      <div class="cf"><label for="welcome_body">Message. Type {first_name} where their first name goes, and add your own links.</label>
+      <textarea id="welcome_body" name="body" rows="8" maxlength="{{ welcome.body_max }}">{{ welcome.body }}</textarea></div>
+      <p><button class="btn" type="submit">Save</button></p>
+    </form>
+    {% if welcome.subject or welcome.body %}
+    <p class="hint show">Preview, for a guest called Alex:</p>
+    <div class="srow"><span class="ssub"><b>{{ welcome.preview_subject }}</b></span></div>
+    <pre class="hint show">{{ welcome.preview_body }}</pre>
+    {% endif %}
+    <p class="hint show">{{ welcome.welcomed }} {{ 'person' if welcome.welcomed == 1 else 'people' }} welcomed so far. Only a fingerprint of each address is kept, so nobody is welcomed twice.</p>
   {% elif sid == 'ai' %}
     {% if not ai_available %}<p>AI drafts are not available yet.</p>{% else %}
     <p>When you press a button on a reply, Mailroom can ask an AI (Anthropic) for a first draft. Only the newest message is sent (not earlier ones quoted in it), with passwords, codes, card and bank numbers and private links taken out first. Anthropic does not train on it. Nothing is sent on its own and the draft is never sent as an email until you review it and press Send. You can use {{ ai_limit }} drafts a month ({{ ai_used }} used).</p>
@@ -176,7 +197,7 @@
     {% endfor %}{% endif %}
   {% elif sid == 'sent' %}
     <p>The replies that left through Mailroom: when, how many people, and what became of each. The text is not kept once a reply is final.</p>
-    {% for o in outbox %}<div class="srow"><span class="ssub">Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}</span><span class="swho">{{ o.status }}</span><span class="swhen">{{ o.created_at|ago }}</span>
+    {% for o in outbox %}<div class="srow"><span class="ssub">{% if o.kind == 'welcome' %}Welcome mail to {{ welcome_names.get(o.entry_id) or 'a new contact' }}{% else %}Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}{% endif %}</span><span class="swho">{{ o.status }}</span><span class="swhen">{{ o.created_at|ago }}</span>
       {% if o.error_class %}<span class="swhy">{{ o.error_class }}</span>{% elif o.status == 'sent' and o.filed is sameas false %}<span class="swhy">Sent, but not filed in the Sent folder.</span>{% endif %}</div>{% endfor %}
     {% if not outbox %}<p class="hint show">No replies sent yet.</p>{% endif %}
   {% elif sid == 'categories' %}

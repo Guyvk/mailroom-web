@@ -179,6 +179,9 @@ class Outbox(Base):
     subject: Mapped[str] = mapped_column(Text, default="")
     in_reply_to: Mapped[str] = mapped_column(Text, default="")
     references: Mapped[str] = mapped_column(Text, default="")
+    # slice 59: 'reply' (the user pressed Send) or 'welcome' (the one automatic send); entry_id = the intake entry
+    kind: Mapped[str] = mapped_column(String(10), default="reply", server_default="reply")
+    entry_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ConversationRule(Base):
@@ -720,3 +723,28 @@ class IntakeEntry(Base):
     not_same_of: Mapped[int | None] = mapped_column(Integer, nullable=True)     # "Not the same person" (undo puts it back)
     contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)      # the contact it became or was merged into
     undo_json: Mapped[str] = mapped_column(Text, default="", server_default="")  # JSON ids to undo Merge ({edit,email,set_primary}), or {dismissed} or {auto} markers
+    welcome: Mapped[str] = mapped_column(String(12), default="", server_default="")   # slice 59: '', queued, sent, failed, uncertain, skipped
+
+
+class WelcomeSetting(Base):
+    """One row per user (slice 59): the welcome mail template. OFF until switched on; sent from `mailbox_id`."""
+    __tablename__ = "welcome_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    mailbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subject: Mapped[str] = mapped_column(String(150), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class WelcomeLog(Base):
+    """Who was ever welcomed: a SHA-256 of the cleaned address, never the address. Unique per user, so an
+    address is welcomed at most once, ever. Also the count behind the daily cap."""
+    __tablename__ = "welcome_log"
+    __table_args__ = (UniqueConstraint("user_id", "addr_hash"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    addr_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    outbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

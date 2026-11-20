@@ -5,7 +5,10 @@ address, never from a customer's mailbox.)
 Exactly two writes exist, and both live here:
 
   1. SMTP submission of a reply the user wrote and pressed Send on, through
-     the mailbox's own outgoing server.
+     the mailbox's own outgoing server. (Slice 59: also the ONE automatic send,
+     the welcome mail, queued by welcomescope.py in the same outbox, to the one
+     address typed on the intake form, no Cc, handed over by the same guarded
+     UPDATE, so at most once.)
   2. IMAP APPEND of that same message, flagged \\Seen, into the mailbox's Sent
      folder, after the send succeeded. If it fails the send still counts as
      done and nothing is ever resent.
@@ -39,7 +42,7 @@ from sqlalchemy import select, update
 
 from . import imap_client
 from .imap_client import ImapError
-from .models import Mailbox, Outbox, utcnow
+from .models import IntakeEntry, Mailbox, Outbox, utcnow
 from .security import DecryptError
 
 log = logging.getLogger("mailroom_web.sender")
@@ -150,7 +153,7 @@ def body_hash(body):
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def build_message(*, from_address, to, cc, subject, body, in_reply_to="", references=""):
+def build_message(*, from_address, to, cc, subject, body, in_reply_to="", references="", auto=False):
     msg = EmailMessage()
     msg["From"] = from_address
     msg["To"] = ", ".join(to)
@@ -159,6 +162,8 @@ def build_message(*, from_address, to, cc, subject, body, in_reply_to="", refere
     msg["Subject"] = subject
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=from_address.split("@")[-1])
+    if auto:
+        msg["Auto-Submitted"] = "auto-generated"      # the welcome mail: no auto-replies, no vacation loops
     if in_reply_to:
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = references or in_reply_to
@@ -249,6 +254,13 @@ def _wipe(values):
     return values
 
 
+def _mark_entry(db, user_id, entry_id, value):
+    """The mark on a welcome mail's intake entry (own user's entry only)."""
+    if entry_id:
+        db.execute(update(IntakeEntry).where(IntakeEntry.id == entry_id, IntakeEntry.user_id == user_id)
+                   .values(welcome=value))
+
+
 def settle_restored(database_url) -> int:
     """After a restore from backup: any reply that was queued or sending when the backup was
     taken may already have gone out from the old server. Never send it again (at most once):
@@ -258,6 +270,9 @@ def settle_restored(database_url) -> int:
     engine = create_engine(database_url)
     try:
         with Session(engine) as db:
+            for uid, eid in db.execute(select(Outbox.user_id, Outbox.entry_id).where(
+                    Outbox.kind == "welcome", Outbox.status.in_(("queued", "sending")))).all():
+                _mark_entry(db, uid, eid, "uncertain")
             res = db.execute(update(Outbox).where(Outbox.status.in_(("queued", "sending"))).values(
                 **_wipe({"status": "uncertain", "error_class": "RestoredFromBackup"})))
             db.commit()
@@ -269,8 +284,12 @@ def settle_restored(database_url) -> int:
 def _finish(session_factory, outbox_id, expect, **values):
     """Guarded final transition; content is wiped in the same statement."""
     with session_factory() as db:
+        row = db.execute(select(Outbox.user_id, Outbox.kind, Outbox.entry_id).where(
+            Outbox.id == outbox_id)).first()
         res = db.execute(update(Outbox).where(
             Outbox.id == outbox_id, Outbox.status == expect).values(**_wipe(values)))
+        if res.rowcount == 1 and row is not None and row.kind == "welcome":
+            _mark_entry(db, row.user_id, row.entry_id, values.get("status", ""))
         db.commit()
         return res.rowcount == 1
 
@@ -290,13 +309,15 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
             Mailbox.id == row.mailbox_id, Mailbox.user_id == row.user_id))
         snap = dict(user_id=row.user_id, body=row.body_text, subject=row.subject,
                     to=json.loads(row.to_json), cc=json.loads(row.cc_json),
-                    irt=row.in_reply_to, refs=row.references)
+                    irt=row.in_reply_to, refs=row.references, kind=row.kind)
         mbs = None if mb is None else dict(
             smtp_host=mb.smtp_host, smtp_port=mb.smtp_port, imap_host=mb.imap_host,
             imap_port=mb.imap_port, username=mb.username, sent_folder=mb.sent_folder,
             enc=mb.password_enc, auth_type=mb.auth_type, mailbox_id=mb.id)
     password = None
     try:
+        if snap["kind"] == "welcome" and (len(snap["to"]) != 1 or snap["cc"]):
+            raise SendRefused("NotOneRecipient")           # the welcome mail has exactly one recipient, no Cc
         if mbs is None:
             raise SendRefused("MailboxGone")
         if not mbs["smtp_host"]:
@@ -312,7 +333,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
         message = build_message(from_address=mbs["username"], to=snap["to"],
                                 cc=snap["cc"], subject=snap["subject"],
                                 body=snap["body"], in_reply_to=snap["irt"],
-                                references=snap["refs"])
+                                references=snap["refs"], auto=snap["kind"] == "welcome")
         transport.send(params, message, snap["to"] + snap["cc"])
     except SendRefused as e:
         _finish(session_factory, outbox_id, "sending", status="failed",

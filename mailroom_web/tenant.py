@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -30,6 +30,7 @@ from .tagscope import TagMixin
 from .boardscope import BoardMixin
 from .prefscope import PrefMixin
 from .intakescope import IntakeMixin
+from .welcomescope import WelcomeMixin
 from .setupscope import SetupMixin
 from .packscope import PackMixin
 from . import tags as tags_mod
@@ -46,7 +47,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, TagMixin):
+class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, TagMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
@@ -246,12 +247,16 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
 
     def cancel_outbox(self, outbox_id: int, now=None) -> bool:
         """Undo. Only a still-queued row can be cancelled (guarded UPDATE)."""
-        self.outbox_item(outbox_id)
+        row = self.outbox_item(outbox_id)
         res = self.db.execute(update(Outbox).where(
             Outbox.id == outbox_id, Outbox.user_id == self.user.id,
             Outbox.status == "queued").values(
                 status="cancelled", cancelled_at=now or utcnow(), body_text="",
                 to_json="[]", cc_json="[]", subject="", in_reply_to="", references=""))
+        if res.rowcount == 1 and row.kind == "welcome" and row.entry_id:
+            # the address stays burned in welcome_log (never welcomed twice); the entry says it was cancelled
+            self.db.execute(update(IntakeEntry).where(IntakeEntry.id == row.entry_id, IntakeEntry.user_id == self.user.id)
+                            .values(welcome="cancelled"))
         self.db.commit()
         return res.rowcount == 1
 
@@ -1330,7 +1335,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
                 "boards": [{"name": d["name"], "stages": [s["name"] for s in d["stages"]],
                             "outcomes": [o["name"] for o in d["outcomes"]]} for d in self.board_defs()],
                 "corrections": corrections, "rules": rules, "categories": cats, "conversations": conv,
-                "intake": self.intake_entries_json(),
+                "intake": self.intake_entries_json(), "welcome": self.welcome_json(),
                 "preferences": self.prefs(), "tags": self.tags_json(), "contact_fields": self.fields_json(),
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(
@@ -1344,7 +1349,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
                                .order_by(Outbox.id.desc())).all()
         return [{"id": r.id, "mailbox": labels.get(r.mailbox_id, ""), "status": r.status,
                  "when": r.sent_at or r.cancelled_at or r.created_at, "to_count": r.to_count,
-                 "cc_count": r.cc_count, "body_len": r.body_len, "filed": r.filed,
+                 "cc_count": r.cc_count, "body_len": r.body_len, "filed": r.filed, "kind": r.kind,
                  "error": r.error_class or r.file_error_class or ""} for r in rows]
 
     def set_export_monthly(self, enabled: bool):
@@ -1373,7 +1378,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

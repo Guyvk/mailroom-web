@@ -82,13 +82,17 @@ class IntakeMixin:
             self.db.commit()
             return bad
         self._arrived(row.id, now)
+        try:                                          # slice 59: queues the welcome mail when the user switched it on
+            self._welcome_after_entry(row.id, now)
+        except Exception:                             # the entry is stored; a welcome problem never loses it
+            self.db.rollback()
         return "ok"
 
     def intake_entries_json(self):
         rows = self.db.scalars(select(IntakeEntry).where(IntakeEntry.user_id == self.user.id).order_by(IntakeEntry.id))
         return [{"created": r.created_at.isoformat(), "name": r.name, "email": r.email, "phone": r.phone,
                  "company": r.company, "role": r.role, "note": r.note, "catch_up_on": r.catch_up_on,
-                 "collected": r.collected_at.isoformat() if r.collected_at else ""} for r in rows]
+                 "collected": r.collected_at.isoformat() if r.collected_at else "", "welcome": r.welcome} for r in rows]
 
     # --- slice 58: new people in the CRM (invariants 23 and 29) -------------------------------------------
     def _waiting_q(self):
