@@ -7,7 +7,7 @@ expiry and a verified email are. Google's tokens are used once inside the callba
 stored or logged. Built against a fake `http` in tests.
 
 The pending sign-in (state, PKCE verifier, safe next, hash of an optional invite code) travels in
-a short-lived HMAC-signed cookie: single use (deleted on the callback), 10 minutes.
+a short-lived HMAC-signed cookie: deleted on the callback, 10 minutes (the Google code itself is single use and PKCE-bound).
 """
 
 import base64
@@ -26,6 +26,7 @@ ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 COOKIE = "mr_glogin"
 COOKIE_PATH = "/login/google"
 MAX_AGE = 600
+GOOGLE_DOMAINS = ("gmail.com", "googlemail.com")
 
 
 class GoogleLoginError(Exception):
@@ -93,7 +94,14 @@ class GoogleLogin:
         if claims.get("email_verified") not in (True, "true") or not claims.get("email"):
             raise GoogleLoginError("Google has not verified that email address, so we cannot use it. "
                                    "Use the email link instead.")
-        return str(claims["email"])
+        # Google speaks for the address only if it is a Google-run domain, or a Workspace account whose
+        # hosted domain (`hd`) is the address's own domain. Any other address was verified once, long ago,
+        # and may belong to someone else today: those people use the email link (proof of control now).
+        email = str(claims["email"])
+        domain = email.rsplit("@", 1)[-1].lower()
+        if domain not in GOOGLE_DOMAINS and str(claims.get("hd") or "").lower() != domain:
+            raise GoogleLoginError("Google cannot vouch for that address here. Use the email link instead.")
+        return email
 
 
 def _claims(token):

@@ -6,6 +6,7 @@ import logging
 import smtplib
 import re
 import secrets
+import time
 from datetime import timedelta
 from fastapi.responses import Response
 from urllib.parse import quote
@@ -313,12 +314,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return resp
 
     @app.get("/login/google/start")
-    def google_start(request: Request, next: str = "", code: str = ""):
+    def google_start(request: Request, next: str = "", code: str = "", invite_code: str = ""):
         if glogin is None:
             return RedirectResponse("/login", status_code=303)
         state = secrets.token_urlsafe(32)
         verifier, challenge = googlelogin.pkce_pair()
-        code = code.strip()
+        code = (code or invite_code).strip()
         pending = {"s": state, "v": verifier, "n": auth.safe_next(next),
                    "i": hash_token(code) if code and len(code) <= 100 else ""}
         resp = RedirectResponse(glogin.authorize_url(state, challenge), status_code=303)
@@ -336,6 +337,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return r
         if glogin is None:
             return RedirectResponse("/login", status_code=303)
+        ip = request.client.host if request.client else "?"
+        if not ai_limiter.allow(("glogin", ip), 20, 600, time.time()):
+            return refuse("Too many tries. Please wait a few minutes.", 429)
         pending = googlelogin.unpack(settings.secret_key, request.cookies.get(googlelogin.COOKIE))
         if (pending is None or not state or not code
                 or not hmac.compare_digest(str(pending.get("s", "")), state)):

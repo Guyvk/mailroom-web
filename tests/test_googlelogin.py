@@ -16,7 +16,7 @@ CID = "cid.apps.googleusercontent.com"
 
 def idtoken(**over):
     claims = dict(iss="https://accounts.google.com", aud=CID, exp=int(time.time()) + 600,
-                  email="Ann@Example.com", email_verified=True)
+                  email="Ann@Example.com", email_verified=True, hd="example.com")
     claims.update(over)
     part = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
     return f"{part({'alg': 'RS256'})}.{part(claims)}.sig"
@@ -178,3 +178,21 @@ def test_closing_service_refuses_new_accounts(monkeypatch):
     _, state, _ = start(site, c)
     assert c.get(f"/login/google/callback?code=x&state={state}").status_code == 400
     assert users(site) == 0
+
+
+def test_google_is_trusted_only_for_google_domains_or_the_hosted_domain():
+    for claims, ok in (({"email": "x@gmail.com", "hd": None}, True),
+                       ({"email": "x@other.com", "hd": None}, False),
+                       ({"email": "x@other.com", "hd": "evil.com"}, False),
+                       ({"email": "x@other.com", "hd": "other.com"}, True)):
+        site, _ = mk(claims, signup_mode="open")
+        c = site.client()
+        _, state, _ = start(site, c)
+        r = c.get(f"/login/google/callback?code=x&state={state}")
+        assert (r.status_code == 303) is ok, claims
+
+
+def test_join_page_google_button_carries_the_typed_invite_code():
+    site, _ = mk(signup_mode="invite")
+    html = site.client().get("/join").text
+    assert 'formaction="/login/google/start"' in html and 'formmethod="get"' in html
