@@ -40,3 +40,4 @@ Open questions already mailed (1-5: object storage, unpaid accounts at end of se
 - 20 Nov run 3: slice 49 (persona round 1): average 5.36 -> 5.86. Fixed: phone Pipeline 1700px wide (new opportunity and search now work on the phone), Digest search on phone, Pipeline heading/button take the user's word. Open: search by sender name, trade words, UI English only (decision for Guy: translate the interface?). Next: slice 50 (round 2).
 - 20 Nov run 4: slice 50 (persona round 2): 5.86 -> 5.98 (+0.12, one plateau round). Search finds put-off mail, contrast 164 -> 60 hits. Next: slice 51. No mail (last mail 19 Nov 23:34).
 - 20 Nov run 4: slice 51 (round 3): 5.98 -> 5.98, contrast 60 -> 17 hits. Plateau: 52 and 53 SKIPPED. Next: slice 54 (closing summary mail to Guy).
+- 20 Nov run 4: slice 54 closing report written, summary mailed to Guy. All slices done.
