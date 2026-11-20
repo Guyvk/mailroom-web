@@ -233,10 +233,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     read or logged). Never a dead end: Add on an entry whose address already belongs to a hidden contact (or when the user said "Not the
     same person") creates the contact without that address and keeps it in the note; when it belongs to a visible contact Add is refused
     (409) and that contact is stored as the possible duplicate so Merge is offered. "Dismiss" clears an entry with no contact (undo 30
-    seconds). Auto-add has its own ceiling of 50 per user per UTC day (`AUTO_ADD_DAILY`); beyond it entries wait for a press. Nothing the
+    seconds). Auto-add never creates a contact when the address already belongs to one (hidden too: the entry waits for a press) and has its own ceiling of 50 per user per UTC day (`AUTO_ADD_DAILY`); beyond it entries wait for a press. Nothing the
     guest typed is silently cut: Merge is refused (409, entry left waiting) when notes or links would not fit the contact's limits, and
     links that do not fit on a new contact stay in its note. Only https:// and www. addresses become links (www. needs a word boundary;
-    http:// stays in the note). Collected rows stay (export, delete-everything). No entry text is logged.
+    http:// stays in the note). Dismissed entries are deleted by the worker 30 days after the press (a third party's details with no contact). Collected rows stay (export, delete-everything). No entry text is logged.
     Tests: `tests/test_intake.py`, `tests/test_intake_people.py`.
 
 ## Working notes

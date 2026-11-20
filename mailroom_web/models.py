@@ -719,4 +719,4 @@ class IntakeEntry(Base):
     dup_contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     not_same_of: Mapped[int | None] = mapped_column(Integer, nullable=True)     # "Not the same person" (undo puts it back)
     contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)      # the contact it became or was merged into
-    undo_json: Mapped[str] = mapped_column(Text, default="", server_default="")  # ids needed to take "Merge into them" back
+    undo_json: Mapped[str] = mapped_column(Text, default="", server_default="")  # JSON ids to undo Merge ({edit,email,set_primary}), or {dismissed} or {auto} markers

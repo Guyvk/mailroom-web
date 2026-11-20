@@ -174,6 +174,8 @@ class IntakeMixin:
         """(links text, links that did not fit). Nothing the guest typed is lost: what does not fit stays in the note."""
         have = [ln for ln in (existing or "").splitlines() if ln.strip()]
         kept = contacts_mod.clean_links("\n".join(have + [u for u in new if u not in have])).splitlines()
+        while kept and len("\n".join(kept)) > contacts_mod.LIMITS["links"]:
+            kept.pop()
         return "\n".join(kept), [u for u in new if u not in kept]
 
     def _auto_added_today(self, now) -> int:
@@ -206,6 +208,8 @@ class IntakeMixin:
                 e.dup_contact_id = owner.id
                 self.db.commit()
             raise HTTPException(409, "That address already belongs to a contact in your CRM. Merge into them instead.")
+        if auto and owner is not None:                           # never by itself: the address is someone's already
+            raise HTTPException(409, "That address already belongs to a contact.")
         if auto and self._auto_added_today(now) >= intake_mod.AUTO_ADD_DAILY:
             raise HTTPException(409, "Enough added automatically today.")
         text, links = intake_mod.split_links(e.note)
@@ -256,7 +260,7 @@ class IntakeMixin:
         joined, overflow = self._fit_links(c.links, links)
         if len(notes) > contacts_mod.LIMITS["notes"] or overflow:
             raise HTTPException(409, "Their details do not fit on that contact (its notes or links are full). "
-                                     "Add them as a separate person instead.")
+                                     "Press Not the same person to add them separately, or Dismiss.")
         form = {"notes": notes, "links": joined}
         for field, val in (("name", e.name), ("org_name", e.company), ("job_title", e.role),
                            ("phone", e.phone), ("follow_up", e.catch_up_on)):

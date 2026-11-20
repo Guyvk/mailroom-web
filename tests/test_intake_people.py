@@ -347,7 +347,7 @@ def test_someone_elses_entry_is_a_404_for_every_action(site):
     cb, lb = turn_on(site, "b@example.com", "Bob")
     send(site, la)
     eid = entries(site)[0].id
-    for what in ("add", "merge", "not-same", "undo-add", "undo-merge", "undo-not-same"):
+    for what in ("add", "merge", "not-same", "dismiss", "undo-add", "undo-merge", "undo-not-same", "undo-dismiss"):
         assert act(site, cb, eid, what).status_code == 404, what
     assert people(cb) == [] and len(people(ca)) == 1
     assert "new" not in cb.get("/m/crm").text.split('class="tabs"')[1].split("</nav>")[0].replace("new people", "")
@@ -369,13 +369,15 @@ def test_a_duplicate_pointing_at_someone_elses_contact_is_never_shown(site):
 def test_demo_accounts_get_403(site):
     from .test_demo import start_demo
     c = start_demo(site)
-    for what in ("add", "merge", "not-same", "undo-add"):
+    for what in ("add", "merge", "not-same", "dismiss", "undo-dismiss", "undo-add"):
         assert site.post(c, f"/m/api/people/1/{what}").status_code == 403
 
 
 def test_actions_need_csrf(site):
     c, link = turn_on(site)
     send(site, link)
+    for what in ("dismiss", "undo-dismiss", "merge", "not-same"):
+        assert c.post(f"/m/api/people/{entries(site)[0].id}/{what}").status_code in (400, 403)
     assert c.post(f"/m/api/people/{entries(site)[0].id}/add").status_code in (400, 403)
     assert len(people(c)) == 1
 
@@ -452,3 +454,40 @@ def test_migration_adds_the_columns_and_goes_back(tmp_path):
     assert {"dup_contact_id", "not_same_of", "contact_id", "undo_json"} <= cols
     command.downgrade(alembic_cfg(url), "0018")
     assert "dup_contact_id" not in {c["name"] for c in inspect(create_engine(url)).get_columns("intake_entries")}
+
+
+def test_auto_add_never_adds_when_the_address_belongs_to_a_hidden_contact(site):
+    c, link = turn_on(site)
+    site.post(c, "/settings/intake", {"intake_enabled": "yes", "display_name": "Guy", "intro": "", "auto_add": "yes"})
+    hid = make_contact(site)
+    with site.factory() as db:
+        scope_of(site, db).set_contact_hidden(hid, True)
+    send(site, link)
+    with site.factory() as db:
+        assert len(db.scalars(select(Contact)).all()) == 1
+    assert len(people(c)) == 1
+
+
+def test_merge_refuses_when_links_would_pass_2000_characters(site):
+    c, link = turn_on(site)
+    long = [f"https://example.org/{i}/" + "x" * 270 for i in range(6)]
+    kid = make_contact(site, links="\n".join(long))
+    send(site, link, note="https://new.example.org/" + "y" * 255)
+    r = act(site, c, people(c)[0]["id"], "merge")
+    assert r.status_code == 409 and "Dismiss" in r.json()["detail"]
+    with site.factory() as db:
+        assert db.get(Contact, kid).links == "\n".join(long) and db.scalar(select(IntakeEntry.collected_at)) is None
+
+
+def test_dismissed_entries_are_purged_after_30_days(site):
+    c, link = turn_on(site)
+    send(site, link)
+    send(site, link, name="Grace Hopper", email="g@example.org", phone="")
+    ids = [p["id"] for p in people(c)]
+    act(site, c, ids[0], "dismiss")
+    now = datetime.now(timezone.utc)
+    with site.factory() as db:
+        assert intake.purge_uncollected(db, now + timedelta(days=29)) == 0
+        assert intake.purge_uncollected(db, now + timedelta(days=31)) == 1
+        db.commit()
+    assert [e.id for e in entries(site)] == [ids[1]]

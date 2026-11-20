@@ -20,6 +20,7 @@ FLOOD_WINDOW = timedelta(minutes=10)
 FLOOD_MAX = 30                  # entries per user per window
 UNCOLLECTED_MAX = 500           # entries waiting per user
 AUTO_ADD_DAILY = 50             # people added straight away per user per UTC day (slice 58); beyond it they wait for a press
+DISMISSED_KEEP_DAYS = 30        # a dismissed entry is deleted this long after it was dismissed
 KEEP_DAYS = 90                  # an entry nobody collected is deleted after this long (slice 58)
 IP_MAX = 10                     # posts per IP per window
 IP_BAD_MAX = 30                 # unknown links tried per IP per window
@@ -236,4 +237,7 @@ def purge_uncollected(db, now: datetime) -> int:
     Returns how many. Counts only; nothing of the entries is read or logged."""
     res = db.execute(delete(IntakeEntry).where(IntakeEntry.collected_at.is_(None),
                                                IntakeEntry.created_at < now - timedelta(days=KEEP_DAYS)))
-    return res.rowcount or 0
+    # dismissed entries hold a third party's details and no contact: gone 30 days after the press
+    gone = db.execute(delete(IntakeEntry).where(IntakeEntry.collected_at < now - timedelta(days=DISMISSED_KEEP_DAYS),
+                                                IntakeEntry.undo_json.like('%"dismissed"%')))
+    return (res.rowcount or 0) + (gone.rowcount or 0)

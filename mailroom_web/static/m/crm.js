@@ -206,7 +206,7 @@
       h += '<div class="pact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
         (p.dup ? '<button type="button" class="btn" data-pact="merge" data-pid="' + p.id + '">Merge into them</button>' +
           '<button type="button" class="btn" data-pact="not-same" data-pid="' + p.id + '">Not the same person</button>' : "") +
-'<button type="button" class="btn" data-pact="dismiss" data-pid="' + p.id + '">Dismiss</button>' +
+        '<button type="button" class="btn" data-pact="dismiss" data-pid="' + p.id + '">Dismiss</button>' +
         '</div></div>';
     });
     box.innerHTML = h;
