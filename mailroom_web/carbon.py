@@ -66,7 +66,7 @@ def digest_json(scope, data, boxes):
         buckets.append({"id": b, "name": c.name, "short": c.name.split(" & ")[0], "color": c.color,
                         "note": c.note, "items": items, "kind": c.kind})
     every = [r for b in buckets for r in b["items"]]
-    return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "summary": data["summary"],
+    return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "later_items": newest([row(r) for r in data.get("later_rows", [])]), "summary": data["summary"],
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
             "buckets": buckets, "hidden_count": hidden,
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}

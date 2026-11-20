@@ -63,12 +63,13 @@ def build_today(scope, now: datetime):
     waiting_days, vip = prefs["waiting_days"] or scope.settings.waiting_days, set(prefs["vip"])
     sorter = scope.sorter()
     names = scope.bucket_names()
-    waiting, back, later = [], [], 0
+    waiting, back, later, later_rows = [], [], 0, []
     for r in data["waiting"]:
         rem = reminders.get(r.key)
         if rem is not None and rem.message_id == r.message_id:
             if rem.remind_on > now:
                 later += 1
+                later_rows.append(r)
                 continue
             r.reminder_id = rem.id
             back.append(r)
@@ -81,6 +82,6 @@ def build_today(scope, now: datetime):
         r.pile = pile_of_row(r, sorter)
         piles.setdefault(r.pile, []).append(r)
     counts = {p: len(v) for p, v in piles.items()}
-    return {"next_due": scope.next_steps_due(now), "waiting": waiting, "back": back, "later": later,
+    return {"next_due": scope.next_steps_due(now), "waiting": waiting, "back": back, "later": later, "later_rows": later_rows,
             "pile_rows": piles,
             "counts": counts, "summary": summary_text({b: n for b, n in counts.items() if b in names}, names)}

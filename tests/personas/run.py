@@ -268,8 +268,13 @@ def task_words(rec, p, lab):
     rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
     rec.page.wait_for_load_state("load")
     rec.page.wait_for_timeout(500)
-    rec.need(word in rec.page.locator("nav.tabs").inner_text() or False,
-             "the tab does not carry my word")
+    tabs = rec.page.locator("nav.tabs").inner_text()
+    hidden = "projects" not in tabs.lower() and "opportunit" not in tabs.lower() and "pipeline" not in tabs.lower()
+    if hidden:      # the person hid that tab: the word is kept for when it comes back, so check it was saved
+        rec.section("rhythm")
+        rec.need(rec.page.locator("#w-projects").input_value() == word, "my word was not kept")
+    else:
+        rec.need(word in tabs, "the tab does not carry my word")
 
 
 def task_reply(rec, p, lab):
