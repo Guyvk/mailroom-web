@@ -25,8 +25,8 @@ def make_settings(**kw):
                 base_url="http://testserver", allow_private_hosts=True,
                 signup_mode="open", kek_file="", allow_dev_kek=True)
     base.update(kw)
-    if not base["database_url"].startswith("sqlite") and "kek_file" not in kw:
-        # ALLOW_DEV_KEK is refused for Postgres (slice 67): a throwaway key file, the same for the whole run
+    if (not base["database_url"].startswith("sqlite") or base["base_url"].startswith("https://")) and "kek_file" not in kw:
+        # ALLOW_DEV_KEK is refused for Postgres and https (slice 67): a throwaway key file, the same for the whole run
         base.update(kek_file=_pg_kek(), allow_dev_kek=False)
     return Settings(**base)
 

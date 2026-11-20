@@ -480,7 +480,7 @@ def test_dev_kek_only_for_a_development_sqlite_database(tmp_path, monkeypatch):
     with pytest.raises(crypto.KekMissing):
         crypto.load_kek(make_settings(database_url="postgresql+psycopg://x@127.0.0.1/y", kek_file="", allow_dev_kek=True))
     with pytest.raises(crypto.KekMissing):
-        crypto.load_kek(make_settings(base_url="https://app.example.test"))
+        crypto.load_kek(make_settings(base_url="https://app.example.test", kek_file="", allow_dev_kek=True))
     monkeypatch.setenv("SCHEMA_MANAGED", "alembic")
     with pytest.raises(crypto.KekMissing):
         crypto.load_kek(make_settings())
