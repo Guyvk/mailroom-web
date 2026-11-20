@@ -608,7 +608,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
         contacts = self.db.scalar(select(func.count()).select_from(self._visible_contacts().subquery()))
         projects = self.db.scalar(select(func.count()).select_from(
             self._projects_q().where(Project.stage.not_in(self.final_keys())).subquery()))
-        return {"contacts": contacts or 0, "projects": projects or 0}
+        return {"contacts": contacts or 0, "projects": projects or 0, "people": self.people_count()}
 
     def contacts_list(self, q="", kind="", tag="", sort="last"):
         """The visible contacts, filtered and sorted. q matches name, any email, organisation."""
@@ -723,7 +723,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
         except ValueError as err:
             raise HTTPException(422, str(err)) from None
 
-    def create_contact(self, form: dict, email: str = "") -> Contact:
+    def create_contact(self, form: dict, email: str = "", source: str = "manual", capped: bool = True) -> Contact:
         """A contact the user typed in (the Mac's "+ New contact"). The address is optional; one already
         tied to a contact of this user (also a hidden one) is refused. Undo is discard_contact."""
         fields = contacts_mod.clean_fields(form)
@@ -743,10 +743,10 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
             raise HTTPException(409, "That address already belongs to a contact")
         now = utcnow()
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        if (self.db.scalar(select(func.count(Contact.id)).where(
+        if capped and (self.db.scalar(select(func.count(Contact.id)).where(
                 Contact.user_id == self.user.id, Contact.source == "manual", Contact.created_at >= day_start)) or 0) >= 50:
             raise HTTPException(429, "That is enough new contacts for today. Try again tomorrow.")
-        c = Contact(user_id=self.user.id, email=addr, source="manual", created_at=now, updated_at=now)
+        c = Contact(user_id=self.user.id, email=addr, source=source, created_at=now, updated_at=now)
         for k, v in fields.items():
             setattr(c, k, v)
         if "kind" not in fields:
@@ -769,7 +769,7 @@ class TenantScope(IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, Imp
         """Undo of create_contact: only a hand-made one, and only while nothing points at it."""
         c = self.contact(contact_id, hidden_ok=True)
         uid = self.user.id
-        if (c.source != "manual" or c.hidden or c.updated_at != c.created_at
+        if (c.source not in ("manual", "intake") or c.hidden or c.updated_at != c.created_at
                 or utcnow() - c.created_at > timedelta(minutes=5)
                 or self.db.scalar(select(Project.id).where(Project.user_id == uid, Project.contact_id == c.id))
                 or self.db.scalar(select(ContactMerge.id).where(

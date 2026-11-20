@@ -695,6 +695,7 @@ class IntakeSetting(Base):
     token_enc: Mapped[str] = mapped_column(Text, default="")
     display_name: Mapped[str] = mapped_column(String(60), default="")
     intro: Mapped[str] = mapped_column(String(200), default="")
+    auto_add: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())   # slice 58
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -714,3 +715,8 @@ class IntakeEntry(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     catch_up_on: Mapped[str] = mapped_column(String(10), default="")
     collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # slice 58: worked out once on arrival; ids only (a contact of the same user), no text
+    dup_contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    not_same_of: Mapped[int | None] = mapped_column(Integer, nullable=True)     # "Not the same person" (undo puts it back)
+    contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)      # the contact it became or was merged into
+    undo_json: Mapped[str] = mapped_column(Text, default="", server_default="")  # ids needed to take "Merge into them" back

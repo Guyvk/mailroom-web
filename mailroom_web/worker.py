@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import alerts, beta, demo, ending, exports_mail, morning, msauth, notify, payments, sender, sync
+from . import alerts, beta, demo, ending, exports_mail, intake, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -90,7 +90,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         if gone:
             log.info("demo reset removed=%d", gone)
         removed = sync.purge_expired(db, settings, now)
+        stale = intake.purge_uncollected(db, now)     # "Let's stay in contact" entries nobody collected in 90 days
         db.commit()
+        if stale:
+            log.info("intake retention removed=%d", stale)
     if removed:
         log.info("retention removed=%d", removed)
     return ok, failed

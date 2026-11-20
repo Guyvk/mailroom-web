@@ -24,7 +24,7 @@ def list_json(scope, now):
     gone = [_row(c, emails.get(c.id), now, names, hidden=True, cols=cols) for c in scope.hidden_contacts()]
     return {"demo": bool(scope.user.is_demo), "contacts": rows, "hidden": gone,
             "tags": scope.tag_names(), "tag_list": scope.tags_json(), "fields": scope.fields_json(),
-            "kinds": list(contacts_mod.KINDS)}
+            "kinds": list(contacts_mod.KINDS), "people": scope.new_people()}
 
 
 def _names(scope):

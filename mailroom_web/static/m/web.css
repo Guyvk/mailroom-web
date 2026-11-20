@@ -147,3 +147,18 @@ a.fixb{text-decoration:none}
 .tagnew input{flex:1 1 auto;min-width:0}
 .crow .xc{color:var(--muted);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:899px){.tagchip{min-height:44px}.tagnew .btn{min-height:44px}}
+
+/* New people from "Let's stay in contact" (slice 58). */
+.tabs .tn{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--accent-fill);color:var(--ink);margin-left:4px}
+.people{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px 14px;margin:0 0 14px}
+.people h2{font-size:16px;margin:0 0 4px}
+.people .sub{margin:0 0 8px}
+.pcard{border-top:1px solid var(--border);padding:10px 0;display:grid;gap:4px}
+.pcard:first-of-type{border-top:0}
+.pcard .pname{font-weight:600}
+.pcard .pmeta,.pcard .pnote{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.pcard .pnote{white-space:pre-wrap}
+.pcard .pdup{border-left:3px solid var(--border);padding:4px 10px;font-size:13px}
+.pcard .pact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.pcard .pact .btn{margin:0}
+@media (max-width:899px){.pcard .pact .btn{min-height:44px}}
