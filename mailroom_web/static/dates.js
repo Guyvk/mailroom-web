@@ -40,7 +40,8 @@
   function remember() {
     try {
       var z = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (z && !document.body.getAttribute("data-tz") && !/(^|; )mr_tz=/.test(document.cookie))
+      var m = /(^|; )mr_tz=([^;]*)/.exec(document.cookie);
+      if (z && !document.body.getAttribute("data-tz") && (!m || decodeURIComponent(m[2]) !== z))
         document.cookie = "mr_tz=" + encodeURIComponent(z) + "; path=/; max-age=31536000; SameSite=Lax";
     } catch (e) { /* no cookie, no zone: the page still reads right */ }
   }

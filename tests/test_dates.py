@@ -114,3 +114,13 @@ def test_on_wording_and_raw_text_kept():
     assert datefmt.on("today 14:05") == "today 14:05"
     assert datefmt.on("13 Nov") == "on 13 Nov"
     assert datefmt.fmt("soon-ish text", datetime(2026, 11, 20, tzinfo=timezone.utc)) == "soon-ish text"
+
+
+def test_later_choices_follow_the_local_calendar_day():
+    from datetime import datetime, timezone
+    from mailroom_web import today
+    now = datetime(2026, 11, 20, 23, 30, tzinfo=timezone.utc)      # already Saturday 21 Nov in Sydney
+    syd = today.later_dates(now, "Australia/Sydney")
+    assert syd["tomorrow"].date().isoformat() == "2026-11-22"
+    assert today.later_dates(now, "UTC")["tomorrow"].date().isoformat() == "2026-11-21"
+    assert today.later_dates(now, "UTC")["nextweek"].date().isoformat() == "2026-11-23"

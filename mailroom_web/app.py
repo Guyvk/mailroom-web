@@ -214,6 +214,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/login" + (f"?next={quote(nxt, safe='')}" if nxt else ""),
                                 status_code=303)
 
+    def _tz_of(request, user):
+        saved = (user.timezone if user is not None else "") or "UTC"
+        guess = request.cookies.get("mr_tz", "")
+        return saved if saved != "UTC" else (guess if datefmt.known_zone(guess) else "UTC")
+
     def render(request, name, user=None, status=200, **ctx):
         ctx.update(user=user, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
@@ -522,10 +527,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"ok": True})
 
     @app.post("/m/api/messages/{message_id}/later")
-    def m_api_later(message_id: int, choice: str = Form(""), date: str = Form(""),
+    def m_api_later(request: Request, message_id: int, choice: str = Form(""), date: str = Form(""),
                     scope=Depends(scope_for)):
         target = _needs_target(scope, message_id)
-        when = today.parse_later(choice, date, utcnow())
+        when = today.parse_later(choice, date, utcnow(), _tz_of(request, scope.user))
         if when is None:
             raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
         rem = scope.set_reminder(target, when)
@@ -969,10 +974,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       piles=names, note=_note(request, scope))
 
     @app.post("/messages/{message_id}/later")
-    def message_later(message_id: int, choice: str = Form(""), date: str = Form(""),
+    def message_later(request: Request, message_id: int, choice: str = Form(""), date: str = Form(""),
                       scope=Depends(scope_for)):
         scope.message(message_id)                      # 404 for anyone else's
-        when = today.parse_later(choice, date, utcnow())
+        when = today.parse_later(choice, date, utcnow(), _tz_of(request, scope.user))
         if when is None:
             raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
         rem = scope.set_reminder(message_id, when)
