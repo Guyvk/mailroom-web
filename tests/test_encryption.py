@@ -1,0 +1,415 @@
+"""Slice 67: Mailroom staff cannot see anyone's data. Field encryption at rest with a per-user data key, blind
+indexes, the migration of old rows, the staff access log, support access, the admin page, and logs."""
+import logging
+import os
+import re
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import create_engine, inspect, select, text, update
+
+from mailroom_web import admin, beta, crypto, encrypt_existing, rotate, sync, worker
+from mailroom_web.config import Settings
+from mailroom_web.models import (AccessLog, Contact, ContactEmail, Feedback, IntakeEntry, Mailbox, Message,
+                                 Project, User, UserKey, utcnow)
+from mailroom_web.tenant import TenantScope
+
+from .conftest import NOW, SECRET, Site, d, make_settings
+from .fakeimap import FakeServer, make_raw
+
+ME = "me@example.com"
+SECRETS = ["ZEBRA-SUBJECT-41", "ZEBRA-BODY-42", "zebra.sender@x.org", "Zelda Zebra", "ZEBRA-NOTE-43",
+           "ZEBRA-DEAL-44", "ZEBRA-DEALNOTE-45", "Ingrid Intake", "ingrid@guest.example", "ZEBRA-GUESTNOTE-46"]
+
+
+def server():
+    s = FakeServer()
+    s.add("INBOX", 1, make_raw("Zelda Zebra <zebra.sender@x.org>", ME, "ZEBRA-SUBJECT-41", "ZEBRA-BODY-42",
+                               d(2), "z1@x.org"), d(2))
+    s.add("Sent", 1, make_raw(ME, "zebra.sender@x.org", "Re: ZEBRA-SUBJECT-41", "Sure", d(1), "s1@me",
+                              in_reply_to="z1@x.org"), d(1), seen=True)
+    return s
+
+
+def strict(site):
+    """The app's own session factory without the test reader: exactly what the worker and the admin page get."""
+    return site.app.state.session_factory
+
+
+def full_flow(site, caplog=None):
+    """Sync, CRM, project and intake: everything a user does that stores content."""
+    c = site.login("owner@example.com")
+    site.add_mailbox(c, username=ME)
+    with site.factory() as db:
+        mb = db.scalar(select(Mailbox))
+    assert sync.sync_mailbox(site.factory, mb.id, site.settings, site.box, server().connect, now=NOW)
+    assert c.get("/contacts").status_code == 200          # contacts are built from the two-way exchange
+    with site.factory() as db:
+        cid = db.scalar(select(Contact.id))
+    assert cid
+    r = site.post(c, f"/contacts/{cid}/edit", {"name": "Zelda Zebra", "kind": "person", "notes": "ZEBRA-NOTE-43"})
+    assert r.status_code in (200, 303)
+    assert site.post(c, "/projects", {"title": "ZEBRA-DEAL-44", "notes": "ZEBRA-DEALNOTE-45"}).status_code in (200, 303)
+    r = site.post(c, "/settings/intake", {"intake_enabled": "yes", "display_name": "Guy", "intro": "Hi"})
+    assert r.status_code == 303
+    with site.factory() as db:
+        user = db.scalar(select(User).where(User.email == "owner@example.com"))
+        link = TenantScope(db, user, site.settings, site.box).intake_state()["link"].replace("http://testserver", "")
+    r = site.client().post(link, data={"name": "Ingrid Intake", "email": "ingrid@guest.example", "phone": "",
+                                       "country": "NL", "company": "", "role": "", "note": "ZEBRA-GUESTNOTE-46",
+                                       "when": "", "when_date": ""})
+    assert r.status_code in (200, 303)
+    worker.sweep(site.factory, site.settings, site.box, server().connect, now=NOW, force=True)
+    return c
+
+
+def raw_dump(site) -> str:
+    """Every text and blob value of every table, read with plain SQL (what a database copy or backup holds)."""
+    eng = site.app.state.session_factory.kw["bind"]
+    out = []
+    with eng.connect() as conn:
+        for table in inspect(eng).get_table_names():
+            for row in conn.execute(text(f'SELECT * FROM "{table}"')):
+                for v in row:
+                    if isinstance(v, (bytes, memoryview)):
+                        out.append(bytes(v).decode("latin-1"))
+                    elif v is not None:
+                        out.append(str(v))
+    return "\n".join(out)
+
+
+# --- the primitives --------------------------------------------------------------------------------------------
+def test_round_trip_fresh_nonce_and_binding_to_user_table_and_column():
+    dek = os.urandom(32)
+    a, b = crypto.Ring(1, dek), crypto.Ring(2, dek)
+    t1, t2 = a.seal("messages.subject", "Hello"), a.seal("messages.subject", "Hello")
+    assert t1 != t2 and crypto.is_token(t1) and "Hello" not in t1
+    assert a.open("messages.subject", t1) == "Hello"
+    with pytest.raises(crypto.CryptoError):
+        b.open("messages.subject", t1)                       # another user (even with the same key bytes)
+    with pytest.raises(crypto.CryptoError):
+        a.open("contacts.notes", t1)                         # another column
+    assert a.open_bytes("feedback.shot", a.seal_bytes("feedback.shot", b"\x89PNG")) == b"\x89PNG"
+    assert a.bidx("contact_emails.email", "x@y.z") == a.bidx("contact_emails.email", "x@y.z")
+    assert a.bidx("contact_emails.email", "x@y.z") != crypto.Ring(1, os.urandom(32)).bidx("contact_emails.email", "x@y.z")
+
+
+def test_data_keys_are_wrapped_and_bound_to_their_user():
+    kek, dek = os.urandom(32), os.urandom(32)
+    w = crypto.wrap_dek(kek, 5, dek)
+    assert crypto.unwrap_dek(kek, 5, w) == dek and dek.hex() not in w
+    with pytest.raises(crypto.CryptoError):
+        crypto.unwrap_dek(kek, 6, w)
+    with pytest.raises(crypto.CryptoError):
+        crypto.unwrap_dek(os.urandom(32), 5, w)
+
+
+def test_kek_file_is_required_unless_dev_and_must_not_be_world_readable(tmp_path):
+    with pytest.raises(crypto.KekMissing):
+        crypto.load_kek(Settings(secret_key=SECRET, kek_file=str(tmp_path / "none")))
+    p = tmp_path / "kek"
+    p.write_text(crypto.new_kek_text() + "\n")
+    os.chmod(p, 0o640)
+    k = crypto.load_kek(Settings(secret_key=SECRET, kek_file=str(p)))
+    assert len(k) == 32
+    os.chmod(p, 0o644)
+    with pytest.raises(crypto.KekMissing):
+        crypto.load_kek(Settings(secret_key=SECRET, kek_file=str(p)))
+    with pytest.raises(crypto.KekMissing):
+        Site(kek_file=str(tmp_path / "none"), allow_dev_kek=False)       # the app refuses to start
+
+
+def test_the_app_uses_a_kek_file_when_there_is_one(tmp_path):
+    p = tmp_path / "kek"
+    p.write_text(crypto.new_kek_text())
+    os.chmod(p, 0o600)
+    s = Site(kek_file=str(p), allow_dev_kek=False)
+    c = s.login("a@example.com")
+    s.add_mailbox(c, label="ZEBRA-LABEL")
+    with s.factory() as db:
+        assert db.scalar(select(UserKey)).kek_id == crypto.kek_id(crypto.read_kek_file(str(p)))
+    assert "ZEBRA-LABEL" in c.get("/mailboxes").text and "ZEBRA-LABEL" not in raw_dump(s)
+
+
+# --- what the database holds -------------------------------------------------------------------------------------
+def test_database_and_backups_hold_no_content_and_the_app_still_shows_it(site):
+    c = full_flow(site)
+    dump = raw_dump(site)
+    for needle in SECRETS + ["Re: ZEBRA"]:
+        assert needle not in dump, needle
+    assert "mre1:" in dump
+    # ... while the owner sees everything as before
+    with site.factory() as db:
+        mid = db.scalar(select(Message.id).where(Message.direction == "inbox"))
+    site.imap = server()
+    assert "ZEBRA-SUBJECT-41" in c.get(f"/messages/{mid}").text
+    assert "ZEBRA-DEAL-44" in c.get("/projects").text
+    with site.factory() as db:
+        assert db.scalar(select(IntakeEntry)).note == "ZEBRA-GUESTNOTE-46"
+
+
+def test_lookup_by_address_works_through_the_blind_index(site):
+    full_flow(site)
+    with site.factory() as db:
+        user = db.scalar(select(User))
+        scope = TenantScope(db, user, site.settings, site.box)
+        row = db.scalar(select(ContactEmail))
+        assert row.email == "zebra.sender@x.org" and re.fullmatch(r"[0-9a-f]{64}", row.email_bidx)
+        assert row.email_bidx == crypto.bidx(db, user.id, "contact_emails.email", "zebra.sender@x.org")
+        with pytest.raises(Exception):         # a plain comparison never reaches the database
+            db.scalar(select(ContactEmail).where(ContactEmail.email == "zebra.sender@x.org"))
+        assert scope.create_contact  # noqa: B018  (the scope still works)
+
+
+def test_plaintext_can_never_be_written_to_a_content_column(site):
+    full_flow(site)
+    with site.factory() as db:
+        with pytest.raises(Exception):
+            db.execute(update(Message).values(subject="plain text"))
+        db.rollback()
+
+
+# --- isolation: who can open what --------------------------------------------------------------------------------
+def test_a_session_opens_only_the_users_it_unlocked(site, monkeypatch):
+    full_flow(site)
+    monkeypatch.setattr(crypto, "TEST_READER", False)          # behave exactly like app code
+    other = site.login("other@example.com")
+    site.add_mailbox(other, username="o@example.com", label="OTHER-LABEL")
+    with strict(site)() as db:                 # no unlock at all: the worker's and admin page's view
+        rows = list(db.scalars(select(Mailbox).order_by(Mailbox.id)))
+        assert all(isinstance(m.label, crypto.Sealed) for m in rows)
+        with pytest.raises(crypto.ContentLocked):
+            str(rows[0].label)
+        with pytest.raises(crypto.ContentLocked):
+            f"{rows[0].label}"
+        owner = db.scalar(select(User).where(User.email == "owner@example.com"))
+        TenantScope(db, owner, site.settings, site.box)          # the owner's scope opens the owner's rows only
+        assert rows[0].label == "Work" and isinstance(rows[1].label, crypto.Sealed)
+        assert all(isinstance(m.subject, str) for m in db.scalars(select(Message).where(Message.user_id == owner.id)))
+
+
+def test_a_sealed_value_moved_to_another_users_row_does_not_open(site):
+    full_flow(site)
+    other = site.login("other@example.com")
+    site.add_mailbox(other, username="o@example.com", label="OTHER-LABEL")
+    eng = strict(site).kw["bind"]
+    with eng.begin() as conn:
+        a, b = conn.execute(text("SELECT id, label FROM mailboxes ORDER BY id")).all()
+        conn.execute(text("UPDATE mailboxes SET label = :l WHERE id = :i"), {"l": a.label, "i": b.id})
+    with pytest.raises(Exception):
+        other.get("/mailboxes")
+
+
+def test_deleting_the_account_deletes_its_data_key(site):
+    c = full_flow(site)
+    site.post(c, "/data/delete", {"confirm": "delete"})
+    with site.factory() as db:
+        assert db.scalar(select(UserKey)) is None and db.scalar(select(AccessLog)) is None
+
+
+# --- (b) the admin page: counts, plan status and health ----------------------------------------------------------
+def test_admin_page_holds_no_content_and_never_opens_anyone_s_data(site):
+    s2 = Site(admin_emails=("boss@example.com",))
+    full_flow(s2)
+    a = s2.login("boss@example.com")
+    page = a.get("/admin").text
+    for needle in SECRETS:
+        assert needle not in page
+    with strict(s2)() as db:            # the admin page's own data needs no key at all
+        data = admin.collect(db, s2.settings, s2.box, NOW)
+        assert not db.info.get("mr_read")
+    assert data["users"]
+
+
+def test_oldest_waiting_is_measured_by_the_users_own_job(site):
+    c = site.login("owner@example.com")
+    site.add_mailbox(c, username=ME)
+    s = FakeServer()
+    s.add("INBOX", 1, make_raw("Pat <pat@x.org>", ME, "Hello", "Body", d(3), "m1@x.org"), d(3))
+    worker.sweep(strict(site), site.settings, site.box, s.connect, now=NOW, force=True)
+    with site.factory() as db:
+        u = db.scalar(select(User))
+        assert u.waiting_days_measure == 3 and u.measured_at is not None
+
+
+def test_feedback_screenshot_only_with_the_tick_logged_when_opened_and_gone_after_30_days(site):
+    s2 = Site(admin_emails=("boss@example.com",))
+    c = s2.login("owner@example.com")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    s2.post(c, "/feedback", {"text": "no tick"}, files={"shot": ("s.png", png, "image/png")})
+    s2.post(c, "/feedback", {"text": "ZEBRA-FEEDBACK", "attach": "yes"}, files={"shot": ("s.png", png, "image/png")})
+    with s2.factory() as db:
+        a, b = db.scalars(select(Feedback).order_by(Feedback.id)).all()
+        assert a.shot is None and b.shot == png
+    dump = raw_dump(s2)
+    assert "ZEBRA-FEEDBACK" not in dump and "\x89PNG" not in dump
+    boss = s2.login("boss@example.com")
+    assert "ZEBRA-FEEDBACK" not in boss.get("/admin").text
+    assert c.get("/data").text.count("Mailroom staff access: none") == 1
+    r = boss.get(f"/admin/feedback/{b.id}/screenshot")
+    assert r.status_code == 200 and r.content == png
+    assert "opened the screenshot" in c.get("/data").text and "staff access: none" not in c.get("/data").text
+    with s2.factory() as db:
+        db.execute(update(Feedback).values(created_at=utcnow() - timedelta(days=31)))
+        assert beta.purge_screenshots(db, utcnow()) == 1
+        db.commit()
+        assert db.scalar(select(Feedback).where(Feedback.id == b.id)).shot is None
+
+
+# --- (c) support access ------------------------------------------------------------------------------------------
+def test_support_access_is_off_by_default_logged_shown_and_ends_by_itself(site):
+    s2 = Site(admin_emails=("boss@example.com",))
+    c = full_flow(s2)
+    boss = s2.login("boss@example.com")
+    with s2.factory() as db:
+        uid = db.scalar(select(User.id).where(User.email == "owner@example.com"))
+    assert boss.get(f"/admin/support/{uid}").status_code == 404           # off by default
+    assert "Mailroom staff access: none" in c.get("/settings/technical").text
+    assert s2.post(c, "/settings/support", {"on": "yes"}).status_code == 303
+    page = c.get("/settings/technical").text
+    assert "On until" in page and "You let Mailroom support see your account" in page
+    view = boss.get(f"/admin/support/{uid}")
+    assert view.status_code == 200 and "ZEBRA-SUBJECT-41" in view.text
+    assert "looked at your account" in c.get("/data").text
+    with s2.factory() as db:                    # 24 hours later it is over by itself
+        db.execute(update(User).where(User.id == uid).values(support_until=utcnow() - timedelta(seconds=1)))
+        db.commit()
+    assert boss.get(f"/admin/support/{uid}").status_code == 404
+    assert "Off." in c.get("/settings/technical").text
+    other = s2.login("other@example.com")
+    assert other.get(f"/admin/support/{uid}").status_code == 404           # not an admin
+
+
+def test_settings_ends_with_the_quiet_technical_settings_line(site):
+    c = site.login("owner@example.com")
+    page = c.get("/settings").text
+    body = page[:page.rindex("</section>")]
+    assert body.rstrip().endswith('<p class="techline"><a href="/settings/technical">Technical settings &rsaquo;</a></p>')
+    assert c.get("/settings/technical").status_code == 200
+
+
+# --- (e) logs ----------------------------------------------------------------------------------------------------
+def test_sync_crm_project_and_intake_flows_log_no_content(site, caplog, capsys):
+    caplog.set_level(logging.DEBUG)
+    c = full_flow(site)
+    c.get("/"); c.get("/contacts"); c.get("/projects"); c.get("/m/crm"); c.get("/settings"); c.get("/data")
+    out = capsys.readouterr()
+    blob = caplog.text + out.out + out.err
+    assert "sync ok" in blob
+    for needle in SECRETS:
+        assert needle not in blob, needle
+
+
+# --- the migration -----------------------------------------------------------------------------------------------
+def legacy_rows(site):
+    """Rows as an older version wrote them: plain text, no blind index, no data key."""
+    eng = strict(site).kw["bind"]
+    with eng.begin() as conn:
+        conn.execute(text("INSERT INTO users (email, created_at, morning_enabled, morning_time, timezone, ai_enabled, ai_count,"
+                          " ai_sort_enabled, ai_sort_count, export_monthly, is_demo, checkin7_sent, checkin21_sent, checkin_optout)"
+                          " VALUES ('old@example.com', '2026-01-01 00:00:00', 1, '08:00', 'UTC', 0, 0, 0, 0, 0, 0, 0, 0, 0)"))
+        uid = conn.execute(text("SELECT id FROM users WHERE email='old@example.com'")).scalar()
+        conn.execute(text("INSERT INTO mailboxes (user_id, label, imap_host, imap_port, username, password_enc, password_len,"
+                          " smtp_host, smtp_port, created_at, inbox_last_uid, sent_last_uid, sync_requested, auth_type, months_read,"
+                          " fail_count, failure_mail_sent, operator_alerted) VALUES (:u, 'OLD-LABEL', 'h', 993, 'old@me.example', 'x', 1,"
+                          " '', 587, '2026-01-01 00:00:00', 0, 0, 0, 'password', 0, 0, 0, 0)"), {"u": uid})
+        mb = conn.execute(text("SELECT id FROM mailboxes WHERE user_id=:u"), {"u": uid}).scalar()
+        conn.execute(text("INSERT INTO messages (user_id, mailbox_id, direction, uid, from_addr, from_name, to_json, cc_json,"
+                          " reply_to_json, subject, preview, body_text, unread, bulk, fetched_at) VALUES (:u, :m, 'inbox', 1,"
+                          " 'old.sender@x.org', 'Olga Old', '[]', '[]', '[]', 'OLD-SUBJECT', 'OLD-PREVIEW', '', 0, 0,"
+                          " '2026-11-01 00:00:00')"), {"u": uid, "m": mb})
+        conn.execute(text("INSERT INTO contacts (user_id, name, kind, email, org_name, job_title, phone, links, location, tags,"
+                          " notes, follow_up, msg_in, msg_out, hidden, source, created_at, updated_at, imported_from, confirmed)"
+                          " VALUES (:u, 'Olga Old', 'person', 'old.sender@x.org', '', '', '', '', '', 'vip', 'OLD-NOTE', '', 1, 1,"
+                          " 0, 'mail', '2026-01-01 00:00:00', '2026-01-01 00:00:00', '', 0)"), {"u": uid})
+        cid = conn.execute(text("SELECT id FROM contacts WHERE user_id=:u"), {"u": uid}).scalar()
+        conn.execute(text("INSERT INTO contact_emails (user_id, contact_id, email) VALUES (:u, :c, 'old.sender@x.org')"),
+                     {"u": uid, "c": cid})
+        conn.execute(text("INSERT INTO tags (user_id, name, name_key, color, position) VALUES (:u, 'VIP', 'vip', '#94a3b8', 0)"),
+                     {"u": uid})
+        conn.execute(text("INSERT INTO feedback (user_id, created_at, screen, text, shot_type, shot) VALUES (:u,"
+                          " '2026-11-01 00:00:00', '/', 'OLD-FEEDBACK', 'image/png', :b)"), {"u": uid, "b": b"\x89PNG-old"})
+    return uid
+
+
+def test_migration_dry_run_then_seal_in_batches_then_rollback(site):
+    uid = legacy_rows(site)
+    lines = []
+    counts = encrypt_existing.seal(strict(site), dry_run=True, batch=1, out=lines.append)
+    assert counts["messages"] == 1 and counts["contacts"] == 1 and counts["tags"] == 1 and counts["feedback"] == 1
+    assert "OLD-SUBJECT" in raw_dump(site)                                  # the dry run changed nothing
+    assert not any("OLD" in x for x in lines)                               # names and counts only
+    encrypt_existing.seal(strict(site), batch=1, out=lines.append)
+    dump = raw_dump(site)
+    for needle in ("OLD-SUBJECT", "OLD-PREVIEW", "Olga Old", "old.sender@x.org", "OLD-NOTE", "OLD-LABEL", "OLD-FEEDBACK",
+                   "PNG-old"):
+        assert needle not in dump, needle
+    assert sum(encrypt_existing.seal(strict(site), dry_run=True, out=lines.append).values()) == 0    # nothing left
+    with site.factory() as db:
+        user = db.get(User, uid)
+        scope = TenantScope(db, user, site.settings, site.box)
+        assert scope.messages("inbox")[0].subject == "OLD-SUBJECT"
+        assert scope._tag_name_taken("vip") and scope._tag_name_taken("VIP")      # the tag's blind index works
+        assert db.scalar(select(ContactEmail)).email_bidx == crypto.bidx(db, uid, "contact_emails.email", "old.sender@x.org")
+        assert db.scalar(select(Feedback)).shot == b"\x89PNG-old"
+    # ... and back
+    assert encrypt_existing.rollback(strict(site), dry_run=True, out=lines.append)["messages"] == 1
+    encrypt_existing.rollback(strict(site), out=lines.append)
+    dump = raw_dump(site)
+    assert "OLD-SUBJECT" in dump and "Olga Old" in dump and "PNG-old" in dump
+    eng = strict(site).kw["bind"]
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT name_key FROM tags")).scalar() == "vip"
+        assert conn.execute(text("SELECT email_bidx FROM contact_emails")).scalar() is None
+
+
+def test_migration_command_line_prints_counts_only(site, tmp_path, monkeypatch, capsys):
+    url = f"sqlite:///{tmp_path}/m.db"
+    s = Site(database_url=url)
+    legacy_rows(s)
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("MAILROOM_SECRET_KEY", SECRET)
+    monkeypatch.setenv("ALLOW_DEV_KEK", "1")
+    monkeypatch.setenv("KEK_FILE", str(tmp_path / "none"))
+    assert encrypt_existing.main(["--dry-run"]) == 0
+    assert encrypt_existing.main([]) == 0
+    out = capsys.readouterr().out
+    assert "sealed" in out and "OLD" not in out and "old.sender" not in out
+
+
+# --- rotation ----------------------------------------------------------------------------------------------------
+def test_kek_rotation_rewraps_every_data_key_all_or_nothing(tmp_path):
+    url = f"sqlite:///{tmp_path}/r.db"
+    old_p, new_p = tmp_path / "old", tmp_path / "new"
+    old_p.write_text(crypto.new_kek_text()); new_p.write_text(crypto.new_kek_text())
+    os.chmod(old_p, 0o600); os.chmod(new_p, 0o600)
+    s = Site(database_url=url, kek_file=str(old_p), allow_dev_kek=False)
+    c = s.login("a@example.com")
+    s.add_mailbox(c, label="ROT-LABEL")
+    old, new = crypto.read_kek_file(str(old_p)), crypto.read_kek_file(str(new_p))
+    bad = rotate.rotate_kek(url, os.urandom(32), new)
+    assert bad["unreadable"] == 1 and bad["changed"] == 0
+    assert rotate.rotate_kek(url, old, new, check_only=True)["changed"] == 0
+    assert rotate.rotate_kek(url, old, new)["changed"] == 1
+    s2 = Site(database_url=url, kek_file=str(new_p), allow_dev_kek=False)
+    c2 = s2.login("a@example.com")
+    assert "ROT-LABEL" in c2.get("/mailboxes").text
+
+
+def test_secret_rotation_without_a_kek_file_rewraps_the_derived_kek(tmp_path):
+    url = f"sqlite:///{tmp_path}/s.db"
+    s = Site(database_url=url)
+    c = s.login("a@example.com")
+    s.add_mailbox(c, label="SEC-LABEL")
+    new_secret = "n" * 40
+    old_kek = crypto.load_kek(make_settings())
+    new_kek = crypto.load_kek(make_settings(secret_key=new_secret))
+    out = rotate.rotate(url, SECRET, new_secret, old_kek=old_kek, new_kek=new_kek)
+    assert out["unreadable"] == 0
+    s2 = Site(database_url=url, secret_key=new_secret)
+    with strict(s2)() as db:                     # the new secret's KEK opens the re-wrapped data key
+        user = db.scalar(select(User))
+        assert TenantScope(db, user, s2.settings, s2.box).mailboxes()[0].label == "SEC-LABEL"
+    eng = create_engine(url)
+    with eng.connect() as conn:
+        assert "SEC-LABEL" not in str(conn.execute(text("SELECT label FROM mailboxes")).all())

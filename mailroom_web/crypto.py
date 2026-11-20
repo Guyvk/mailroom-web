@@ -406,9 +406,14 @@ def _seal_for_write(mapper, connection, target, insert_):
     uid = target.__dict__.get("user_id")
     if session is None or uid is None:
         raise PlaintextRefused("content rows need an owner before they are written")
-    ring = ring_for(session, uid, connection)
-    stash = _stash(target)
     d = target.__dict__
+    stash = _stash(target)
+    rings = []
+
+    def ring_():            # only when something is really sealed (a row with no content change needs no key)
+        if not rings:
+            rings.append(ring_for(session, uid, connection))
+        return rings[0]
 
     if insert_:            # a non-empty Python default (e.g. "[]") would otherwise reach the database unsealed
         for col in spec.text:
@@ -433,23 +438,23 @@ def _seal_for_write(mapper, connection, target, insert_):
             continue
         stash[col] = v
         if col in spec.binary:
-            setattr(target, col, ring.seal_bytes(spec.label(col), v))
+            setattr(target, col, ring_().seal_bytes(spec.label(col), v))
         else:
-            setattr(target, col, ring.seal(spec.label(col), v))
+            setattr(target, col, ring_().seal(spec.label(col), v))
     for src, bcol in spec.blind.items():
         if not changed(src):
             continue
         plain = stash.get(src, d.get(src))
         if isinstance(plain, Sealed):
             continue
-        setattr(target, bcol, ring.bidx(spec.label(src), plain) if plain else None)
+        setattr(target, bcol, ring_().bidx(spec.label(src), plain) if plain else None)
     for col, (src, fn) in spec.derived.items():
         if not changed(col):
             continue
         v = d.get(col)
         if v:
             stash[col] = v
-            setattr(target, col, ring.bidx(spec.label(col), v))
+            setattr(target, col, ring_().bidx(spec.label(col), v))
 
 
 def _before_insert(mapper, connection, target):
