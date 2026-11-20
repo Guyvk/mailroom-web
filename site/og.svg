@@ -2,9 +2,9 @@
 <rect width="1200" height="630" fill="#f8f9ff"/>
 <g transform="translate(80 90) scale(2.2)"><rect x="1" y="1" width="24" height="24" rx="4" fill="none" stroke="#0f172a" stroke-width="1.5"/><path d="M5 9l8 5.5L21 9" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17h6" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/></g>
 <text x="160" y="140" font-family="Helvetica,Arial,sans-serif" font-size="44" font-weight="700" fill="#0f172a">Mailroom</text>
-<text x="80" y="300" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">Mail, contacts</text>
-<text x="80" y="385" font-family="Helvetica,Arial,sans-serif" font-size="70" font-weight="700" fill="#0f172a">and projects.</text>
-<text x="80" y="470" font-family="Helvetica,Arial,sans-serif" font-size="34" fill="#334155">Manage your life just a little better.</text>
+<text x="80" y="300" font-family="Helvetica,Arial,sans-serif" font-size="68" font-weight="700" fill="#0f172a">Open one page each morning.</text>
+<text x="80" y="385" font-family="Helvetica,Arial,sans-serif" font-size="68" font-weight="700" fill="#0f172a">Know who needs you.</text>
+<text x="80" y="470" font-family="Helvetica,Arial,sans-serif" font-size="34" fill="#334155">Mail, people and projects on one page.</text>
 <rect x="80" y="520" width="500" height="56" rx="6" fill="#2563eb"/>
 <text x="110" y="558" font-family="Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">EUR 50 once · mailroom.studio</text>
 </svg>

@@ -102,5 +102,63 @@ footer a{display:inline-block;padding:6px 0}
   .hero .wrap,.two{grid-template-columns:minmax(0,1fr);gap:28px}
   .grid3,.rules{grid-template-columns:minmax(0,1fr)}
   section{padding:44px 0}
-  header.top .btn{display:none}
+  header.top:not(.new) .btn{display:none}
+}
+
+/* sweep 1: header, footer, pictures, home sections */
+img{max-width:100%;height:auto}
+header.top{position:relative}
+header.top.new .wrap{flex-wrap:nowrap}
+header.top .links{display:flex;gap:0 6px;margin-left:auto}
+header.top .links a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:var(--ink-2);text-decoration:none;font-size:15px;font-weight:500}
+header.top .links a:hover{color:var(--ink);text-decoration:underline}
+header.top .login{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
+header.top .menu{display:none}
+header.top .menu summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line-2);border-radius:4px;font-weight:600;font-size:15px}
+header.top .menu summary::-webkit-details-marker{display:none}
+header.top .menu .panel{position:absolute;left:0;right:0;top:100%;z-index:5;display:flex;flex-direction:column;gap:2px;padding:10px 16px 18px;background:var(--card);border-bottom:1px solid var(--line)}
+header.top .menu .panel a:not(.btn){display:flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none;font-weight:500;border-bottom:1px solid var(--line)}
+header.top .menu .panel .btn{margin-top:12px}
+@media (max-width:980px){
+  header.top.new .links,header.top.new .top-actions .btn{display:none}
+  header.top .menu{display:block}
+  header.top.new .top-actions{margin-left:auto;gap:10px}
+}
+.hero.stack .wrap{display:block}
+.hero.stack .lead{max-width:40em}
+.hero.stack .shot{margin-top:40px}
+.shot{margin:28px 0 0}
+.shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.shot figcaption{font:500 12px/1.5 var(--mono);color:var(--muted);margin-top:8px}
+.shot.ph{margin-top:0}.shot.ph img{max-width:320px;margin:0 auto}.shot.ph figcaption{max-width:320px;margin:8px auto 0}
+section.tight{padding:20px 0}
+.strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px}
+.strip li{font-weight:600;font-size:15px;padding-left:24px;position:relative;color:var(--ink-2)}
+.strip li::before{content:"✓";position:absolute;left:0;color:var(--good);font-weight:700}
+.lines{list-style:none;margin:18px 0;padding:0;font-size:19px;font-weight:600;line-height:1.4}
+.lines li{padding:6px 0}
+.narrow-text{max-width:760px}
+.chips{list-style:none;margin:22px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.chips li{padding:8px 14px;border:1px solid var(--line-2);border-radius:999px;font-size:15px;color:var(--ink-2);background:var(--card)}
+.ticks.nope li::before{content:"–";color:var(--muted)}
+.steps{margin:18px 0 0;padding-left:22px;color:var(--ink-2)}
+.steps li{margin:10px 0;padding-left:4px}
+.steps b{color:var(--ink)}
+.jump{font-size:15px;line-height:2.4}
+.jump a{display:inline-block;padding:0 4px;min-height:44px}
+.prose h2{margin-top:40px}
+.prose .price-box{margin-top:24px}
+.prose .grid3{margin:20px 0}
+footer.new .wrap{display:block}
+footer.new .fcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+footer.new .fh{display:block;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+footer.new .fcols ul{flex-direction:column;gap:0}
+footer.new .fcols a{display:inline-flex;align-items:center;min-height:44px;padding:0}
+footer.new .legal{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+footer.new .legal ul a{min-height:44px;display:inline-flex;align-items:center;padding:0}
+@media (max-width:860px){
+  .strip,footer.new .fcols{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .strip{grid-template-columns:minmax(0,1fr)}
 }
