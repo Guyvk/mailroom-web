@@ -27,6 +27,11 @@ class User(Base):
     ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     ai_month: Mapped[str | None] = mapped_column(String(7), nullable=True)
     ai_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # AI sorting (slice 62): off until switched on; Mailroom's AI has its own monthly count, separate from drafts.
+    ai_sort_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    ai_sort_month: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    ai_sort_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    ai_sort_pause_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # Monthly data export mail (slice 11): opt in; last month it was sent.
     export_monthly: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     export_last: Mapped[str | None] = mapped_column(String(7), nullable=True)
@@ -748,6 +753,20 @@ class WelcomeLog(Base):
     addr_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     outbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class AiSort(Base):
+    """AI sorting (slice 62): which category the AI picked for one stored message, as a plain assignment. `pile` is a
+    category id as the pages use it (legacy key or c<id>), or "" when the answer was none or nothing was sent. No text,
+    no sign of where it came from is ever shown. `asked` = a request really left (counts toward the daily cap)."""
+    __tablename__ = "ai_sorts"
+    __table_args__ = (UniqueConstraint("user_id", "message_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    pile: Mapped[str] = mapped_column(String(16), default="")
+    asked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class AiKey(Base):

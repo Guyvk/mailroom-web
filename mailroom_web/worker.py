@@ -37,7 +37,7 @@ def is_due(mb, settings, now) -> bool:
 
 
 def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
-          transport=None, mailer=None, ms=None):
+          transport=None, mailer=None, ms=None, ai=None, own_ai_http=None):
     """One pass. Returns (ok_count, failed_count)."""
     now = now or utcnow()
     if settings.state_dir:
@@ -59,6 +59,8 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
             ok += 1
         else:
             failed += 1
+    if ids:                         # AI sorting (slice 62): one small batch per user whose mail was just read
+        _ai_sort(session_factory, settings, secretbox, ids, locked, ai, own_ai_http, now)
     if mailer is not None:
         try:
             notify.check_health(session_factory, settings, mailer, now)
@@ -99,6 +101,24 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
     return ok, failed
 
 
+def _ai_sort(session_factory, settings, secretbox, mailbox_ids, locked, ai, own_ai_http, now):
+    """Each user is handled on their own, through their own TenantScope; one failing never affects another.
+    Demo and locked accounts are never touched; a user who has not switched it on costs nothing."""
+    from .models import User
+    from .tenant import TenantScope
+    with session_factory() as db:
+        uids = sorted({mb.user_id for mb in db.scalars(select(Mailbox).where(Mailbox.id.in_(mailbox_ids)))} - set(locked))
+        uids = [i for i in uids if db.scalar(select(User.ai_sort_enabled).where(User.id == i))]
+    for uid in uids:
+        try:
+            with session_factory() as db:
+                user = db.get(User, uid)
+                if user is not None and not user.is_demo:
+                    TenantScope(db, user, settings, secretbox).ai_sort_run(ai, own_ai_http, now)
+        except Exception as e:
+            log.warning("ai sort pass failed user=%s error_type=%s", uid, type(e).__name__)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="mailroom_web.worker")
     parser.add_argument("--once", action="store_true", help="one pass, then exit")
@@ -114,10 +134,12 @@ def main(argv=None):
     transport = sender.RealTransport(settings)
     mailer = make_mailer(settings)
     ms = msauth.MsClient(settings) if settings.ms_configured else None
+    from . import ai as ai_mod
+    ai = ai_mod.AnthropicClient(settings) if settings.ai_configured else None
     log.info("worker started")
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
-                         transport=transport, mailer=mailer, ms=ms)
+                         transport=transport, mailer=mailer, ms=ms, ai=ai)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
         if args.once:

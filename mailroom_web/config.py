@@ -45,6 +45,7 @@ class Settings:
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
     ai_monthly_limit: int = 100
+    ai_sort_monthly_limit: int = 200       # AI_SORT_MONTHLY_LIMIT: sorted messages a month on Mailroom's AI (separate from drafts)
     # Sign in with Microsoft (OAuth2). Off until MS_CLIENT_ID is set.
     ms_client_id: str = ""
     ms_client_secret: str = ""
@@ -119,6 +120,7 @@ def load_settings(env=None) -> Settings:
         undo_seconds=max(0, int(env.get("UNDO_SECONDS", "10"))),
         anthropic_api_key=env.get("ANTHROPIC_API_KEY", "").strip(),
         ai_model=env.get("AI_MODEL", "").strip() or Settings.ai_model,
+        ai_sort_monthly_limit=max(0, int(env.get("AI_SORT_MONTHLY_LIMIT", "200") or 200)),
         ms_client_id=env.get("MS_CLIENT_ID", "").strip(),
         ms_client_secret=env.get("MS_CLIENT_SECRET", "").strip(),
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",

@@ -76,7 +76,7 @@ class CategoryMixin:
             for e in self.db.scalars(select(ContactEmail).where(ContactEmail.user_id == self.user.id)):
                 if visible.get(e.contact_id):
                     tags_of.setdefault(e.email.lower(), set()).update(visible[e.contact_id])
-        return cat_mod.Sorter(cats, rules, self.pile_rules(), tags_of)
+        return cat_mod.Sorter(cats, rules, self.pile_rules(), tags_of, ai=self.ai_sort_map())
 
     def categories_json(self) -> list:
         labels = {m.id: m.label for m in self.mailboxes()}

@@ -200,6 +200,14 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     preview words, list mail, contact tag, built-in kinds): NFKC case-insensitive matching, NO user regex. At most 30 categories and
     300 rules per user; exactly one Needs you and one catch-all, neither deletable. Every query filters by `user_id` (someone else's
     category, rule or undo is a 404); every change is undoable field by field. Starter set = the six piles, equal to `classify()`.
+    **AI sorting (slice 62, `aisort.py`, `aisortscope.py`, `AiSort`)** is the one optional extra decider, OFF by default (Settings > AI, needs
+    the user's own AI or Mailroom's AI): order is corrections > rules > AI > catch-all. Only mail that would land in the catch-all is asked
+    about, in a worker batch per sync (20) with a cap per user per day (100); what leaves is sender address, subject and the stored preview
+    (redacted, fail closed) plus category names and notes; the answer is accepted only if it is exactly one of those names (else none).
+    The pick is stored as a plain assignment (message id + category id, `ai_sorts`), shown like any sorted mail: NO tag, mark, export
+    column or wording reveals it, and the user's correction is an ordinary correction. It never touches a mailbox, never runs for demo or
+    locked accounts, a provider error skips quietly and pauses 30 minutes (class name only in the log), and an own-AI failure never falls
+    back to Mailroom's AI. Deleted with the message, the category and the account. Tests: `tests/test_ai_sorting.py`.
     Categories are in the export and in delete-everything; demo accounts may use the JSON routes but not Settings. Tests:
     `tests/test_categories.py`.
 

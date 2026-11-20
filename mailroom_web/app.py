@@ -1235,7 +1235,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         used, limit = scope.ai_usage(utcnow())
         intake_info = scope.intake_state()
         return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
-                      ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit,
+                      ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
+                      ai_sort_used=scope.ai_sort_usage(utcnow())[0],
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
@@ -1361,6 +1362,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             except ai_mod.AiError as e:
                 return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
         scope.set_ai(ai_enabled == "yes")
+        return RedirectResponse("/settings?saved=1", status_code=303)
+
+    @app.post("/settings/ai/sort")
+    def settings_ai_sort(ai_sort: str = Form(""), scope=Depends(scope_for)):
+        scope.set_ai_sort(ai_sort == "yes")
         return RedirectResponse("/settings?saved=1", status_code=303)
 
     # Bring your own AI (slice 61). The key is checked with the provider, kept encrypted and never shown
