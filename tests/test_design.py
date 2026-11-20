@@ -176,3 +176,18 @@ def test_carbon_crm_keeps_the_mac_grid_with_its_tick_column_and_the_new_contact_
     html = site.login("owner@example.com").get("/m/crm").text
     assert ">+ New contact</button>" in html and "Any discipline" in html
     assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
+
+
+def test_categories_editor_and_new_category_pill_have_no_inline_style_handlers_or_html_strings(site):
+    """Slice 43: the Digest '+' pill and Settings > Categories are built with textContent; fields have labels."""
+    from pathlib import Path
+    c = site.login("owner@example.com")
+    html = c.get("/settings").text
+    assert 'id="sc-categories"' in html and 'data-category-editor' in html and "/static/m/categories.js" in html
+    assert not re.search(r"\sstyle=|\son[a-z]+=\"|<script(?![^>]*\ssrc=)", html)
+    js = Path("mailroom_web/static/m/categories.js").read_text() + Path("mailroom_web/static/m/digest.js").read_text()
+    assert not re.search(r"\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML", js)
+    cat = Path("mailroom_web/static/m/categories.js").read_text()
+    assert cat.count('"sr"') >= 1 and 'aria-invalid' in cat and 'role", "status"' in cat       # labelled fields, errors announced
+    web = Path("mailroom_web/static/m/web.css").read_text()
+    assert ".pill.add" in web and ".catcard" in web and "min-height:44px" in web.split("/* Your own categories")[1]

@@ -17,14 +17,15 @@ from sqlalchemy import delete, func, or_, select, update
 
 from .config import Settings
 from . import sender
-from . import ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
+from .models import (Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
 from . import security
 from .security import SecretBox
 from .importscope import ImportMixin
+from .categoryscope import CategoryMixin
 
 
 GOOGLE_STATE = -1          # OAuthState.mailbox_id marker: this sign-in is for Google Contacts
@@ -38,7 +39,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(ImportMixin):
+class TenantScope(ImportMixin, CategoryMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")
@@ -352,19 +353,8 @@ class TenantScope(ImportMixin):
             select(PileRule).where(PileRule.user_id == self.user.id))}
 
     def set_pile(self, message_id: int, pile: str) -> PileRule:
-        msg = self.message(message_id)
-        addr = (msg.from_addr or "").lower()
-        if msg.direction != "inbox" or not addr or pile not in classify.PILES:
-            raise HTTPException(404, "Not found")
-        row = self.db.scalar(select(PileRule).where(
-            PileRule.user_id == self.user.id, PileRule.address == addr))
-        if row is None:
-            row = PileRule(user_id=self.user.id, address=addr, pile=pile)
-            self.db.add(row)
-        else:
-            row.pile = pile
-        self.db.commit()
-        return row
+        """Legacy name of "wrong category": pile is a bucket id (money, c12, ...)."""
+        return self.set_category(message_id, pile)[0]
 
     # --- lists for Settings (slice 41): this user's rows, headers only -----------
     def handled_rows(self) -> list:
@@ -1215,13 +1205,15 @@ class TenantScope(ImportMixin):
                 p["last"] = max(p["last"], when)
         reminders = [{"conversation": r.thread_key, "remind_on": r.remind_on.isoformat(),
                       "created": r.created_at.isoformat()} for r in self.reminders().values()]
-        corrections = [{"address": a, "pile": p, "created": ""} for a, p in self.pile_rules().items()]
+        names = {cat_mod.bid(c): c.name for c in self.categories()}
+        corrections = [{"address": a, "pile": names.get(p, p), "created": ""} for a, p in self.pile_rules().items()]
+        cats = self.categories_json()
         rules = [{"kind": "conversation", "what": k, "created": ""} for k in sorted(self.conversation_rule_keys())]
         rules += [{"kind": "sender", "what": a, "created": ""} for a in sorted(self.sender_rule_addresses())]
         self.sync_contacts()
         return {"contacts": sorted(people.values(), key=lambda c: c["email"]), "reminders": reminders,
                 "contact_book": self.contact_book(), "project_book": self.project_book(),
-                "corrections": corrections, "rules": rules, "conversations": conv,
+                "corrections": corrections, "rules": rules, "categories": cats, "conversations": conv,
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(
                                  Feedback.user_id == self.user.id).order_by(Feedback.id))]}
@@ -1263,7 +1255,7 @@ class TenantScope(ImportMixin):
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
-        for model in (ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
+        for model in (CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             self.db.execute(delete(model).where(model.user_id == uid))
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))

@@ -30,6 +30,8 @@ class Row:
     reminder_id: int = 0
     preview: str = ""      # the stored preview (at most 200 characters)
     bulk: bool = False     # list mail (declared by the sender)
+    mailbox_id: int = 0
+    to_addrs: tuple = ()   # which of the user's addresses it came to (for category rules)
 
 
 def _when(m):
@@ -48,7 +50,8 @@ def _addrs(*json_lists):
 def _row(m, labels, bucket, reason):
     return Row(m.id, labels.get(m.mailbox_id, ""), m.from_name, m.from_addr,
                m.subject or "(no subject)", _when(m), m.unread, bucket,
-               classify.BUCKETS.get(bucket, bucket), reason, preview=m.preview or "", bulk=bool(m.bulk))
+               classify.BUCKETS.get(bucket, bucket), reason, preview=m.preview or "", bulk=bool(m.bulk),
+               mailbox_id=m.mailbox_id, to_addrs=tuple(sorted(_addrs(m.to_json, m.cc_json))))
 
 
 def build_digest(scope, now: datetime, keep_keys=frozenset()):

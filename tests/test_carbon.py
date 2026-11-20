@@ -151,7 +151,7 @@ def test_message_json_carries_reply_box_data_and_pile_move_is_scoped(site):
     assert d["reply"] is None or set(d["reply"]) == {"to", "from", "cc", "can_send", "ai", "ai_used", "ai_limit"}
     csrf = site.csrf(c)
     r = c.post(f"/m/api/messages/{mid}/pile", data={"pile": "money", "csrf_token": csrf})
-    assert r.status_code == 200 and r.json()["pile"] == "money" and r.json()["name"] == "Money"
+    assert r.status_code == 200 and r.json()["pile"] == "money" and r.json()["name"] == "Money & admin"
     undo = r.json()["undo"]
     other = site.login("other@example.com")
     assert other.post(undo, data={"csrf_token": site.csrf(other)}).status_code == 404

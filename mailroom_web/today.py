@@ -33,11 +33,12 @@ def parse_later(choice: str, date_text: str, now: datetime):
     return None
 
 
-def pile_of_row(row, rules):
-    return rules.get((row.from_addr or "").lower()) or classify.pile_for(row.bucket)
+def pile_of_row(row, sorter):
+    """The bucket id (category) of a row: corrections, then the user's categories in order, then the catch-all."""
+    return sorter.bucket_for(row)
 
 
-def summary_text(counts):
+def summary_text(counts, names=None):
     """"46 newsletters, 9 about money" from {pile: n}. Empty if nothing."""
     words = {
         "people": lambda n: f"{n} from people",
@@ -49,6 +50,8 @@ def summary_text(counts):
     }
     order = ["newsletters", "money", "people", "security", "events", "other"]
     parts = [words[p](counts[p]) for p in order if counts.get(p)]
+    if names:                      # the user's own categories: "3 in Clients"
+        parts += [f"{counts[b]} in {n}" for b, n in names.items() if b not in words and counts.get(b)]
     return ", ".join(parts)
 
 
@@ -56,7 +59,8 @@ def build_today(scope, now: datetime):
     reminders = scope.reminders()
     # A conversation set to Later must not age out of view while it sleeps.
     data = digest.build_digest(scope, now, keep_keys=frozenset(reminders))
-    rules = scope.pile_rules()
+    sorter = scope.sorter()
+    names = scope.bucket_names()
     waiting, back, later = [], [], 0
     for r in data["waiting"]:
         rem = reminders.get(r.key)
@@ -72,9 +76,9 @@ def build_today(scope, now: datetime):
         waiting.append(r)
     piles = {}
     for r in data["recent"]:
-        r.pile = pile_of_row(r, rules)
+        r.pile = pile_of_row(r, sorter)
         piles.setdefault(r.pile, []).append(r)
     counts = {p: len(v) for p, v in piles.items()}
     return {"next_due": scope.next_steps_due(now), "waiting": waiting, "back": back, "later": later,
             "pile_rows": piles,
-            "counts": counts, "summary": summary_text(counts)}
+            "counts": counts, "summary": summary_text({b: n for b, n in counts.items() if b in names}, names)}

@@ -12,7 +12,8 @@
   ('sent', 'Sent', outbox|length|string),
   ('ai', 'AI drafts', ('not yet' if not ai_available else ('on' if user.ai_enabled else 'off'))),
   ('apps', 'Connected apps', api_tokens|length|string),
-  ('corrections', 'Bucket corrections', corrections|length|string),
+  ('categories', 'Categories', ''),
+  ('corrections', 'Category corrections', corrections|length|string),
   ('imports', 'Imports', import_runs|length|string),
   ('data', 'Your data', ''),
 ] %}
@@ -104,9 +105,12 @@
     {% for o in outbox %}<div class="srow"><span class="ssub">Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}</span><span class="swho">{{ o.status }}</span><span class="swhen">{{ o.created_at|ago }}</span>
       {% if o.error_class %}<span class="swhy">{{ o.error_class }}</span>{% elif o.status == 'sent' and o.filed is sameas false %}<span class="swhy">Sent, but not filed in the Sent folder.</span>{% endif %}</div>{% endfor %}
     {% if not outbox %}<p class="hint show">No replies sent yet.</p>{% endif %}
+  {% elif sid == 'categories' %}
+    <p>Categories sort your mail on Today. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>
+    <div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit categories.</p></noscript></div>
   {% elif sid == 'corrections' %}
-    <p>Senders you moved to another pile. Press &times; to put a sender back where Mailroom would have put it.</p>
-    {% for r in corrections %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">goes in {{ pile_names.get(r.pile, r.pile) }}</span><span class="swhen">{{ r.created_at.strftime('%Y-%m-%d') }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
+    <p>Senders you moved to another category. Press &times; to put a sender back where your rules would have put it.</p>
+    {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at.strftime('%Y-%m-%d') }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
     {% if not corrections %}<p class="hint show">No corrections yet.</p>{% endif %}
   {% elif sid == 'imports' %}
     <p>Contacts and projects you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>
@@ -127,4 +131,4 @@
   </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/m/settings.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/m/settings.js"></script><script src="/static/m/categories.js"></script>{% endblock %}

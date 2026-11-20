@@ -1,23 +1,9 @@
 """JSON behind the carbon-copy views (/m/). Reads through TenantScope only; no content is logged."""
 
-from . import classify, conversations, digest
+from . import categories as cat_mod, conversations, digest
 
-# Bucket names, colours and notes are the Mac page's (same words); the ids stay this app's piles.
-NEEDS = {"id": "needsyou", "name": "Needs you", "color": "#00e599",
-         "note": "Not list mail, and from an address you have written to before \u2014 or a thread you named by hand."}
-PILE_STYLE = {
-    "money": ("Money & admin", "#f5c563", "The subject or body mentions a payment, an invoice, or a tax or benefits body."),
-    "security": ("Security & account alerts", "#a78bfa", "Logins, two-factor changes and account alerts, matched ahead of money so a card warning lands here rather than there."),
-    "events": ("Events & invitations", "#6366f1", "An invitation, or mail from an event platform \u2014 everything here has a date that expires."),
-    "people": ("People", "#94a3b8", "Mail from people that does not wait on a reply."),
-    "newsletters": ("Newsletters & reading", "#86efac", "A subscribed newsletter, or list mail the sender declared with no better home to go to."),
-    "other": ("Not classified", "#6b7280", "No rule matched and the sender declared nothing, listed so the gap is visible rather than hidden in a wrong pile."),
-}
-# The Mac page also has "Music industry" and "Product & service mail". They are rules written for the Mac
-# owner's own mail (record labels, one product's service mail); this app has no classifier for them, so there
-# is no pile to put mail in and they are left out rather than shown empty. Mac "Not classified" is this app's
-# "other" pile; mail the Mac sorts into those two buckets lands in People, Newsletters or Not classified here.
-PILE_ORDER = ("money", "security", "events", "people", "newsletters", "other")
+# Buckets are the user's own categories (slice 43). The starter set carries the Mac page's names, colours and notes;
+# the ids of the starter ones stay the app's old pile ids (money, people, ...), custom ones are c<id>.
 INITIALS_MAX = 2
 
 
@@ -64,16 +50,25 @@ def digest_json(scope, data, boxes):
                 have.add(m.id)
                 need.append(row(digest._row(m, labels, "people", ""), back, True))
     need = newest(need)
-    buckets = [dict(NEEDS, items=need)]
-    for key in PILE_ORDER:
-        name, color, note = PILE_STYLE[key]
-        buckets.append({"id": key, "name": name, "short": name.split(" & ")[0], "color": color, "note": note,
-                        "items": newest([row(r) for r in data.get("pile_rows", {}).get(key, []) if r.message_id not in have])})
-    buckets[0]["short"] = "Needs you"
+    cats = scope.categories()
+    first = next(c for c in cats if c.kind == "needs_you")
+    buckets = [{"id": "needsyou", "name": first.name, "color": first.color, "note": first.note,
+                "short": first.name.split(" & ")[0], "items": need}]
+    hidden = 0
+    for c in cats:
+        if c.kind == "needs_you":
+            continue
+        b = cat_mod.bid(c)
+        items = newest([row(r) for r in data.get("pile_rows", {}).get(b, []) if r.message_id not in have])
+        if c.hidden:
+            hidden += len(items)
+            continue
+        buckets.append({"id": b, "name": c.name, "short": c.name.split(" & ")[0], "color": c.color,
+                        "note": c.note, "items": items, "kind": c.kind})
     every = [r for b in buckets for r in b["items"]]
     return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "summary": data["summary"],
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
-            "buckets": buckets,
+            "buckets": buckets, "hidden_count": hidden,
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
                          for p in data.get("next_due", [])],
             "problems": [{"id": b.id, "label": b.label, "error": b.last_error} for b in boxes if b.last_error],

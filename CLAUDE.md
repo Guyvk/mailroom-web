@@ -176,6 +176,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Google Contacts (`contacts.readonly`) is hidden until `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set and its token is
     never stored. Demo accounts get 403; imports are in the export and in delete-everything. Tests: `tests/test_import.py`.
 
+27. **Categories only sort.** Your own categories and their rules (`categories.py`, `categoryscope.py`, `TenantScope`) decide where mail is
+    listed on the Digest and nothing else: no rule can mark read, move, delete, reply, forward or touch a mailbox, and neither module
+    imports IMAP/SMTP code or logs. Rules are plain text the user typed (sender, domain, own address, mailbox, subject or stored 200-char
+    preview words, list mail, contact tag, built-in kinds): NFKC case-insensitive matching, NO user regex. At most 30 categories and
+    300 rules per user; exactly one Needs you and one catch-all, neither deletable. Every query filters by `user_id` (someone else's
+    category, rule or undo is a 404); every change is undoable field by field. Starter set = the six piles, equal to `classify()`.
+    Categories are in the export and in delete-everything; demo accounts may use the JSON routes but not Settings. Tests:
+    `tests/test_categories.py`.
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

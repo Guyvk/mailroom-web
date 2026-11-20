@@ -112,6 +112,12 @@ def make_zip(data) -> bytes:
         z.writestr("corrections.csv", _csv(
             [(r["address"], r["pile"], r["created"]) for r in data["corrections"]],
             ["sender", "goes_in", "created"]))
+        cats = data.get("categories", [])
+        z.writestr("categories.csv", _csv(
+            [(c["name"], c["kind"], c["color"], "yes" if c["hidden"] else "", c["note"],
+              "; ".join(r["text"] for r in c["rules"])) for c in cats],
+            ["name", "kind", "colour", "hidden", "note", "rules"]))
+        z.writestr("categories.json", json.dumps(cats, indent=1, ensure_ascii=False))
         z.writestr("needs_no_reply.csv", _csv(
             [(r["kind"], r["what"], r["created"]) for r in data["rules"]],
             ["kind", "conversation_or_sender", "created"]))

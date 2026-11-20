@@ -192,6 +192,61 @@
       p.appendChild(dot); p.appendChild(lbl);
       box.appendChild(p);
     });
+    var plus = el("span", "pill add");
+    var pb = btn("lbl", "+", "New category", function () { newCategory(); });
+    pb.setAttribute("aria-label", "New category");
+    plus.appendChild(pb);
+    box.appendChild(plus);
+  }
+
+  /* ---- a new category, inline (slice 43). The typed name stays in the box when saving fails. ---- */
+  var SWATCHES = ["#00e599", "#f5c563", "#a78bfa", "#6366f1", "#94a3b8", "#86efac", "#f87171", "#38bdf8", "#fb923c", "#f472b6", "#2dd4bf"];
+  function newCategory(after) {
+    var old = document.getElementById("catform");
+    if (old) { old.parentNode.removeChild(old); if (!after) return; }
+    var f = el("form", "fix on catnew"); f.id = "catform";
+    f.appendChild(el("div", "fl", "A new category. It sorts mail by the rules you add in Settings \u2192 Categories."));
+    var inp = el("input", "catname"); inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Name, for example Clients";
+    inp.setAttribute("aria-label", "Category name");
+    f.appendChild(inp);
+    var color = SWATCHES[Math.floor(Math.random() * SWATCHES.length)];
+    var sw = el("div", "fb");
+    SWATCHES.forEach(function (c) {
+      var x = btn("sw", "", "Colour " + c, function () { color = c; mark(); });
+      x.setAttribute("aria-label", "Colour " + c);
+      var d = el("span", "dot"); d.style.setProperty("background", c); x.appendChild(d);
+      x.dataset.c = c; sw.appendChild(x);
+    });
+    function mark() { [].forEach.call(sw.children, function (x) { x.setAttribute("aria-pressed", x.dataset.c === color ? "true" : "false"); }); }
+    mark();
+    f.appendChild(sw);
+    var err = el("div", "fl caterr"); err.setAttribute("role", "alert"); f.appendChild(err);
+    var go = el("button", "act", "Add category"); go.type = "submit";
+    var no = btn("act", "Cancel", "", function () { if (f.parentNode) f.parentNode.removeChild(f); });
+    var row = el("div", "fs"); row.appendChild(go); row.appendChild(no); f.appendChild(row);
+    f.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { ev.stopPropagation(); no.click(); } });
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var name = inp.value.trim();
+      if (!name) { err.textContent = "Give it a name."; inp.focus(); return; }
+      go.disabled = true; err.textContent = "";
+      var body = new URLSearchParams({ name: name, color: color, csrf_token: csrf });
+      fetch("/m/api/categories", { method: "POST", credentials: "same-origin", body: body, headers: { Accept: "application/json" } })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: "That did not work." }; }); })
+        .then(function (x) {
+          go.disabled = false;
+          if (!x.ok) { err.textContent = x.error || "That did not work. Your text is still here."; return; }
+          if (f.parentNode) f.parentNode.removeChild(f);
+          toast("ok", "Category added", "\u201c" + name + "\u201d is empty until you add rules in Settings \u2192 Categories, or move a sender into it.",
+            [["Undo", function () { post(x.undo).then(load).catch(failed); }]]);
+          if (after) after(x.id);
+          load();
+        })
+        .catch(function () { go.disabled = false; err.textContent = "That did not work. Your text is still here; try again."; });
+    });
+    var list = document.getElementById("pills");
+    list.parentNode.insertBefore(f, list.nextSibling);
+    inp.focus();
   }
 
   /* ---- actions ---- */
@@ -251,6 +306,11 @@
       x.appendChild(d); x.appendChild(el("span", "nm", b.short || b.name));
       fb.appendChild(x);
     });
+    var nb = btn("", "", "New category, then move this sender there", function () {
+      newCategory(function (id) { moveTo(r, { id: "c" + id }); });
+    });
+    nb.appendChild(el("span", "nm", "+ New"));
+    fb.appendChild(nb);
     f.appendChild(fb);
     host.insertBefore(f, host.firstChild);
   }

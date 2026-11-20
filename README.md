@@ -472,3 +472,18 @@ apps, Sent (the reply journal: counts and status only), Bucket corrections, Impo
 tenant-scoped undo routes (`/m/api/...`). Template `templates/m/settings.html`; the lists come from new `TenantScope` readers
 (`handled_rows`, `sender_rule_rows`, `pile_rule_rows`, `outbox_journal`, `follow_up_contacts`). Tests: `tests/test_carbon_settings.py`.
 Not done: login, join and connect pages still use the old card style.
+
+## Your own categories (slice 43)
+
+The six piles are now the user's own list. Each user has categories (name, colour, order, short note, hidden), exactly one
+"Needs you" (first; renamed or recoloured, never deleted, decided by the waiting-on-you logic) and one catch-all (last, "Not
+classified"). Existing users and new accounts start with today's six piles as the starter set (migration `0012` seeds everyone; a
+new account is seeded on first read), each holding one built-in detector that is exactly what `classify()` decided, so nothing
+changes until someone edits. Rules (`categories.py`): sender, domain, which of my addresses it came to, mailbox, subject or stored
+preview contains, list mail yes/no, contact tag, built-in kinds. Plain case-insensitive matching after NFKC; no regex. At most 30
+categories and 300 rules. Order per message, at read time: Needs you logic, corrections ("wrong category", per sender), categories
+top to bottom (first matching rule wins), catch-all. A new category goes to the top so its rules beat the built-in ones. Categories
+only sort: they never touch a mailbox. Where: the "+" pill and "+ New" in the Wrong bucket menu on the Digest, Settings > Categories
+(`static/m/categories.js`), JSON under `/m/api/categories`. Every change is undoable (`category_edits`, field by field).
+Demo accounts may use the JSON routes (not Settings). Categories are in the export and in delete-everything. Tests:
+`tests/test_categories.py`.

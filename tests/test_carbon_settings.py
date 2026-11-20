@@ -7,7 +7,7 @@ from .test_demo import start_demo
 
 ROOT = Path(__file__).resolve().parents[1]
 SECTIONS = ("reminders", "handled", "archived", "tags", "display", "morning", "mailboxes", "ai", "apps",
-            "sent", "corrections", "imports", "data")
+            "sent", "categories", "corrections", "imports", "data")
 
 
 def test_needs_sign_in_and_has_every_section_folded_with_the_mac_classes(site):
