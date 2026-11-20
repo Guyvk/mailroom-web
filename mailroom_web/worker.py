@@ -162,6 +162,13 @@ def main(argv=None):
     from . import ai as ai_mod
     ai = ai_mod.AnthropicClient(settings) if settings.ai_configured else None
     log.info("worker started")
+    try:                     # slice 67: rows stored before field encryption are sealed by deploy/update.sh; say if any are left
+        from . import encrypt_existing
+        left = sum(encrypt_existing.seal(factory, dry_run=True, out=lambda _line: None).values())
+        if left:
+            log.warning("unsealed rows=%d (run: python -m mailroom_web.encrypt_existing)", left)
+    except Exception as e:
+        log.warning("unsealed row check failed error_type=%s", type(e).__name__)
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
                          transport=transport, mailer=mailer, ms=ms, ai=ai)

@@ -432,7 +432,8 @@ def _seal_for_write(mapper, connection, target, insert_):
             continue
         v = d.get(col)
         if isinstance(v, Sealed):
-            setattr(target, col, v.token)      # unchanged sealed value goes back as it was
+            stash[col] = v                     # written back exactly as it was, and still sealed in memory after
+            setattr(target, col, v.token)
             continue
         if v is None or v == "" or v == b"":
             continue
