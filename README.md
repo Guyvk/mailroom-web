@@ -77,6 +77,7 @@ is ever issued.
 | `OPERATOR_EMAIL` | Optional: mail an alert when a mailbox has not synced for an hour (a log line is always written). |
 | `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
+| `AI_SORT_MONTHLY_LIMIT` | Messages a month that Mailroom's AI may sort for one user who switched on AI sorting (slice 62; default 200, separate from drafts; 0 = none). Your own AI key has no monthly cap. At most 100 a day and 20 per sync either way. |
 | `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |
 | `SUPPORT_EMAIL` | Where the Help contact form goes (default support@mailroom.studio). One mail to this address, no auto-reply. |
 | `PAYMENT_REQUIRED`, `STRIPE_WEBHOOK_SECRET`, `CHECKOUT_URL` | Payment (Stripe Managed Payments, webhook only: the app never calls Stripe). Off unless `PAYMENT_REQUIRED=1`, which needs `STRIPE_WEBHOOK_SECRET`. `CHECKOUT_URL` is the Stripe Payment Link. Webhook URL to register: `BASE_URL` + `/webhooks/stripe`. |

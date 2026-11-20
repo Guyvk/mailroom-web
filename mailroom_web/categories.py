@@ -144,10 +144,11 @@ def describe_rule(field, value, mailbox_labels=None):
 class Sorter:
     """Decides, at read time, which category a row belongs to. `cats` are Category rows (any order),
     `rules` CategoryRule rows, `corrections` {address: bucket id}, `tags_of` {address: set of lowercase tags}.
-    Order: corrections, then categories by position (first matching rule wins), then the catch-all.
+    Order: corrections, then categories by position (first matching rule wins), then the AI's pick (slice 62, if
+    the user switched it on), then the catch-all.
     A needs_you category never gets rules; its mail is decided by the waiting-on-you logic upstream."""
 
-    def __init__(self, cats, rules, corrections=None, tags_of=None):
+    def __init__(self, cats, rules, corrections=None, tags_of=None, ai=None):
         rank = {"needs_you": 0, "normal": 1, "catch_all": 2}
         ordered = sorted(cats, key=lambda c: (rank.get(c.kind, 1), c.position, c.id))
         self.bids = [bid(c) for c in ordered]
@@ -172,6 +173,10 @@ class Sorter:
         known = set(self.bids)
         self.corrections = {a: b for a, b in (corrections or {}).items() if b in known}
         self.tags_of = tags_of or {}
+        # Slice 62: {message id: category id} the AI picked for mail nothing else caught. A plain assignment:
+        # it ranks below corrections and rules, above the catch-all, and only to a normal shown category.
+        allowed = {bid(c) for c in ordered if c.kind == "normal" and not c.hidden}
+        self.ai = {m: b for m, b in (ai or {}).items() if b in allowed}
 
     def bucket_for(self, row):
         addr = (row.from_addr or "").lower()
@@ -208,7 +213,7 @@ class Sorter:
                     ok = False
                 if ok:
                     return b
-        return self.catch_all
+        return self.ai.get(getattr(row, "message_id", None), self.catch_all)
 
 
 def loads(raw):

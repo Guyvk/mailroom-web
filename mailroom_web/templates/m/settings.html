@@ -179,6 +179,20 @@
     {% if own_on %}<p class="hint show">Drafts go to {{ own_ai.name }} with your key and model {{ own_ai.model }}. If your key fails you will be told; Mailroom's AI is never used instead.</p>
     {% elif mailroom_ai %}<p class="hint show">{{ ai_used }} of {{ mailroom_limit }} drafts used this month. Mailroom's AI is Anthropic, which does not train on it.</p>{% endif %}
     {% if not mailroom_ai %}<p class="hint show">Mailroom's AI is not available yet. You can already use your own AI below.</p>{% endif %}
+    <h3>Sorting</h3>
+    <p>Mail that none of your rules catch normally waits in the catch-all. If you switch this on, an AI can read only that mail's sender address, subject and first 200 characters (with private details taken out first, and never a message that looks private) together with your category names and notes, and file it in one of your categories, or leave it where it is. It looks like any other sorted mail, with no mark. Your corrections and rules always win, and you can move any mail yourself. It never changes your mailbox. If you switch sorting off, what the AI picked stops applying at once. Switching to Mailroom's AI or removing your own key also switches sorting off, and you switch it on again yourself.</p>
+    {% if mailroom_ai or own_on %}
+    <form method="post" action="/settings/ai/sort">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="cf"><label for="ai_sort">Let AI sort what my rules don't catch</label>
+      <select id="ai_sort" name="ai_sort"><option value="no" {% if not user.ai_sort_enabled %}selected{% endif %}>Off</option><option value="yes" {% if user.ai_sort_enabled %}selected{% endif %}>On</option></select></div>
+      <p><button class="btn primary" type="submit">Save</button></p>
+    </form>
+    {% if own_on %}<p class="hint show">Sorting goes to {{ own_ai.name }} with your key, no monthly limit (at most 100 messages a day). If your key fails, sorting simply pauses; Mailroom's AI is never used instead.</p>
+    {% else %}<p class="hint show">{{ ai_sort_used }} of {{ ai_sort_limit }} messages sorted this month by Mailroom's AI (separate from drafts), at most 100 a day.</p>{% endif %}
+    {% if ai_sort_unoffered[0] %}<p class="hint show">Not offered to the AI, because private-looking details in the name would have to be taken out: {{ ai_sort_unoffered[0]|join(', ') }}.</p>{% endif %}
+    {% if ai_sort_unoffered[1] %}<p class="hint show">Offered by name only, because the note would have been changed when private details are taken out: {{ ai_sort_unoffered[1]|join(', ') }}.</p>{% endif %}
+    {% else %}<p class="hint show">Sorting needs Mailroom's AI or your own AI key.</p>{% endif %}
     <h3>My own AI</h3>
     <p>Use your own account at Anthropic or OpenAI. Your key is checked with them, then kept encrypted and never shown again. What is sent to them is handled under their terms and your agreement with them, not as Mailroom's sub-processor.</p>
     {% if own_ai %}
