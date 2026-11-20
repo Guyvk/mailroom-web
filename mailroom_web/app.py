@@ -201,6 +201,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             limit=settings.mailbox_limit, months_target=settings.history_months,
             ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
             invite_mode=settings.signup_mode == "invite",
+            support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
             is_admin=bool(user and user.email.lower() in settings.admin_emails))
         ctx["nav_counts"] = {}

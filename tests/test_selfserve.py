@@ -99,12 +99,18 @@ def test_help_limits_state_the_real_numbers():
     assert "3 mailboxes" in text and "7 AI drafts" in text and "12 months" in text
 
 
+def card(html):
+    """The page body only; the base layout's "Signed in as" line is not part of the contact text."""
+    return html.split("<h1>Write to us</h1>", 1)[1]
+
+
 def test_contact_sends_one_mail_to_support_and_nothing_back():
     site = Site(support_email="help@example.test")
     c = site.login("asker@example.com")
     n = len(site.mailer.outbox)
     r = site.post(c, "/help/contact", {"message": "My Gmail will not connect"})
     assert r.status_code == 200 and "Thank you" in r.text
+    assert "asker@example.com" not in card(r.text) and "answers by email from help@example.test" in r.text
     sent = site.mailer.outbox[n:]
     assert len(sent) == 1 and sent[0]["to"] == "help@example.test"
     assert "will not connect" in sent[0]["body"] and sent[0]["headers"]["Reply-To"] == "asker@example.com"
@@ -112,7 +118,12 @@ def test_contact_sends_one_mail_to_support_and_nothing_back():
 
 def test_contact_default_address_needs_sign_in_and_has_limits():
     site = Site()
-    assert site.settings.support_email == "hello@mailroom.studio"
+    assert site.settings.support_email == "support@mailroom.studio"
+    page = site.login("shown@example.com")
+    t = page.get("/help/contact").text
+    assert "shown@example.com" not in card(t) and "We answer from support@mailroom.studio." in t
+    t = site.post(page, "/help/contact", {"message": "hi"}).text
+    assert "shown@example.com" not in card(t) and "from support@mailroom.studio." in t
     assert site.client().get("/help/contact").status_code == 303
     c = site.login("a@example.com")
     assert site.post(c, "/help/contact", {"message": "  "}).status_code == 400

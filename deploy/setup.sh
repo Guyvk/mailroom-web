@@ -114,7 +114,7 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "MAIL_SMTP_PASSWORD="
     echo "ADMIN_EMAILS="
     echo "OPERATOR_EMAIL="
-    echo "SUPPORT_EMAIL=hello@mailroom.studio"
+    echo "SUPPORT_EMAIL=support@mailroom.studio"
     echo "MAILROOM_DOMAIN=$DOMAIN"
   } > "$ENV_FILE.new"
   chown "root:$APP_USER" "$ENV_FILE.new"; chmod 640 "$ENV_FILE.new"
