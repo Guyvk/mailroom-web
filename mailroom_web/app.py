@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -1232,7 +1232,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       later=scope.later_reminders(), followups=scope.follow_up_contacts(),
                       handled=scope.handled_rows(), never=scope.sender_rule_rows(),
                       archived=scope.archived_projects(), tags=scope.contact_tags(),
-                      mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(),
+                      mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=scope.welcome_state(),
+                      welcome_names=scope.welcome_names(scope.outbox_journal()),
                       corrections=scope.correction_rows(),
                       board_defs=scope.board_defs(), board_counts=scope.board_counts(),
                       board_undo=_board_undo(request, scope),
@@ -1240,7 +1241,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
                       default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
                       open_section="rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
-                          "intake" if request.query_params.get("intake") else "boards" if request.query_params.get("board") else (
+                          "intake" if request.query_params.get("intake") else "welcome" if request.query_params.get("welcome") else "boards" if request.query_params.get("board") else (
                               "imports" if request.query_params.get("undone") else "")),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
@@ -1263,6 +1264,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except intake_mod.IntakeError as e:
             raise HTTPException(400, str(e))
         return RedirectResponse("/settings?intake=1&saved=1", status_code=303)
+
+    @app.post("/settings/welcome")
+    def settings_welcome(welcome_enabled: str = Form(""), mailbox_id: str = Form(""), subject: str = Form(""),
+                         body: str = Form(""), scope=Depends(scope_for)):
+        try:
+            scope.set_welcome(welcome_enabled == "yes", mailbox_id, subject, body)
+        except welcome_mod.WelcomeError as e:
+            raise HTTPException(400, str(e))
+        return RedirectResponse("/settings?welcome=1&saved=1", status_code=303)
 
     @app.post("/settings/intake/regenerate")
     def settings_intake_regenerate(scope=Depends(scope_for)):
