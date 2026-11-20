@@ -412,7 +412,7 @@ The 60-a-minute limit is counted per worker process. Nothing here was run agains
 
 `docs/site/build.py` now presents three things (mail, contacts, projects) on the home page, with made-up illustrations, an updated FAQ and
 share text, and a new guide `/simple-crm-for-freelancers/` (nav, sitemap, upload list and the browser editor's page list). It claims only what
-slices 31-33 built; Microsoft sign-in is still "being set up". The editor marks (`data-e`) are rebuilt by `build.py`; a live edit whose part
+slices 31-33 built; Microsoft sign-in is live (20 Nov). The editor marks (`data-e`) are rebuilt by `build.py`; a live edit whose part
 changed is skipped with a warning (fingerprint check), and `docs/site/live-edits/` does not exist yet in the repo, so no edit was dropped here.
 Screenshots at 390 and 1280 px: `docs/screens/site/`. Nothing was uploaded; Claude on the Mac pulls live edits, rebuilds and uploads.
 

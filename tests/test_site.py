@@ -41,7 +41,7 @@ def test_payment_and_hosting_wording():
     assert "lemon" not in text.lower() and "paddle" not in text.lower()
     assert "hosted in switzerland (infomaniak), a country with an eu adequacy decision" in text.lower()
     assert "servers in the EU" not in text and "EU hosting" not in text
-    assert "being set up" in text                                    # Microsoft sign-in is not live yet
+    assert "Microsoft sign-in" in text and "being set up" not in text  # Microsoft sign-in is live
 
 
 def test_app_legal_pages_use_the_same_hosting_wording(site=None):
@@ -69,7 +69,7 @@ def test_home_has_the_new_headline_sections_and_claims_only_what_is_built():
     for not_built in ("ai sorting", "staff cannot", "testimonial", "trusted by",
                       "team sharing is", "invoicing is included", "sync with google", "who you are waiting on", "off by default"):
         assert not_built not in low
-    assert "being set up" in low                                        # Microsoft sign-in is still not live
+    assert "microsoft sign-in" in low and "being set up" not in low   # Microsoft sign-in is live
     assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in home
     assert "merchant of record" in home and "Stripe" in home
     for field in ('name="email"', 'name="name"', 'name="boxes"', 'name="now"', 'name="website"', 'name="consent"',
