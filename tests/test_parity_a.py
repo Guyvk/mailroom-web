@@ -101,7 +101,7 @@ def test_digest_js_sends_on_the_digest_with_the_mac_dialog_and_countdown_toast()
 
 
 def test_digest_js_remind_sheet_has_the_mac_choices_and_bring_it_back_now():
-    for part in ('"Tomorrow"', '"Saturday"', '"Monday"', '"In a week"', 'type = "date"', "Bring it back now",
+    for part in ('"Tomorrow"', '"Saturday"', '"Monday"', '"In a week"', '"rmcal"', '"The month after"', "Bring it back now",
                  "/reminders/", "Remind me about this"):
         assert part in JS
     # Remind me and Handled are on every row, not only the ones that need you

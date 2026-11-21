@@ -161,8 +161,8 @@
         post(d.note.action).then(function () { load(); }).catch(failed);
       }]]);
     }
-    /* Mail that is back today and project next steps that are due are the Mac's reminder cards (static/m/reminders.js),
-       on every page, and stay until you press Done or set a new date. */
+    /* Contact reminders and project next steps that are due are the Mac's reminder cards (static/m/reminders.js),
+       on every page, and stay until you press Done or set a new date. Mail that has come back wears a "back" tag. */
     (d.problems || []).forEach(function (b) {
       toast("warn bad", b.label + " could not be read", b.error + " Fix it under Settings, Mailboxes.");
     });
@@ -328,20 +328,28 @@
         }]]);
     }).catch(failed);
   }
+  /* Remind me: the Mac's words. The server keeps the reminder; Undo takes it away again. */
   function later(row, date) {
     post("/m/api/messages/" + row.id + "/later", { choice: "date", date: date }).then(function (r) {
       doneIds[row.id] = true; render();
-      toast("ok", "Back " + (window.MrDates ? MrDates.on(MrDates.fmt(r.date, false)) : "on " + r.date), "It comes back in the same place.",
+      toast("ok", "Put off until " + remindShort(date),
+        (row.subject || "(no subject)") + "\nBack on " + remindDateText(date) + ", in the same place.",
         [["Undo", function () {
-          post(r.undo).then(function () { delete doneIds[row.id]; load(); }).catch(failed);
+          post(r.undo).then(function () { delete doneIds[row.id]; load(); })
+            .catch(function () { toast("bad", "Reminder unchanged", "Nothing was changed. Try again."); });
         }]]);
-    }).catch(failed);
+    }).catch(function () { toast("bad", "Not put off", "Something went wrong.\n\nThe message is still in the digest."); });
   }
   function bringBack(row) {
+    var was = { date: row.remind_date, id: row.id };
     post("/m/api/reminders/" + row.reminder_id + "/undo").then(function () {
-      toast("ok", "Back now", "It is in the digest again.");
       load();
-    }).catch(failed);
+      toast("ok", "Reminder cleared", (row.subject || "That message") + "\nBack in the digest now.",
+        was.date ? [["Undo", function () {
+          post("/m/api/messages/" + was.id + "/later", { choice: "date", date: was.date, restore: "yes" }).then(function () { load(); })
+            .catch(function () { toast("bad", "Not put back", "Nothing was changed. Try again."); });
+        }]] : null);
+    }).catch(function () { toast("bad", "Reminder unchanged", "Nothing was changed. Try again."); });
   }
   function track(row) {
     post("/m/api/messages/" + row.id + "/track").then(function (r) { window.location.href = r.url; }).catch(failed);
@@ -349,12 +357,17 @@
 
   /* ---- message card ---- */
   function tag(cls, text) { return el("span", "tag" + (cls ? " " + cls : ""), text); }
-  /* The Mac's Remind me sheet: four quick mornings, a date box, and Bring it back now for one already put off.
-     Days are worked out from the user's own today, so "Saturday" is the next Saturday after today. */
-  var DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  /* The Mac's Remind me sheet: four quick mornings and a month calendar (weeks start Monday), the day shows
+     highlighted in both places. Days are worked out from the user's own today, so "Saturday" is the next Saturday
+     after today. Redrawn in place so the month you are looking at does not jump. */
+  var MONN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DAYL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function ymd(ms) { var d = new Date(ms); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
   function dayMs(iso) { var p = iso.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
-  function shortDay(iso) { var d = new Date(dayMs(iso)); return DAYN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONN[d.getUTCMonth()]; }
+  function remindShort(iso) { var d = new Date(dayMs(iso)); return d.getUTCDate() + " " + MONN[d.getUTCMonth()]; }
+  function remindDateText(iso) { var d = new Date(dayMs(iso)); return DAYL[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONL[d.getUTCMonth()]; }
+  function todayOf() { return window.MrDates && MrDates.todayIso ? MrDates.todayIso() : ymd(Date.now()); }
   function remindChoices(todayIso) {
     var base = dayMs(todayIso), tomorrow = base + 86400000;
     function next(dow) { var t = tomorrow; while (new Date(t).getUTCDay() !== dow) t += 86400000; return t; }
@@ -366,33 +379,78 @@
     });
     return out;
   }
+  function boldPara(parts, cls) {                  /* ["text ", ["bold"], " text"] without innerHTML */
+    var p = el("p", cls || "");
+    parts.forEach(function (x) { if (typeof x === "string") p.appendChild(document.createTextNode(x)); else p.appendChild(el("b", "", x[0])); });
+    return p;
+  }
   function remindSheet(row) {
-    var todayIso = window.MrDates && MrDates.todayIso ? MrDates.todayIso() : ymd(Date.now());
-    var chosen = "", box = el("div", "rmsheet");
-    box.appendChild(para("This message leaves the digest until the morning of the day you pick, and comes back in the same place. Nothing is sent, nothing is marked read, and the message itself is not touched.", "hint"));
-    var hidden = row.reminder_id && !row.back;
-    if (row.reminder_id) box.appendChild(para(hidden ? "It is put off now. Picking a day moves it." : "It is back in your digest now. Picking a day puts it off again.", "hint"));
-    var quick = el("div", "rmquick"), sum = el("p", "rmsum", "Pick a day. It comes back that morning.");
-    var input = el("input", "rmdate"); input.type = "date"; input.min = ymd(dayMs(todayIso) + 86400000);
-    input.setAttribute("aria-label", "Pick another day");
-    function pick(iso) {
-      chosen = iso; input.value = iso;
-      sum.textContent = "Comes back on " + shortDay(iso) + ".";
-      [].forEach.call(quick.children, function (b) { b.classList.toggle("on", b.getAttribute("data-iso") === iso); });
+    var todayIso = todayOf(), tomorrowIso = ymd(dayMs(todayIso) + 86400000), lastIso = ymd(dayMs(todayIso) + 366 * 86400000);
+    var existing = row.reminder_id && row.remind_date ? row.remind_date : "";
+    var pending = existing && existing >= tomorrowIso;            /* still waiting: a day that can be kept */
+    var start = dayMs(pending ? existing : tomorrowIso), sd = new Date(start);
+    var pick = { year: sd.getUTCFullYear(), month: sd.getUTCMonth(), chosen: pending ? existing : "" };
+    var box = el("div", "rmsheet");
+    box.appendChild(para("This message leaves the digest until the morning of the day you pick, and comes back in the same place \u2014 same bucket, same order. Nothing is sent, nothing is marked read, and the message itself is not touched.", "hint"));
+    if (existing) box.appendChild(boldPara(pending ? ["Currently due back ", [remindDateText(existing)], "."]
+      : ["It came back on ", [remindDateText(existing)], ". Picking a date puts it off again."], "hint"));
+    var quick = el("div", "rmquick"), cal = el("div", "rmcal"), sum = el("p", "rmsum");
+    function summary() {
+      sum.textContent = "";
+      if (!pick.chosen) { sum.textContent = "Pick a day. It comes back that morning."; return; }
+      sum.appendChild(document.createTextNode("Back on "));
+      sum.appendChild(el("b", "", remindDateText(pick.chosen)));
+      sum.appendChild(document.createTextNode(", first thing in the morning."));
     }
-    remindChoices(todayIso).forEach(function (c) {
-      var b = el("button", "rmq", c.label); b.type = "button"; b.setAttribute("data-iso", c.iso);
-      b.appendChild(el("span", "", shortDay(c.iso)));
-      b.addEventListener("click", function () { pick(c.iso); });
-      quick.appendChild(b);
-    });
-    input.addEventListener("change", function () { if (input.value) pick(input.value); });
-    box.appendChild(quick); box.appendChild(input); box.appendChild(sum);
+    function choose(iso) {
+      if (iso < tomorrowIso || iso > lastIso) return;
+      pick.chosen = iso;
+      var d = new Date(dayMs(iso)); pick.year = d.getUTCFullYear(); pick.month = d.getUTCMonth();
+      redraw();
+    }
+    function drawQuick() {
+      quick.textContent = "";
+      remindChoices(todayIso).forEach(function (c) {
+        var b = el("button", "rmq" + (pick.chosen === c.iso ? " on" : ""), c.label); b.type = "button";
+        b.appendChild(el("span", "", remindShort(c.iso)));
+        b.addEventListener("click", function () { choose(c.iso); });
+        quick.appendChild(b);
+      });
+    }
+    function step(n) { var d = new Date(Date.UTC(pick.year, pick.month + n, 1)); pick.year = d.getUTCFullYear(); pick.month = d.getUTCMonth(); redraw(); }
+    function drawCal() {
+      cal.textContent = "";
+      var first = new Date(Date.UTC(pick.year, pick.month, 1)), lead = (first.getUTCDay() + 6) % 7;
+      var days = new Date(Date.UTC(pick.year, pick.month + 1, 0)).getUTCDate();
+      var top = el("div", "rmtop");
+      var prev = el("button", "rmnav", "\u2039"); prev.type = "button"; prev.title = "The month before"; prev.setAttribute("aria-label", "The month before");
+      var nxt = el("button", "rmnav", "\u203a"); nxt.type = "button"; nxt.title = "The month after"; nxt.setAttribute("aria-label", "The month after");
+      prev.addEventListener("click", function () { step(-1); }); nxt.addEventListener("click", function () { step(1); });
+      top.appendChild(prev); top.appendChild(el("b", "", MONL[pick.month] + " " + pick.year)); top.appendChild(nxt);
+      cal.appendChild(top);
+      var dow = el("div", "rmdow");
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (d) { dow.appendChild(el("span", "", d)); });
+      cal.appendChild(dow);
+      var grid = el("div", "rmgrid"), n;
+      for (n = 0; n < lead; n++) grid.appendChild(el("span", "rmpad"));
+      for (n = 1; n <= days; n++) (function (day) {
+        var iso = pick.year + "-" + pad(pick.month + 1) + "-" + pad(day);
+        var b = el("button", "rmday" + (pick.chosen === iso ? " on" : "") + (iso === todayIso ? " today" : ""), String(day)); b.type = "button";
+        if (iso < tomorrowIso) { b.disabled = true; b.title = "That morning has already gone by"; }
+        else if (iso > lastIso) { b.disabled = true; b.title = "More than a year away"; }
+        b.addEventListener("click", function () { choose(iso); });
+        grid.appendChild(b);
+      })(n);
+      cal.appendChild(grid);
+    }
+    function redraw() { drawQuick(); drawCal(); summary(); }
+    redraw();
+    box.appendChild(quick); box.appendChild(cal); box.appendChild(sum);
     var actions = [{ label: "Remind me", cls: "primary", fn: function () {
-      if (!chosen) { toast("warn", "Pick a day", "Choose Tomorrow, Saturday, Monday, In a week or a date first."); return; }
-      later(row, chosen);
+      if (!pick.chosen) { toast("bad", "No day picked", "Nothing was put off \u2014 pick a day in the calendar and press Remind me."); return; }
+      later(row, pick.chosen);
     } }];
-    if (hidden) actions.push({ label: "Bring it back now", fn: function () { bringBack(row); } });
+    if (row.reminder_id) actions.push({ label: "Bring it back now", fn: function () { bringBack(row); } });
     actions.push({ label: "Cancel", safe: true });
     askModal("Remind me about this", box, actions);
   }
@@ -645,7 +703,15 @@
     top.appendChild(el("span", "who", r.from));
     if (r.unread) top.appendChild(tag("unread", "unread"));
     top.appendChild(tag("acct", r.mailbox));
-    if (r.back) top.appendChild(tag("back", "back"));
+    var waitingOff = r.reminder_id && !r.back && r.remind_date;
+    if (waitingOff) {
+      var tl = tag("later", "until " + remindShort(r.remind_date));
+      tl.title = "Put off on " + (r.remind_at || "") + ". Only a search shows it before then."; top.appendChild(tl);
+    } else if (r.back) {
+      var tb = tag("back", "back");
+      tb.title = r.remind_date ? "You put this off on " + (r.remind_at || "") + " until " + remindDateText(r.remind_date) + ". This is it coming back." : "";
+      top.appendChild(tb);
+    }
     top.appendChild(el("span", "when", when(r)));
     mid.appendChild(top);
     mid.appendChild(el("div", "subj", r.subject));
@@ -657,7 +723,9 @@
     acts.appendChild(crmButton(r));
     var mail = el("a", "act mail", "Mail"); mail.href = "/messages/" + r.id;
     mail.title = "Open this message on its own page"; acts.appendChild(mail);
-    acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
+    acts.appendChild(btn("act later" + (waitingOff ? " on" : ""), waitingOff ? "Until " + remindShort(r.remind_date) : "Remind me",
+      waitingOff ? "Back on " + remindDateText(r.remind_date) + " \u2014 press to change it or bring it back now"
+        : "Take this out of the digest until a morning you pick. It comes back in the same place.",
       function () { remindSheet(r); }));
     if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
     acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
@@ -783,6 +851,7 @@
     return s;
   }
   function render() {
+    if (!D) return;                                /* a search typed before the first load finished */
     var was = openIds();
     header(); pills(); buckets();
     [].forEach.call(document.querySelectorAll(".thread"), function (t) {

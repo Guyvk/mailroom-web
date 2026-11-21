@@ -1449,6 +1449,24 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             Message.user_id == self.user.id, Message.id.in_([r.message_id for r in rems] or [0])))}
         return [(r, msgs[r.message_id]) for r in rems if r.message_id in msgs]
 
+    def last_sent_to_contacts(self) -> dict:
+        """{contact id: newest Message you sent to any address of that contact} (headers only). One pass over the
+        sent mail, for the reminder cards and the Settings list (the Mac's attach_last_sent)."""
+        by_email = self.contact_ids_by_email()
+        out = {}
+        sent = sorted(self.messages("sent"), key=lambda m: (m.date or m.fetched_at, m.id), reverse=True)
+        for m in sent:
+            for raw in (m.to_json, m.cc_json):
+                try:
+                    people = json.loads(raw or "[]")
+                except ValueError:
+                    continue
+                for p in people:
+                    cid = by_email.get((p.get("email") or "").lower()) if isinstance(p, dict) else None
+                    if cid and cid not in out:
+                        out[cid] = m
+        return out
+
     def project_contact_names(self) -> dict:
         names = {c.id: (c.name or c.email) for c in self.db.scalars(select(Contact).where(
             Contact.user_id == self.user.id))}
