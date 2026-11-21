@@ -554,7 +554,7 @@
     send.title = "Shows you the whole message first. Nothing is sent until you confirm.";
     if (!info.can_send) { send.disabled = true; send.title = "This mailbox has no outgoing (SMTP) server set up."; }
     ra.appendChild(send);
-    var rto = el("span", "rto"); rto.appendChild(document.createTextNode("from " + info.from));
+    var rto = el("span", "rto"); rto.appendChild(document.createTextNode("Reply from " + info.from));
     rto.appendChild(el("br")); rto.appendChild(document.createTextNode("to " + (info.to || []).join(", ")));
     ra.appendChild(rto);
     f.appendChild(ra);
