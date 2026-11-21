@@ -5,7 +5,7 @@ from .carbon import initials
 
 
 def _row(c, emails, now, names, hidden=False, cols=None):
-    return {"id": c.id, "name": c.name or "", "email": c.email, "emails": emails or ([c.email] if c.email else []),
+    return {"id": c.id, "name": c.name or "", "email": c.email, "emails": ([c.email] if c.email in (emails or []) else []) + [a for a in (emails or []) if a != c.email] if emails else ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
             "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
             "notes": (c.notes or "")[:1000], "imported": bool(c.imported_from),

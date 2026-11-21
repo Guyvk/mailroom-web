@@ -719,9 +719,9 @@
       }).join("") + "</select></div></div>";
     h += '<div class="fsec">How to reach them</div>';
     if (isNew) h += field("email", "Email", "", "Optional. One address; more arrive with your mail.", null, 'type="email" maxlength="320" autocomplete="off"');
-    else h += '<div class="f"><label>Email</label><div class="vrow multi plain"><dd>' +
-      (c.emails.length ? c.emails.map(function (e) { return "<div>" + esc(e) + "</div>"; }).join("") : "<div>no address</div>") +
-      '</dd></div><div class="hint">Addresses come from your mail and are not edited here.</div></div>';
+    else h += field("emails", "Email addresses", (c.emails || []).join("\n"),
+      "One address per line. The first one is the main address. Add, correct or remove lines, then Save (you can undo it).",
+      "textarea", 'rows="3" maxlength="3300" autocomplete="off" spellcheck="false"');
     h += field("phone", "Phone", c.phone, null, null, 'maxlength="100"');
     h += field("links", "Links", c.links.join("\n"), "One web address per line (https://…).", "textarea");
     h += '<div class="fsec">Filing</div>';
@@ -785,6 +785,7 @@
     if (key.indexOf("cf_") === 0) { var f = (c.cf || []).filter(function (x) { return "cf_" + x.id === key; })[0]; return f ? f.value : ""; }
     if (key === "confirmed") return c.confirmed ? "1" : "0";
     if (key === "email") return "";
+    if (key === "emails") return (c.emails || []).join("\n");
     return c[key] || "";
   }
   function onField(e) {

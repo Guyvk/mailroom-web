@@ -36,3 +36,59 @@ def test_crm_status_column_is_filled_and_sorts_by_marks(site):
     js = (ROOT / "crm.js").read_text()
     assert "c.st_rank" in js and "Date.parse(c.last)" not in js.split("st: function")[1].split("\n")[0]
     assert "c.status" in js and "new-tag" in js and "dup-tag" in js and "merge-tag" in js
+
+
+def _edit(c, tok, cid, **f):
+    return c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, **f})
+
+
+def test_contact_addresses_can_be_added_fixed_removed_primary_chosen_and_undone(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    tok = site.csrf(c)
+    cid = c.get("/m/api/contacts").json()["contacts"][0]["id"]
+    d0 = c.get(f"/m/api/contacts/{cid}").json()
+    first = d0["emails"][0]
+    # add a second address
+    r = _edit(c, tok, cid, emails=first + "\nSecond@Example.org")
+    assert r.status_code == 200, r.text
+    d = r.json()["contact"]
+    assert d["emails"] == [first, "second@example.org"] and d["email"] == first
+    undo = r.json()["undo"]
+    # choose the second one as the primary
+    r2 = _edit(c, tok, cid, emails="second@example.org\n" + first)
+    d = r2.json()["contact"]
+    assert d["email"] == "second@example.org" and d["emails"][0] == "second@example.org"
+    # fix a typo and remove the first
+    r3 = _edit(c, tok, cid, emails="second@example.com")
+    assert r3.json()["contact"]["emails"] == ["second@example.com"]
+    # undo restores the earlier list exactly
+    assert c.post(r3.json()["undo"], data={"csrf_token": tok}).status_code == 200
+    assert c.get(f"/m/api/contacts/{cid}").json()["emails"] == ["second@example.org", first]
+    # an older undo is refused while a newer address change exists (409), nothing half-done
+    assert c.post(undo, data={"csrf_token": tok}).status_code == 409
+    assert c.post(r2.json()["undo"], data={"csrf_token": tok}).status_code == 200
+    assert c.post(undo, data={"csrf_token": tok}).status_code == 200
+    assert c.get(f"/m/api/contacts/{cid}").json()["emails"] == [first]
+
+
+def test_contact_address_edit_refuses_bad_and_foreign_addresses(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    tok = site.csrf(c)
+    nb = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Other Person", "email": "other.person@example.net"})
+    assert nb.status_code == 200, nb.text
+    cs = c.get("/m/api/contacts").json()["contacts"]
+    a = [x for x in cs if x["id"] != nb.json()["id"]][0]
+    b = [x for x in cs if x["id"] == nb.json()["id"]][0]
+    assert _edit(c, tok, a["id"], emails="not-an-address").status_code == 422
+    assert _edit(c, tok, a["id"], emails=b["email"]).status_code == 409
+    assert c.get(f"/m/api/contacts/{a['id']}").json()["emails"] == a["emails"]
+    # someone else's contact is a 404 even for this field
+    o = site.login("other@example.com")
+    assert _edit(o, site.csrf(o), a["id"], emails="x@example.org").status_code == 404
+
+
+def test_contact_card_has_an_address_editor():
+    js = (ROOT / "crm.js").read_text()
+    assert 'field("emails"' in js and "Addresses come from your mail and are not edited here" not in js
