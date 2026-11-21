@@ -163,8 +163,8 @@ def _resolve_duplicate(db, cls, spec, row, key):
     if spec.table == "pile_rules":
         newest = other if other.id > row.id else row
         keep.pile = newest.pile
-    db.delete(drop)
-    db.flush()
+    db.flush()                                   # the kept row's own changes first
+    db.execute(delete(cls).where(cls.id == drop.id, cls.user_id == drop.user_id))   # a database row, never mail
     return drop
 
 
