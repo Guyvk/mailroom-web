@@ -664,11 +664,17 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 items.append({"key": f"mail-{r.message_id}", "kind": "mail", "id": r.message_id,
                               "title": "Back today", "who": r.from_name or r.from_addr, "text": r.subject,
                               "when": "", "open": f"/messages/{r.message_id}", "show": ""})
-        for c in [c for c in scope.follow_up_contacts() if c.follow_up <= local][:10]:
+        import re as _re
+
+        def _day(c):                       # a follow-up may carry a note after the date: only the date counts
+            m = _re.match(r"\s*(\d{4}-\d{2}-\d{2})", c.follow_up or "")
+            return m.group(1) if m else ""
+        for c in sorted([c for c in scope.follow_up_contacts() if _day(c) and _day(c) <= local],
+                        key=lambda c: (_day(c), c.id))[:10]:
             _, recent = scope.contact_conversations(c.id, now)
             items.append({"key": f"contact-{c.id}", "kind": "contact", "id": c.id, "title": "Reminder",
                           "who": c.name or c.email or c.org_name or "(unnamed contact)", "text": c.org_name or "",
-                          "when": c.follow_up, "open": f"/messages/{recent[0].id}" if recent else "",
+                          "when": _day(c), "open": f"/messages/{recent[0].id}" if recent else "",
                           "show": f"/m/crm?open={c.id}"})
         mail_ids = scope.project_mail_ids()
         for p in scope.next_steps_due(now)[:10]:

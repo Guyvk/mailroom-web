@@ -1459,7 +1459,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         today = now.strftime("%Y-%m-%d")
         finals = self.final_keys()
         rows = [p for p in self.db.scalars(self._projects_q())
-                if p.stage not in finals and p.due and p.due <= today and p.next_step]
+                if p.stage not in finals and p.due and p.due <= today]
         return sorted(rows, key=lambda p: (p.due, p.id))
 
     def project_book(self) -> list:

@@ -41,6 +41,7 @@
           throw err;
         });
       }
+      if (window.mrRemindersRefresh) setTimeout(window.mrRemindersRefresh, 0);   // the Mac redraws its reminder cards after every change
       return (r.headers.get("content-type") || "").indexOf("json") > -1 ? r.json() : {};
     });
   }

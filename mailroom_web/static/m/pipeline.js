@@ -45,7 +45,8 @@
     var body = new URLSearchParams(data || {});
     body.set("csrf_token", csrf);
     return fetch(url, { method: "POST", credentials: "same-origin", body: body, headers: { Accept: "application/json" } })
-      .then(function (r) { return r.ok ? ((r.headers.get("content-type") || "").indexOf("json") > -1 ? r.json() : {}) : fail(r); });
+      .then(function (r) { return r.ok ? ((r.headers.get("content-type") || "").indexOf("json") > -1 ? r.json() : {}) : fail(r); })
+      .then(function (j) { if (window.mrRemindersRefresh) setTimeout(window.mrRemindersRefresh, 0); return j; });   // the Mac redraws its reminder cards after every change
   }
   function getJson(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })

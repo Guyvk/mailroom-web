@@ -36,7 +36,7 @@
       a.appendChild(b); t.appendChild(a);
     }
     host().appendChild(t);
-    setTimeout(drop, 8000);
+    setTimeout(drop, 12000);
   }
   function failed() { note("bad", "That did not work", "Nothing was changed. Try again."); }
   function words(iso, today) {
@@ -44,7 +44,7 @@
     var a = Date.UTC.apply(null, iso.split("-").map(function (n, i) { return i === 1 ? n - 1 : +n; }));
     var b = Date.UTC.apply(null, today.split("-").map(function (n, i) { return i === 1 ? n - 1 : +n; }));
     var d = Math.round((a - b) / 86400000);
-    return d === 0 ? "today" : d === -1 ? "1 day overdue" : d < 0 ? (-d) + " days overdue" : "in " + d + " days";
+    return isNaN(d) ? "" : d === 0 ? "today" : d === 1 ? "tomorrow" : d === -1 ? "1 day overdue" : d < 0 ? (-d) + " days overdue" : "in " + d + " days";
   }
   function gone(key) {
     var c = document.getElementById("rem-" + key);
@@ -104,14 +104,14 @@
     done.addEventListener("click", function () {
       DONE[it.kind](it).then(function (r) {
         gone(it.key);
-        note("ok", "Done", "", r && r.undo ? r.undo : "");
+        note("ok", it.kind === "contact" ? "Reminder cleared" : "Done", it.kind === "contact" ? it.who + " had " + it.when : "", r && r.undo ? r.undo : "");
       }).catch(failed);
     });
     acts.appendChild(done);
     var nd = el("button", "tbtn", "New date"); nd.type = "button"; nd.title = "Pick the next date";
     nd.addEventListener("click", function () {
       newDate(it, today, function (v) {
-        REDATE[it.kind](it, v).then(function (r) { gone(it.key); note("ok", "New date", "Back " + v + ".", r && r.undo ? r.undo : ""); }).catch(failed);
+        REDATE[it.kind](it, v).then(function (r) { gone(it.key); note("ok", "Reminder set", it.who + "\n" + v + " — " + words(v, today), r && r.undo ? r.undo : ""); }).catch(failed);
       });
     });
     acts.appendChild(nd);
@@ -132,4 +132,6 @@
       .catch(function () { /* the cards are a convenience: a failure shows nothing and the page works */ });
   }
   show();
+  window.mrRemindersRefresh = show;      /* other scripts call this after they change a date */
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) show(); });
 })();
