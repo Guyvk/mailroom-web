@@ -134,7 +134,14 @@
         /* A re-render rebuilds every card, so it never happens while someone is typing or has an open
            reply, draft, sheet or form: the new data is kept and shown when the editor is closed. */
         if (editing() && !first) pendingRender = true; else { pendingRender = false; render(); }
-        if (first) { first = false; startToasts(d); }
+        if (first) {
+          first = false;
+          var want = parseInt(new URLSearchParams(window.location.search).get("open"), 10);
+          startToasts(d);
+          /* "Reply" on an opened message lands here with that message open and its reply box ready;
+             mail too old for the Digest falls back to the plain reply page. */
+          if (want) { if (document.getElementById("m" + want)) reopen(want); else window.location.replace("/messages/" + want + "/reply"); }
+        }
         /* First sync still running: look again every 5 seconds until it is done. */
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
         if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; load(); }, 5000);
@@ -142,9 +149,8 @@
       })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
   }
-  /* The Mac's reminder and warning toasts, shown once when the page opens: an undo bar left by the
-     change that sent you here, mail that is back today, project next steps due, mailboxes that
-     could not be read. Nothing here is about mail content except what is already on the page. */
+  /* The Mac's warning toasts, shown once when the page opens: an undo bar left by the
+     change that sent you here, mailboxes that could not be read. Nothing here is about mail content except what is already on the page. */
   function startToasts(d) {
     if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/today");
     if (d.replies_off) {
@@ -155,17 +161,8 @@
         post(d.note.action).then(function () { load(); }).catch(failed);
       }]]);
     }
-    var back = d.back.length;
-    if (back) toast("warn", "Back today", back + (back === 1 ? " message you put off is" : " messages you put off are") + " back in the digest.");
-    if (d.next_due && d.next_due.length) {
-      var t = el("div", "tx");
-      d.next_due.slice(0, 3).forEach(function (p, i) {
-        if (i) t.appendChild(document.createElement("br"));
-        var a = el("a", "", p.title + " \u2014 " + p.next_step + " (" + p.due + ")"); a.href = "/m/pipeline?opp=" + p.id;
-        t.appendChild(a);
-      });
-      toast("warn", "Next steps due", "", null, t);
-    }
+    /* Mail that is back today and project next steps that are due are the Mac's reminder cards (static/m/reminders.js),
+       on every page, and stay until you press Done or set a new date. */
     (d.problems || []).forEach(function (b) {
       toast("warn bad", b.label + " could not be read", b.error + " Fix it under Settings, Mailboxes.");
     });
@@ -401,7 +398,7 @@
   }
   function crmButton(r) {
     if (r.contact_id) {
-      var a = el("a", "act " + "crm", "CRM"); a.href = "/contacts/" + r.contact_id;
+      var a = el("a", "act " + "crm", "CRM"); a.href = "/m/crm?open=" + r.contact_id;
       a.title = "Open this contact in the CRM";
       return a;
     }

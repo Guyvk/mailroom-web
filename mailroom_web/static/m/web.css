@@ -203,3 +203,9 @@ a.fixb{text-decoration:none}
 .rmsheet .rmdate{width:100%;padding:9px 12px;background:var(--surface);color:var(--ink);border:1px solid var(--border);
   border-radius:var(--r-sm);font:inherit}
 .rmsheet .rmsum{margin:10px 0 0;font-size:13px;color:var(--muted)}
+
+/* Content pages under the Mac top bar (templates/m/page.html): the old page body sits in .legacy (static/m/legacy.css). */
+main.legacy{max-width:1040px;margin:0 auto;padding:16px 16px 56px;background:transparent;display:block}
+main.legacy a.button,main.legacy button{font-family:inherit}
+a.tbtn{text-decoration:none;display:inline-flex;align-items:center}
+.toast.rem .tx .tnext{margin-top:3px;color:var(--muted)}

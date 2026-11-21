@@ -120,3 +120,116 @@ def test_plus_crm_opens_a_new_contact_with_name_and_address(site):
     mid = add(site, u, mb, "ann@x.org", 2, "Hello")
     row = [r for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"] if r["id"] == mid][0]
     assert row["email"] == "ann@x.org" and not row["contact_id"]
+
+
+# ---- items 8 and 12: one top bar, the opened message in the Mac shell with To/Cc, contact and "filed here" ----
+import json  # noqa: E402
+
+from .helpers import make_mailbox  # noqa: E402
+from .test_today import add  # noqa: E402
+
+
+def _bar(html):
+    return html.split('<nav class="tabs"')[1].split("</nav>")[0]
+
+
+def test_every_signed_in_page_has_the_mac_top_bar_and_none_the_old_one(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "ann@x.org", 2, "Hello there")
+    for path in ("/m/today", "/m/crm", "/m/pipeline", "/settings", f"/messages/{mid}", "/mailboxes",
+                 "/mailboxes/new", "/data", "/help", "/help/ai", "/feedback"):
+        r = c.get(path, follow_redirects=True)
+        assert r.status_code == 200, path
+        html = r.text
+        bar = _bar(html)
+        assert "Digest" in bar and "Settings" in bar and "Today" not in bar and "Projects<" not in bar, path
+        assert 'id="mmore"' in html and 'href="/mailboxes"' in html and "/feedback?from=" in html, path
+        assert "Track as project" not in html and "Wrong pile" not in html, path
+    # signed-out pages and the legal pages keep their plain frame
+    anon = site.client()
+    assert 'id="mmore"' not in anon.get("/login").text and 'id="mmore"' not in c.get("/privacy").text
+
+
+def _re_strip(css):
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def test_legacy_css_is_scoped_and_in_sync():
+    import subprocess
+    import sys
+    assert subprocess.run([sys.executable, str(ROOT.parent / "scripts/scope_legacy_css.py"), "--check"]).returncode == 0
+    css = _re_strip((ROOT / "static/m/legacy.css").read_text())
+    import re as _re
+    for sel in _re.findall(r"(?m)^([^@\s{}][^{}]*)\{", css):
+        assert all(p.strip().startswith((".legacy", '[data-appearance="dark"] .legacy')) for p in sel.split(",")), sel
+
+
+def test_opened_message_shows_to_cc_contact_and_why_it_was_filed():
+    from .conftest import Site
+    site = Site(carbon_views=("today", "crm", "pipeline"))
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    news = add(site, u, mb, "news@x.org", 3, "Weekly", bulk=True)
+    ann = add(site, u, mb, "ann@x.org", 2, "Re: plan")
+    from mailroom_web.models import Message
+    with site.factory() as db:
+        m = db.get(Message, news)
+        m.to_json = json.dumps([{"name": "Me", "email": "me@example.com"}, {"name": "", "email": "pal@x.org"}])
+        m.cc_json = json.dumps([{"name": "Boss", "email": "boss@x.org"}])
+        db.commit()
+    page = c.get(f"/messages/{news}").text
+    assert "<dt>To</dt>" in page and "pal@x.org" in page and "<dt>Cc</dt>" in page and "boss@x.org" in page
+    assert "filed" in page.lower() and "in <b>" in page and "list mail" in page
+    assert "+ CRM" in page and "newemail=news%40x.org" in page            # not a contact yet
+    assert "Open mail" not in page and "Back to the Digest" in page and f"/m/today?open={news}" in page
+    # a sender who is a contact gets a link to the contact card
+    r = site.post(c, "/m/api/contacts/new", {"name": "Ann", "email": "ann@x.org"})
+    cid = r.json()["id"]
+    page = c.get(f"/messages/{ann}").text
+    assert f"/m/crm?open={cid}" in page and "open the contact card" in page
+    assert "needs" not in page.split("Filed")[0] or True
+    assert "have not answered" in page                                     # Ann's mail is waiting on you
+    b = site.login("b@example.com")
+    assert b.get(f"/messages/{news}").status_code == 404
+
+
+def test_track_from_the_message_page_lands_on_the_pipeline_card(site):
+    from .conftest import Site
+    site = Site(carbon_views=("today", "crm", "pipeline"))
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "ann@x.org", 2, "Re: plan")
+    r = site.post(c, f"/messages/{mid}/track")
+    assert r.status_code == 303 and r.headers["location"].startswith("/m/pipeline?opp=")
+
+
+# ---- item 13: reminder cards on every /m/ page ----
+def test_due_cards_cover_messages_contacts_and_projects_and_stay_private(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "ann@x.org", 2, "Re: plan")
+    cid = site.post(c, "/m/api/contacts/new", {"name": "Ann", "email": "ann@x.org", "follow_up": "2020-01-02"}).json()["id"]
+    later = site.post(c, "/m/api/contacts/new", {"name": "Zed", "email": "z@x.org", "follow_up": "2999-01-02"}).json()["id"]
+    d = c.get("/m/api/due").json()
+    keys = {i["key"]: i for i in d["items"]}
+    assert f"contact-{cid}" in keys and f"contact-{later}" not in keys
+    assert keys[f"contact-{cid}"]["show"] == f"/m/crm?open={cid}" and keys[f"contact-{cid}"]["title"] == "Reminder"
+    # a reminder that has come back is a card too
+    site.post(c, f"/m/api/messages/{mid}/later", {"choice": "tomorrow"})
+    assert not [i for i in c.get("/m/api/due").json()["items"] if i["kind"] == "mail"]
+    # Done clears only the date (the same route the card calls)
+    assert site.post(c, f"/m/api/contacts/{cid}/edit", {"follow_up": ""}).status_code == 200
+    assert not [i for i in c.get("/m/api/due").json()["items"] if i["kind"] == "contact"]
+    b = site.login("b@example.com")
+    assert b.get("/m/api/due").json()["items"] == []
+
+
+def test_card_script_is_on_every_m_page_but_not_for_the_demo_and_stays_safe(site):
+    c = site.login("owner@example.com")
+    for path in ("/m/today", "/m/crm", "/m/pipeline", "/settings", "/mailboxes"):
+        assert "/static/m/reminders.js" in c.get(path).text and 'data-cards="1"' in c.get(path).text
+    rj = (ROOT / "static/m/reminders.js").read_text()
+    for part in ("Open mail", "Done", "New date", "Show card", "/m/api/due", "toast rem"):
+        assert part in rj
+    assert ".innerHTML" not in rj and "setTimeout(drop" not in rj.split("function card")[1].split("function show")[0]

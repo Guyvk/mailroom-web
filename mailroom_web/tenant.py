@@ -299,6 +299,30 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
         return conversations.thread_keys(pool, own) if pool else {}
 
+    def filed_here(self, msg, now) -> dict | None:
+        """Where the Digest files this message and why (the Mac's "filed here because ..."): the bucket name and one
+        plain sentence. Mail you sent is not filed anywhere."""
+        if msg.direction != "inbox":
+            return None
+        from . import digest, today
+        key = self._thread_key_of(msg)
+        data = today.build_today(self, now)
+        for r in list(data["waiting"]) + list(data["back"]):
+            if r.key == key:
+                first = next((c for c in self.categories() if c.kind == "needs_you"), None)
+                return {"bucket": first.name if first else "Needs you",
+                        "reason": "the last message of the conversation is from a person and you have not answered"}
+        labels = {mb.id: mb.label for mb in self.mailboxes()}
+        cb, why = classify.classify(msg.from_addr, msg.subject, msg.preview, msg.bulk)
+        row = digest._row(msg, labels, cb, why)
+        b = self.sorter().bucket_for(row)
+        names = {cat_mod.bid(c): c.name for c in self.categories()}
+        if (msg.from_addr or "").lower() in self.pile_rules():
+            why = "you moved mail from this sender here"
+        elif b != cb:
+            why = "one of your own category rules puts it here"
+        return {"bucket": names.get(b, b), "reason": why}
+
     def thread_key(self, msg):
         return self._thread_key_of(msg)
 
