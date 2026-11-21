@@ -9,6 +9,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from mailroom_web import sender, welcome, worker
+from .helpers import first, first_id, rows, the  # noqa: F401
 from mailroom_web.models import IntakeEntry, IntakeSetting, Mailbox, Outbox, User, WelcomeLog, WelcomeSetting, utcnow
 from mailroom_web.security import hash_token
 from mailroom_web.tenant import TenantScope
@@ -78,7 +79,7 @@ def test_switch_on_needs_text_and_own_mailbox(site):
     other = site.login("other@example.com")
     site.add_mailbox(other, username="o@example.com")
     with site.factory() as db:
-        theirs = db.scalars(select(Mailbox).where(Mailbox.username == "o@example.com")).one().id
+        theirs = the(db, Mailbox, username="o@example.com").id
     assert save(site, c, theirs).status_code == 400            # someone else's mailbox is not pickable
 
 
@@ -142,7 +143,7 @@ def test_daily_cap_is_30_per_user(site):
     c, link, mid = setup(site)
     base = utcnow().replace(hour=1, minute=0, second=0, microsecond=0)
     with site.factory() as db:
-        u = db.scalar(select(User).where(User.email == "owner@example.com"))
+        u = first(db, User, email="owner@example.com")
         scope = TenantScope(db, u, site.settings, site.box)
         for i in range(32):          # spaced out so the form's own flood limit does not interfere
             e = dict(GOOD, name=f"P{i}", email=f"p{i}@example.org", phone="", country="NL")
@@ -228,7 +229,7 @@ def test_crash_mid_send_ends_uncertain_and_is_not_retried(site):
     c2, link2, _ = setup(site, email="two@example.com")
     guest_send(site, link2, email="b@example.org")
     with site.factory() as db:
-        o = db.scalars(select(Outbox).where(Outbox.status == "queued")).one()
+        o = the(db, Outbox, status="queued")
         o.status, o.started_at = "sending", utcnow() - timedelta(hours=1)
         db.commit()
     run_worker(site, tr, later=60)
@@ -263,7 +264,7 @@ def test_locked_account_gets_no_welcome_mail(site):
     s = Site(payment_required=True)
     c = s.login("locked@example.com")
     with s.factory() as db:
-        u = db.scalar(select(User).where(User.email == "locked@example.com"))
+        u = first(db, User, email="locked@example.com")
         db.add(IntakeSetting(user_id=u.id, enabled=True, token_hash=hash_token("l" * 32), display_name="L"))
         db.commit()
     assert guest_send(s, "/hi/" + "l" * 32).status_code == 404
@@ -300,7 +301,7 @@ def test_export_and_delete_everything(site):
     guest_send(site, link)
     run_worker(site, FakeTransport())
     with site.factory() as db:
-        u = db.scalar(select(User).where(User.email == "owner@example.com"))
+        u = first(db, User, email="owner@example.com")
         scope = TenantScope(db, u, site.settings, site.box)
         wj = scope.welcome_json()
         assert wj["subject"] == SUBJECT and wj["welcomed"] == 1

@@ -120,6 +120,29 @@ if [ ! -f "$ENV_FILE" ]; then
   chown "root:$APP_USER" "$ENV_FILE.new"; chmod 640 "$ENV_FILE.new"
   mv "$ENV_FILE.new" "$ENV_FILE"
 fi
+# --- the key-encryption key (slice 67): its own file, root:mailroom 0640, never in the env file or a backup ---
+KEK_FILE="${KEK_FILE:-$ETC_DIR/mailroom/kek}"; export KEK_FILE
+ensure_kek() {
+  [ -s "$KEK_FILE" ] && return 0
+  mkdir -p "$(dirname "$KEK_FILE")"
+  ( umask 077; openssl rand -hex 32 > "$KEK_FILE.new" ) || return 1
+  chown "root:$APP_USER" "$KEK_FILE.new" && chmod 640 "$KEK_FILE.new" && mv "$KEK_FILE.new" "$KEK_FILE" || return 1
+  say "NEW KEY FILE $KEK_FILE: copy it OFFLINE now (password manager + a printed copy, docs/OPERATIONS.md)."
+  say "Without it nobody, including you, can read any stored data; backups do not contain it."
+}
+if [ ! -s "$KEK_FILE" ] && [ -z "$NEW_ENV" ]; then
+  # An existing install without a key file: mint one only if the database holds no data keys yet. If it does,
+  # a new file would lock everyone out: the saved copy must go back instead.
+  rc=0
+  ( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/python" -m mailroom_web.encrypt_existing --key-status ) || rc=$?
+  case $rc in
+    0) ;;
+    3) die "The database already holds data keys but $KEK_FILE is missing. Put back your saved copy of the key file (docs/OPERATIONS.md); a new one would make all stored data unreadable.";;
+    *) die "Could not check the database for data keys; no key file was made.";;
+  esac
+fi
+ensure_kek || die "Could not create the key file $KEK_FILE."
+
 DB_PASSWORD="$(sed -n 's#^DATABASE_URL=[^:]*://[^:]*:\([^@]*\)@.*#\1#p' "$ENV_FILE" | head -n 1)"
 [ -n "$DB_PASSWORD" ] || die "$ENV_FILE has no DATABASE_URL with a password."
 
@@ -141,6 +164,10 @@ fi
 # --- migrations -------------------------------------------------------------------------
 say "Migrations"
 ( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/alembic" upgrade head )   # settings travel in the environment, not on a command line
+# Seal check once (slice 67): on a fresh install it only writes the "all sealed" mark, so the worker's hourly check
+# stays instant; on an older install it seals what was stored before. A failure here is reported, not fatal.
+( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/python" -m mailroom_web.encrypt_existing ) \
+  || say "The seal check could not run now; the worker will alert you if stored rows are still plain."
 
 # --- services ---------------------------------------------------------------------------
 say "Services"

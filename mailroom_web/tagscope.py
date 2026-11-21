@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
+from . import crypto
 from . import tags as tg
 from .models import CategoryRule, Contact, ContactField, ContactFieldValue, Project, Tag, TagEdit, utcnow
 
@@ -25,7 +26,7 @@ class TagMixin:
         rows = self._tag_rows()
         known = {t.name_key for t in rows}
         missing = {}
-        for (text,) in self.db.execute(select(Contact.tags).where(Contact.user_id == self.user.id, Contact.tags != "")):
+        for text in [c.tags for c in self.db.scalars(select(Contact).where(Contact.user_id == self.user.id, Contact.tags != ""))]:
             for name in tg.split(text):
                 key = tg.norm(name)
                 if key and key not in known and key not in missing and len(name) <= tg.TAG_MAX and len(key) <= tg.KEY_MAX:
@@ -66,9 +67,9 @@ class TagMixin:
 
     def tag_counts(self) -> dict:
         counts = {}
-        for (text,) in self.db.execute(select(Contact.tags).where(
+        for text in [c.tags for c in self.db.scalars(select(Contact).where(
                 Contact.user_id == self.user.id, Contact.hidden.is_(False), Contact.merged_into.is_(None),
-                Contact.tags != "")):
+                Contact.tags != ""))]:
             for name in {tg.norm(n) for n in tg.split(text)}:
                 counts[name] = counts.get(name, 0) + 1
         return counts
@@ -153,7 +154,8 @@ class TagMixin:
     # --- tags: create, rename, recolour, move, merge, delete ----------------------
     def _tag_name_taken(self, name, except_id=None) -> bool:
         key = tg.norm(name)
-        return self.db.scalar(select(Tag.id).where(Tag.user_id == self.user.id, Tag.name_key == key,
+        return self.db.scalar(select(Tag.id).where(Tag.user_id == self.user.id,
+                                                   Tag.name_key == crypto.bidx(self.db, self.user.id, "tags.name_key", key),
                                                    Tag.id != (except_id or 0))) is not None
 
     def _tag_count(self) -> int:
@@ -661,9 +663,10 @@ class TagMixin:
             elif old is None:
                 self.db.add(ContactFieldValue(user_id=self.user.id, contact_id=contact.id, field_id=fid, value=v))
             else:
-                self.db.execute(ContactFieldValue.__table__.update().where(
-                    ContactFieldValue.user_id == self.user.id, ContactFieldValue.contact_id == contact.id,
-                    ContactFieldValue.field_id == fid).values(value=v))
+                for row in self.db.scalars(select(ContactFieldValue).where(
+                        ContactFieldValue.user_id == self.user.id, ContactFieldValue.contact_id == contact.id,
+                        ContactFieldValue.field_id == fid)):
+                    row.value = v
         return {"before": before, "after": after}
 
     def check_values_unchanged(self, contact_id, after: dict):

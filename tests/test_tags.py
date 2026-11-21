@@ -16,7 +16,7 @@ from mailroom_web.models import (CategoryRule, Contact, ContactField, ContactFie
 from mailroom_web.tenant import TenantScope
 
 from .test_categories import mk as mk_category, rule as add_rule
-from .helpers import make_mailbox
+from .helpers import first, first_id, make_mailbox, rows, the
 from .test_contacts import msg
 from .test_demo import start_demo
 from .test_hosting import alembic_cfg
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def scope_of(site, db, email="owner@example.com"):
-    return TenantScope(db, db.scalar(select(User).where(User.email == email)), site.settings, site.box)
+    return TenantScope(db, first(db, User, email=email), site.settings, site.box)
 
 
 def api(site, c, url, data=None):
@@ -106,13 +106,13 @@ def test_rename_changes_every_contact_and_category_rule_and_undo_puts_back_only_
     r = api(site, c, f"/m/api/tags/{press}", {"name": "Media"})
     assert contact(c, cid)["tags"] == ["Media", "VIP"]
     with site.factory() as db:
-        assert db.scalar(select(CategoryRule.value).where(CategoryRule.field == "contact_tag")) == "Media"
+        assert getattr(first(db, CategoryRule, field="contact_tag"), "value", None) == "Media"
     edit(site, c, cid, {"notes": "later note"})                                    # a different field, edited since
     assert api(site, c, r.json()["undo"]).status_code == 200
     d = contact(c, cid)
     assert d["tags"] == ["Press", "VIP"] and d["notes"] == "later note"
     with site.factory() as db:
-        assert db.scalar(select(CategoryRule.value).where(CategoryRule.field == "contact_tag")) == "Press"
+        assert getattr(first(db, CategoryRule, field="contact_tag"), "value", None) == "Press"
 
 
 def test_undo_rename_refused_when_renamed_again_or_the_name_is_taken(site):
@@ -189,7 +189,7 @@ def test_undo_merge_refused_when_the_target_tag_changed(site):
 
 def fill_tags(site, email, n):
     with site.factory() as db:
-        u = db.scalar(select(User.id).where(User.email == email))
+        u = first_id(db, User, email=email)
         for i in range(n):
             db.add(Tag(user_id=u, name=f"t{i}", name_key=f"t{i}", color="#000000", position=i + 1))
         db.commit()
@@ -247,7 +247,7 @@ def test_import_and_apps_only_add_tags_while_there_is_room(site):
         s = scope_of(site, db)
         assert s.fit_tags("brand new, t1, T2") == "t1, t2"
         assert s.fit_tags("brand new, t1") == "t1"                                    # known name kept, surplus dropped
-        assert db.scalar(select(Tag).where(Tag.name == "brand new")) is None
+        assert first(db, Tag, name="brand new") is None
         assert s._tag_count() == tg.MAX_TAGS
 
 
@@ -513,7 +513,7 @@ def test_an_app_pushing_contacts_with_tags_gets_them_registered_and_capped(site)
     assert push(site, tok, [pushed("c2", email="b@acme.com", tags=["From App", "Surplus tag"])]).status_code == 200
     assert "Surplus tag" not in tag_names(c) and len(state(c)["tags"]) == tg.MAX_TAGS
     with site.factory() as db:
-        assert "Surplus tag" not in (db.scalar(select(Contact.tags).where(Contact.external_id == "c2")) or "")
+        assert "Surplus tag" not in (getattr(first(db, Contact, external_id="c2"), "tags", None) or "")
 
 
 def test_an_import_adds_tags_to_your_list_and_keeps_them_within_it(site):

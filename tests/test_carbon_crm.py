@@ -114,7 +114,7 @@ def test_merge_is_logged_and_undoable_for_30_seconds_only(site):
     assert c.get(f"/m/api/contacts/{b}").status_code == 200
     r = c.post(f"/m/api/contacts/{a}/merge", data={"csrf_token": tok, "other_id": b})
     with site.factory() as db:
-        log = db.scalar(select(ContactMerge).where(ContactMerge.id == r.json()["undo"].split("/")[-2]))
+        log = db.scalar(select(ContactMerge).where(ContactMerge.id == int(r.json()["undo"].split("/")[-2])))
         from datetime import timedelta
         log.created_at -= timedelta(seconds=31)
         db.commit()

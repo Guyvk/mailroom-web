@@ -35,6 +35,19 @@ QUESTIONS = {
 }
 
 
+SCREENSHOT_DAYS = 30           # slice 67: an attached screenshot is deleted after this
+
+
+def purge_screenshots(db, now) -> int:
+    """Delete feedback screenshots older than SCREENSHOT_DAYS (by age; no row is read). A count only."""
+    from datetime import timedelta
+    from sqlalchemy import update
+    from .models import Feedback
+    res = db.execute(update(Feedback).where(Feedback.created_at < now - timedelta(days=SCREENSHOT_DAYS),
+                                            Feedback.shot_type != "").values(shot=None, shot_type=""))
+    return res.rowcount or 0
+
+
 def screenshot_type(data: bytes):
     """"image/png" or "image/jpeg" from the first bytes, else None."""
     if data[:8] == b"\x89PNG\r\n\x1a\n":

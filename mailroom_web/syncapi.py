@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 
+from . import crypto
 from . import contacts as contacts_mod, projects as projects_mod
 from fastapi import HTTPException
 from .models import Contact, ContactEmail, Project, SyncConflict, utcnow
@@ -112,7 +113,7 @@ def _apply_contact(scope, rec, c: dict, now):
     emails = [e.strip().lower()[:320] for e in [c["email"]] + list(c["other_emails"]) if e and "@" in e]
     for e in emails:
         owner = scope.db.scalar(select(ContactEmail).where(ContactEmail.user_id == scope.user.id,
-                                                           ContactEmail.email == e))
+                                                           ContactEmail.email_bidx == _email_bidx(scope, e)))
         if owner is None:
             scope.db.add(ContactEmail(user_id=scope.user.id, contact_id=rec.id, email=e))
     if emails and not rec.email:
@@ -134,12 +135,16 @@ def _find_contact(scope, source, c):
     emails = [e.strip().lower() for e in [c["email"]] + list(c["other_emails"]) if e and "@" in e]
     for e in emails:
         row = scope.db.scalar(select(ContactEmail).where(ContactEmail.user_id == scope.user.id,
-                                                         ContactEmail.email == e))
+                                                         ContactEmail.email_bidx == _email_bidx(scope, e)))
         if row is not None:
             rec = _follow(scope, scope.db.get(Contact, row.contact_id))
             if rec is not None and rec.user_id == scope.user.id and rec.external_id is None:
                 return rec, False                    # an auto-built or web contact: no duplicate
     return None, False
+
+
+def _email_bidx(scope, e):
+    return crypto.bidx(scope.db, scope.user.id, "contact_emails.email", e)
 
 
 def _dump(incoming: dict) -> str:
@@ -148,9 +153,10 @@ def _dump(incoming: dict) -> str:
 
 def _already_settled(scope, kind, rec, incoming: dict) -> bool:
     """The user already chose the web version over exactly this pushed version: do not ask again."""
-    return scope.db.scalar(select(SyncConflict.id).where(
+    want = _dump(incoming)        # sealed in the database (slice 67), so compared here, among this record's own rows
+    return any(r.incoming_json == want for r in scope.db.scalars(select(SyncConflict).where(
         SyncConflict.user_id == scope.user.id, SyncConflict.kind == kind, SyncConflict.record_id == rec.id,
-        SyncConflict.resolved.is_(True), SyncConflict.incoming_json == _dump(incoming))) is not None
+        SyncConflict.resolved.is_(True))))
 
 
 def _conflict(scope, kind, rec, source, incoming: dict, now):

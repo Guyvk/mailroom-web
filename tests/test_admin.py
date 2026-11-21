@@ -77,6 +77,7 @@ def test_oldest_waiting_has_no_30_day_cap_and_third_week_is_none_before_it_start
         m = db.scalars(select(Message)).one()
         m.date = utcnow() - timedelta(days=45)
         db.commit()
+    admin.measure(site.app.state.session_factory, site.settings, site.box, [u], utcnow())   # the worker's part (slice 67)
     with site.factory() as db:
         row = admin.collect(db, site.settings, site.box, utcnow())["users"][0]
     assert row["oldest_waiting_days"] == 45 and row["third_week_days"] is None
@@ -141,6 +142,7 @@ def test_measures_days_in_third_week_oldest_waiting_and_minutes_to_first_today()
         mbx = db.get(Mailbox, mb)
         mbx.last_error = None
         db.commit()
+    admin.measure(site.app.state.session_factory, site.settings, site.box, [u], utcnow())   # the worker's part (slice 67)
     with site.factory() as db:
         row = admin.collect(db, site.settings, site.box, utcnow())["users"][0]
     assert row["third_week_days"] == 3 and row["minutes_to_first_today"] == 9

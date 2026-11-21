@@ -67,6 +67,19 @@ def check(env, env_file=None):
         unsafe.append("SCHEMA_MANAGED: must be alembic in production")
     if _truthy(get("ALLOW_PRIVATE_HOSTS")):
         unsafe.append("ALLOW_PRIVATE_HOSTS: must be off in production (it lets customers aim Mailroom at your network)")
+    if _truthy(get("ALLOW_DEV_KEK")):
+        unsafe.append("ALLOW_DEV_KEK: development only (the key is derived from the secret); production uses the key file")
+    kek_path = get("KEK_FILE") or "/etc/mailroom/kek"
+    if env_file:                      # on the server: the key file itself (slice 67), never its content
+        from . import crypto
+        if not os.path.lexists(kek_path):
+            unset.append(f"KEK_FILE: no key file at {kek_path} (deploy/setup.sh makes it; on a server with data, "
+                         "put back the saved copy)")
+        else:
+            try:
+                crypto.read_kek_file(kek_path)
+            except crypto.KekMissing as e:
+                unsafe.append(f"KEK_FILE: {e}")
     if _truthy(get("PAYMENT_ACCEPT_TEST")):
         unsafe.append("PAYMENT_ACCEPT_TEST: on means test-mode orders unlock real accounts")
     if get("UNDO_SECONDS") == "0":

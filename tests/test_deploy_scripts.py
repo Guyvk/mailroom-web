@@ -201,6 +201,9 @@ def live(box):
     (box.etc / "mailroom").mkdir(parents=True)
     (box.etc / "mailroom" / "env").write_text(
         f"MAILROOM_SECRET_KEY={'k' * 32}\nBACKUP_PASSPHRASE=a-long-test-passphrase\nDATABASE_URL=sqlite:///{db}\n")
+    kek = box.etc / "mailroom" / "kek"                    # slice 67: the key file the server already has
+    kek.write_text(os.urandom(32).hex())
+    kek.chmod(0o640)
     box.db = db
     box.env.update({"RUN_AS": "", "DB_FILE": str(db), "BAD_TAG": BAD_TAG, "HEALTH_TRIES": "2", "HEALTH_WAIT": "0",
                     "SERVICES": "web.service worker.service", "SYSTEMCTL": "systemctl", "PYTHONPATH": ""})
@@ -250,6 +253,15 @@ def test_update_rolls_back_when_the_migration_fails(live):
     r = update(live, "v2026.02.01", FAIL_MIGRATE="1")
     assert r.returncode == 1 and "migration failed" in r.stderr
     assert head_tag(live) == "v2026.01.01" and value(live) == "before"
+
+
+def test_update_never_makes_a_key_file_and_stops_without_one(live):
+    (live.etc / "mailroom" / "kek").unlink()
+    r = update(live, "v2026.02.01")
+    assert r.returncode == 2 and "No key file" in r.stderr and "Nothing was changed" in r.stderr
+    assert not (live.etc / "mailroom" / "kek").exists()
+    assert head_tag(live) == "v2026.01.01" and value(live) == "before"
+    assert not any(l.startswith("systemctl stop") for l in log_lines(live))
 
 
 def test_update_rolls_back_when_the_install_fails(live):
@@ -359,3 +371,13 @@ def test_setup_recovers_when_the_settings_file_was_lost_after_the_role_was_made(
     log = "\n".join(log_lines(box))
     assert "ALTER ROLE mailroom PASSWORD" in log and "CREATE ROLE" not in log
     assert (box.etc / "mailroom" / "env").exists()
+
+
+def test_setup_on_an_existing_install_never_mints_a_key_file_it_cannot_justify(box):
+    assert setup(box, "v2026.01.01").returncode == 0
+    kek = box.etc / "mailroom" / "kek"
+    assert kek.exists() and stat.S_IMODE(kek.stat().st_mode) == 0o640          # a fresh install gets one
+    kek.unlink()
+    r = setup(box, "v2026.01.01")             # settings exist, key file gone, database cannot be asked (stand-in)
+    assert r.returncode == 1 and "no key file was made" in r.stderr
+    assert not kek.exists()

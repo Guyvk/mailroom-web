@@ -10,7 +10,7 @@ from sqlalchemy import select
 from mailroom_web.models import Contact, ContactEmail, ContactMerge, Message, User, utcnow
 from mailroom_web.tenant import TenantScope
 
-from .helpers import make_mailbox
+from .helpers import first, first_id, make_mailbox, rows, the
 
 _n = [1000]
 
@@ -31,7 +31,7 @@ def msg(site, u, mb, direction, addr, name="", days=3, subject="Hello", bulk=Fal
 
 
 def scope(site, db, email="owner@example.com"):
-    return TenantScope(db, db.scalar(select(User).where(User.email == email)), site.settings, site.box)
+    return TenantScope(db, first(db, User, email=email), site.settings, site.box)
 
 
 def seed(site):
@@ -55,7 +55,7 @@ def test_only_real_two_way_exchanges_become_contacts(site):
     for no in ("news@shop.com", "noreply@bank.com", "once@y.org", "lee@y.org", "me@example.com"):
         assert no not in page
     with site.factory() as db:
-        pat = db.scalar(select(Contact).where(Contact.email == "pat@x.org"))
+        pat = first(db, Contact, email="pat@x.org")
         assert (pat.msg_in, pat.msg_out, pat.kind) == (1, 1, "person")
         assert pat.first_contact is not None and pat.last_contact >= pat.first_contact
     # a second visit adds nothing new
@@ -78,7 +78,7 @@ def test_search_filter_sort(site):
     both = c.get("/contacts?sort=name").text
     assert both.index("Ann Ray") < both.index("Pat Doe")
     with site.factory() as db:
-        cid = db.scalar(select(Contact.id).where(Contact.email == "ann@acme.com"))
+        cid = first_id(db, Contact, email="ann@acme.com")
     site.post(c, f"/contacts/{cid}/edit", {"name": "Ann Ray", "kind": "organisation", "tags": "client, vip"})
     assert "Ann Ray" in c.get("/contacts?kind=organisation").text
     assert "Pat Doe" not in c.get("/contacts?kind=organisation").text
@@ -117,7 +117,7 @@ def test_edit_with_undo_and_safe_links(site):
     assert "Patricia Doe" in page and "Met in May" in page and "Undo" in page
     assert "javascript:" not in page and "ftp://" not in page and 'href="https://acme.com"' in page
     with site.factory() as db:
-        assert db.scalar(select(Contact.tags)) == "a, b"
+        assert db.scalar(select(Contact)).tags == "a, b"
     undo = [x for x in page.split('"') if x.startswith("/contacts/edits/")][0]
     site.post(c, undo, {})
     page = c.get(f"/contacts/{cid}").text
@@ -132,8 +132,8 @@ def test_organisation_link(site):
     msg(site, u, mb, "sent", "ann@acme.com", "Acme", 8)
     c.get("/contacts")
     with site.factory() as db:
-        org = db.scalar(select(Contact.id).where(Contact.email == "ann@acme.com"))
-        pat = db.scalar(select(Contact.id).where(Contact.email == "pat@x.org"))
+        org = first_id(db, Contact, email="ann@acme.com")
+        pat = first_id(db, Contact, email="pat@x.org")
     site.post(c, f"/contacts/{org}/edit", {"name": "Acme", "kind": "organisation"})
     site.post(c, f"/contacts/{pat}/edit", {"name": "Pat Doe", "org_name": "acme"})
     assert f'href="/contacts/{org}"' in c.get(f"/contacts/{pat}").text
@@ -162,8 +162,8 @@ def test_merge_combines_and_undo_within_30_seconds_only(site):
     msg(site, u, mb, "sent", "pat@home.org", "Pat Doe", 6, "Re: Home")
     c.get("/contacts")
     with site.factory() as db:
-        a = db.scalar(select(Contact.id).where(Contact.email == "pat@x.org"))
-        b = db.scalar(select(Contact.id).where(Contact.email == "pat@home.org"))
+        a = first_id(db, Contact, email="pat@x.org")
+        b = first_id(db, Contact, email="pat@home.org")
     site.post(c, f"/contacts/{b}/edit", {"name": "Pat Doe", "notes": "home notes", "tags": "friend"})
     r = site.post(c, f"/contacts/{a}/merge", {"other_id": str(b)})
     page = c.get(r.headers["location"]).text
@@ -208,11 +208,11 @@ def test_no_contact_crosses_accounts(site):
     assert site.post(b, f"/contacts/{cid}/edit", {"name": "x"}).status_code == 404
     assert site.post(b, f"/contacts/{cid}/hide", {}).status_code == 404
     with site.factory() as db:
-        zid = db.scalar(select(Contact.id).where(Contact.email == "zed@z.org"))
+        zid = first_id(db, Contact, email="zed@z.org")
     assert site.post(b, f"/contacts/{zid}/merge", {"other_id": str(cid)}).status_code == 404
     assert site.post(b, f"/contacts/{cid}/merge", {"other_id": str(zid)}).status_code == 404
     with site.factory() as db:
-        assert db.scalar(select(Contact.name).where(Contact.id == cid)) == "Pat Doe"
+        assert getattr(first(db, Contact, id=cid), "name", None) == "Pat Doe"
         s = scope(site, db, "other@example.com")
         assert set(s.contact_ids_by_email()) == {"zed@z.org"}
 

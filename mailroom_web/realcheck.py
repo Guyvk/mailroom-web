@@ -227,11 +227,14 @@ def run(boxes, connect_factory=None, smtp_factory=None, now=None, max_passes=14)
     try:
         key = secrets.token_urlsafe(24)
         # In memory: nothing is ever written to disk, so a killed run leaves nothing behind.
-        settings = Settings(secret_key=key, database_url="sqlite://",
+        # A throwaway KEK derived from the throwaway key: the in-memory database dies with the run.
+        settings = Settings(secret_key=key, database_url="sqlite://", kek_file="", allow_dev_kek=True,
                             allow_private_hosts=False, mailbox_limit=max(5, len(boxes)))
         engine = make_engine(settings.database_url)
-        init_db(engine)
-        factory = make_session_factory(engine)
+        from . import crypto
+        kek = crypto.load_kek(settings)
+        init_db(engine, kek=kek)
+        factory = make_session_factory(engine, kek)
         box = SecretBox(key)
         real = connect_factory or sync.real_connect(settings)
 
@@ -243,6 +246,7 @@ def run(boxes, connect_factory=None, smtp_factory=None, now=None, max_passes=14)
             db.add(user)
             db.commit()
             scope = TenantScope(db, user, settings, box)
+            user_id = user.id
             ids = []
             for b in boxes:
                 mb = scope.create_mailbox(label=f"box{len(ids) + 1}", imap_host=b["imap_host"],
@@ -272,6 +276,7 @@ def run(boxes, connect_factory=None, smtp_factory=None, now=None, max_passes=14)
                                    smtp_factory)
                 row["smtp"] = "ok" if label is None else label
             with factory() as db:
+                crypto.unlock(db, user_id)
                 msgs = list(db.scalars(select(Message).where(Message.mailbox_id == mid)))
                 row["messages_read"] = len(msgs)
                 row["inbox"] = sum(1 for m in msgs if m.direction == "inbox")

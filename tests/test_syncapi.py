@@ -10,7 +10,7 @@ from mailroom_web import tokens
 from mailroom_web.models import ApiToken, Contact, ContactEmail, Project, SyncConflict, User, utcnow
 from mailroom_web.tenant import TenantScope
 
-from .helpers import make_mailbox
+from .helpers import first, first_id, make_mailbox, rows, the
 from .test_contacts import msg
 from .test_projects import row
 
@@ -153,8 +153,8 @@ def test_web_edit_after_push_is_a_conflict_not_overwritten(site):
     page = c.get("/settings").text
     assert "Differences to settle" in page and "Mac title" in page and "Web title" in page and "Deal (mac)" in page
     with site.factory() as db:
-        cc = db.scalar(select(SyncConflict).where(SyncConflict.kind == "contact")).id
-        pc = db.scalar(select(SyncConflict).where(SyncConflict.kind == "project")).id
+        cc = first(db, SyncConflict, kind="contact").id
+        pc = first(db, SyncConflict, kind="project").id
     site.post(c, f"/settings/conflicts/{cc}/resolve", {"which": "incoming"})
     site.post(c, f"/settings/conflicts/{pc}/resolve", {"which": "web"})
     with site.factory() as db:
@@ -173,7 +173,7 @@ def test_changes_hand_back_only_web_edits_with_a_cursor(site):
     first = cl.get(CHANGES, headers=hdr(tok)).json()
     assert first["contacts"] == [] and first["opportunities"] == []          # nothing edited on the web yet
     with site.factory() as db:
-        cid = db.scalar(select(Contact.id).where(Contact.external_id == "c1"))
+        cid = first_id(db, Contact, external_id="c1")
     site.post(c, f"/contacts/{cid}/edit", {"name": "Ann Ray", "notes": "web edit"})
     r = cl.get(CHANGES, headers=hdr(tok)).json()
     assert [x["external_id"] for x in r["contacts"]] == ["c1"] and r["contacts"][0]["notes"] == "web edit"
@@ -194,19 +194,19 @@ def test_tokens_never_cross_accounts(site):
     cl = site.client()
     assert cl.get(CHANGES, headers=hdr(tb)).json()["contacts"] == []
     with site.factory() as db:
-        ua = db.scalar(select(User.id).where(User.email == "owner@example.com"))
+        ua = first_id(db, User, email="owner@example.com")
         assert {c.name for c in db.scalars(select(Contact).where(Contact.user_id == ua))} == {"Ann Ray"}
-        ub = db.scalar(select(User.id).where(User.email == "other@example.com"))
+        ub = first_id(db, User, email="other@example.com")
         assert {c.name for c in db.scalars(select(Contact).where(Contact.user_id == ub))} == {"Zed"}
         assert db.scalars(select(Project).where(Project.user_id == ub)).all() == []
     # B pushing A's external ids creates B's own rows and never touches A's
     push(site, tb, [contact(name="Mallory")], [{"external_id": "o1", "title": "B's deal"}])
     with site.factory() as db:
-        assert db.scalar(select(Project.title).where(Project.user_id == ua)) == "A's deal"
-        assert db.scalar(select(Contact.name).where(Contact.user_id == ua)) == "Ann Ray"
+        assert getattr(first(db, Project, user_id=ua), "title", None) == "A's deal"
+        assert getattr(first(db, Contact, user_id=ua), "name", None) == "Ann Ray"
     # B cannot revoke A's token or settle A's conflict
     with site.factory() as db:
-        tid = db.scalar(select(ApiToken.id).where(ApiToken.user_id == ua))
+        tid = first_id(db, ApiToken, user_id=ua)
     assert site.post(b, f"/settings/tokens/{tid}/revoke", {}).status_code == 404
     assert push(site, ta).status_code == 200
 
@@ -259,14 +259,14 @@ def test_review_fixes(site):
     msg(site, u, mb, "sent", "web@x.org", "Web Person", 4)
     c.get("/contacts")
     with site.factory() as db:
-        synced = db.scalar(select(Contact.id).where(Contact.external_id == "c1"))
-        web = db.scalar(select(Contact.id).where(Contact.email == "web@x.org"))
+        synced = first_id(db, Contact, external_id="c1")
+        web = first_id(db, Contact, email="web@x.org")
     site.post(c, f"/contacts/{web}/merge", {"other_id": str(synced)})
     assert push(site, tok, [contact(notes="again")]).status_code == 200
     assert push(site, tok, [contact(notes="and again")]).status_code == 200
     # 2: choosing the web version stands for that pushed version, a different one asks again
     with site.factory() as db:
-        pid_contact = db.scalar(select(Contact.id).where(Contact.id == web))
+        pid_contact = first_id(db, Contact, id=web)
     site.post(c, f"/contacts/{web}/edit", {"name": "Web Person", "phone": "111"})
     r = push(site, tok, [contact(phone="222")])
     assert r.json()["contacts_conflicts"] == 1

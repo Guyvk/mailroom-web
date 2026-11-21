@@ -13,6 +13,9 @@ from mailroom_web.worker import sweep  # noqa: F401
 
 from .fakeimap import FakeServer
 
+from mailroom_web import crypto
+crypto.TEST_READER = True          # test code (never app code) may read sealed rows without unlocking first
+
 SECRET = "test-secret-key-0123456789abcdef"
 NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 
@@ -20,9 +23,27 @@ NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 def make_settings(**kw):
     base = dict(secret_key=SECRET, database_url="sqlite://",
                 base_url="http://testserver", allow_private_hosts=True,
-                signup_mode="open")
+                signup_mode="open", kek_file="", allow_dev_kek=True)
     base.update(kw)
+    if (not base["database_url"].startswith("sqlite") or base["base_url"].startswith("https://")) and "kek_file" not in kw:
+        # ALLOW_DEV_KEK is refused for Postgres and https (slice 67): a throwaway key file, the same for the whole run
+        base.update(kek_file=_pg_kek(), allow_dev_kek=False)
     return Settings(**base)
+
+
+_PG_KEK = []
+
+
+def _pg_kek():
+    if not _PG_KEK:
+        import tempfile
+        d = tempfile.mkdtemp(prefix="mrkek")
+        path = os.path.join(d, "kek")
+        with open(path, "w") as f:
+            f.write(crypto.new_kek_text())
+        os.chmod(path, 0o600)
+        _PG_KEK.append(path)
+    return _PG_KEK[0]
 
 
 class Site:

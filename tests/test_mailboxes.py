@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select, text
 
 from mailroom_web.models import Mailbox
+from .helpers import first, first_id, rows, the  # noqa: F401
 from mailroom_web.security import DecryptError, SecretBox
 
 PW = "s3cret-pass"
@@ -122,7 +123,7 @@ def test_limit_of_five_mailboxes_enforced_server_side(site):
     assert site.add_mailbox(other).status_code == 303
     # removing one frees a slot
     with site.factory() as db:
-        first = db.scalars(select(Mailbox).where(Mailbox.username == "u0@example.com")).one().id
+        first = the(db, Mailbox, username="u0@example.com").id
     site.post(c, f"/mailboxes/{first}/delete")
     assert site.add_mailbox(c, username="u7@example.com").status_code == 303
 

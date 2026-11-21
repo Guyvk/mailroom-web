@@ -79,7 +79,9 @@ def make_db(tmp_path, n=2):
     url = f"sqlite:///{tmp_path}/live.db"
     eng = dbmod.make_engine(url)
     dbmod.init_db(eng)
-    with dbmod.make_session_factory(eng)() as db:
+    from mailroom_web import crypto
+    from .conftest import make_settings
+    with dbmod.make_session_factory(eng, crypto.load_kek(make_settings()))() as db:
         for i in range(n):
             u = User(email=f"u{i}@example.com")
             db.add(u)

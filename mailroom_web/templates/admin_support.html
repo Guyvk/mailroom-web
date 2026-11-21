@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Support view - Mailroom{% endblock %}
+{% block content %}
+<h1>Support view: user #{{ view.id }}</h1>
+<p class="hint">The user switched on support access until {{ view.until.strftime("%d %B %Y, %H:%M") }} UTC. This look is written to their staff access log, which they can see.</p>
+<section>
+  <h2><span class="label">Mailboxes</span></h2>
+  <ul class="rows">{% for m in view.mailboxes %}<li class="row kv"><span>{{ m.label }}</span><strong>{% if m.error %}{{ m.error }}{% elif m.last_sync_at %}checked {{ m.last_sync_at|ago }}{% else %}not checked yet{% endif %}</strong></li>{% else %}<li class="row plain">none</li>{% endfor %}</ul>
+</section>
+<section>
+  <h2><span class="label">Newest messages (headers)</span> <span class="count">{{ view.messages|length }}</span></h2>
+  <ul class="rows">{% for m in view.messages %}<li class="row plain"><span>{{ m.when|ago }} &middot; {{ m["from"] }} &middot; {{ m.subject or "(no subject)" }}</span></li>{% else %}<li class="row plain">none</li>{% endfor %}</ul>
+  <p class="hint">{{ view.contacts }} contacts.</p>
+</section>
+<p><a href="/admin">&lsaquo; Admin</a></p>
+{% endblock %}

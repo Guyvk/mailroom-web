@@ -19,11 +19,11 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (InviteTicket, AiKey, AiSort, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (InviteTicket, AccessLog, UserKey, AiKey, AiSort, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
-from . import security
+from . import security, crypto
 from .security import DecryptError, SecretBox
 from .importscope import ImportMixin
 from .categoryscope import CategoryMixin
@@ -55,6 +55,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             raise ValueError("TenantScope requires a user")
         self.db, self.user, self.settings, self.box = db, user, settings, secretbox
         self.ms = None                 # the Microsoft OAuth client, set by the app
+        # Slice 67: this scope may open this user's sealed content (and nobody else's) in this session.
+        crypto.unlock(db, user.id)
 
     # --- mailboxes ---------------------------------------------------------
     def mailboxes(self):
@@ -268,8 +270,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             ConversationRule.user_id == self.user.id)))
 
     def sender_rule_addresses(self) -> set:
-        return set(self.db.scalars(select(SenderRule.address).where(
-            SenderRule.user_id == self.user.id)))
+        return {r.address for r in self.db.scalars(select(SenderRule).where(
+            SenderRule.user_id == self.user.id))}
 
     def _thread_key_of(self, msg):
         from . import conversations
@@ -301,7 +303,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if not addr:
             raise HTTPException(404, "Not found")
         rule = self.db.scalar(select(SenderRule).where(
-            SenderRule.user_id == self.user.id, SenderRule.address == addr))
+            SenderRule.user_id == self.user.id,
+            SenderRule.address_bidx == crypto.bidx(self.db, self.user.id, "sender_rules.address", addr)))
         if rule is None:
             rule = SenderRule(user_id=self.user.id, address=addr)
             self.db.add(rule)
@@ -855,7 +858,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if not (fields.get("name") or fields.get("org_name") or addr):
             raise HTTPException(422, "Give the contact a name, a company or an address")
         if addr and self.db.scalar(select(ContactEmail.id).where(
-                ContactEmail.user_id == self.user.id, ContactEmail.email == addr)):
+                ContactEmail.user_id == self.user.id,
+                ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr))):
             raise HTTPException(409, "That address already belongs to a contact")
         now = utcnow()
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -1027,9 +1031,11 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 Project.user_id == self.user.id, Project.id.in_(moved.get("projects") or [0]))):
             p.contact_id = other.id
         for fid, v in (moved.get("fields") or {}).items():            # only what the merge filled in, and only if still as it left it
-            self.db.execute(delete(ContactFieldValue).where(
-                ContactFieldValue.user_id == self.user.id, ContactFieldValue.contact_id == keep.id,
-                ContactFieldValue.field_id == int(fid), ContactFieldValue.value == v))
+            for row in self.db.scalars(select(ContactFieldValue).where(
+                    ContactFieldValue.user_id == self.user.id, ContactFieldValue.contact_id == keep.id,
+                    ContactFieldValue.field_id == int(fid))):
+                if row.value == v:
+                    self.db.delete(row)
         other.hidden, other.merged_into = False, None
         log.undone = True
         self.db.commit()
@@ -1482,12 +1488,35 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             return None
         return row
 
+    # --- slice 67: support access (only with the user's yes) and the staff access log ------------
+    def support_status(self, now=None) -> dict:
+        from . import accesslog
+        now = now or utcnow()
+        return {"on": accesslog.support_active(self.user, now), "until": self.user.support_until}
+
+    def set_support_access(self, on: bool, now=None):
+        """On: Mailroom support may look at this account for 24 hours, then it ends by itself. Logged both ways."""
+        from . import accesslog
+        now = now or utcnow()
+        was = accesslog.support_active(self.user, now)
+        self.db.execute(update(User).where(User.id == self.user.id).values(
+            support_until=accesslog.support_until(now) if on else None))
+        if on or was:
+            accesslog.record(self.db, "support_on" if on else "support_off", "user", user_id=self.user.id, now=now)
+        self.db.commit()
+        self.db.refresh(self.user)
+
+    def access_log(self) -> list:
+        from . import accesslog
+        return [{"at": r.at, "staff": r.actor in accesslog.STAFF, "words": accesslog.WORDS.get(r.action, r.action)}
+                for r in accesslog.rows_for(self.db, self.user.id)]
+
     def delete_everything(self):
         """Really delete every row of this user, then the user."""
         uid = self.user.id
         for model in (AiSort, AiKey, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ImportDraft, ImportRun, ContactAccount, SyncConflict, ApiToken, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact, Feedback, UserDay, Outbox, OAuthState, Reminder, PileRule, ConversationRule, SenderRule,
-                      Message, Mailbox, Session):
-            self.db.execute(delete(model).where(model.user_id == uid))
+                      Message, Mailbox, Session, AccessLog, UserKey):
+            self.db.execute(delete(model).where(model.user_id == uid))     # the data key last: any copy left is unreadable
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
         self.db.execute(delete(InviteTicket).where(InviteTicket.email == self.user.email))
         # Accounting: the order number, amount and status stay; the email address goes.

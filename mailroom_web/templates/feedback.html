@@ -15,7 +15,8 @@
     <textarea id="text" name="text" rows="6" maxlength="2000" required autofocus>{{ text or "" }}</textarea>
     <label for="shot">A picture of the screen (optional)</label>
     <input id="shot" name="shot" type="file" accept="image/png,image/jpeg">
-    <p class="hint">A screenshot may show your mail. Only add one if you are happy for us to see it.{% if screen %} You came from {{ screen }}.{% endif %}</p>
+    <label class="check"><input type="checkbox" name="attach" value="yes"> Attach a screenshot (Mailroom support will see it)</label>
+    <p class="hint">A screenshot may show your mail, so it is only sent when you tick the box. It is stored encrypted, every time support opens it is listed under Your data, and it is deleted after 30 days.{% if screen %} You came from {{ screen }}.{% endif %}</p>
     <button class="primary" type="submit">Send</button>
   </form>
   {% endif %}

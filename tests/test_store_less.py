@@ -135,7 +135,13 @@ def test_startup_migrates_an_old_database(tmp_path):
         c.execute(text("INSERT INTO messages (user_id,mailbox_id,direction,uid,from_addr,from_name,to_json,"
                        "cc_json,reply_to_json,subject,body_text,unread,bulk,fetched_at) VALUES "
                        "(1,1,'inbox',1,'a','','[]','[]','[]','s','OLD FULL BODY',0,0,'2026-01-01')"))
-    dbmod.init_db(make_engine(url))
+    from mailroom_web import crypto
+    from .conftest import make_settings
+    kek = crypto.load_kek(make_settings())
+    dbmod.init_db(make_engine(url), kek=kek)
     with make_engine(url).connect() as c:
         row = c.execute(text("select body_text, preview from messages")).one()
-    assert row[0] == "" and row[1] == "OLD FULL BODY"
+    assert row[0] == "" and crypto.is_token(row[1])            # the preview is made, and sealed (slice 67)
+    with dbmod.make_session_factory(make_engine(url), kek)() as db:
+        crypto.unlock(db, 1)
+        assert db.scalar(select(Message)).preview == "OLD FULL BODY"

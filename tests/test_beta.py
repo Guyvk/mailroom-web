@@ -29,7 +29,7 @@ def test_feedback_saved_per_user_and_mailed_once_to_support():
     s = site_()
     c = s.login("a@example.com")
     s.mailer.outbox.clear()
-    r = s.post(c, "/feedback", {"text": "The Later button hid my row", "screen": "/messages/5"},
+    r = s.post(c, "/feedback", {"text": "The Later button hid my row", "screen": "/messages/5", "attach": "yes"},
                files={"shot": ("s.png", PNG, "image/png")})
     assert r.status_code == 200 and "Thank you" in r.text
     with s.factory() as db:
@@ -45,9 +45,9 @@ def test_feedback_validates_text_screen_and_picture():
     c = s.login("a@example.com")
     assert s.post(c, "/feedback", {"text": "  "}).status_code == 400
     assert s.post(c, "/feedback", {"text": "x" * 2001}).status_code == 400
-    r = s.post(c, "/feedback", {"text": "hi"}, files={"shot": ("s.png", b"not a picture", "image/png")})
+    r = s.post(c, "/feedback", {"text": "hi", "attach": "yes"}, files={"shot": ("s.png", b"not a picture", "image/png")})
     assert r.status_code == 400
-    r = s.post(c, "/feedback", {"text": "hi"}, files={"shot": ("s.png", PNG + b"0" * 1_000_001, "image/png")})
+    r = s.post(c, "/feedback", {"text": "hi", "attach": "yes"}, files={"shot": ("s.png", PNG + b"0" * 1_000_001, "image/png")})
     assert r.status_code == 400
     r = s.post(c, "/feedback", {"text": "hi", "screen": "//evil.example/x"})
     assert r.status_code == 200
@@ -68,10 +68,11 @@ def test_feedback_is_limited_per_day_and_needs_csrf_and_login():
 def test_admin_lists_feedback_and_screenshot_only_for_admins():
     s = site_()
     c = s.login("a@example.com")
-    s.post(c, "/feedback", {"text": "FEEDBACK-TEXT-1", "screen": "/"}, files={"shot": ("s.png", PNG, "image/png")})
+    s.post(c, "/feedback", {"text": "FEEDBACK-TEXT-1", "screen": "/", "attach": "yes"}, files={"shot": ("s.png", PNG, "image/png")})
     boss = s.login("boss@example.com")
     page = boss.get("/admin").text
-    assert "FEEDBACK-TEXT-1" in page and "screenshot" in page
+    # slice 67: the note went to the support address; the admin page lists it without its (sealed) text
+    assert "FEEDBACK-TEXT-1" not in page and "screenshot" in page
     with s.factory() as db:
         fid = db.scalar(select(Feedback.id))
     shot = boss.get(f"/admin/feedback/{fid}/screenshot")

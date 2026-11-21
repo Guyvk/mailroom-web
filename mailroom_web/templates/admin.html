@@ -2,7 +2,7 @@
 {% block title %}Admin - Mailroom{% endblock %}
 {% block content %}
 <h1>Admin</h1>
-<p class="hint">Counts and ids only. No mail, names, subjects or addresses are shown here.</p>
+<p class="hint">Counts, health and ids only. No mail, names, subjects, notes or addresses are shown here: user content is encrypted with each user's own key and this page holds none of them.</p>
 <section>
   <h2><span class="label">Counts</span></h2>
   <ul class="rows">
@@ -31,10 +31,15 @@
 </section>
 <section>
   <h2><span class="label">Feedback</span></h2>
-  <p class="hint">Notes people wrote with the Feedback button, newest first.</p>
+  <p class="hint">Notes people sent with the Feedback button, newest first. The text went to the support address when it was sent; here it is encrypted with the user's own key. A screenshot exists only when the user ticked "attach a screenshot"; opening it is written to that user's staff access log. Screenshots are deleted after 30 days.</p>
   <ul class="rows">
-  {% for f in data.feedback %}<li class="row plain"><span><strong>#{{ f.id }}</strong> user #{{ f.user_id }} &middot; {{ f.when|ago }} &middot; {{ f.screen or "unknown screen" }}{% if f.has_shot %} &middot; <a href="/admin/feedback/{{ f.id }}/screenshot">screenshot</a>{% endif %}<br>{{ f.text }}</span></li>{% else %}<li class="row plain">none yet</li>{% endfor %}
+  {% for f in data.feedback %}<li class="row plain"><span><strong>#{{ f.id }}</strong> user #{{ f.user_id }} &middot; {{ f.when|ago }} &middot; {{ f.screen or "unknown screen" }}{% if f.has_shot %} &middot; <a href="/admin/feedback/{{ f.id }}/screenshot">screenshot (logged for the user)</a>{% endif %}</span></li>{% else %}<li class="row plain">none yet</li>{% endfor %}
   </ul>
+</section>
+<section>
+  <h2><span class="label">Support access</span></h2>
+  <p class="hint">Accounts whose owner switched on "Let Mailroom support see my account for 24 hours". Each look is written to their staff access log.</p>
+  <ul class="rows">{% for s in data.support %}<li class="row kv"><span><a href="/admin/support/{{ s.id }}">user #{{ s.id }}</a></span><strong>until {{ s.until.strftime("%d %b %H:%M") }} UTC</strong></li>{% else %}<li class="row plain">none</li>{% endfor %}</ul>
 </section>
 <section>
   <h2><span class="label">End the service</span></h2>

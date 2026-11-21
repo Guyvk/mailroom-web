@@ -177,6 +177,10 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
                         return None
                 ticket = new_ticket(db, email, now, ttl_minutes)
                 raise InviteRequired(ticket)
+        if db.info.get("mr_kek"):          # slice 67: the new account's own data key, made with the account
+            from . import crypto
+            db.flush()
+            crypto.ring_for(db, user.id)
     db.commit()
     return user
 

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 
 from mailroom_web import intake, worker
+from .helpers import first, first_id, rows, the  # noqa: F401
 from mailroom_web.models import Contact, ContactEmail, IntakeEntry, User
 from mailroom_web.tenant import TenantScope
 
@@ -13,7 +14,7 @@ from .test_intake import GOOD, entries, send, turn_on
 
 
 def scope_of(site, db, email="owner@example.com"):
-    return TenantScope(db, db.scalar(select(User).where(User.email == email)), site.settings, site.box)
+    return TenantScope(db, first(db, User, email=email), site.settings, site.box)
 
 
 def make_contact(site, email="owner@example.com", name="Ada Lovelace", addr="ada@example.org", **form):
@@ -94,7 +95,7 @@ def test_add_makes_the_contact_with_reminder_note_and_links(site):
         assert k.notes.startswith(f"Added themselves through Let's stay in contact on {today}")
         assert "Loves cats" in k.notes and "Call me" in k.notes and "http" not in k.notes and "www" not in k.notes
         assert k.links.splitlines() == ["https://example.org/ada", "https://www.ada.dev"]
-        assert db.scalar(select(ContactEmail.email)) == "ada@example.org"
+        assert db.scalar(select(ContactEmail)).email == "ada@example.org"
     assert people(c) == []
     # it is an ordinary reminder: on the Pipeline's Reminders column
     pipe = c.get("/m/api/pipeline").json()

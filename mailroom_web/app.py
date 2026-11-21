@@ -26,7 +26,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
-from . import security, datefmt
+from . import security, datefmt, crypto, supportview
 from .security import SecretBox, csrf_ok, csrf_token_for, hash_token
 from . import prefs as prefs_mod
 from .tenant import MailboxLimitReached, TenantScope
@@ -60,8 +60,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
-    init_db(engine)
-    session_factory = make_session_factory(engine)
+    kek = crypto.load_kek(settings)          # slice 67: refuses to start without the key file (or ALLOW_DEV_KEK)
+    init_db(engine, kek=kek)
+    with engine.connect() as conn:           # refuse a key file that did not wrap the keys already in this database
+        crypto.verify_kek(conn, kek)
+    session_factory = make_session_factory(engine, kek)
     secretbox = SecretBox(settings.secret_key)
     mailer = mailer or make_mailer(settings)
     connection_tester = connection_tester or (
@@ -1383,6 +1386,18 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
+    # Slice 67: Technical settings (the quiet line at the bottom of Settings): support access, staff access log,
+    # how your data is protected.
+    @app.get("/settings/technical")
+    def technical_page(request: Request, scope=Depends(scope_for)):
+        return render(request, "technical.html", user=scope.user, support=scope.support_status(),
+                      access_log=scope.access_log(), saved=request.query_params.get("saved") == "1")
+
+    @app.post("/settings/support")
+    def support_switch(on: str = Form(""), scope=Depends(scope_for)):
+        scope.set_support_access(on == "yes")
+        return RedirectResponse("/settings/technical?saved=1", status_code=303)
+
     @app.post("/settings")
     def settings_save(request: Request, morning_enabled: str = Form(""),
                       morning_time: str = Form("08:00"), timezone: str = Form("UTC"),
@@ -1441,6 +1456,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if found is None or not payments.is_unlocked(db, settings, found[1]):
             intake_bad_ip.allow(ip, intake_mod.IP_BAD_MAX, utcnow())
             raise HTTPException(404, "Not found")
+        TenantScope(db, found[1], settings, secretbox)    # the owner's scope: opens the name and intro they chose to show
         return found
 
     @app.get("/hi/{token}")
@@ -1675,6 +1691,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(404, "Not Found")          # the same page as any unknown address
         n = int(count) if count.isascii() and count.isdecimal() and len(count) <= 3 else 1
         codes = payments.new_invite_codes(db, n)
+        admin.log_action(db, "admin_invites", user.id)
         return render(request, "invites.html", user=user, codes=codes)
 
     @app.post("/admin/beta-invite")
@@ -1696,6 +1713,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             payments.discard_invite_code(db, code)       # nobody got it, so it must not stay valid
             log.warning("beta invite failed error_type=%s", type(e).__name__)
             raise HTTPException(503, "The invitation could not be sent. Try again in a few minutes.")
+        admin.log_action(db, "admin_beta_invite", user.id)
         log.info("beta invite sent")
         return RedirectResponse("/admin?invited=1", status_code=303)
 
@@ -1703,7 +1721,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def admin_feedback_shot(feedback_id: int, user=Depends(current_user), db=Depends(get_db)):
         if user is None or user.email.lower() not in settings.admin_emails:
             raise HTTPException(404, "Not Found")          # the same page as any unknown address
-        data, kind = admin.feedback_shot(db, feedback_id)
+        data, kind = admin.feedback_shot(db, feedback_id, admin_id=user.id, now=utcnow())     # logged for that user
         if data is None:
             raise HTTPException(404, "Not Found")          # the same page as any unknown address
         return Response(data, media_type=kind, headers={"Content-Disposition": "inline",
@@ -1717,7 +1735,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/feedback")
     async def feedback_send(request: Request, text: str = Form(""), screen: str = Form(""),
-                            shot: UploadFile | None = File(None), scope=Depends(scope_for)):
+                            shot: UploadFile | None = File(None), attach: str = Form(""), scope=Depends(scope_for)):
         text = text.strip()
         screen = beta.clean_screen(screen)
         def again(msg, status=400):
@@ -1726,7 +1744,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not text or len(text) > beta.FEEDBACK_MAX_CHARS:
             return again(f"Write what happened, up to {beta.FEEDBACK_MAX_CHARS} characters.")
         data, kind = b"", ""
-        if shot is not None and shot.filename:
+        if shot is not None and shot.filename and attach == "yes":     # slice 67: only with the tick
             data = await shot.read(beta.SCREENSHOT_MAX + 1)
             kind = beta.screenshot_type(data)
             if len(data) > beta.SCREENSHOT_MAX or kind is None:
@@ -1792,6 +1810,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
                           ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(), ending_ok=bool(settings.state_dir),
                           end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
+        admin.log_action(db, "admin_end", user.id)
         return RedirectResponse("/admin", status_code=303)
 
     @app.post("/admin/end/cancel")
@@ -1805,7 +1824,19 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           data=admin.collect(db, settings, secretbox, utcnow()), pay=payments.counts(db),
                           ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(), ending_ok=bool(settings.state_dir),
                           end_phrase=ending.PHRASE, end_days=ending.NOTICE_DAYS, end_error=str(e))
+        admin.log_action(db, "admin_end_cancel", user.id)
         return RedirectResponse("/admin", status_code=303)
+
+    @app.get("/admin/support/{user_id}")
+    def admin_support_view(request: Request, user_id: int, user=Depends(current_user), db=Depends(get_db)):
+        """Slice 67: only while that user allows support access (24 hours, their own switch); every look is logged
+        for them. Otherwise exactly the page an unknown address gets."""
+        if user is None or user.email.lower() not in settings.admin_emails:
+            raise HTTPException(404, "Not Found")
+        view = supportview.support_view(db, settings, secretbox, user_id, user.id, utcnow())
+        if view is None:
+            raise HTTPException(404, "Not Found")
+        return render(request, "admin_support.html", user=user, view=view)
 
     @app.get("/admin/")
     def admin_slash():
@@ -1830,7 +1861,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def data_page(request: Request, scope=Depends(scope_for)):
         gone = utcnow() + timedelta(days=settings.backup_days)
         return render(request, "data.html", user=scope.user, backup_days=settings.backup_days,
-                      payment_on=settings.payment_required,
+                      payment_on=settings.payment_required, access_log=scope.access_log(),
+                      support=scope.support_status(),
                       gone_by=gone.strftime("%d %B %Y"))
 
     @app.get("/data/export.zip")

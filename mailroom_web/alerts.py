@@ -59,6 +59,7 @@ TITLES = {
     "disk": "the disk is almost full",
     "tls": "the web certificate is about to expire",
     "webhook": "payment webhook calls are being rejected",
+    "unsealed": "stored data is not all encrypted yet",
 }
 
 
@@ -378,6 +379,18 @@ def _run_locked(settings, mailer, now, fetch, expiry, usage, only):
     return al
 
 
+def report_unsealed(settings, mailer, count, now):
+    """Slice 67: rows stored before field encryption that are still plain (a count only). Opens a problem (one mail)
+    while any are left and clears it when none are; the Monday mail lists it while it is open."""
+    if not settings.state_dir:
+        return
+    with locked(settings.state_dir):
+        al = Alerter(settings.state_dir, mailer, settings.operator_email)
+        al.set("unsealed", (f"{count} stored rows are still plain. Stop Mailroom and run: "
+                            "python -m mailroom_web.encrypt_existing (docs/OPERATIONS.md).") if count else None, now)
+        al.save()
+
+
 # --- the weekly mail ----------------------------------------------------------------------
 
 def measure_counts(data) -> dict:
@@ -419,7 +432,12 @@ def send_weekly(session_factory, settings, secretbox, mailer, now, al=None) -> b
     if not weekly_due(al.state, now):
         return False
     _weekly_try[settings.state_dir] = now
-    from . import admin
+    from . import admin, payments
+    from .models import User
+    from sqlalchemy import select
+    with session_factory() as db:          # "oldest waiting" is worked out per user by their own job (slice 67)
+        uids = set(db.scalars(select(User.id).where(User.is_demo.is_(False)))) - set(payments.locked_user_ids(db, settings))
+    admin.measure(session_factory, settings, secretbox, uids, now)
     with session_factory() as db:
         counts = measure_counts(admin.collect(db, settings, secretbox, now))
     problems = al.open_problems()

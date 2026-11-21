@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import alerts, auth as auth_mod, beta, demo, ending, exports_mail, intake, morning, msauth, notify, payments, sender, sync
+from . import admin, alerts, auth as auth_mod, beta, demo, ending, exports_mail, intake, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -45,8 +45,10 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
     with session_factory() as db:
         # Accounts that are not unlocked (payment on): nothing is read, sent or mailed for them.
         locked = payments.locked_user_ids(db, settings)
-        ids = [mb.id for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
+        due = [mb for mb in db.scalars(select(Mailbox).order_by(Mailbox.id))
                if mb.user_id not in locked and (force or is_due(mb, settings, now))]
+        ids = [mb.id for mb in due]
+        synced_users = {mb.user_id for mb in due}
     if transport is not None:      # replies whose undo window has passed
         sender.process_due(session_factory, settings, secretbox, transport, now, ms=ms,
                            skip_users=locked)
@@ -63,6 +65,8 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
     # timeout per call, one time budget for the whole sweep, a heartbeat per call, and a breaker across users.
     if ids:
         _ai_sort(session_factory, settings, secretbox, ids, locked, ai, own_ai_http, now)
+        # the admin page's "oldest waiting" number, worked out here as each user's own job (slice 67)
+        admin.measure(session_factory, settings, secretbox, synced_users, now)
     if mailer is not None:
         try:
             notify.check_health(session_factory, settings, mailer, now)
@@ -97,9 +101,12 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         stale = intake.purge_uncollected(db, now)     # "Let's stay in contact" entries nobody collected in 90 days
         auth_mod.purge_tickets(db, now)               # spent or expired invite tickets (by age, no row read)
         old_orders = payments.purge_old(db, now)      # orders of deleted accounts, after the 10 years tax law asks
+        shots = beta.purge_screenshots(db, now)       # feedback screenshots after 30 days (slice 67)
         db.commit()
         if old_orders:
             log.info("payment retention removed=%d", old_orders)
+        if shots:
+            log.info("screenshot retention removed=%d", shots)
         if stale:
             log.info("intake retention removed=%d", stale)
     if removed:
@@ -136,6 +143,25 @@ def _ai_sort(session_factory, settings, secretbox, mailbox_ids, locked, ai, own_
             log.warning("ai sort pass failed user=%s error_type=%s", uid, type(e).__name__)
 
 
+def _unsealed_check(factory, settings, mailer=None, now=None):
+    """Rows stored before field encryption are sealed by `python -m mailroom_web.encrypt_existing` (deploy/update.sh
+    runs it; the FIRST update to field encryption runs the old update.sh, so OPERATIONS.md has it as a step). While
+    any are left: a log line and an operator alert (a count only, one mail, cleared when done). Returns the count."""
+    left = 0
+    try:
+        from . import encrypt_existing
+        if settings.state_dir:
+            alerts.write_heartbeat(settings.state_dir)
+        left = encrypt_existing.pending(factory)
+        if left:
+            log.warning("unsealed rows=%d (run: python -m mailroom_web.encrypt_existing)", left)
+        if mailer is not None:
+            alerts.report_unsealed(settings, mailer, left, now or utcnow())
+    except Exception as e:
+        log.warning("unsealed row check failed error_type=%s", type(e).__name__)
+    return left
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="mailroom_web.worker")
     parser.add_argument("--once", action="store_true", help="one pass, then exit")
@@ -144,8 +170,12 @@ def main(argv=None):
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = load_settings()
     engine = make_engine(settings.database_url)
-    init_db(engine)
-    factory = make_session_factory(engine)
+    from . import crypto
+    kek = crypto.load_kek(settings)
+    init_db(engine, kek=kek)
+    with engine.connect() as conn:
+        crypto.verify_kek(conn, kek)
+    factory = make_session_factory(engine, kek)
     box = SecretBox(settings.secret_key)
     connect = sync.real_connect(settings)
     transport = sender.RealTransport(settings)
@@ -154,11 +184,16 @@ def main(argv=None):
     from . import ai as ai_mod
     ai = ai_mod.AnthropicClient(settings) if settings.ai_configured else None
     log.info("worker started")
+    first, next_check = True, 0.0
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
                          transport=transport, mailer=mailer, ms=ms, ai=ai)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
+        if first or (args.once is False and time.monotonic() >= next_check):
+            # after the first sweep (the heartbeat is never held up by it), then once an hour (slice 67)
+            first, next_check = False, time.monotonic() + 3600
+            _unsealed_check(factory, settings, mailer)
         if args.once:
             return 0
         time.sleep(3 if not args.once else 0)
