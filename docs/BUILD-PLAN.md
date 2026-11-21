@@ -291,3 +291,7 @@ environment settings on claude.ai, which you name for him.
 waitlist form, served by Hestia). It is built by the site routine, not the
 builder: branches `site-*`, never `slice-*`. Deploying it is done from Guy's
 Mac (FTP), not from the cloud. The builder never edits `site/` (slice 30 builds `site/edit/` and the marks in build.py, by the plan's own order; slice 66 rewrites `site/privacy/` and the footer legal line only). From 20 Nov the site sweep (`docs/site/GROWTH-PLAN.md`, routine "Mailroom site sweep") owns the rest of `site/` on `site-*` branches and never edits `site/privacy/` or the footer legal line.
+
+## Decision, 21 Nov (Guy)
+
+MVP launch: Mac-only features (WhatsApp chats, AI chat profiles, Calendly meetings, iPhone contacts, Local edits / Review and apply) are left out of the web launch; later.

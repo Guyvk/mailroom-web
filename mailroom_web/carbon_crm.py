@@ -5,7 +5,7 @@ from .carbon import initials
 
 
 def _row(c, emails, now, names, hidden=False, cols=None):
-    return {"id": c.id, "name": c.name or "", "email": c.email, "emails": emails or ([c.email] if c.email else []),
+    return {"id": c.id, "name": c.name or "", "email": c.email, "emails": ([c.email] if c.email in (emails or []) else []) + [a for a in (emails or []) if a != c.email] if emails else ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
             "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
             "notes": (c.notes or "")[:1000], "imported": bool(c.imported_from),
@@ -15,12 +15,37 @@ def _row(c, emails, now, names, hidden=False, cols=None):
             "cols": {str(k): v for k, v in (cols or {}).get(c.id, {}).items()}}
 
 
+def statuses(rows, merged, now):
+    """The Mac's Status column, in its words: new, duplicate?, +N merged, edited. Fills row["status"] and
+    row["st_rank"] (how many marks, the Mac's sort: most first). Names only, no mail text."""
+    seen = {}
+    for c, r in rows:
+        key = " ".join((c.name or "").lower().split())
+        if len(key.split()) >= 2:
+            seen.setdefault(key, []).append(r)
+    for c, r in rows:
+        key = " ".join((c.name or "").lower().split())
+        st = []
+        if c.created_at and (now - c.created_at).days < 7:
+            st.append({"k": "new", "t": "new"})
+        if len(seen.get(key, [])) > 1:
+            st.append({"k": "dup", "t": "duplicate?"})
+        if merged.get(c.id):
+            st.append({"k": "merge", "t": "+%d" % merged[c.id]})
+        if c.updated_at and c.created_at and (c.updated_at - c.created_at).total_seconds() > 60:
+            st.append({"k": "edited", "t": "edited"})
+        r["status"] = st
+        r["st_rank"] = len(st)
+
+
 def list_json(scope, now):
     """Every visible contact plus the "Not a contact" ones (restorable), so the page filters and sorts
     in the browser like the Mac page does."""
     emails = scope.contact_email_map()
     names, cols = scope.tag_name_map(), scope.column_values()
-    rows = [_row(c, emails.get(c.id), now, names, cols=cols) for c in scope.contacts_list(sort="name")]
+    cs = scope.contacts_list(sort="name")
+    rows = [_row(c, emails.get(c.id), now, names, cols=cols) for c in cs]
+    statuses(list(zip(cs, rows)), scope.merged_counts(), now)
     gone = [_row(c, emails.get(c.id), now, names, hidden=True, cols=cols) for c in scope.hidden_contacts()]
     return {"demo": bool(scope.user.is_demo), "contacts": rows, "hidden": gone,
             "tags": scope.tag_names(), "tag_list": scope.tags_json(), "fields": scope.fields_json(),

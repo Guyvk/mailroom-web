@@ -201,16 +201,16 @@
       '<p class="sub">They typed their own details through your private link. Nothing is added until you press Add.</p>';
     list.forEach(function (p) {
       var meta = [p.company, p.role, p.email, p.phone].filter(Boolean).map(esc).join(" · ");
-      h += '<div class="pcard" data-person="' + p.id + '"><span class="pname">' + esc(p.name) + '</span>' +
-        (meta ? '<span class="pmeta">' + meta + '</span>' : "") +
-        '<span class="pmeta">Catch up: ' + esc(plainDate(p.catch_up_on)) + '</span>' +
-        (p.note ? '<span class="pnote">' + esc(p.note) + '</span>' : "");
+      h += '<div class="npcard" data-person="' + p.id + '"><span class="npname">' + esc(p.name) + '</span>' +
+        (meta ? '<span class="npmeta">' + meta + '</span>' : "") +
+        '<span class="npmeta">Catch up: ' + esc(plainDate(p.catch_up_on)) + '</span>' +
+        (p.note ? '<span class="npnote">' + esc(p.note) + '</span>' : "");
       if (p.dup) {
-        h += '<div class="pdup"><b>Might already be in your CRM:</b> <a href="#" data-open="' + p.dup.id + '">' +
+        h += '<div class="npdup"><b>Might already be in your CRM:</b> <a href="#" data-open="' + p.dup.id + '">' +
           esc(p.dup.name || p.dup.company || p.dup.email || "this contact") + '</a>' +
           (p.dup.email ? " · " + esc(p.dup.email) : "") + '</div>';
       }
-      h += '<div class="pact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
+      h += '<div class="npact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
         (p.dup ? '<button type="button" class="btn" data-pact="merge" data-pid="' + p.id + '">Merge into them</button>' +
           '<button type="button" class="btn" data-pact="not-same" data-pid="' + p.id + '">Not the same person</button>' : "") +
         '<button type="button" class="btn" data-pact="dismiss" data-pid="' + p.id + '">Dismiss</button>' +
@@ -254,7 +254,7 @@
     name: function (c) { return (c.name || c.company) ? contactLabel(c).toLowerCase() : LAST; },
     co: function (c) { return (c.company || LAST).toLowerCase(); },
     ad: function (c) { return (c.email || LAST).toLowerCase(); },
-    st: function (c) { return -(Date.parse(c.last) || 0); },
+    st: function (c) { return -(c.st_rank || 0); },   /* the Mac: most marks first (it counts meetings, which are not here) */
     rem: function (c) { return c.follow_up || LAST; },
     tick: function (c) { return c.confirmed ? 0 : 1; }
   };
@@ -372,7 +372,10 @@
         (rem ? '<span class="rm' + (due ? " due" : "") + '">' + (c.follow_up ? esc(dueDate(c.follow_up) || c.follow_up) +
           (whenText(c.follow_up) ? " <i>" + esc(whenText(c.follow_up)) + "</i>" : "") : "—") + "</span>" : "") +
         '<span class="st">' + (c.hidden ? '<span class="gone-tag">not a contact</span>' : "") +
-        "</span></div>";
+        (c.status || []).map(function (s) {
+          return '<span class="' + ({ "new": "new-tag", dup: "dup-tag", merge: "merge-tag", edited: "edited" }[s.k] || "edited") + '"' +
+            (s.k === "dup" ? ' title="Might already be in your contacts"' : "") + ">" + esc(s.t) + "</span>";
+        }).join("") + "</span></div>";
     }).join("") : '<div class="empty emptybox"></div>');
     if (!shown.length) {
       var e = list.firstChild;
@@ -727,9 +730,9 @@
       }).join("") + "</select></div></div>";
     h += '<div class="fsec">How to reach them</div>';
     if (isNew) h += field("email", "Email", "", "Optional. One address; more arrive with your mail.", null, 'type="email" maxlength="320" autocomplete="off"');
-    else h += '<div class="f"><label>Email</label><div class="vrow multi plain"><dd>' +
-      (c.emails.length ? c.emails.map(function (e) { return "<div>" + esc(e) + "</div>"; }).join("") : "<div>no address</div>") +
-      '</dd></div><div class="hint">Addresses come from your mail and are not edited here.</div></div>';
+    else h += field("emails", "Email addresses", (c.emails || []).join("\n"),
+      "One address per line. The first one is the main address. Add, correct or remove lines, then Save (you can undo it).",
+      "textarea", 'rows="3" maxlength="3300" autocomplete="off" spellcheck="false"');
     h += field("phone", "Phone", c.phone, null, null, 'maxlength="100"');
     h += field("links", "Links", c.links.join("\n"), "One web address per line (https://…).", "textarea");
     h += '<div class="fsec">Filing</div>';
@@ -793,6 +796,7 @@
     if (key.indexOf("cf_") === 0) { var f = (c.cf || []).filter(function (x) { return "cf_" + x.id === key; })[0]; return f ? f.value : ""; }
     if (key === "confirmed") return c.confirmed ? "1" : "0";
     if (key === "email") return "";
+    if (key === "emails") return (c.emails || []).join("\n");
     return c[key] || "";
   }
   function onField(e) {

@@ -995,14 +995,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                            phone: str | None = Form(None), links: str | None = Form(None),
                            location: str | None = Form(None), tags: str | None = Form(None),
                            notes: str | None = Form(None), follow_up: str | None = Form(None),
-                           confirmed: str | None = Form(None), cf=Depends(cf_form), blank=Depends(blank_fields("follow_up")),
-                           scope=Depends(scope_for)):
+                           confirmed: str | None = Form(None), emails: str | None = Form(None), cf=Depends(cf_form),
+                           blank=Depends(blank_fields("follow_up", "emails")), scope=Depends(scope_for)):
         """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
-                                      follow_up=follow_up, confirmed=confirmed).items() if v is not None}
-        if "follow_up" in blank:
-            form["follow_up"] = ""
+                                      follow_up=follow_up, confirmed=confirmed, emails=emails).items() if v is not None}
+        for k in blank:
+            form[k] = ""
         form.update(cf)
         e = scope.update_contact(contact_id, form)
         return JSONResponse({"undo": f"/m/api/contacts/edits/{e.id}/undo",

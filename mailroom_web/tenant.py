@@ -812,6 +812,14 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             out.setdefault(e.contact_id, []).append(e.email)
         return out
 
+    def merged_counts(self) -> dict:
+        """{kept contact id: how many contacts were merged into it}, for the CRM Status column."""
+        out = {}
+        for mid in self.db.scalars(select(Contact.merged_into).where(
+                Contact.user_id == self.user.id, Contact.merged_into.is_not(None))):
+            out[mid] = out.get(mid, 0) + 1
+        return out
+
     def hidden_contacts(self):
         """"Not a contact" rows (restorable), never merged-away ones."""
         return list(self.db.scalars(select(Contact).where(
@@ -839,6 +847,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         c = self.contact(contact_id)
         new = contacts_mod.clean_fields(form)
         cf = self._clean_cf(form)                                    # checked before anything is written
+        addrs = self._clean_addresses(c, form["emails"]) if "emails" in form else None
         try:
             if "tags" in new:
                 new["tags"] = self.fit_tags(new["tags"], strict=True)
@@ -853,6 +862,9 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             changed = self.apply_field_values(c, cf)
             if changed["before"]:
                 saved["_cf"] = changed
+        if addrs is not None and addrs != self._address_list(c):
+            saved["_emails"] = {"before": self._address_list(c), "after": addrs}
+            self._set_addresses(c, addrs)
         edit = ContactEdit(user_id=self.user.id, contact_id=c.id, before_json=json.dumps(saved))
         self.db.add(edit)
         for k, v in new.items():
@@ -864,6 +876,51 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         else:
             self.db.flush()
         return edit
+
+    MAX_ADDRESSES = 10
+
+    def _address_list(self, c) -> list:
+        """The contact's addresses, the primary first."""
+        have = self.contact_emails(c.id)
+        return ([c.email] if c.email in have else []) + [a for a in have if a != c.email]
+
+    def _clean_addresses(self, c, raw) -> list:
+        """Addresses typed on the contact card (one per line or comma separated, the first is the primary):
+        validated, lower case, no repeats, none that belongs to another contact of this user (hidden too)."""
+        out = []
+        for part in re.split(r"[\n,;]+", raw or ""):
+            a = part.strip().lower()[:320]
+            if not a:
+                continue
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a):
+                raise HTTPException(422, "That does not look like an email address")
+            if a not in out:
+                out.append(a)
+        if len(out) > self.MAX_ADDRESSES:
+            raise HTTPException(422, "At most %d addresses per contact" % self.MAX_ADDRESSES)
+        for a in out:
+            self._address_free(c, a)
+        return out
+
+    def _address_free(self, c, addr: str) -> None:
+        owner = self.db.scalar(select(ContactEmail.contact_id).where(
+            ContactEmail.user_id == self.user.id,
+            ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr)))
+        if owner is not None and owner != c.id:
+            raise HTTPException(409, "That address already belongs to another contact")
+
+    def _set_addresses(self, c, addrs: list) -> None:
+        cur = self.contact_emails(c.id)
+        for e in self.db.scalars(select(ContactEmail).where(
+                ContactEmail.user_id == self.user.id, ContactEmail.contact_id == c.id)):
+            if e.email not in addrs:
+                self.db.delete(e)
+        self.db.flush()
+        for a in addrs:
+            if a not in cur:
+                self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=a))
+        c.email = addrs[0] if addrs else ""
+        self.db.flush()
 
     @staticmethod
     def _cf_form(form: dict) -> dict:
@@ -957,8 +1014,14 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         c = self.contact(e.contact_id)
         saved = json.loads(e.before_json)
         cf = saved.pop("_cf", None)
+        em = saved.pop("_emails", None)
         if cf:
             self.check_values_unchanged(c.id, cf.get("after", {}))     # 409 when a value was changed since
+        if em:
+            if self._address_list(c) != em["after"]:
+                raise HTTPException(409, "The addresses were changed since, so this cannot be undone")
+            for a in em["before"]:
+                self._address_free(c, a)
         for k, v in saved.items():
             if k == "tags":
                 v = self.fit_tags(v, strict=False)          # a restored list never passes the tag limit
@@ -966,6 +1029,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 setattr(c, k, v)
         if cf:
             self.revert_field_values(c.id, cf.get("before", {}))
+        if em:
+            self._set_addresses(c, em["before"])
         self._link_org(c)
         e.undone = True
         c.updated_at = utcnow()
