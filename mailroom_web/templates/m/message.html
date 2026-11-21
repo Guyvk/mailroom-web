@@ -1,0 +1,33 @@
+{% extends "m/base.html" %}
+{% block title %}{{ msg.subject or "(no subject)" }} - Mailroom{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/m/message.css">{% endblock %}
+{% block content %}
+<section class="view on mview" id="view-message">
+  <p class="mback"><a href="/m/today">&larr; Digest</a></p>
+  <h2 class="msubj">{{ msg.subject or "(no subject)" }}</h2>
+  <dl class="mmeta">
+    <dt>From</dt>
+    <dd>{{ msg.from_name or msg.from_addr }}{% if msg.from_name %} <span class="maddr">&lt;{{ msg.from_addr }}&gt;</span>{% endif %}{% if msg.date %} &middot; <time datetime="{{ msg.date.isoformat() }}">{{ msg.date|ago }}, {{ msg.date|when }}</time>{% endif %}</dd>
+    {% if to_people %}<dt>To</dt><dd>{% for n, e in to_people %}{% if not loop.first %}, {% endif %}{{ n or e }}{% if n %} <span class="maddr">&lt;{{ e }}&gt;</span>{% endif %}{% endfor %}</dd>{% endif %}
+    {% if cc_people %}<dt>Cc</dt><dd>{% for n, e in cc_people %}{% if not loop.first %}, {% endif %}{{ n or e }}{% if n %} <span class="maddr">&lt;{{ e }}&gt;</span>{% endif %}{% endfor %}</dd>{% endif %}
+    {% if not user.is_demo and msg.direction == "inbox" %}
+    <dt>Contact</dt>
+    <dd>{% if contact_id %}<a class="act crm" href="{{ '/m/crm?open=' ~ contact_id if 'crm' in carbon_views else '/contacts/' ~ contact_id }}" title="Open this contact card in the CRM">{{ msg.from_name or msg.from_addr }} &mdash; open the contact card</a>
+      {% else %}<a class="act crm" href="/m/crm?newemail={{ msg.from_addr|urlencode }}{% if msg.from_name %}&amp;newname={{ msg.from_name|urlencode }}{% endif %}" title="Add this sender to the CRM">+ CRM</a> <span class="maddr">not in your CRM yet</span>{% endif %}</dd>
+    {% endif %}
+    {% if filed %}<dt>Filed</dt><dd class="mfiled">in <b>{{ filed.bucket }}</b> because {{ filed.reason }}.</dd>{% endif %}
+  </dl>
+  {% if error %}
+    <p class="error">{{ error }}</p>
+    <pre class="txt">{{ msg.preview }}</pre>
+  {% else %}
+    <pre class="txt">{{ text }}</pre>
+    <p class="mnote">Read live from your mailbox just now. Mailroom does not keep the full text.</p>
+  {% endif %}
+  <div class="macts">
+    {% if can_reply %}<a class="btn primary" href="/m/today?open={{ msg.id }}">Reply</a>{% endif %}
+    {% if not user.is_demo %}<form method="post" action="/messages/{{ msg.id }}/track" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn">+ Opp</button></form>{% endif %}
+    <a class="btn" href="/m/today">Back to the Digest</a>
+  </div>
+</section>
+{% endblock %}

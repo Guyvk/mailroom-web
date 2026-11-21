@@ -249,6 +249,16 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             raise HTTPException(404, "Not found")
         return row
 
+    def send_now_outbox(self, outbox_id: int, now=None) -> bool:
+        """"Send now" skips the rest of the undo window of a reply that was already confirmed: one guarded
+        UPDATE of a still-queued row's send_after. It cannot start a send, change a word or a recipient."""
+        self.outbox_item(outbox_id)
+        res = self.db.execute(update(Outbox).where(
+            Outbox.id == outbox_id, Outbox.user_id == self.user.id,
+            Outbox.status == "queued").values(send_after=now or utcnow()))
+        self.db.commit()
+        return res.rowcount == 1
+
     def cancel_outbox(self, outbox_id: int, now=None) -> bool:
         """Undo. Only a still-queued row can be cancelled (guarded UPDATE)."""
         row = self.outbox_item(outbox_id)
@@ -280,6 +290,38 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         own |= {m.from_addr.lower() for m in pool
                 if m.direction == "sent" and m.from_addr}
         return conversations.thread_keys(pool, own).get(msg.id, msg.thread_id or f"msg{msg.id}")
+
+    def thread_keys_all(self) -> dict:
+        """{message id: conversation key} for every stored message (one pass over this user's rows)."""
+        from . import conversations
+        pool = self.messages("inbox") + self.messages("sent")
+        own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
+        own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
+        return conversations.thread_keys(pool, own) if pool else {}
+
+    def filed_here(self, msg, now) -> dict | None:
+        """Where the Digest files this message and why (the Mac's "filed here because ..."): the bucket name and one
+        plain sentence. Mail you sent is not filed anywhere."""
+        if msg.direction != "inbox":
+            return None
+        from . import digest, today
+        key = self._thread_key_of(msg)
+        data = today.build_today(self, now)
+        for r in list(data["waiting"]) + list(data["back"]):
+            if r.key == key:
+                first = next((c for c in self.categories() if c.kind == "needs_you"), None)
+                return {"bucket": first.name if first else "Needs you",
+                        "reason": "the last message of the conversation is from a person and you have not answered"}
+        labels = {mb.id: mb.label for mb in self.mailboxes()}
+        cb, why = classify.classify(msg.from_addr, msg.subject, msg.preview, msg.bulk)
+        row = digest._row(msg, labels, cb, why)
+        b = self.sorter().bucket_for(row)
+        names = {cat_mod.bid(c): c.name for c in self.categories()}
+        if (msg.from_addr or "").lower() in self.pile_rules():
+            why = "you moved mail from this sender here"
+        elif b != cb:
+            why = "one of your own category rules puts it here"
+        return {"bucket": names.get(b, b), "reason": why}
 
     def thread_key(self, msg):
         return self._thread_key_of(msg)

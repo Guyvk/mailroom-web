@@ -49,7 +49,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    address. Cc can only be UNticked from the original's other To/Cc people
    (anything else is refused). Flow: compose -> review page (full message,
    From account, recipients) -> Send needs an explicit `confirm=yes` -> outbox
-   row, undo window (`UNDO_SECONDS`, default 10) -> the worker hands it to SMTP.
+   row, undo window (`UNDO_SECONDS`, default 30; a "Send now" press only shortens the window of a row already confirmed, `send_now_outbox`) -> the worker hands it to SMTP.
    The hand-off is a guarded UPDATE (queued -> sending); a row goes out at most
    once; a crash mid-send ends as `uncertain`, never retried. If the Sent
    APPEND fails the send still counts as done and is never resent. No bulk

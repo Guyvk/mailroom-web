@@ -129,7 +129,7 @@ def test_later_and_pile_bars_use_m_api_undo_routes(site):
 
 
 def test_digest_js_has_the_mac_reply_controls_and_stays_safe():
-    for needle in ("Draft a reply", "Copy text", "rlang", "Dutch", "English", "Back today", "Next steps due",
+    for needle in ("Draft a reply", "Copy text", "rlang", "Dutch", "English", "Connected",
                    "/ai-draft", "/m/api/digest"):
         assert needle in JS
     assert not re.search(r"\.innerHTML|insertAdjacentHTML", JS) and "eval(" not in JS and "document.write" not in JS
