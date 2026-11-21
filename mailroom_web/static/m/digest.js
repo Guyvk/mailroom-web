@@ -401,9 +401,9 @@
           note.className = "rnote bad"; note.textContent = "Could not write a draft right now."; toast("bad", "No draft", "Could not write a draft right now.");
         }).then(function () { drafter.disabled = false; drafter.textContent = "Draft a reply"; });
       });
-    if (drafter) {
-      sc.appendChild(drafter);
-      var aihelp = el("a", "rhelp", "How Mailroom uses AI");    /* slice 65: the draft button's help line */
+    if (drafter) sc.appendChild(drafter);
+    if (drafter) {                      /* slice 65: the draft button's help line */
+      var aihelp = el("a", "rhelp", "How Mailroom uses AI");
       aihelp.href = "/help/ai";
       sc.appendChild(aihelp);
     }
