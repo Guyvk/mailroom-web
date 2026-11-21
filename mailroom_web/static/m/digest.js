@@ -291,12 +291,12 @@
   }
   function crmButton(r) {
     if (r.contact_id) {
-      var a = el("a", "act crm", "CRM"); a.href = "/contacts/" + r.contact_id;
+      var a = el("a", "act " + "crm", "CRM"); a.href = "/contacts/" + r.contact_id;
       a.title = "Open this contact in the CRM";
       return a;
     }
     /* A contact appears only after a real two-way exchange (invariant 23); it is never made from one message. */
-    return btn("act crm", "+ CRM", "Add this sender to the CRM", function () {
+    return btn("act " + "crm", "+ CRM", "Add this sender to the CRM", function () {
       toast("ok", "Not a contact yet", "People are added to the CRM after you have written to each other. Nothing is added from one message.");
     });
   }
