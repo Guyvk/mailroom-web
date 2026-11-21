@@ -54,6 +54,15 @@ def legal_limits(settings: Settings) -> dict:
                 session_days=settings.session_days)
 
 
+def ai_text_limits(settings: Settings) -> dict:
+    """The numbers "How Mailroom uses AI" quotes (slice 65), from the real settings and code. The website's copy
+    (docs/site/build.py AI_LIMITS) must equal these for the default settings (tests/test_ai_page.py)."""
+    from . import ai as ai_mod, aisort
+    return dict(ai_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
+                ai_sort_daily=aisort.DAILY_CAP, preview_chars=aisort.PREVIEW_MAX, draft_chars=ai_mod.MAX_CHARS,
+                own_drafts_minute=ai_mod.OWN_DRAFTS_PER_MINUTE)
+
+
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
                ai_client=None, google_client=None, dav_transport=None, own_ai_http=None,
@@ -1631,6 +1640,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.get("/help")
     def help_index(request: Request, user=Depends(current_user)):
         return render(request, "help/index.html", user=user, providers=providers.PROVIDERS.values())
+
+    @app.get("/help/ai")
+    def help_ai(request: Request, user=Depends(current_user)):
+        return render(request, "help/ai.html", user=user, limits=ai_text_limits(settings))
 
     @app.get("/help/connect/{provider}")
     def help_provider(request: Request, provider: str, user=Depends(current_user)):

@@ -387,7 +387,7 @@
         ta.value = t; ta.setAttribute("data-scaf", t.trim()); ta.setAttribute("data-scafid", x[0]); grow(ta); ta.focus();
       }));
     });
-    var drafter = !(info && info.ai) ? null : btn("act drafter", "Draft a reply", "Read this message and write a reply to edit. Sends the message, redacted, to the Anthropic API. Off until switched on in Settings.",
+    var drafter = !(info && info.ai) ? null : btn("act drafter", "Draft a reply", "Read this message and write a reply to edit. Sends this one message, with private details taken out, to the AI chosen in Settings. Nothing is sent as an email until you review it.",
       function () {
         drafter.disabled = true; drafter.textContent = "Drafting…";
         note.className = "rnote on"; note.textContent = "Reading the message and writing a reply. A few seconds.";
@@ -402,6 +402,11 @@
         }).then(function () { drafter.disabled = false; drafter.textContent = "Draft a reply"; });
       });
     if (drafter) sc.appendChild(drafter);
+    if (drafter) {                      /* slice 65: the draft button's help line */
+      var aihelp = el("a", "rhelp", "How Mailroom uses AI");
+      aihelp.href = "/help/ai";
+      sc.appendChild(aihelp);
+    }
     var side = el("span", "rside");
     side.appendChild(btn("act rcopy", "Copy text", "Put the text of this reply on the clipboard", function () {
       if (!ta.value.trim()) return;

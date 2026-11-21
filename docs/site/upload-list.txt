@@ -23,6 +23,7 @@ for/consultants/index.html
 for/creatives/index.html
 for/founders/index.html
 for/pr/index.html
+how-mailroom-uses-ai/index.html
 img/crm-contact-desktop.webp
 img/crm-contact-phone.webp
 img/crm-list-desktop.webp

@@ -331,7 +331,8 @@ def foot(script=False):
         ("Product", [("/multiple-inboxes-one-view/", "The morning view"), ("/simple-crm-for-freelancers/", "CRM"),
                      (href("/project-pipeline-for-freelancers/", "/#pipeline"), "Pipeline"),
                      (href("/lets-stay-in-contact/", "/#form"), "Contact form"), ("/pricing/", "Pricing"),
-                     (href("/security/", "/#privacy"), "Privacy and security"), ("/faq/", "Questions"), (f"{APP}/demo", "Try the demo")]),
+                     (href("/security/", "/#privacy"), "Privacy and security"), ("/how-mailroom-uses-ai/", "How Mailroom uses AI"),
+                     ("/faq/", "Questions"), (f"{APP}/demo", "Try the demo")]),
         ("Guides", [("/who-have-i-not-replied-to/", "Who haven't I replied to?"), ("/email-follow-up-reminders/", "Follow-up reminders"),
                     ("/multiple-inboxes-one-view/", "Several inboxes, one view")]),
         ("For you", [("/email-for-freelancers/", "Freelancers"), (href("/for/creatives/"), "Musicians and creatives"),
@@ -1587,26 +1588,54 @@ PRIVACY_COPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "privacy
 SITE_LIMITS = {"retention_months": 12, "backup_days": 30, "ai_limit": 100, "mailbox_limit": 5, "session_days": 30}
 
 
-def privacy_text():
+def shared_text(source, copy, limits):
+    """A text the app and the site share: read from the app's template (refreshing the copy in docs/site), or from
+    that copy when only site/ and docs/site are present (the autopilot)."""
     import re
-    if os.path.exists(PRIVACY_SOURCE):
-        raw = open(PRIVACY_SOURCE, encoding="utf-8").read()
-        if not os.path.exists(PRIVACY_COPY) or open(PRIVACY_COPY, encoding="utf-8").read() != raw:
-            open(PRIVACY_COPY, "w", encoding="utf-8").write(raw)
+    name = os.path.basename(source)
+    if os.path.exists(source):
+        raw = open(source, encoding="utf-8").read()
+        if not os.path.exists(copy) or open(copy, encoding="utf-8").read() != raw:
+            open(copy, "w", encoding="utf-8").write(raw)
     else:
-        raw = open(PRIVACY_COPY, encoding="utf-8").read()
+        raw = open(copy, encoding="utf-8").read()
     src = re.sub(r"\{#.*?#\}\n?", "", raw, flags=re.S)
-    src = re.sub(r"\{\{\s*limits\.(\w+)\s*\}\}", lambda m: str(SITE_LIMITS[m.group(1)]), src)
+    src = re.sub(r"\{\{\s*limits\.(\w+)\s*\}\}", lambda m: str(limits[m.group(1)]), src)
     src = re.sub(r"\{\{\s*app\s*\}\}", APP, src)
     if "{{" in src or "{%" in src:
-        raise SystemExit("privacy_text.html uses template code build.py cannot fill")
+        raise SystemExit(f"{name} uses template code build.py cannot fill")
     return src
+
+
+def privacy_text():
+    return shared_text(PRIVACY_SOURCE, PRIVACY_COPY, SITE_LIMITS)
 
 
 def privacy():
     body = head("Privacy policy of Mailroom", "How Mailroom treats your data and the data of the people in your mail: what is kept, where, why, for how long, who can see it and your rights.", "/privacy/") + \
         '<div class="wrap narrow prose">\n<p class="crumbs"><a href="/">Mailroom</a> / Privacy</p>\n' + privacy_text() + "</div>\n" + foot()
     write("privacy/index.html", body)
+
+
+# "How Mailroom uses AI" (slice 65): the same text as the app's /help/ai, from one source, like the privacy page.
+# Only {{ limits.NAME }} and {{ app }} may appear in it; AI_LIMITS must equal the app's ai_text_limits() for the
+# default settings (tests/test_ai_page.py). tests/test_ai_page.py also keeps the copy in docs/site equal.
+AI_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mailroom_web", "templates", "help", "ai_text.html")
+AI_COPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai_text.html")
+AI_LIMITS = {"ai_limit": 100, "ai_sort_limit": 200, "ai_sort_daily": 100, "preview_chars": 200, "draft_chars": 6000,
+             "own_drafts_minute": 20}
+
+
+def ai_page():
+    path = "/how-mailroom-uses-ai/"
+    crumbs = [("How Mailroom uses AI", path)]
+    body = head("How Mailroom uses AI | Mailroom",
+                "What AI does in Mailroom and what it never does: exactly what is sent, where it goes, the limits, and how to switch it off or remove your own key.",
+                path, jsonld=[crumb_ld(crumbs)]) + \
+        '<div class="wrap narrow prose">\n' + crumbs_html([("How Mailroom uses AI", None)]) + "\n<h1>How Mailroom uses AI</h1>\n" + \
+        shared_text(AI_SOURCE, AI_COPY, AI_LIMITS) + \
+        '<p class="related">More: <a href="/security/">Privacy and security</a> · <a href="/privacy/">Privacy policy</a> · <a href="/pricing/">Pricing</a></p>\n</div>\n' + foot()
+    write("how-mailroom-uses-ai/index.html", body)
 
 
 def notfound():
@@ -1627,7 +1656,7 @@ def notfound():
 
 
 def indexable():
-    return (["/", "/pricing/", "/faq/", "/multiple-inboxes-one-view/", "/simple-crm-for-freelancers/"] + [p["path"] for p in PAGES] + [p for p, on in LIVE.items() if on] + ["/privacy/"])
+    return (["/", "/pricing/", "/faq/", "/multiple-inboxes-one-view/", "/simple-crm-for-freelancers/"] + [p["path"] for p in PAGES] + [p for p, on in LIVE.items() if on] + ["/how-mailroom-uses-ai/", "/privacy/"])
 
 
 def sitemap_robots():
@@ -1666,7 +1695,7 @@ def upload_list():
 
 
 def build_pages():
-    home(); pricing(); faq_page(); support_pages(); digest_page(); crm_page(); pipeline_page(); form_page(); security_page(); creatives_page(); consultants_page(); pr_page(); founders_page(); compare_hub(); streak_page(); folk_page(); honeybook_page(); superhuman_page(); spreadsheet_page(); privacy(); notfound(); sitemap_robots()
+    home(); pricing(); faq_page(); support_pages(); digest_page(); crm_page(); pipeline_page(); form_page(); security_page(); creatives_page(); consultants_page(); pr_page(); founders_page(); compare_hub(); streak_page(); folk_page(); honeybook_page(); superhuman_page(); spreadsheet_page(); ai_page(); privacy(); notfound(); sitemap_robots()
 
 
 if __name__ == "__main__":

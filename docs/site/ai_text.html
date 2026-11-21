@@ -1,0 +1,47 @@
+{# Slice 65: "How Mailroom uses AI". ONE source for the in-app page (/help/ai) and the website page
+(site/how-mailroom-uses-ai/, made by docs/site/build.py). Only {{ limits.NAME }} and {{ app }} may appear here
+(build.py fills them with AI_LIMITS, which must equal app.ai_text_limits() for the default settings).
+Every sentence must be true to ai.py, aisort.py, aisortscope.py, redact.py and tenant.py: never promise more. #}
+<!-- ai:start -->
+<p>Mailroom can use AI for two things: a first draft of a reply, and sorting mail that your own rules do not catch. Both are off until you switch them on in Settings &gt; AI drafts, and you can switch them off again at any time.</p>
+
+<h2>What AI does</h2>
+<ul>
+<li><strong>A first draft of a reply, only when you press the button.</strong> On a reply, press Draft a reply (or Write a first draft with AI). The draft only fills the reply box, below anything you already typed. You read it and change it. Nothing is sent until you press Review and then Send, and after that you still have a few seconds to take it back.</li>
+<li><strong>Sorting the mail your rules do not catch, if you switch it on.</strong> Mail that none of your corrections or rules catch waits in your catch-all category. With sorting on, an AI may pick one of your own categories for it, or leave it where it is. Sorted mail looks the same as mail your rules sorted: nothing marks it as picked by an AI. Your corrections and rules always come first, and you can move any mail yourself.</li>
+</ul>
+
+<h2>What AI never does</h2>
+<ul>
+<li>It never sends mail. Every reply needs your press on Send.</li>
+<li>It never reads your mailboxes on its own. For a draft, Mailroom itself fetches the one message you are answering, read-only, when you press the button. Sorting uses only the few details Mailroom already keeps.</li>
+<li>It never changes your mailbox: nothing is marked read, moved, deleted or filed there.</li>
+<li>Mailroom's AI does not learn from your mail, and Mailroom does not use your mail to train any AI. If you use your own AI, your provider's terms decide what they do with what you send them.</li>
+<li>For sorting, it never sees mail your rules already sorted. Only mail that would otherwise land in the catch-all is asked about.</li>
+<li>Mailroom does not store what was sent to the AI or the AI's answer, and none of it goes into Mailroom's logs: a draft lives only in your reply box. For sorting Mailroom keeps only which category was picked.</li>
+</ul>
+
+<h2>Exactly what is sent</h2>
+<p><strong>For a draft:</strong> the subject and the text of the one message you are answering. Only the newest message goes: Mailroom leaves out earlier mail quoted below it where it can recognise it. Before anything leaves, Mailroom takes out passwords, codes, bank account and card numbers, ID numbers, keys and tokens, private links, every number of four or more digits and every longer word (five characters or more) that mixes letters and digits. Then the text is cut to at most {{ limits.draft_chars }} characters. A message that mentions passwords, codes, PINs, tokens or keys, or holds a card number, is not sent at all, and neither is one where nothing is left once the quoted earlier mail is cut away. Then you write that reply yourself. Names, email addresses and the rest of the text are still sent.</p>
+<p><strong>For sorting:</strong> for each message that would land in the catch-all, the sender's address, the subject and the first {{ limits.preview_chars }} characters of the text, cleaned in the same way, together with the names of your categories and the notes you wrote on them. A message that looks private is not sent. A category whose name would change when private details are taken out is not offered to the AI; Settings &gt; AI drafts lists such categories. The answer counts only if it is exactly one of your category names; anything else leaves the mail in the catch-all.</p>
+
+<h2>Where it goes</h2>
+<p><strong>Mailroom's AI</strong> is Anthropic (USA), as listed on the <a href="{{ app }}/subprocessors">sub-processors page</a>. It is covered by Anthropic's Data Processing Addendum with the EU Standard Contractual Clauses. Anthropic does not use this data for training and deletes it within 30 days.</p>
+<p><strong>Your own AI:</strong> under My own AI you can paste your own key from Anthropic or OpenAI. Then drafts and sorting go to that provider with your key, under your own agreement with them: they are your choice, not a sub-processor of Mailroom. Your key is kept encrypted, only its last four characters are ever shown, and it is not in your data download. If your key fails, a draft tells you so and sorting pauses; Mailroom never uses its own AI instead.</p>
+
+<h2>Limits</h2>
+<ul>
+<li><strong>Mailroom's AI:</strong> {{ limits.ai_limit }} drafts a month and {{ limits.ai_sort_limit }} sorted messages a month, counted separately.</li>
+<li><strong>Your own key:</strong> no monthly limit. To stop a runaway loop, at most {{ limits.own_drafts_minute }} drafts a minute.</li>
+<li><strong>Sorting, with either:</strong> at most {{ limits.ai_sort_daily }} messages a day.</li>
+</ul>
+
+<h2>Switch it off or remove your key</h2>
+<p>Open <a href="{{ app }}/settings#ai">Settings &gt; AI drafts</a>.</p>
+<ul>
+<li>Set AI drafts to Off. The draft button disappears.</li>
+<li>Set Let AI sort what my rules don't catch to Off. What the AI picked stops applying at once, and that mail goes back to the catch-all.</li>
+<li>Press Remove my key to delete your own key. Sorting that used it switches off. If AI drafts are still on, they then use Mailroom's AI, so switch them off too if you want no AI at all.</li>
+</ul>
+<p>Deleting your account removes your key and your data (payment records are kept for the tax rules with your email address removed).</p>
+<!-- ai:end -->
