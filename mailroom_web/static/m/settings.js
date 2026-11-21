@@ -58,14 +58,12 @@
 
   var sel = $("appearance");
   if (sel) {
-    var cur = "system";
-    try { var t = localStorage.getItem("mr-theme"); if (t === "light" || t === "dark") cur = t; } catch (e) { /* none */ }
+    var cur = "light";                       // the Mac's default
+    try { var t = localStorage.getItem("mr-theme"); if (t === "dark" || t === "system") cur = t; } catch (e) { /* none */ }
     sel.value = cur;
     sel.addEventListener("change", function () {
-      var v = sel.value, root = document.documentElement, eff = v;
-      try { if (v === "system") localStorage.removeItem("mr-theme"); else localStorage.setItem("mr-theme", v); } catch (e) { /* none */ }
-      if (v === "system") eff = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      root.setAttribute("data-appearance", eff);
+      try { localStorage.setItem("mr-theme", sel.value); } catch (e) { /* none */ }
+      if (window.mrApplyAppearance) window.mrApplyAppearance();
     });
   }
 })();

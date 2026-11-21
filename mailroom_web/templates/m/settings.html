@@ -78,7 +78,7 @@
     <div id="fieldroot" data-field-editor><noscript><p class="hint show">Turn on JavaScript to edit contact fields.</p></noscript></div>
   {% elif sid == 'display' %}
     <p>Light, dark, or the same as your device. Remembered in this browser.</p>
-    <div class="cf"><label for="appearance">Appearance</label><select id="appearance"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="cf"><label for="appearance">Appearance</label><select id="appearance"><option value="light">Light</option><option value="dark">Dark</option><option value="system">Same as my device</option></select></div>
   {% elif sid == 'rhythm' %}
     <p>What Mailroom calls things, which tabs show and in what order, and how long before someone counts as waiting. Leave a box empty to keep the standard.{% if prefs_saved %} <b>Saved.</b>{% endif %}</p>
     <form method="post" action="/settings/prefs" class="card">
