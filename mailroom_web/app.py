@@ -678,6 +678,46 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           "open": f"/messages/{mid}" if mid else "", "show": f"/m/pipeline?opp={p.id}"})
         return JSONResponse({"today": local, "items": items})
 
+    def _opened_extras(scope, message_id):
+        """What the Mac shows inside an opened message besides its text: who it was addressed to, the sender's CRM
+        block, where it is filed and why, whether it is already an opp, and the name for the sign-off. Headers and
+        the user's own contact row only; read after the tenant check, never logged."""
+        msg = scope.message(message_id)
+
+        def people(raw):
+            try:
+                return [{"name": p.get("name") or "", "email": p.get("email") or ""}
+                        for p in json.loads(raw or "[]") if isinstance(p, dict) and p.get("email")]
+            except ValueError:
+                return []
+        out = {"recipients": {"to": people(msg.to_json), "cc": people(msg.cc_json)},
+               "account_address": "", "crm": None, "filed": None, "opp": None, "signoff": "", "email": msg.from_addr or ""}
+        try:
+            out["account_address"] = scope.mailbox(msg.mailbox_id).username
+        except HTTPException:
+            pass
+        if scope.user.is_demo:
+            return out
+        try:
+            cid = scope.contact_ids_by_email().get((msg.from_addr or "").lower()) if msg.direction == "inbox" else None
+            if cid:
+                c = scope.contact(cid)
+                day = lambda d: d.date().isoformat() if d else ""
+                out["crm"] = {"id": c.id, "name": c.name or "", "company": c.org_name or "", "role": c.job_title or "",
+                              "first_seen": day(c.first_contact), "last_seen": day(c.last_contact),
+                              "note": (c.notes or "")[:400]}
+            out["filed"] = scope.filed_here(msg, utcnow())
+            p = scope.project_for_message(message_id)
+            if p is not None:
+                out["opp"] = {"id": p.id, "title": p.title or ""}
+                out["opp_url"] = (f"/m/pipeline?opp={p.id}" if "pipeline" in settings.carbon_views else f"/projects/{p.id}")
+            out["signoff"] = scope.intake_name()
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("opened-message extras failed error_type=%s", type(e).__name__)
+        return out
+
     @app.get("/m/api/messages/{message_id}")
     def m_api_message(message_id: int, scope=Depends(scope_for)):
         scope.message(message_id)
@@ -699,7 +739,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      "ai_used": used, "ai_limit": limit}
         except HTTPException:
             pass                                   # a sent message has no reply box
-        return JSONResponse({"text": text, "error": error, "reply": reply})
+        return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id)})
 
     @app.post("/m/api/messages/{message_id}/ai-draft")
     def m_api_ai_draft(message_id: int, scope=Depends(scope_for)):
