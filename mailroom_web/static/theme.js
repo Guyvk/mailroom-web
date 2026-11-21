@@ -1,20 +1,22 @@
 (function () {
-  // light, dark, or match the system: resolved here, before first paint, to one attribute.
-  try {
-    var t = localStorage.getItem("mr-theme");
-    if (t !== "dark" && t !== "light")
-      t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    document.documentElement.setAttribute("data-appearance", t);
-    // Compact rows (Settings, Display): the Mac's 8px row padding instead of 15px.
-    if (localStorage.getItem("mr-compact") === "1") document.documentElement.style.setProperty("--row-pad", "8px");
-    // "Match my system" follows the device while the page is open, like the Mac.
-    var saved = localStorage.getItem("mr-theme");
-    if (window.matchMedia && saved !== "dark" && saved !== "light") {
-      var q = window.matchMedia("(prefers-color-scheme: dark)");
-      if (q.addEventListener) q.addEventListener("change", function () {
-        var m = localStorage.getItem("mr-theme");
-        if (m !== "dark" && m !== "light") document.documentElement.setAttribute("data-appearance", q.matches ? "dark" : "light");
-      });
-    }
-  } catch (e) {}
+  // Light, dark, or the same as the device, resolved here before first paint to one attribute.
+  // Like the Mac, light is the default: the design is a light one, and someone who never touched
+  // the setting sees it. "system" is a choice that is stored (mr-theme = system) and then followed
+  // while the page is open, not only at load.
+  var q = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function pref() {
+    try {
+      var t = localStorage.getItem("mr-theme");
+      return t === "dark" || t === "system" ? t : "light";
+    } catch (e) { return "light"; }
+  }
+  function apply() {
+    var p = pref();
+    var dark = p === "dark" || (p === "system" && !!(q && q.matches));
+    document.documentElement.setAttribute("data-appearance", dark ? "dark" : "light");
+  }
+  try { if (localStorage.getItem("mr-compact") === "1") document.documentElement.style.setProperty("--row-pad", "8px"); } catch (e) {}
+  apply();
+  if (q && q.addEventListener) q.addEventListener("change", function () { if (pref() === "system") apply(); });
+  window.mrApplyAppearance = apply;
 })();

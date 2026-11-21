@@ -70,6 +70,8 @@ def digest_json(scope, data, boxes):
     return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "later_items": newest([row(r) for r in data.get("later_rows", [])]), "summary": data["summary"],
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
             "buckets": buckets, "hidden_count": hidden,
+            "checking": len([b for b in boxes if b.sync_requested]),     # a count only: mailboxes the worker has yet to read
+
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
                          for p in data.get("next_due", [])],
             "problems": [{"id": b.id, "label": b.label, "error": b.last_error} for b in boxes if b.last_error],

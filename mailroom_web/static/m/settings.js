@@ -126,7 +126,7 @@
   var box = $("appearance");
   if (box) {
     var dq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    var mode = function () { try { var t = localStorage.getItem("mr-theme"); return t === "light" || t === "dark" ? t : "system"; } catch (e) { return "system"; } };
+    var mode = function () { try { var t = localStorage.getItem("mr-theme"); return t === "dark" || t === "system" ? t : "light"; } catch (e) { return "light"; } };
     var paint = function () {
       var cur = mode();
       Array.prototype.forEach.call(box.querySelectorAll("input"), function (r) {
@@ -141,7 +141,7 @@
     };
     box.addEventListener("change", function (e) {
       var v = e.target.value;
-      try { if (v === "system") localStorage.removeItem("mr-theme"); else localStorage.setItem("mr-theme", v); } catch (x) { /* none */ }
+      try { localStorage.setItem("mr-theme", v); } catch (x) { /* none */ }
       apply(); paint();
     });
     if (dq && dq.addEventListener) dq.addEventListener("change", function () { if (mode() === "system") { apply(); paint(); } });

@@ -4,6 +4,7 @@
   "use strict";
   var csrf = document.body.getAttribute("data-csrf") || "";
   var D = null, off = {}, doneIds = {}, toastN = 0, query = "";
+  var TOAST_MS = 30000;                       /* the Mac keeps a notice for 30 seconds */
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -80,7 +81,9 @@
     }
     host.appendChild(t);
     toastN++;
-    if (!opts.sticky) setTimeout(drop, opts.ms || (kind.indexOf("bad") > -1 ? 12000 : kind.indexOf("warn") > -1 ? 20000 : 8000));
+    /* Newest at the bottom, which with a full stack is below the fold (the Mac scrolls it into view). */
+    try { t.scrollIntoView({ block: "nearest" }); } catch (e) { /* old browser */ }
+    if (!opts.sticky) setTimeout(drop, opts.ms || TOAST_MS);
     return { drop: drop };
   }
   /* ---- the Mac's in-page dialog (the page's #modal), built with textContent only ---- */
@@ -88,7 +91,9 @@
     document.getElementById("mscrim").classList.remove("on");
     document.getElementById("modal").classList.remove("on");
   }
+  var modalActions = [];
   function askModal(title, body, actions) {
+    modalActions = actions;
     var modal = document.getElementById("modal"), foot = document.getElementById("mFoot"), mb = document.getElementById("mBody");
     document.getElementById("mTitle").textContent = title;
     mb.textContent = ""; mb.appendChild(body);
@@ -105,8 +110,15 @@
     modal.classList.add("on");
     (safe || foot.lastChild).focus();
   }
-  document.getElementById("mscrim").addEventListener("click", closeModal);
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeModal(); });
+  /* Escape picks the safe option (Cancel / Keep), never a destructive one; the dark part around the dialog does nothing. */
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !document.getElementById("modal").classList.contains("on")) return;
+    var i = -1;
+    modalActions.forEach(function (a, n) { if (i < 0 && a.safe) i = n; });
+    var a = modalActions[i > -1 ? i : modalActions.length - 1];
+    closeModal();
+    if (a && a.fn) a.fn();
+  });
   function para(text, cls) { return el("p", cls || "", text); }
   function failed() { toast("bad", "That did not work", "Nothing was changed. Try again."); }
 
@@ -131,6 +143,7 @@
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (d) {
         D = d;
+        if (!first) renderHealth();
         /* A re-render rebuilds every card, so it never happens while someone is typing or has an open
            reply, draft, sheet or form: the new data is kept and shown when the editor is closed. */
         if (editing() && !first) pendingRender = true; else { pendingRender = false; render(); }
@@ -163,13 +176,53 @@
     }
     /* Mail that is back today and project next steps that are due are the Mac's reminder cards (static/m/reminders.js),
        on every page, and stay until you press Done or set a new date. */
-    (d.problems || []).forEach(function (b) {
-      toast("warn bad", b.label + " could not be read", b.error + " Fix it under Settings, Mailboxes.");
+    renderHealth();
+  }
+  /* The Mac's warning pill: one notice for all the mailboxes that could not be read, in the same column as the
+     reminders. It stays (no timer) until you put it away with the cross; putting it away is remembered on this
+     device by its wording, so a different sentence brings it back. Undo restores it. */
+  var HEALTH_KEY = "mr-health-off";
+  function healthOff() {
+    try { var v = JSON.parse(localStorage.getItem(HEALTH_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function setHealthOff(list) { try { localStorage.setItem(HEALTH_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ } }
+  function healthId(label) { return "hw-" + String(label).toLowerCase().replace(/[^a-z0-9]+/g, "-"); }
+  function healthItems() {
+    var bad = (D && D.problems) || [], out = [];
+    if (bad.length) out.push({ label: bad.length + " of " + (D.accounts || bad.length) + (D.accounts === 1 ? " account" : " accounts") + " did not fetch",
+      lines: bad.map(function (b) { return b.label + " — " + b.error; }).concat(["Fix it under Settings, Mailboxes."]) });
+    return out;
+  }
+  function renderHealth() {
+    var box = document.getElementById("toasts"), off = healthOff();
+    if (!box || !D) return;
+    var items = healthItems().filter(function (i) { return off.indexOf(i.label) === -1; });
+    var wanted = {};
+    items.forEach(function (i) { wanted[healthId(i.label)] = 1; });
+    [].forEach.call(box.querySelectorAll(".toast.warn.hw"), function (t) { if (!wanted[t.id]) t.parentNode.removeChild(t); });
+    items.forEach(function (i) {
+      if (document.getElementById(healthId(i.label))) return;
+      var t = el("div", "toast warn bad hw"); t.id = healthId(i.label);
+      var tt = el("div", "tt", i.label);
+      var x = btn("tclose", "×", "Put this away. It comes back if the wording changes.", function () { putAway(i.label); });
+      x.setAttribute("aria-label", "Put this away");
+      tt.appendChild(x); t.appendChild(tt);
+      var tx = el("div", "tx");
+      i.lines.forEach(function (l, n) { if (n) tx.appendChild(document.createElement("br")); tx.appendChild(document.createTextNode(l)); });
+      t.appendChild(tx);
+      box.appendChild(t);
     });
+  }
+  function putAway(label) {
+    var off = healthOff(); if (off.indexOf(label) === -1) off.push(label);
+    setHealthOff(off); renderHealth();
+    toast("ok", "Put away", label + " — put away on this device.", [["Undo", function () {
+      setHealthOff(healthOff().filter(function (k) { return k !== label; })); renderHealth();
+    }]], null, { ms: 6000 });
   }
   function matches(r) {
     if (!query) return true;
-    return [r.from, r.subject, r.preview, r.mailbox].some(function (v) {
+    return [r.from, r.subject, r.preview, r.email, r.mailbox].some(function (v) {
       return String(v || "").toLowerCase().indexOf(query) > -1;
     });
   }
@@ -233,6 +286,15 @@
       sub.appendChild(document.createTextNode(" until a morning you picked, listed under Settings \u2192 Reminders."));
     }
   }
+  /* Jump to a bucket. Un-hides it first: asking to go somewhere and landing nowhere because it was hidden is a
+     dead end with no explanation. The page lands under the sticky header, not behind it (the Mac's goBucket). */
+  function goBucket(id) {
+    if (off[id]) { off[id] = false; render(); }
+    var target = document.getElementById("b-" + id);
+    if (!target) return;
+    var h = document.querySelector("header");
+    window.scrollTo(0, Math.max(0, target.getBoundingClientRect().top + window.scrollY - ((h ? h.offsetHeight : 0) + 12)));
+  }
   function pills() {
     var box = document.getElementById("pills");
     box.textContent = "";
@@ -253,10 +315,7 @@
       lbl.appendChild(el("span", "nm", b.short || b.name));
       lbl.appendChild(document.createTextNode(" "));
       lbl.appendChild(el("b", "", String(n)));
-      lbl.addEventListener("click", function () {
-        var s = document.getElementById("b-" + b.id);
-        if (s) s.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
+      lbl.addEventListener("click", function () { goBucket(b.id); });
       p.appendChild(dot); p.appendChild(lbl);
       box.appendChild(p);
     });
@@ -838,6 +897,8 @@
   }
   function toggle(m, r, pre, rep, mb, trackBtn) {
     var open = m.classList.toggle("expanded");
+    /* 'start' with the scroll margin above, so the banner lands under the sticky header, not behind it. */
+    if (open) { try { m.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { /* old browser */ } }
     if (open && !pre.getAttribute("data-loaded")) {
       pre.textContent = "Loading…";
       fetch("/m/api/messages/" + r.id, { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -927,11 +988,16 @@
       lh.forEach(function (r) { ls.appendChild(card(r)); });
       list.appendChild(ls);
     }
-    if (!any && D.first_sync && D.first_sync.length) {
+    if (!any && !query && D.first_sync && D.first_sync.length) {
       var rd = el("p", "empty", "Reading your mail: starting now. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.");
       rd.setAttribute("role", "status");
       list.appendChild(rd);
-    } else if (!any) list.appendChild(el("p", "empty", !D.mailboxes ? "" : query ? "No message here matches your search." : "Everything is handled. Nothing is waiting on you."));
+    } else if (!any) {
+      var anyLive = false;
+      D.buckets.forEach(function (b) { if (live(b.items).length) anyLive = true; });
+      list.appendChild(el("p", "empty", !D.mailboxes ? "" : query ? "Nothing matches that search."
+        : anyLive ? "Every bucket is hidden." : "Everything is handled. Nothing is waiting on you."));
+    }
   }
 
   function openIds() {
@@ -952,11 +1018,30 @@
   var mq = document.getElementById("mq");
   if (mq) mq.addEventListener("input", function () { query = mq.value.trim().toLowerCase(); render(); });
   var fb = document.getElementById("fetchBtn");
+  /* The Mac's Fetch new mail: the button reads Fetching... until it is done, then "Fetched. New mail is in and the
+     page was updated." Here the worker does the reading, so the page looks again every 3 seconds (up to 3 minutes)
+     until no mailbox is waiting, and shows what arrived without a reload. */
+  function fetchDone(ok) {
+    fb.disabled = false; fb.textContent = "Fetch new mail";
+    if (ok) toast("ok", "Fetched", "New mail is in and the page was updated.");
+    else toast("warn", "Still checking", "Your mailboxes are slow to answer. The page updates by itself when they are read.");
+  }
+  function fetchWait(tries) {
+    fetch("/m/api/digest", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function (d) {
+        if (d.checking && tries < 60) { setTimeout(function () { fetchWait(tries + 1); }, 3000); return; }
+        if (d.checking) { fetchDone(false); return; }
+        load().then(function () { fetchDone(true); });
+      })
+      .catch(function () { fb.disabled = false; fb.textContent = "Fetch new mail"; failed(); });
+  }
   if (fb) fb.addEventListener("click", function () {
-    fb.disabled = true; fb.textContent = "Checking\u2026";
+    fb.disabled = true; fb.textContent = "Fetching\u2026";
     post("/m/api/fetch").then(function (r) {
-      toast("ok", "Checking your mail", r.mailboxes + (r.mailboxes === 1 ? " mailbox is" : " mailboxes are") + " being checked now. Reload in a minute.");
-    }).catch(failed).then(function () { fb.disabled = false; fb.textContent = "Fetch new mail"; });
+      if (!r.mailboxes) { fetchDone(true); return; }
+      setTimeout(function () { fetchWait(0); }, 2000);
+    }).catch(function () { fb.disabled = false; fb.textContent = "Fetch new mail"; failed(); });
   });
   load();
   checkStrandedSends();
