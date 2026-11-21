@@ -331,12 +331,13 @@ def test_wrong_category_learns_and_undo_restores_the_previous_correction(site):
     assert "goes in One" in c.get("/settings").text
 
 
-def test_wrong_category_cannot_target_needs_you_or_another_users_category_or_message(site):
+def test_wrong_category_cannot_target_another_users_category_or_message(site):
     c, u, mb = setup(site)
     mid = add(site, u, mb, "who@x.org", 1, "hi")
     other = site.login("other@example.com")
     ocid = mk(site, other, "Theirs")
-    assert api(site, c, f"/m/api/messages/{mid}/pile", {"pile": "needsyou"}).status_code == 404
+    assert api(site, c, f"/m/api/messages/{mid}/pile", {"pile": "needsyou"}).status_code == 200   # the Mac files mail into Needs you too
+    assert api(site, c, f"/m/api/messages/{mid}/pile", {"pile": "money", "reach": "nonsense"}).status_code == 400
     assert api(site, c, f"/m/api/messages/{mid}/pile", {"pile": f"c{ocid}"}).status_code == 404
     assert api(site, other, f"/m/api/messages/{mid}/pile", {"pile": "money"}).status_code == 404
 

@@ -244,17 +244,29 @@ class CategoryMixin:
         return e
 
     # --- "wrong category": learn a correction for this sender ------------------------
-    def set_category(self, message_id: int, b: str) -> tuple:
+    def set_category(self, message_id: int, b: str, scope: str = "sender") -> tuple:
+        """File mail in bucket `b` (a bucket id; Needs you included, as on the Mac). `scope` is how far the
+        correction reaches: `message` (this one), `sender` (the address) or `domain`. Returns (row, edit)."""
         msg = self.message(message_id)
         addr = (msg.from_addr or "").lower()
         c = self.category_by_bid(b)
-        if msg.direction != "inbox" or not addr or c.kind == "needs_you":
+        if msg.direction != "inbox":
             raise HTTPException(404, "Not found")
-        row = self._pile_rule_for(addr)
-        e = self._edit("correction", row.id if row else 0, {"address": addr, "was": row.pile if row else None,
+        if scope == "message":
+            key = cat_mod.msg_key(msg.id)
+        elif scope == "domain":
+            key = cat_mod.domain_key(addr)
+        elif scope == "sender":
+            key = addr
+        else:
+            raise HTTPException(400, "Unknown scope")
+        if not key:
+            raise HTTPException(404, "Not found")
+        row = self._pile_rule_for(key)
+        e = self._edit("correction", row.id if row else 0, {"address": key, "was": row.pile if row else None,
                                                           "now": cat_mod.bid(c)})
         if row is None:
-            row = PileRule(user_id=self.user.id, address=addr, pile=cat_mod.bid(c))
+            row = PileRule(user_id=self.user.id, address=key, pile=cat_mod.bid(c))
             self.db.add(row)
         else:
             row.pile = cat_mod.bid(c)

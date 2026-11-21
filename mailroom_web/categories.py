@@ -59,6 +59,16 @@ def bid(cat):
     return cat.key or f"c{cat.id}"
 
 
+def msg_key(message_id):
+    """How a one-message correction is stored in the corrections list (next to `address` and `@domain` keys)."""
+    return f"#{int(message_id)}"
+
+
+def domain_key(address):
+    d = (address or "").lower().rpartition("@")[2].strip()
+    return "@" + d if d and "." in d else ""
+
+
 def clean_name(text):
     t = " ".join(unicodedata.normalize("NFKC", text or "").split())
     if not t or len(t) > NAME_MAX:
@@ -178,9 +188,24 @@ class Sorter:
         allowed = {bid(c) for c in ordered if c.kind == "normal" and not c.hidden}
         self.ai = {m: b for m, b in (ai or {}).items() if b in allowed}
 
+    def correction_for(self, row):
+        """The bucket the user filed this mail in, or None. Narrowest first, as on the Mac: this one message
+        (key `#<id>`), then the sender's address, then the sender's domain (key `@domain`)."""
+        addr = (row.from_addr or "").lower()
+        mid = getattr(row, "message_id", None)
+        if mid is not None:
+            hit = self.corrections.get(msg_key(mid))
+            if hit:
+                return hit
+        hit = self.corrections.get(addr)
+        if hit:
+            return hit
+        domain = addr.rpartition("@")[2]
+        return self.corrections.get("@" + domain) if domain else None
+
     def bucket_for(self, row):
         addr = (row.from_addr or "").lower()
-        hit = self.corrections.get(addr)
+        hit = self.correction_for(row)
         if hit:
             return hit
         subject = preview = None
