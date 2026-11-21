@@ -667,3 +667,57 @@ def test_migration_0024_is_safe_to_run_on_a_database_where_the_columns_are_text_
     command.upgrade(cfg, "head")          # nothing to do, no error
     command.downgrade(cfg, "0023")        # no data keys: allowed
     command.upgrade(cfg, "head")
+
+
+# --- third fix pass ----------------------------------------------------------------------------------------------
+def test_a_twin_made_before_the_seal_is_resolved_not_fatal(site):
+    """Reproduction: a legacy contact address has no blind index yet, so the app cannot see it and lets the same
+    address be added again; the seal used to die on the unique index and every later update rolled back."""
+    uid = legacy_rows(site)
+    with site.factory() as db:
+        scope = TenantScope(db, db.get(User, uid), site.settings, site.box)
+        scope.create_contact({"name": "Olga Again"}, email="old.sender@x.org", capped=False)
+        db.commit()
+        n_contacts = len(db.scalars(select(Contact)).all())
+    eng = strict(site).kw["bind"]
+    with eng.begin() as conn:                # twins for a correction and a tag too, the way the window could make them
+        conn.execute(text("INSERT INTO pile_rules (user_id, address, pile, created_at) VALUES (:u, 'twin@x.org', 'money',"
+                          " '2026-01-01 00:00:00')"), {"u": uid})
+    with site.factory() as db:
+        scope = TenantScope(db, db.get(User, uid), site.settings, site.box)
+        from mailroom_web.models import PileRule, Tag
+        db.add(PileRule(user_id=uid, address="twin@x.org", pile="people"))
+        db.add(Tag(user_id=uid, name="vip", name_key="vip", color="#000000", position=9))
+        db.commit()
+    lines = []
+    encrypt_existing.seal(strict(site), out=lines.append)
+    assert any("duplicates made before the seal were removed" in l for l in lines)
+    assert not any("old.sender" in l or "twin@" in l for l in lines)
+    assert encrypt_existing._marked(strict(site))
+    with site.factory() as db:
+        from mailroom_web.models import PileRule, Tag
+        assert len(db.scalars(select(Contact)).all()) == n_contacts           # no contact lost
+        assert [e.email for e in db.scalars(select(ContactEmail))].count("old.sender@x.org") == 1
+        rules = [r for r in db.scalars(select(PileRule)) if r.address == "twin@x.org"]
+        assert len(rules) == 1 and rules[0].pile == "people"                  # the newest correction wins
+        assert [t.name_key for t in db.scalars(select(Tag))].count("vip") == 1
+    assert encrypt_existing.seal(strict(site), out=lambda _l: None, force=True) is not None   # runs again cleanly
+
+
+def test_no_mark_when_a_table_was_skipped_and_rollback_drops_the_mark_first(site, monkeypatch):
+    legacy_rows(site)
+    real = encrypt_existing._ready
+    monkeypatch.setattr(encrypt_existing, "_ready", lambda f, cls, out: False if cls is Project else real(f, cls, out))
+    lines = []
+    encrypt_existing.seal(strict(site), out=lines.append)
+    assert not encrypt_existing._marked(strict(site)) and any("not marked complete" in l for l in lines)
+    monkeypatch.setattr(encrypt_existing, "_ready", real)
+    encrypt_existing.seal(strict(site), out=lambda _l: None)
+    assert encrypt_existing._marked(strict(site))
+
+    def boom(*a, **k):
+        raise RuntimeError("stopped half way")
+    monkeypatch.setattr(encrypt_existing, "sealed_left", boom)
+    with pytest.raises(RuntimeError):
+        encrypt_existing.rollback(strict(site), out=lambda _l: None)
+    assert not encrypt_existing._marked(strict(site))            # half-opened data is never called "all sealed"

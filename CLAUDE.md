@@ -312,9 +312,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     load the entity. Address blind indexes are normalised (trim, lower case) inside `Ring.bidx`. Deleting the account
     deletes the DEK from the live database; backups hold wrapped DEKs and age out after 30 days (no shredding of
     backups). Old plaintext rows still read; `python -m mailroom_web.encrypt_existing` seals them (`--dry-run`, batches,
-    trial decryption: a value is sealed only if it opens, so plain text shaped like `mre1:...` is sealed too; marks
-    `seal_complete` so later runs are instant; `--rollback` opens everything and then deletes the data keys), run by
-    `deploy/update.sh`. Alembic downgrade below 0023 is refused while `user_keys` has rows or any sealed value remains.
+    trial decryption: a value is "sealed" only if it opens, so plain text shaped like `mre1:...` is sealed too; a twin
+    made before the seal in a unique blind-index table (contact_emails, sender_rules, pile_rules, tags) is resolved by
+    keeping the older row (a correction keeps the newest category), counted, never fatal; writes the mark
+    `seal:<fingerprint of the sealed-column list>` in `access_log` only when no table was skipped, so later runs are
+    instant until a release seals more columns; `--force` re-checks every row; `--rollback` drops the mark first, opens
+    what really opens and deletes the data keys only when nothing sealed is left), run by `deploy/update.sh` and once by
+    `deploy/setup.sh`; the FIRST update to slice 67 needs it by hand (OPERATIONS.md), and the worker alerts the operator
+    (counts only) while rows are unsealed. Alembic downgrade below 0023/0024 is refused while `user_keys` has any row
+    (a value can only really be sealed while a data key exists); the migrations use no live model list.
     Operator CLI tools that open an account (`tokens create`, `setupfile`, `encrypt_existing`) write that account's staff
     access log (actor `system`); the public intake form opens the owner's key per guest request.
     `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Technical settings,

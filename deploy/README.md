@@ -17,7 +17,8 @@ Releases are git tags named `vYYYY.MM.DD` (`-2` for a second one that day). Test
 
 ## A. Docker Compose
 1. `cp deploy/env.example deploy/.env` and fill it in (long random values, no "change-me" left; keep `BACKUP_PASSPHRASE` somewhere offline too).
-2. The key file (field encryption, slice 67). Only on a NEW install with an empty database:
+2. The key file (field encryption, slice 67), BEFORE the first `docker compose up` or `run` (if the file is missing,
+   Docker creates an empty directory at that path and the app refuses to start). Only on a NEW install with an empty database:
    `sudo mkdir -p /etc/mailroom && (umask 077; openssl rand -hex 32 | sudo tee /etc/mailroom/kek >/dev/null) && sudo chown 10001:10001 /etc/mailroom/kek && sudo chmod 600 /etc/mailroom/kek`
    (10001 is the container user; the file lives outside the repository and the Docker build context, and
    `.dockerignore`/`.gitignore` refuse any `kek` file anyway). Copy it offline at once (password manager and paper): without it no stored data and
@@ -30,6 +31,14 @@ Releases are git tags named `vYYYY.MM.DD` (`-2` for a second one that day). Test
    `docker compose -f deploy/docker-compose.yml run --rm web python -m mailroom_web.encrypt_existing`
 5. `docker compose -f deploy/docker-compose.yml up -d`
 6. Check `https://app.mailroom.studio/health` answers `{"status":"ok"}`.
+
+**An existing Docker install from before field encryption (slice 67), once:** stop it
+(`docker compose -f deploy/docker-compose.yml down`, the data volumes stay), make the key file exactly as in step 2
+(this one time, because that database has no data keys yet: `python -m mailroom_web.encrypt_existing --key-status`
+inside the web container exits 0; if it exits 3, the database already has keys, so put back the saved copy instead),
+copy it offline, pull the new release, then steps 3, 4 (migrate, then seal: this is the step that encrypts what is
+already stored) and 5. If a directory appeared at `/etc/mailroom/kek` because the stack was started before the file
+existed, remove that empty directory first (`sudo rmdir /etc/mailroom/kek`).
 
 ## B. systemd (no Docker)
 Install Postgres 16, create the role (`CREATE ROLE mailroom LOGIN CREATEDB PASSWORD ...`, CREATEDB is needed by the nightly restore test) and database, copy the code to `/opt/mailroom`,

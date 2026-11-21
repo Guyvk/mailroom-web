@@ -164,6 +164,10 @@ fi
 # --- migrations -------------------------------------------------------------------------
 say "Migrations"
 ( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/alembic" upgrade head )   # settings travel in the environment, not on a command line
+# Seal check once (slice 67): on a fresh install it only writes the "all sealed" mark, so the worker's hourly check
+# stays instant; on an older install it seals what was stored before. A failure here is reported, not fatal.
+( load_env "$ENV_FILE"; cd "$APP_DIR"; runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/python" -m mailroom_web.encrypt_existing ) \
+  || say "The seal check could not run now; the worker will alert you if stored rows are still plain."
 
 # --- services ---------------------------------------------------------------------------
 say "Services"

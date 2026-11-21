@@ -130,6 +130,44 @@ def ensure_keys(factory, dry_run=False, out=print) -> int:
     return len(missing)
 
 
+# Tables whose blind index is unique per user: (the column holding it, the column it is computed from or None when
+# the column itself holds the derived key).
+UNIQUE = {"contact_emails": ("email_bidx", "email"), "sender_rules": ("address_bidx", "address"),
+          "pile_rules": ("address_bidx", "address"), "tags": ("name_key", None)}
+
+
+def _unique_key(spec, ring, fix):
+    """The unique blind index this row will get from `fix`, or None when it keeps the one it has."""
+    col, src = UNIQUE.get(spec.table, (None, None))
+    if col is None or ring is None:
+        return None
+    if src is not None:
+        v = fix.get(src)
+        return ring.bidx(spec.label(src), v) if isinstance(v, str) and v else None
+    v = fix.get(col)
+    return ring.bidx(spec.label(col), v) if isinstance(v, str) and v else None
+
+
+def _resolve_duplicate(db, cls, spec, row, key):
+    """A row stored before encryption (no blind index yet) can meet a twin made in the window between the update and
+    this seal (lookups by blind index could not see the old row, so the same address or tag name was added again).
+    The two hold the same address or name: keep the older row, delete the newer one, so the unique index holds and
+    nothing a person sees is lost (contacts stay; a correction keeps the newest choice of category). Returns the row
+    deleted, or None when there is no twin."""
+    col, _src = UNIQUE[spec.table]
+    with db.no_autoflush:
+        other = db.scalar(select(cls).where(cls.user_id == row.user_id, getattr(cls, col) == key, cls.id != row.id))
+    if other is None:
+        return None
+    keep, drop = (row, other) if row.id < other.id else (other, row)
+    if spec.table == "pile_rules":
+        newest = other if other.id > row.id else row
+        keep.pile = newest.pile
+    db.delete(drop)
+    db.flush()
+    return drop
+
+
 def seal(factory, dry_run=False, batch=BATCH, out=print, force=False) -> dict:
     """Seal every row stored before slice 67. Once a full run has finished (a mark in the access log), later runs
     return at once: from then on nothing plain can reach a sealed column. Each user whose data the check opened
@@ -144,9 +182,10 @@ def seal(factory, dry_run=False, batch=BATCH, out=print, force=False) -> dict:
     if _marked(factory) and not force:
         return counts
     ensure_keys(factory, dry_run, out)
-    opened, odd = set(), {}
+    opened, odd, twins, skipped = set(), {}, {}, False
     for cls, spec in crypto.SPECS.items():
         if not _ready(factory, cls, out):
+            skipped = True
             continue
         last, n = 0, 0
         while True:
@@ -155,7 +194,10 @@ def seal(factory, dry_run=False, batch=BATCH, out=print, force=False) -> dict:
                 if not rows:
                     break
                 last = rows[-1].id
+                gone = set()
                 for row in rows:
+                    if row.id in gone:
+                        continue
                     uid = row.user_id
                     ring = crypto.peek_ring(db, uid) if dry_run else crypto.ring_for(db, uid)
                     if ring is not None:
@@ -166,6 +208,14 @@ def seal(factory, dry_run=False, batch=BATCH, out=print, force=False) -> dict:
                     n += 1
                     if dry_run:
                         continue
+                    key = _unique_key(spec, ring, fix)
+                    if key is not None:
+                        drop = _resolve_duplicate(db, cls, spec, row, key)
+                        if drop is not None:
+                            twins[spec.table] = twins.get(spec.table, 0) + 1
+                            gone.add(drop.id)
+                            if drop is row:
+                                continue
                     for col, value in fix.items():
                         set_committed_value(row, col, None)    # never compare with a sealed placeholder
                         setattr(row, col, value)
@@ -177,7 +227,11 @@ def seal(factory, dry_run=False, batch=BATCH, out=print, force=False) -> dict:
     for table, k in odd.items():
         out(f"{table}: {k} values looked sealed but did not open with their owner's key; "
             f"{'would be' if dry_run else 'were'} sealed as plain text")
-    if not dry_run:
+    for table, k in twins.items():
+        out(f"{table}: {k} duplicates made before the seal were removed (the older row with the same value was kept)")
+    if skipped:
+        out("not marked complete: a table above was skipped; run again after `alembic upgrade head`")
+    if not dry_run and not skipped:
         from .models import AccessLog
         with factory() as db:
             for uid in sorted(opened):
@@ -197,6 +251,10 @@ def rollback(factory, dry_run=False, batch=BATCH, out=print) -> dict:
     if _ready(factory, models.UserKey, out):
         with factory() as db:
             crypto.verify_kek(db.connection(), crypto._kek(db))
+    if not dry_run and _ready(factory, models.AccessLog, out):
+        with factory() as db:                 # from the first opened row on, "everything is sealed" is no longer true
+            db.execute(delete(models.AccessLog).where(models.AccessLog.action.like(MARK_PREFIX + "%")))
+            db.commit()
     for cls, spec in crypto.SPECS.items():
         if not _ready(factory, cls, out):
             continue

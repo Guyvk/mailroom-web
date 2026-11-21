@@ -29,7 +29,6 @@ WORDS = {
     "cli_setup_apply": "The server operator applied a setup file (categories, tags) to your account with a command-line tool",
     "cli_seal": "Mailroom's encryption tool opened your stored data once to check it and seal what was stored before",
     "cli_rollback": "The server operator turned the encryption of your stored data off (to go back to an older version)",
-    "seal_complete": "Every stored row was sealed",
 }
 STAFF = ("support", "admin", "system")
 
