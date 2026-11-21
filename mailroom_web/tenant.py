@@ -1087,8 +1087,16 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         moved_json["fields"] = gained
         log.moved_emails_json = json.dumps(moved_json)
         keep.links = contacts_mod.clean_links(f"{keep.links}\n{other.links}")
-        if other.notes and other.notes != keep.notes:
-            keep.notes = f"{keep.notes}\n\n{other.notes}".strip()
+        if other.notes and other.notes not in (keep.notes or ""):      # the Mac: concatenated with a rule between, never picked
+            keep.notes = "\n\n---\n".join(x for x in (keep.notes, other.notes) if x)
+        if keep.phone and other.phone:                                   # phone numbers are a list: unioned, not dropped
+            have = [x.strip() for x in keep.phone.split(",") if x.strip()]
+            for x in (y.strip() for y in other.phone.split(",")):
+                if x and x not in have:
+                    have.append(x)
+            keep.phone = ", ".join(have)[:contacts_mod.LIMITS["phone"]]
+        if not keep.email and other.email:
+            keep.email = other.email
         keep.msg_in += other.msg_in
         keep.msg_out += other.msg_out
         dates = [d for d in (keep.first_contact, other.first_contact) if d]

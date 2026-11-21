@@ -1,0 +1,50 @@
+"""Deep parity (CRM + pipeline): the contact panel behaves like the Mac's. Run with `-m browser`."""
+import pytest
+
+from mailroom_web.security import csrf_token_for
+
+from .test_browser_journeys import ME, SECRET, SIZES, chromium, live  # noqa: F401  (fixtures)
+from .test_browser_m_shell import _sign_in
+
+pytestmark = pytest.mark.browser
+
+
+def _post(ctx, live, url, **data):
+    ck = {c["name"]: c["value"] for c in ctx.cookies()}
+    data["csrf_token"] = csrf_token_for(SECRET, ck["mr_csrf"])
+    r = ctx.request.post(live.url + url, form=data)
+    assert r.status == 200, r.text()
+    return r.json()
+
+
+@pytest.mark.parametrize("size", ["phone", "desktop"])
+def test_panel_phone_notes_links_escape_and_e_key(chromium, live, size):  # noqa: F811
+    ctx = chromium.new_context(**SIZES[size])
+    page = ctx.new_page()
+    page.set_default_timeout(10_000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        _sign_in(page, live)
+        _post(ctx, live, "/m/api/contacts/new", name="Sara Kim", email="sara@kim.example")
+        page.goto(live.url + "/m/crm")
+        page.locator("[data-row]").first.click()
+        page.locator("#panel.on").wait_for()
+        page.keyboard.press("e")                                  # the Mac's shortcut
+        page.locator("#f_name").wait_for()
+        page.fill("#f_phone", "0031 6 12345678, +351900000001")
+        page.locator("#f_name").focus()                           # leaving the box reformats the list
+        assert page.input_value("#f_phone") == "+31 6 12 34 56 78, +351 900 000 001"
+        page.fill("#f_notes", "see www.example.com/x and hello")
+        page.keyboard.press("Escape")                             # one step back to the view, saving
+        page.locator("#f_name").wait_for(state="detached")
+        assert page.locator("#panel.on").count() == 1
+        text = page.inner_text("#panel")
+        assert "+31 6 12 34 56 78" in text and "+351 900 000 001" in text
+        assert "www.example.com/x" in text and "see and hello" in text   # the address moved out of the notes into Links
+        assert page.locator('#panel a[href^="tel:"]').count() == 2
+        page.keyboard.press("Escape")
+        page.locator("#panel.on").wait_for(state="detached")
+        assert not errors
+    finally:
+        ctx.close()

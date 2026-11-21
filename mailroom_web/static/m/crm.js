@@ -629,7 +629,7 @@
     if (c.emails.length) rows.push(row("Email", c.emails.map(function (e) {
       return '<div><a href="mailto:' + esc(e) + '">' + esc(e) + "</a></div>";
     }).join(""), "multi"));
-    if (c.phone) rows.push(row("Phone", '<div><a href="tel:' + esc(c.phone.replace(/[^\d+]/g, "")) + '">' + esc(c.phone) + "</a></div>", "multi"));
+    if (c.phone) rows.push(row("Phone", c.phone.split(",").map(function (p) { p = p.trim(); return p ? '<div><a href="tel:' + esc(p.replace(/[^\d+]/g, "")) + '">' + esc(p) + "</a></div>" : ""; }).join(""), "multi"));
     if (c.links.length) rows.push(row("Links", c.links.map(function (v) {
       return '<div><a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v.replace(/^https?:\/\//, "")) + "</a></div>";
     }).join(""), "multi"));
@@ -734,8 +734,8 @@
     else h += field("emails", "Email addresses", (c.emails || []).join("\n"),
       "One address per line. The first one is the main address. Add, correct or remove lines, then Save (you can undo it).",
       "textarea", 'rows="3" maxlength="3300" autocomplete="off" spellcheck="false"');
-    h += field("phone", "Phone", c.phone, null, null, 'maxlength="100"');
-    h += field("links", "Links", c.links.join("\n"), "One web address per line (https://…).", "textarea");
+    h += field("phone", "Phone", c.phone, "Comma separated. Reformatted when you leave the box.", null, 'maxlength="100"');
+    h += field("links", "Links", c.links.join("\n"), "One web address per line. A web address typed in Notes moves here when you save.", "textarea");
     h += '<div class="fsec">Filing</div>';
     h += tagPicker(c);
     h += field("follow_up", "Reminder", c.follow_up, "Start with a date, like 2026-11-21, to see it become due.");
@@ -810,11 +810,55 @@
     updateDrawerState();
   }
 
-  function applySaved(r, text) {
+  /* ---- phone numbers: the Mac's formatPhone, applied when you leave the box; the box holds a comma-separated list ---- */
+  var NL_AREA2 = "10 13 15 20 23 24 26 30 33 35 36 38 40 43 45 46 50 53 55 58 70 71 72 73 74 75 76 77 78 79".split(" ");
+  var PHONE_CC = ["351", "44", "49", "31", "32", "33", "34", "1"];
+  var PHONE_GROUPS = {
+    "351": function () { return [3, 3, 3]; },
+    "31": function (n) { return n[0] === "6" ? [1, 2, 2, 2, 2] : (NL_AREA2.indexOf(n.slice(0, 2)) > -1 ? [2, 3, 4] : [3, 3, 3]); },
+    "44": function () { return [4, 3, 3]; }, "49": function () { return [3, 3, 4]; }, "32": function () { return [3, 2, 2, 2]; },
+    "33": function () { return [1, 2, 2, 2, 2]; }, "34": function () { return [3, 3, 3]; }, "1": function () { return [3, 3, 4]; } };
+  function formatPhone(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    var m = s.match(/(?:\s|^)(?:ext|x|toestel)\.?\s*(\d{1,6})\s*$/i);
+    var ext = m ? m[1] : "";
+    var d = (m ? s.slice(0, m.index) : s).replace(/[^\d+]/g, "");
+    if (d.slice(0, 2) === "00") d = "+" + d.slice(2);
+    d = d[0] === "+" ? "+" + d.slice(1).replace(/\+/g, "") : d.replace(/\+/g, "");
+    if (!d.replace(/\+/g, "")) return s;
+    var out;
+    if (d[0] === "+") {
+      var rest = d.slice(1), cc = null;
+      for (var i = 0; i < PHONE_CC.length; i++) if (rest.indexOf(PHONE_CC[i]) === 0) { cc = PHONE_CC[i]; break; }
+      if (cc) {
+        var n = rest.slice(cc.length).replace(/^0+/, ""), parts = [], at = 0, shape = PHONE_GROUPS[cc](n);
+        for (var g = 0; g < shape.length; g++) { if (at >= n.length) break; parts.push(n.slice(at, at + shape[g])); at += shape[g]; }
+        if (at < n.length) parts.push(n.slice(at));
+        out = "+" + cc + " " + parts.filter(Boolean).join(" ");
+      } else out = "+" + rest.replace(/(\d{3})(?=\d)/g, "$1 ");
+    } else out = d.replace(/^(0\d)(\d+)$/, "$1 $2").replace(/^(\d{3,4})(\d+)$/, "$1 $2");
+    return out.replace(/\s+/g, " ").trim() + (ext ? " ext " + ext : "");
+  }
+  function formatPhones(v) { return String(v || "").split(",").map(formatPhone).filter(Boolean).join(", "); }
+
+  /* Web addresses typed into the notes move to the end of Links when you save, once; the rest of the note stays as typed. */
+  var NOTE_URL = /\b(?:https?:\/\/|www\.)[^\s<>"'()]+[^\s<>"'().,;:!?]/gi;
+  function notesToLinks(fields, base) {
+    if (typeof fields.notes !== "string") return;
+    var found = fields.notes.match(NOTE_URL);
+    if (!found) return;
+    var had = (fields.links !== undefined ? fields.links.split("\n") : (base && base.links) || []).map(function (x) { return x.trim(); }).filter(Boolean);
+    found.forEach(function (u) { u = /^www\./i.test(u) ? "https://" + u : u; if (had.indexOf(u) < 0) had.push(u); });
+    fields.links = had.join("\n");
+    fields.notes = fields.notes.replace(NOTE_URL, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+  }
+
+  function applySaved(r, text, title) {
     detail = r.contact; draft = {}; mode = "view";
     drawContact();
     return load().then(function () {
-      toast("ok", "Saved", text || "Saved.", [["Undo", function () {
+      toast("ok", title || "Saved", text || "Saved.", [["Undo", function () {
         post(r.undo).then(function () { return openContact(CUR, true); }).then(load).catch(failed);
       }]]);
     });
@@ -822,6 +866,7 @@
   function saveContact() {
     if (!Object.keys(draft).length) { mode = "view"; drawContact(); return Promise.resolve(true); }
     var id = CUR;
+    notesToLinks(draft, detail);
     if (id === null) return createContact();
     /* Resolves true when saved, false when not: on failure the draft and the panel stay as they are. */
     return post("/m/api/contacts/" + id + "/edit", draft).then(function (r) { return applySaved(r).then(function () { return true; }); })
@@ -846,6 +891,7 @@
     go();
   }
   function createContact() {
+    notesToLinks(draft, detail);
     var sent = JSON.parse(JSON.stringify(draft));
     return post("/m/api/contacts/new", sent).then(function (r) {
       /* Saved. Only now is the form cleared; a failed reload below still counts as success. */
@@ -878,7 +924,9 @@
   function setReminder(value) {
     if (!detail || value === detail.follow_up) return;
     post("/m/api/contacts/" + CUR + "/edit", { follow_up: value }).then(function (r) {
-      return applySaved(r, value ? "Reminder set." : "Reminder cleared.");
+      var day = dueDate(value);
+      return applySaved(r, contactLabel(r.contact) + (day ? " — " + day + ", " + whenText(day) : ". No date on them now."),
+        value ? "Reminder set" : "Reminder cleared");
     }).catch(function (e) { failed(e); drawContact(); });             // the box goes back to what is stored
   }
 
@@ -898,6 +946,7 @@
       return load().then(function () { return openContact(id, true); });
     }).catch(failed);
   }
+  window.addEventListener("beforeunload", function (e) { if (newFormDirty()) { e.preventDefault(); e.returnValue = ""; } });
   /* ---- events ---- */
   document.addEventListener("click", function (e) {
     var t = e.target;
@@ -908,7 +957,7 @@
     var s = t.closest("[data-sort]");
     if (s) { sortBy(s.getAttribute("data-sort")); return; }
     var o = t.closest("[data-open]");
-    if (o) { e.preventDefault(); openContact(parseInt(o.getAttribute("data-open"), 10)); return; }
+    if (o) { e.preventDefault(); guardedOpen(parseInt(o.getAttribute("data-open"), 10)); return; }
     var tp = t.closest("[data-tagpick]");
     if (tp) { toggleTag(tp.getAttribute("data-tagpick")); return; }
     var pa = t.closest("[data-pact]");
@@ -953,6 +1002,7 @@
       setReminder(t.value ? t.value + (note ? " " + note : "") : note);
       return;
     }   // in edit it is just part of the draft
+    if (t.id === "f_phone") { t.value = formatPhones(t.value); }
     if (t.matches("[data-field]")) onField(e);
   });
   document.addEventListener("input", function (e) {
@@ -963,7 +1013,14 @@
     if (e.key === "Escape") {
       if (!$("newMenu").hidden) { closeNewMenu(); $("newBtn").focus(); }
       else if ($("modal").classList.contains("on")) closeModal();
-      else if ($("panel").classList.contains("on")) closeContact();
+      else if ($("panel").classList.contains("on")) {
+        if (mode === "edit" && detail && detail.id !== null) {       // one step back to the view first, saving what was typed
+          if (Object.keys(draft).length) saveContact(); else { mode = "view"; drawContact(); }
+        } else closeContact();
+      }
+    } else if (e.key === "e" && !e.metaKey && !e.ctrlKey && !e.altKey && $("panel").classList.contains("on") && mode !== "edit" &&
+               detail && detail.id !== null && !detail.hidden && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target.tagName || ""))) {
+      e.preventDefault(); enterEdit();
     } else if (e.key === "Enter" && e.target.id === "f_tags_new") {
       e.preventDefault(); addTag();
     } else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-row]")) {

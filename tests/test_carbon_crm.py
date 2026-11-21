@@ -319,3 +319,18 @@ def test_crm_js_bulk_confirm_keeps_undo_and_new_contact_keeps_the_form_on_refusa
     create = js.split("function createContact()")[1].split("\n  function ")[0]
     assert "return false" in create and "draft = {}" in create.split(".then(function (r)")[1]
     assert "failed(e)" in create
+
+
+def test_merge_follows_the_mac_rules_notes_rule_phone_union_and_primary_address(site):
+    """Parity (deep CRM): notes joined with a rule, phone numbers unioned, an empty primary address filled."""
+    c = site.login("owner@example.com")
+    t = site.csrf(c)
+    a = c.post("/m/api/contacts/new", data={"csrf_token": t, "name": "A", "notes": "first", "phone": "+31 6 12 34 56 78"}).json()["id"]
+    b = c.post("/m/api/contacts/new", data={"csrf_token": t, "name": "B", "email": "b@x.org", "notes": "second",
+                                           "phone": "+351 900 000 001"}).json()["id"]
+    r = c.post(f"/m/api/contacts/{a}/merge", data={"csrf_token": t, "other_id": str(b)})
+    assert r.status_code == 200, r.text
+    d = c.get(f"/m/api/contacts/{a}").json()
+    assert d["notes"] == "first\n\n---\nsecond"
+    assert d["phone"] == "+31 6 12 34 56 78, +351 900 000 001"
+    assert d["emails"] == ["b@x.org"]
