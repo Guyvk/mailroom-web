@@ -94,7 +94,7 @@ replied to, multiple mailboxes, one list.
 3. `/multiple-inboxes-one-view/`: "Several email accounts, one view". Intent:
    comparing unified inboxes; positions a follow-up desk as the thing beside
    your mail app, not another mail app.
-4. `/email-for-freelancers/`: "Email follow-up for freelancers with 2 to 5 mailboxes".
+4. `/email-for-freelancers/`: "Email follow-up for freelancers with 2 to 6 mailboxes".
    Intent: the first buyers; also catches "email CRM for freelancers" seekers
    who want something lighter, without claiming CRM features.
 

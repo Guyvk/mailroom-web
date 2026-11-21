@@ -298,7 +298,7 @@ A paid webhook (first delivery only) mails the buyer a sign-in link; the first
 sign-in of an account with no mailbox lands on Add a mailbox, then Today. `/help`
 (public, also readable while locked) has per-provider app password steps, connect
 errors, why someone is waiting, export, delete and the limits; `/help/contact`
-(sign in needed, 5 per hour) sends one mail to `SUPPORT_EMAIL`. Limits (5 mailboxes,
+(sign in needed, 5 per hour) sends one mail to `SUPPORT_EMAIL`. Limits (6 mailboxes,
 100 AI drafts, 12 months) were already enforced; messages at the limit are plain.
 Walk-through test: `tests/test_selfserve.py`.
 

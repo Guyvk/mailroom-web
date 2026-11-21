@@ -288,7 +288,7 @@ def test_the_legal_footer_line_is_on_every_page():
 
 def test_pricing_page_states_the_numbers_and_the_promises():
     t = (SITE / "pricing/index.html").read_text()
-    for must in ("EUR 50 once. No subscription.", "5 mailboxes", "12 months", "100 AI drafts", "14 days", "90 days", "merchant of record",
+    for must in ("EUR 50 once. No subscription.", "6 mailboxes", "12 months", "100 AI drafts", "14 days", "90 days", "merchant of record",
                  "Mailroom by GvK", "Portugal", "Most tools in this space charge every month, per person"):
         assert must in t, must
     assert not re.search(r"(\$|€|EUR )\s?\d+\s*(/|a|per) ?(month|mo|user|seat)", t)
@@ -503,9 +503,8 @@ def test_compare_pages_say_plainly_where_the_other_tool_wins():
     outlook = "Outlook or Microsoft 365"
     for rel in ("compare/streak/index.html", "compare/superhuman-fyxer/index.html"):
         t = _main_text(rel)
-        assert outlook in t and "yet" in t, rel
-    t = _main_text("compare/superhuman-fyxer/index.html")
-    assert "a real reason to pick one of the other two" in t
+        assert outlook in t and "Microsoft sign-in" in t, rel
+        assert "Microsoft 365 yet" not in t and "not ready yet" not in t, rel
     t = _main_text("compare/honeybook-dubsado/index.html")
     assert "check that it is offered in your country" in t
     for rel in COMPARES:

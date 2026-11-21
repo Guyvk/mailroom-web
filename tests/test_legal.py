@@ -48,7 +48,7 @@ def test_terms_hold_the_promised_points(site):
     t = site.client().get("/terms").text
     for phrase in ("EUR 50 plus VAT, once", "including your country's VAT", "merchant of record", "Stripe Managed Payments",
                    "14 days", "no questions asked", "for as long as Mailroom runs", "press Send",
-                   "5 mailboxes", "12 months", "100 AI drafts",
+                   "6 mailboxes", "12 months", "100 AI drafts",
                    "at least 90 days", "full, final export", "less than 12 months before that notice gets a full refund",
                    "limited to the price you paid", "If you are a consumer, you keep all the rights",
                    "Portuguese law", "courts of Lisbon", "courts where you live",
