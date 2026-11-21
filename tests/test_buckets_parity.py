@@ -92,3 +92,22 @@ def test_corrections_list_in_settings_reads_in_words(site):
     page = c.get("/settings").text
     assert "everything from @y.example" in page and "this one message" in page
     assert "#%d" % m not in page
+
+
+# --- the page script (the browser test, `pytest -m browser`, runs it for real; these hold in CI without a browser) ---
+
+JS = (ROOT / "mailroom_web/static/m/digest.js").read_text()
+
+
+def test_digest_script_closes_the_picker_before_reloading_so_the_row_moves_at_once():
+    body = JS[JS.index("function moveTo("):]
+    body = body[:body.index("\n  }\n")]
+    assert body.index("closeFixMenus()") < body.index("load()")      # an open picker would hold the new list back
+    assert '{ pile: b.id, reach: reach }' in body
+
+
+def test_digest_script_offers_the_macs_scopes_and_every_other_bucket_and_jumps_like_the_mac():
+    assert "everything from @" in JS and "just this message" in JS and "Where does it belong?" in JS
+    assert "b.id !== here" in JS and "D.buckets.slice(1)" not in JS    # Needs you is offered, the current bucket is not
+    assert "function goBucket" in JS and "off[id] = false" in JS       # a hidden bucket is shown before jumping
+    assert "classList.toggle(\"stuck\"" in JS and "--hdr" in JS          # the sticky bar's underline and offset
