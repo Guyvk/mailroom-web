@@ -162,7 +162,7 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
 - **The way back** (only before installing a version older than slice 67; Mailroom stopped, backup taken):
   `venv/bin/python -m mailroom_web.encrypt_existing --rollback` with the same settings and key file. It opens every row
   back to plain text and, when nothing sealed is left, deletes the data keys; only then does `alembic downgrade`
-  allow going below revision 0023. Each opened account sees this in its staff access log until the downgrade.
+  allow going below revision 0024. Each opened account sees this in its staff access log until the downgrade.
 - **Deleting an account** removes its data key and data from the live database at once. Backups still hold both
   (the data key locked by the key file) until they age out after 30 days: there is no "shredding" of backups.
 - **Nightly backup** (03:15): the whole database, encrypted with `BACKUP_PASSPHRASE`, kept 30 days

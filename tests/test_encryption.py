@@ -654,7 +654,7 @@ def test_key_files_never_enter_the_image_or_the_repository():
     assert "./kek" not in (root / "deploy/docker-compose.yml").read_text()
 
 
-def test_migration_0024_is_safe_to_run_on_a_database_where_the_columns_are_text_already(tmp_path):
+def test_migration_0025_is_safe_to_run_on_a_database_where_the_columns_are_text_already(tmp_path):
     from alembic import command
     from alembic.config import Config
     url = f"sqlite:///{tmp_path}/m.db"
@@ -663,9 +663,9 @@ def test_migration_0024_is_safe_to_run_on_a_database_where_the_columns_are_text_
     cfg.set_main_option("script_location", str(root / "migrations"))
     cfg.set_main_option("sqlalchemy.url", url)
     command.upgrade(cfg, "head")
-    command.stamp(cfg, "0023")            # an early copy of 0023 already made them TEXT
+    command.stamp(cfg, "0024")            # an early copy of 0023 already made them TEXT
     command.upgrade(cfg, "head")          # nothing to do, no error
-    command.downgrade(cfg, "0023")        # no data keys: allowed
+    command.downgrade(cfg, "0024")        # no data keys: allowed
     command.upgrade(cfg, "head")
 
 

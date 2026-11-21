@@ -402,6 +402,21 @@ class InviteCode(Base):
     used_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Slice 68: hash of the address this invite was mailed to (admin "Send invite"); only that address can use it.
+    invited_email_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
+
+class InviteTicket(Base):
+    """Slice 68: proof that an address opened its sign-in link, kept while it types an invite code.
+    Only the hash of the random ticket is stored; bound to one address; single use; short life."""
+    __tablename__ = "invite_tickets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    attempts: Mapped[int] = mapped_column(default=0)
 
 
 class Feedback(Base):

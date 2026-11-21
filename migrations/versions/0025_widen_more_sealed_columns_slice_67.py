@@ -1,15 +1,15 @@
 """Slice 67 fix pass: two more columns are sealed (projects.discipline, intake_entries.catch_up_on), so they become
 TEXT like the other sealed columns. Idempotent: a database where they are TEXT already (a development database that
-ran an early copy of 0023) is left as it is.
+ran an early copy of the encryption migration) is left as it is.
 
-Revision ID: 0024
-Revises: 0023
+Revision ID: 0025
+Revises: 0024
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = '0024'
-down_revision = '0023'
+revision = '0025'
+down_revision = '0024'
 branch_labels = None
 depends_on = None
 

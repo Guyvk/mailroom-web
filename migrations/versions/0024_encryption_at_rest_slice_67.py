@@ -6,15 +6,15 @@ run and a rollback: `python -m mailroom_web.encrypt_existing` (deploy/update.sh 
 Downgrading needs `python -m mailroom_web.encrypt_existing --rollback` FIRST (sealed values do not fit the
 old column lengths).
 
-Revision ID: 0023
+Revision ID: 0024
 Revises: 0022
 """
 from alembic import op
 import sqlalchemy as sa
 import mailroom_web.db
 
-revision = '0023'
-down_revision = '0022'
+revision = '0024'
+down_revision = '0023'
 branch_labels = None
 depends_on = None
 

@@ -49,7 +49,7 @@ def _pg_kek():
 class Site:
     """An app plus helpers for acting as several users."""
 
-    def __init__(self, ms=None, ai=None, own_ai_http=None, **settings_kw):
+    def __init__(self, ms=None, ai=None, own_ai_http=None, google_http=None, **settings_kw):
         self.settings = make_settings(**settings_kw)
         self.mailer = MemoryMailer()
         self.tested = []
@@ -65,7 +65,7 @@ class Site:
             return self.imap.connect(params)
 
         self.app = create_app(self.settings, mailer=self.mailer, connection_tester=tester,
-                              imap_connect=imap_connect, ms_client=ms, ai_client=ai, own_ai_http=own_ai_http)
+                              imap_connect=imap_connect, ms_client=ms, ai_client=ai, own_ai_http=own_ai_http, google_login_http=google_http)
         self.factory = self.app.state.session_factory
         self.box = SecretBox(SECRET)
 

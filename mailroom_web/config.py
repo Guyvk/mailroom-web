@@ -53,6 +53,9 @@ class Settings:
     # Google Contacts import (slice 37, read-only). Hidden until both are set.
     google_client_id: str = ""
     google_client_secret: str = ""
+    # "Continue with Google" on login/join (slice google-login). Off until Guy added the redirect URI
+    # https://app.mailroom.studio/login/google/callback to the OAuth client: GOOGLE_LOGIN=1.
+    google_login: bool = False
     # Payment (slice 15). Off until PAYMENT_REQUIRED=1; then an account needs a paid
     # order (Stripe webhook) or an invite code before anything but Your data works.
     payment_required: bool = False
@@ -129,6 +132,7 @@ def load_settings(env=None) -> Settings:
         ms_tenant=env.get("MS_TENANT", "common").strip() or "common",
         google_client_id=env.get("GOOGLE_CLIENT_ID", "").strip(),
         google_client_secret=env.get("GOOGLE_CLIENT_SECRET", "").strip(),
+        google_login=_bool(env.get("GOOGLE_LOGIN"), False),
         payment_required=_bool(env.get("PAYMENT_REQUIRED")),
         stripe_webhook_secret=env.get("STRIPE_WEBHOOK_SECRET", "").strip(),
         payment_currency=(env.get("PAYMENT_CURRENCY", "EUR").strip().upper() or "EUR"),

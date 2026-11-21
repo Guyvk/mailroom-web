@@ -80,6 +80,7 @@ def init_db(engine, managed=None, kek=None):
     _add_freshness_columns(engine)
     _add_morning_columns(engine)
     _add_login_token_columns(engine)
+    _add_invite_columns(engine)
     _add_payment_columns(engine)
     _add_contact_columns(engine)
 
@@ -174,6 +175,20 @@ def _add_login_token_columns(engine):
             conn.execute(text("ALTER TABLE login_tokens ADD COLUMN invite_hash VARCHAR(64)"))
     except Exception:
         if "invite_hash" not in {c["name"] for c in inspect(engine).get_columns("login_tokens")}:
+            raise
+
+
+def _add_invite_columns(engine):
+    """Databases made before slice 68: the address an invite was mailed to."""
+    from sqlalchemy import inspect, text
+    if "invited_email_hash" in {c["name"] for c in inspect(engine).get_columns("invite_codes")}:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE invite_codes ADD COLUMN invited_email_hash VARCHAR(64)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_invite_codes_invited_email_hash ON invite_codes (invited_email_hash)"))
+    except Exception:
+        if "invited_email_hash" not in {c["name"] for c in inspect(engine).get_columns("invite_codes")}:
             raise
 
 

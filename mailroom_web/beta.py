@@ -84,10 +84,13 @@ def optout_url(settings, user_id) -> str:
 def invite_mail(settings, code: str):
     subject = "You are invited to the Mailroom beta"
     body = (f"Hello,\n\nYou are invited to try Mailroom, a follow-up desk that shows who you owe a "
-            f"reply to across your mailboxes.\n\n1. Open {settings.base_url}/join\n"
-            f"2. Type this email address and your invite code: {code}\n"
-            f"3. Press Email me a link and tap the link in the mail we send you.\n\n"
-            "The code works once. There is a Feedback button on every screen; we read every note.\n")
+            f"reply to across your mailboxes.\n\n1. Open {settings.base_url}/join?code={code}\n"
+            "2. Type this email address and press Email me a link.\n"
+            "3. Tap the link in the mail we send you.\n\n"
+            "You can also just log in with this address: the invite is saved for it.\n"
+            f"Your invite code: {code}\n(Only needed if the link does not fill it in.)\n\n"
+            "The code works once and only for this address. There is a Feedback button on every screen; "
+            "we read every note.\n")
     return subject, body
 
 

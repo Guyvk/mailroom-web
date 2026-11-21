@@ -19,7 +19,7 @@ from sqlalchemy import delete, func, or_, select, update
 from .config import Settings
 from . import sender
 from . import categories as cat_mod, ai as ai_mod, classify, msauth, contacts as contacts_mod, projects as projects_mod
-from .models import (AccessLog, UserKey, AiKey, AiSort, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
+from .models import (InviteTicket, AccessLog, UserKey, AiKey, AiSort, WelcomeLog, WelcomeSetting, IntakeEntry, IntakeSetting, PackRun, UserPref, Board, BoardEdit, BoardOutcome, BoardStage, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, ImportDraft, ImportRun, ContactAccount, ApiToken, SyncConflict, Project, ProjectEdit, ProjectThread, Contact, ContactEdit, ContactEmail, ContactMerge, Feedback, InviteCode, LoginToken, Payment, UserDay, ConversationRule, Mailbox, Message, OAuthState, Outbox, PileRule,
                      Reminder,
                      SenderRule, Session, User, utcnow)
 from .redact import describe
@@ -1518,9 +1518,10 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                       Message, Mailbox, Session, AccessLog, UserKey):
             self.db.execute(delete(model).where(model.user_id == uid))     # the data key last: any copy left is unreadable
         self.db.execute(delete(LoginToken).where(LoginToken.email == self.user.email))
+        self.db.execute(delete(InviteTicket).where(InviteTicket.email == self.user.email))
         # Accounting: the order number, amount and status stay; the email address goes.
         self.db.execute(update(Payment).where((Payment.email == self.user.email.lower()) | (Payment.user_ref == uid)).values(email=""))
-        self.db.execute(update(InviteCode).where(InviteCode.used_by_user_id == uid).values(used_by_user_id=None))
+        self.db.execute(update(InviteCode).where(InviteCode.used_by_user_id == uid).values(used_by_user_id=None, invited_email_hash=None))
         self.db.execute(delete(User).where(User.id == uid))
         self.db.commit()
 
