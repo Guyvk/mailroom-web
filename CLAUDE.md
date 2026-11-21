@@ -71,7 +71,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https.
 8. **Mailbox failures stay local.** One mailbox failing never affects another;
    a failed sync stores nothing but its own `last_error`.
-9. **Limits:** max 5 mailboxes per user (server-side); stored mail deleted after 12 months.
+9. **Limits:** max 6 mailboxes per user (server-side); stored mail deleted after 12 months.
 10. **Outbound connections to private/loopback addresses are refused** unless
     `ALLOW_PRIVATE_HOSTS=1` (dev/tests): customers type the host.
 11. **Store less.** Mail rows hold headers and a preview of at most 200

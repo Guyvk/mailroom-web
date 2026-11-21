@@ -26,7 +26,7 @@ class Settings:
     mail_smtp_user: str = ""
     mail_smtp_password: str = ""
     # Product limits and windows.
-    mailbox_limit: int = 5                 # fair use, per user
+    mailbox_limit: int = 6                 # fair use, per user
     history_months: int = 12               # how much history is read, a month per pass
     retention_days: int = 365              # "12 months"
     digest_days: int = 14
