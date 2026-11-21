@@ -212,7 +212,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if not ctx["can_send"]:
             raise sender.ReplyError("This mailbox has no outgoing (SMTP) server set up. "
                                     "Add one under Mailboxes first.")
-        ctx["body"] = sender.clean_body(body)
+        ctx["body"] = sender.clean_body(sender.render_plain(body))
         ctx["cc"] = sender.validate_cc(ctx["cc_options"], cc_wanted)
         return ctx
 
@@ -1392,6 +1392,22 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             self.db.commit()
         return row
 
+    def project_for_message(self, message_id: int):
+        """The live (not archived, not deleted) project this message's conversation is already on, or None:
+        the card shows "Opp ✓" and opens it instead of making a second one (the Mac's trackOpp)."""
+        key = self._thread_key_of(self.message(message_id))
+        for link in self.db.scalars(select(ProjectThread).where(
+                ProjectThread.user_id == self.user.id, ProjectThread.thread_key == key).order_by(ProjectThread.id)):
+            p = self.db.scalar(self._projects_q(False).where(Project.id == link.project_id))
+            if p is not None:
+                return p
+        return None
+
+    def intake_name(self) -> str:
+        """The name the user chose for "Let's stay in contact": the sign-off on the reply openings, when set."""
+        row = self.db.scalar(select(IntakeSetting).where(IntakeSetting.user_id == self.user.id))
+        return (row.display_name or "").strip() if row is not None else ""
+
     def track_message(self, message_id: int) -> Project:
         """"Track as project": title from the subject, contact from the sender, conversation linked."""
         from . import conversations
@@ -1448,6 +1464,24 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         msgs = {m.id: m for m in self.db.scalars(select(Message).where(
             Message.user_id == self.user.id, Message.id.in_([r.message_id for r in rems] or [0])))}
         return [(r, msgs[r.message_id]) for r in rems if r.message_id in msgs]
+
+    def last_sent_to_contacts(self) -> dict:
+        """{contact id: newest Message you sent to any address of that contact} (headers only). One pass over the
+        sent mail, for the reminder cards and the Settings list (the Mac's attach_last_sent)."""
+        by_email = self.contact_ids_by_email()
+        out = {}
+        sent = sorted(self.messages("sent"), key=lambda m: (m.date or m.fetched_at, m.id), reverse=True)
+        for m in sent:
+            for raw in (m.to_json, m.cc_json):
+                try:
+                    people = json.loads(raw or "[]")
+                except ValueError:
+                    continue
+                for p in people:
+                    cid = by_email.get((p.get("email") or "").lower()) if isinstance(p, dict) else None
+                    if cid and cid not in out:
+                        out[cid] = m
+        return out
 
     def project_contact_names(self) -> dict:
         names = {c.id: (c.name or c.email) for c in self.db.scalars(select(Contact).where(

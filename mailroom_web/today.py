@@ -18,8 +18,54 @@ def later_dates(now: datetime, tz_name: str = "UTC"):
     return {"tomorrow": tomorrow, "nextweek": next_week}
 
 
-def parse_later(choice: str, date_text: str, now: datetime, tz_name: str = "UTC"):
-    """Return the day to come back on, or None if the choice is not valid."""
+def when_words(iso: str, today_iso: str) -> str:
+    """The Mac's whenText: today, tomorrow, 1 day overdue, N days overdue, in N days (plain calendar days)."""
+    try:
+        n = (datetime.strptime(iso[:10], "%Y-%m-%d") - datetime.strptime(today_iso[:10], "%Y-%m-%d")).days
+    except ValueError:
+        return ""
+    if n == 0:
+        return "today"
+    if n == 1:
+        return "tomorrow"
+    if n == -1:
+        return "1 day overdue"
+    return f"{-n} days overdue" if n < 0 else f"in {n} days"
+
+
+def reminder_lists(scope, now: datetime, tz_name: str = "UTC") -> dict:
+    """What Settings > Reminders lists, the Mac's way: dates put on people, mail put off and still waiting, and mail
+    that has already come back. Plain values only (headers, no mail text)."""
+    from .datefmt import DAYS, MONTHS, zone
+    zi = zone(tz_name)
+    local = now.astimezone(zi).date()
+    today_iso = local.isoformat()
+    waiting, landed = [], []
+    for rem, m in scope.later_reminders():
+        day = rem.remind_on.date().isoformat()
+        row = {"id": rem.id, "mid": m.id, "subject": m.subject or "(no subject)", "sender": m.from_addr or "", "date": day,
+               "at": rem.created_at.astimezone(zi).date().isoformat(), "words": when_words(day, today_iso)}
+        (waiting if day > today_iso else landed).append(row)
+    landed.reverse()                                   # the most recent to land, first
+    sent = scope.last_sent_to_contacts()
+    people = []
+    for c in scope.follow_up_contacts():
+        day = (c.follow_up or "").split(" ", 1)[0]
+        m = sent.get(c.id)
+        title = "Nothing in the archive was ever sent to this address"
+        if m is not None:
+            when = (m.date or m.fetched_at).astimezone(zi)
+            title = (f"Open the last mail you sent them \u2014 {DAYS[when.weekday()]} {when.day} {MONTHS[when.month - 1]}, "
+                     f"{when:%H:%M}" + (f", {m.subject}" if m.subject else ""))
+        people.append({"id": c.id, "name": c.name or c.email or c.org_name or "(unnamed contact)", "company": c.org_name or "",
+                       "date": day, "words": when_words(day, today_iso), "due": bool(day) and day <= today_iso,
+                       "sent_id": m.id if m is not None else 0, "title": title})
+    return {"waiting": waiting, "landed": landed, "people": people, "badge": f"{len(people) + len(waiting)} waiting"}
+
+
+def parse_later(choice: str, date_text: str, now: datetime, tz_name: str = "UTC", restore: bool = False):
+    """Return the day to come back on, or None if the choice is not valid. `restore` (Undo of a cleared reminder)
+    also accepts a day that has already come, up to a year back, so the reminder returns exactly as it was."""
     quick = later_dates(now, tz_name)
     if choice in quick:
         return quick[choice]
@@ -29,7 +75,7 @@ def parse_later(choice: str, date_text: str, now: datetime, tz_name: str = "UTC"
         except ValueError:
             return None
         d = d.replace(tzinfo=timezone.utc)
-        if d < quick["tomorrow"] or d > now + timedelta(days=366):
+        if d < (now - timedelta(days=400) if restore else quick["tomorrow"]) or d > now + timedelta(days=366):
             return None
         return d
     return None
@@ -82,11 +128,11 @@ def build_today(scope, now: datetime, tz_name: str = ""):
         rem = reminders.get(r.key)
         if rem is not None and rem.message_id == r.message_id:
             if rem.remind_on.date() > local_today:
-                r.reminder_id = rem.id
+                r.reminder_id, r.remind_date, r.remind_at = rem.id, rem.remind_on.date().isoformat(), rem.created_at.date().isoformat()
                 later += 1
                 later_rows.append(r)
                 continue
-            r.reminder_id = rem.id
+            r.reminder_id, r.remind_date, r.remind_at = rem.id, rem.remind_on.date().isoformat(), rem.created_at.date().isoformat()
             back.append(r)
             continue
         if r.days > waiting_days and (r.from_addr or '').lower() not in vip:
@@ -104,11 +150,11 @@ def build_today(scope, now: datetime, tz_name: str = ""):
         rem = reminders.get(key) if key else None
         if rem is not None and rem.message_id == r.message_id:
             if rem.remind_on.date() > local_today:
-                r.reminder_id = rem.id
+                r.reminder_id, r.remind_date, r.remind_at = rem.id, rem.remind_on.date().isoformat(), rem.created_at.date().isoformat()
                 later += 1
                 later_rows.append(r)
                 continue
-            r.reminder_id = rem.id
+            r.reminder_id, r.remind_date, r.remind_at = rem.id, rem.remind_on.date().isoformat(), rem.created_at.date().isoformat()
         r.pile = pile_of_row(r, sorter)
         piles.setdefault(r.pile, []).append(r)
     # A correction is a fact stated by the user and it outranks the waiting-on-you logic, as on the Mac: mail

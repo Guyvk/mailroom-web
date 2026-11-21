@@ -30,7 +30,8 @@ def digest_json(scope, data, boxes):
                 "from": name, "initials": initials(name), "mailbox": r.mailbox_label,
                 "subject": r.subject, "preview": r.preview, "unread": bool(r.unread),
                 "waiting": r.waiting, "back": back, "needs": needs,
-                "reminder_id": getattr(r, "reminder_id", 0), "email": r.from_addr or "",
+                "reminder_id": getattr(r, "reminder_id", 0), "remind_date": getattr(r, "remind_date", ""),
+                "remind_at": getattr(r, "remind_at", ""), "email": r.from_addr or "",
                 "contact_id": cids.get((r.from_addr or "").lower()),
                 "date": r.date.isoformat() if r.date else "",
                 "day": _stamp(r.date)[0], "time": _stamp(r.date)[1],
@@ -70,6 +71,8 @@ def digest_json(scope, data, boxes):
     return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "later_items": newest([row(r) for r in data.get("later_rows", [])]), "summary": data["summary"],
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
             "buckets": buckets, "hidden_count": hidden,
+            "checking": len([b for b in boxes if b.sync_requested]),     # a count only: mailboxes the worker has yet to read
+
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
                          for p in data.get("next_due", [])],
             "problems": [{"id": b.id, "label": b.label, "error": b.last_error} for b in boxes if b.last_error],
