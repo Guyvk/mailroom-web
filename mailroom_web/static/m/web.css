@@ -218,4 +218,4 @@ footer#foot a{color:var(--muted);text-decoration:none;margin-right:10px}
 footer#foot a:hover{color:var(--ink);text-decoration:underline}
 footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;display:inline-flex;align-items:center;min-height:44px;
   padding:0 16px;margin:0;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--accent);
-  font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+  font-weight:500;box-shadow:var(--pop-shadow)}

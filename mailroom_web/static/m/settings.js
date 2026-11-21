@@ -56,16 +56,103 @@
     } catch (e) { /* keep UTC */ }
   }
 
-  var sel = $("appearance");
-  if (sel) {
-    var cur = "system";
-    try { var t = localStorage.getItem("mr-theme"); if (t === "light" || t === "dark") cur = t; } catch (e) { /* none */ }
-    sel.value = cur;
-    sel.addEventListener("change", function () {
-      var v = sel.value, root = document.documentElement, eff = v;
-      try { if (v === "system") localStorage.removeItem("mr-theme"); else localStorage.setItem("mr-theme", v); } catch (e) { /* none */ }
-      if (v === "system") eff = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      root.setAttribute("data-appearance", eff);
+  /* A small toast (the Mac's: a title, a line, an Undo), built with textContent only. */
+  function toast(title, text, undo) {
+    var host = $("toasts"); if (!host) return;
+    var t = document.createElement("div"); t.className = "toast ok";
+    var tt = document.createElement("div"); tt.className = "tt"; tt.textContent = title;
+    var x = document.createElement("button"); x.type = "button"; x.className = "tclose"; x.textContent = "×"; x.setAttribute("aria-label", "Dismiss");
+    tt.appendChild(x); t.appendChild(tt);
+    var tx = document.createElement("div"); tx.className = "tx"; tx.textContent = text; t.appendChild(tx);
+    function drop() { t.classList.add("out"); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200); }
+    x.addEventListener("click", drop);
+    if (undo) {
+      var a = document.createElement("div"); a.className = "tact";
+      var b = document.createElement("button"); b.type = "button"; b.className = "tbtn"; b.textContent = "Undo";
+      b.addEventListener("click", function () { undo(); drop(); });
+      a.appendChild(b); t.appendChild(a);
+    }
+    host.appendChild(t); setTimeout(drop, 8000);
+  }
+
+  /* Sent: the x puts a line away (per browser; the send itself stays recorded), with an Undo, like the Mac. */
+  var SENT_KEY = "mr-sent-away";
+  function sentAway() { try { var v = JSON.parse(localStorage.getItem(SENT_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function saveAway(v) { try { localStorage.setItem(SENT_KEY, JSON.stringify(v.slice(-200))); } catch (e) { /* none */ } }
+  function drawSent() {
+    var away = sentAway(), shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("#sentList .srow"), function (r) {
+      var gone = away.indexOf(r.getAttribute("data-sent-id")) > -1;
+      r.hidden = gone; if (!gone) shown++;
+    });
+    var none = $("sentNone"); if (none) none.hidden = shown > 0;
+    var badge = document.querySelector("#sc-sent .secbadge"); if (badge) badge.textContent = shown ? String(shown) : "none";
+  }
+  if ($("sentList")) {
+    if (window.MrDates) Array.prototype.forEach.call(document.querySelectorAll("#sentList [data-iso]"), function (s) {
+      var t = MrDates.fmt(s.getAttribute("data-iso"), true); if (t) s.textContent = t;
+    });
+    drawSent();
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-sent-away]"); if (!b) return;
+      var id = b.getAttribute("data-sent-away"), v = sentAway();
+      if (v.indexOf(id) < 0) v.push(id);
+      saveAway(v); drawSent();
+      toast("Put away", "Out of the list. The send is still recorded.", function () {
+        saveAway(sentAway().filter(function (x) { return x !== id; })); drawSent();
+      });
+    });
+  }
+
+  /* Handled: "Show them all again" brings back every handled conversation (each is one ordinary undo). */
+  var again = $("showAgain");
+  if (again) again.addEventListener("click", function () {
+    var urls = Array.prototype.map.call(document.querySelectorAll('#scb-handled [data-post*="/rules/conversation/"]'), function (b) { return b.getAttribute("data-post"); });
+    if (!urls.length) return;
+    again.disabled = true;
+    var chain = Promise.resolve();
+    urls.forEach(function (u) {
+      chain = chain.then(function () {
+        var body = new URLSearchParams(); body.set("csrf_token", csrf);
+        return fetch(u, { method: "POST", credentials: "same-origin", body: body, headers: { "X-CSRF-Token": csrf } })
+          .then(function (r) { if (!r.ok) throw new Error("x"); });
+      });
+    });
+    chain.then(function () { location.reload(); }).catch(function () { again.disabled = false; again.textContent = "That did not work. Try again."; });
+  });
+
+  /* Display: the Mac's three-way night mode (light, dark, match my system, which follows the device live) and
+     compact rows. Both are per browser (the theme must be known before first paint, see static/theme.js). */
+  var box = $("appearance");
+  if (box) {
+    var dq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    var mode = function () { try { var t = localStorage.getItem("mr-theme"); return t === "light" || t === "dark" ? t : "system"; } catch (e) { return "system"; } };
+    var paint = function () {
+      var cur = mode();
+      Array.prototype.forEach.call(box.querySelectorAll("input"), function (r) {
+        r.checked = r.value === cur;
+        r.closest(".topt").classList.toggle("picked", r.checked);
+      });
+      var now = $("sysnow"); if (now) now.textContent = dq && dq.matches ? "dark" : "light";
+    };
+    var apply = function () {
+      var m = mode(), eff = m === "system" ? (dq && dq.matches ? "dark" : "light") : m;
+      document.documentElement.setAttribute("data-appearance", eff);
+    };
+    box.addEventListener("change", function (e) {
+      var v = e.target.value;
+      try { if (v === "system") localStorage.removeItem("mr-theme"); else localStorage.setItem("mr-theme", v); } catch (x) { /* none */ }
+      apply(); paint();
+    });
+    if (dq && dq.addEventListener) dq.addEventListener("change", function () { if (mode() === "system") { apply(); paint(); } });
+    paint();
+  }
+  var dense = $("p_dense");
+  if (dense) {
+    try { dense.checked = localStorage.getItem("mr-compact") === "1"; } catch (e) { /* none */ }
+    dense.addEventListener("change", function () {
+      try { if (dense.checked) localStorage.setItem("mr-compact", "1"); else localStorage.removeItem("mr-compact"); } catch (e) { /* none */ }
+      document.documentElement.style.setProperty("--row-pad", dense.checked ? "8px" : "15px");
     });
   }
 })();
