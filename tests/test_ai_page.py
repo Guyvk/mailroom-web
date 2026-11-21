@@ -48,7 +48,7 @@ def test_the_page_says_what_the_slice_asks_for_and_no_more():
     t = _text(Site().client().get("/help/ai").text)
     for phrase in ("only when you press the button", "Nothing is sent until you press Review and then Send",
                    "nothing marks it as picked by an AI", "It never sends mail.", "It never reads your mailboxes on its own.",
-                   "It never changes your mailbox", "It does not learn from your mail.", "It never sees mail your rules already sorted.",
+                   "It never changes your mailbox", "Mailroom's AI does not learn from your mail", "For sorting, it never sees mail your rules already sorted.",
                    "the subject and the text of the one message you are answering", "card numbers",
                    "the sender's address, the subject and the first 200 characters", "the names of your categories",
                    "Anthropic (USA)", "does not use this data for training", "your own agreement with them",
