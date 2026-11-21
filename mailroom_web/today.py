@@ -4,7 +4,7 @@ for everything else. Pure functions over the tenant scope; no content is logged.
 
 from datetime import datetime, timedelta, timezone
 
-from . import classify, digest
+from . import classify, conversations, digest
 
 
 def later_dates(now: datetime, tz_name: str = "UTC"):
@@ -103,6 +103,16 @@ def summary_text(counts, names=None):
     return ", ".join(parts)
 
 
+def _refile(r, sorter, piles):
+    """True (and the row goes to its pile) when a correction files a returned reminder elsewhere."""
+    b = sorter.correction_for(r)
+    if b and b != "needsyou" and b in sorter.bids:
+        r.pile = b
+        piles.setdefault(b, []).append(r)
+        return True
+    return False
+
+
 def build_today(scope, now: datetime, tz_name: str = ""):
     from .datefmt import zone
     local_today = now.astimezone(zone(tz_name or scope.user.timezone)).date()   # Later wakes at the start of its calendar day
@@ -147,6 +157,25 @@ def build_today(scope, now: datetime, tz_name: str = ""):
             r.reminder_id, r.remind_date, r.remind_at = rem.id, rem.remind_on.date().isoformat(), rem.created_at.date().isoformat()
         r.pile = pile_of_row(r, sorter)
         piles.setdefault(r.pile, []).append(r)
+    # A correction is a fact stated by the user and it outranks the waiting-on-you logic, as on the Mac: mail
+    # filed somewhere else leaves Needs you, and mail filed in Needs you joins it.
+    stay = []
+    for r in waiting:
+        b = sorter.correction_for(r)
+        if b and b != "needsyou" and b in sorter.bids:
+            r.pile = b
+            piles.setdefault(b, []).append(r)
+        else:
+            stay.append(r)
+    waiting = stay
+    back = [r for r in back if not _refile(r, sorter, piles)]
+    for b, rows in list(piles.items()):
+        if b == "needsyou":                     # filed in Needs you by hand
+            for r in rows:
+                r.days = max(0, (now - r.date).days) if r.date else 0
+                r.waiting = conversations.waiting_text(r.days)
+                waiting.append(r)
+            del piles[b]
     counts = {p: len(v) for p, v in piles.items()}
     return {"next_due": scope.next_steps_due(now), "waiting": waiting, "back": back, "later": later, "later_rows": later_rows,
             "pile_rows": piles,

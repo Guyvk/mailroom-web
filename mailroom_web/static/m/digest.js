@@ -326,6 +326,16 @@
     box.appendChild(plus);
   }
 
+  /* Jump to a bucket. Un-hides it first: asking to go somewhere and landing nowhere because it was hidden is a
+     dead end with no explanation. Lands just under the sticky page header, as on the Mac. */
+  function goBucket(id) {
+    if (off[id]) { off[id] = false; render(); }
+    var target = document.getElementById("b-" + id), h = document.querySelector("header");
+    if (!target) return;
+    var top = target.getBoundingClientRect().top + window.scrollY - ((h ? h.offsetHeight : 0) + 12);
+    window.scrollTo(0, Math.max(0, top));
+  }
+
   /* ---- a new category, inline (slice 43). The typed name stays in the box when saving fails. ---- */
   var SWATCHES = ["#00e599", "#f5c563", "#a78bfa", "#6366f1", "#94a3b8", "#86efac", "#f87171", "#38bdf8", "#fb923c", "#f472b6", "#2dd4bf"];
   function newCategory(after) {
@@ -528,30 +538,67 @@
       window.location.href = "/m/crm?" + q.toString();
     });
   }
+  /* The bucket a row is in now (rows are unique across buckets). */
+  function bucketIdOf(r) {
+    for (var i = 0; i < D.buckets.length; i++) {
+      for (var j = 0; j < D.buckets[i].items.length; j++) if (D.buckets[i].items[j].id === r.id) return D.buckets[i].id;
+    }
+    return "";
+  }
+  function domainOf(r) { var e = r.email || ""; var d = e.indexOf("@") > -1 ? e.split("@")[1].toLowerCase() : ""; return d.indexOf(".") > 0 ? d : ""; }
+  function closeFixMenus() {
+    [].forEach.call(document.querySelectorAll("#list .fix"), function (f) { if (f.parentNode) f.parentNode.removeChild(f); });
+  }
+  /* The Mac's "Where does it belong?" picker: every bucket except the one it is in (Needs you included), and how
+     far the correction reaches: everything from this address, from this domain, or just this message. */
   function fixMenu(r, host) {
     var old = host.querySelector(".fix");
     if (old) { old.parentNode.removeChild(old); return; }
+    var here = bucketIdOf(r), name = "fixscope" + r.id;
     var f = el("div", "fix on");
-    f.appendChild(el("div", "fl", "Move this sender to another bucket."));
+    f.appendChild(el("div", "fl", "Where does it belong?"));
     var fb = el("div", "fb");
-    D.buckets.slice(1).forEach(function (b) {
-      var x = btn("", "", "", function () { moveTo(r, b); });
+    D.buckets.filter(function (b) { return b.id !== here; }).forEach(function (b) {
+      var x = btn("", "", "Move to " + b.name, function () {
+        var picked = f.querySelector("input[name=" + name + "]:checked");
+        moveTo(r, b, picked ? picked.value : "message");
+      });
       var d = el("span", "dot"); d.style.setProperty("background", b.color);
       x.appendChild(d); x.appendChild(el("span", "nm", b.short || b.name));
       fb.appendChild(x);
     });
-    var nb = btn("", "", "New category, then move this sender there", function () {
-      newCategory(function (id) { moveTo(r, { id: "c" + id }); });
+    var nb = btn("", "", "New category, then move this there", function () {
+      var picked = f.querySelector("input[name=" + name + "]:checked");
+      var reach = picked ? picked.value : "message";
+      newCategory(function (id) { moveTo(r, { id: "c" + id }, reach); });
     });
     nb.appendChild(el("span", "nm", "+ New"));
     fb.appendChild(nb);
     f.appendChild(fb);
+    var fs = el("div", "fs");
+    function scope(value, text, checked) {
+      var l = el("label"), i = el("input");
+      i.type = "radio"; i.name = name; i.value = value; i.checked = checked;
+      l.appendChild(i); l.appendChild(document.createTextNode(" " + text));
+      fs.appendChild(l);
+    }
+    var dom = domainOf(r);
+    if (r.email) scope("sender", "everything from " + r.email, true);
+    if (dom) scope("domain", "everything from @" + dom, false);
+    scope("message", "just this message", !r.email);
+    f.appendChild(fs);
     host.insertBefore(f, host.firstChild);
   }
-  function moveTo(r, b) {
-    post("/m/api/messages/" + r.id + "/pile", { pile: b.id }).then(function (x) {
-      toast("ok", "Moved to " + x.name, "Mail from this sender goes there from now on.",
+  function moveTo(r, b, reach) {
+    reach = reach || "sender";
+    post("/m/api/messages/" + r.id + "/pile", { pile: b.id, reach: reach }).then(function (x) {
+      var words = reach === "message" ? "This message only." :
+        "Everything from " + (reach === "domain" ? "@" + domainOf(r) : r.email) + " goes here from now on.";
+      toast("ok", "Moved to " + x.name, words,
         [["Undo", function () { post(x.undo).then(load).catch(failed); }]]);
+      /* The picker is closed before the list is rebuilt: an open picker counts as "being edited" and would
+         hold the new data back, so the row would not move until the next reload. */
+      closeFixMenus();
       load();
     }).catch(failed);
   }
@@ -1079,11 +1126,29 @@
     if (!D) return;                                /* a search typed before the first load finished */
     var was = openIds();
     header(); pills(); buckets();
+    syncHeaderOffset(); scheduleStuck();
     [].forEach.call(document.querySelectorAll(".thread"), function (t) {
       var m = t.querySelector(".msg");
       if (m && was[m.id]) t.classList.add("unfolded");
     });
   }
+  var stuckPending = false;
+  function syncHeaderOffset() {
+    var h = document.querySelector("header");
+    if (h) document.documentElement.style.setProperty("--hdr", h.getBoundingClientRect().height + "px");
+  }
+  function markStuck() {
+    stuckPending = false;
+    var offset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdr")) || 54;
+    [].forEach.call(document.querySelectorAll("#list .bhead"), function (e) {
+      e.classList.toggle("stuck", e.getBoundingClientRect().top <= offset + 1);
+    });
+  }
+  function scheduleStuck() { if (!stuckPending) { stuckPending = true; requestAnimationFrame(markStuck); } }
+  window.addEventListener("scroll", scheduleStuck, { passive: true });
+  window.addEventListener("resize", function () { syncHeaderOffset(); scheduleStuck(); });
+  window.addEventListener("load", syncHeaderOffset);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncHeaderOffset);
   var mq = document.getElementById("mq");
   if (mq) mq.addEventListener("input", function () { query = mq.value.trim().toLowerCase(); render(); });
   var fb = document.getElementById("fetchBtn");

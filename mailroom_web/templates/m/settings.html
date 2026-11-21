@@ -295,7 +295,7 @@
     <div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit categories.</p></noscript></div>
   {% elif sid == 'corrections' %}
     <p>Senders you moved to another category. Press &times; to put a sender back where your rules would have put it.</p>
-    {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
+    {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address|correction_label }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
     {% if not corrections %}<p class="hint show">No corrections yet.</p>{% endif %}
   {% elif sid == 'imports' %}
     <p>Contacts and projects you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>
