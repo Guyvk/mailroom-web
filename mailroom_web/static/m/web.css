@@ -209,3 +209,6 @@ main.legacy{max-width:1040px;margin:0 auto;padding:16px 16px 56px;background:tra
 main.legacy a.button,main.legacy button{font-family:inherit}
 a.tbtn{text-decoration:none;display:inline-flex;align-items:center}
 .toast.rem .tx .tnext{margin-top:3px;color:var(--muted)}
+.mdemo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:8px 16px;
+  background:var(--surface-highest);color:var(--ink);border-bottom:1px solid var(--border);font-size:13px}
+.mdemo .btn{text-decoration:none}

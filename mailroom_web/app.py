@@ -1118,8 +1118,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_project_create(title: str = Form(""), contact_id: str = Form(""), org_name: str = Form(""),
                              next_step: str = Form(""), due: str = Form(""), notes: str = Form(""),
                              stage: str = Form(""), message_id: str = Form(""), board_id: str = Form(""),
-                             discipline: str = Form(""), set_discipline: str = Form(""),
-                           blank=Depends(blank_fields("due")), scope=Depends(scope_for)):
+                             discipline: str = Form(""), set_discipline: str = Form(""), scope=Depends(scope_for)):
         """A new opportunity (the Mac's "+ New opportunity" dialog). It needs a title and a contact; it goes
         into Open or another live stage; a message id links that conversation. Undo = the delete route."""
         if not contact_id.strip().isdecimal():
@@ -1147,7 +1146,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_project_edit(project_id: int, title: str | None = Form(None), org_name: str | None = Form(None),
                            next_step: str | None = Form(None), due: str | None = Form(None),
                            notes: str | None = Form(None), contact_id: str | None = Form(None),
-                           discipline: str = Form(""), set_discipline: str = Form(""), scope=Depends(scope_for)):
+                           discipline: str = Form(""), set_discipline: str = Form(""),
+                           blank=Depends(blank_fields("due")), scope=Depends(scope_for)):
         """Only the fields sent change. Undo restores the old values. (`discipline` is only read when
         `set_discipline=1` comes with it: an empty Form value counts as missing, yet "" must be able to mean none.)"""
         form = {k: v for k, v in dict(title=title, org_name=org_name, next_step=next_step, due=due,
