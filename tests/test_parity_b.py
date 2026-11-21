@@ -92,3 +92,25 @@ def test_contact_address_edit_refuses_bad_and_foreign_addresses(site):
 def test_contact_card_has_an_address_editor():
     js = (ROOT / "crm.js").read_text()
     assert 'field("emails"' in js and "Addresses come from your mail and are not edited here" not in js
+
+
+def test_pipeline_outside_click_saves_and_closes_and_contact_opens_beside_the_board():
+    js = (ROOT / "pipeline.js").read_text()
+    # outside the panel: flush the typed field, wait for saves, then close (closeOpp does all three)
+    assert 'addEventListener("pointerdown"' in js and "function outsidePanel" in js
+    assert "DOWN_OUTSIDE && outsidePanel(t)" in js
+    body = js.split("function closeOpp(force)")[1].split("function flushActive")[0]
+    assert "flushActive()" in body and "settle()" in body
+    # contacts open in the panel beside the board, not by leaving for the CRM page
+    assert "function openContactCard" in js and "function drawCard" in js
+    assert 'window.location.href = "/m/crm?open="' not in js
+    assert js.count('data-contact="') >= 5          # card names, With link, Contact buttons all carry it
+    assert "e.preventDefault(); openContactCard(" in js
+    assert "Edit in Contacts" in js and "function backToOpp" in js
+
+
+def test_pipeline_page_still_has_the_panel_shell(site):
+    c = site.login("owner@example.com")
+    html = c.get("/m/pipeline").text
+    for needle in ('id="panel"', 'id="dBack"', 'id="dBody"', "/static/m/pipeline.js"):
+        assert needle in html

@@ -15,6 +15,7 @@
   var CLOSING = null;                             // card whose outcome is being chosen on the board
   var DRAG = null;
   var OPP = null, detail = null, EDIT = false, PENDING = false;
+  var CARD = null;                                // contact card shown in the panel, beside the board (id)
   var FAILED = {};                                // panel fields whose save failed (kept, not lost)
   var modalActions = [];
   var SEED = null, PICK = {}, DUP = {}, DIALOG = false, ARCH = false;
@@ -277,7 +278,7 @@
       (c.follow_up && !dueDate(c.follow_up) ? '<div class="pnext">' + esc(c.follow_up) + "</div>" : "") +
       (c.company ? '<div class="pnext">' + esc(c.company) + "</div>" : "") +
       '<div class="pact"><button type="button" class="btn" data-act="promote-contact" data-id="' + c.id + '" title="Write down what this is about and the next step. The date moves onto the opportunity.">Make it an opportunity</button>' +
-      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">Contact</a></div></div>';
+      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="The contact card, beside the board">Contact</a></div></div>';
   }
   function remMailCard(r) {
     var c = r.contact_id ? C[r.contact_id] : null;
@@ -557,13 +558,13 @@
       if (d.board_id && String(d.board_id) !== BOARD) { BOARD = String(d.board_id); return load().then(function () { return d; }); }
       return d;
     }).then(function (d) {
-      OPP = id; detail = d; EDIT = false; PENDING = false; FAILED = {};
+      OPP = id; CARD = null; detail = d; EDIT = false; PENDING = false; FAILED = {};
       drawOpp();
       openDrawer();
     }).catch(function (err) { toast("bad", "Not found", "That opportunity is not on your board."); });
   }
   function closeOpp(force) {
-    var go = function () { OPP = null; detail = null; EDIT = false; PENDING = false; FAILED = {}; SAVING = {}; closeDrawer(); };
+    var go = function () { OPP = null; CARD = null; detail = null; EDIT = false; PENDING = false; FAILED = {}; SAVING = {}; closeDrawer(); };
     if (force) { go(); return Promise.resolve(); }
     flushActive();
     return settle().then(function () {              // a save still in flight is waited for before anything is closed
@@ -584,6 +585,47 @@
       return Object.keys(SAVING).length ? settle() : null;
     });
   }
+  /* The contact card beside the board (read here; "Edit in Contacts" opens the full card for changes). */
+  function openContactCard(cid) {
+    return getJson("/m/api/contacts/" + cid).then(function (c) {
+      flushActive();
+      return settle().then(function () {
+        CARD = c.id; EDIT = false; PENDING = false;
+        drawCard(c);
+        openDrawer();
+      });
+    }).catch(function () { toast("bad", "Not found", "That contact is not in your CRM."); });
+  }
+  function drawCard(c) {
+    var rows = [];
+    if (c.company) rows.push(row("Organisation", esc(c.company)));
+    if (c.job_title) rows.push(row("Title", esc(c.job_title)));
+    if (c.emails && c.emails.length) rows.push(row("Email", c.emails.map(function (e) { return "<div>" + esc(e) + "</div>"; }).join(""), "multi"));
+    if (c.phone) rows.push(row("Phone", esc(c.phone)));
+    if (c.location) rows.push(row("Location", esc(c.location)));
+    if (c.links && c.links.length) rows.push(row("Links", linkifyNotes(c.links.join("\n")), "multi"));
+    if (c.tags && c.tags.length) rows.push(row("Tags", c.tags.map(function (t) { return '<span class="vtag">' + esc(t) + "</span>"; }).join("")));
+    if (c.follow_up) rows.push(row("Reminder", esc(dueDate(c.follow_up) ? fmtDay(c.follow_up) + " " : "") + (dueDate(c.follow_up) ? whenTag(c.follow_up) : esc(c.follow_up))));
+    if (c.notes) rows.push(row("Notes", linkifyNotes(c.notes), "multi"));
+    var opps = (c.projects || []).map(function (p) {
+      return '<a class="oppline" href="#" data-openopp="' + p.id + '" title="Open this opportunity"><span class="olt">' + esc(p.title) +
+        '</span><span class="old">' + esc(p.stage_name || stageLabel(p.stage)) + "</span></a>";
+    }).join("");
+    var msgs = (c.waiting || []).concat(c.recent || []).slice(0, 8).map(function (m) {
+      return '<a class="oppline" href="/messages/' + m.id + '" title="Open this message"><span class="olt">' + esc(m.subject || "(no subject)") + "</span></a>";
+    }).join("");
+    $("dTitle").textContent = contactLabel(c);
+    var back = $("dBack");
+    if (OPP && detail) { back.textContent = "‹ " + (detail.title || "Opportunity"); back.hidden = false; back.setAttribute("data-back", "opp"); }
+    else back.hidden = true;
+    $("dBody").innerHTML = '<div class="fsec">Contact</div><div class="opp" id="card-' + c.id + '"><dl class="vdl">' + rows.join("") + "</dl>" +
+      (rows.length ? "" : '<div class="vempty">Nothing written on this contact yet.</div>') +
+      (opps ? '<div class="fsec">Opportunities</div>' + opps : "") +
+      (msgs ? '<div class="fsec">Conversations</div>' + msgs : "") +
+      '<div class="oact"><span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Change the address, notes, tags in the CRM">Edit in Contacts</a></div></div>';
+    $("dEdit").hidden = true; $("dFoot").hidden = true;
+  }
+  function backToOpp() { CARD = null; $("dBack").removeAttribute("data-back"); drawOpp(); }
   function row(label, value, cls) { return '<div class="vrow' + (cls ? " " + cls : "") + '"><dt>' + label + "</dt><dd>" + value + "</dd></div>"; }
   function convLines(o) {
     return (o.conversations || []).map(function (m) {
@@ -597,7 +639,7 @@
   }
   function oppView(o, c) {
     var closed = isFinal(o.stage), rows = [];
-    rows.push(row("With", c ? '<a href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">' + esc(contactLabel(c)) + "</a>" : "(contact gone)"));
+    rows.push(row("With", c ? '<a href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="The contact card, beside the board">' + esc(contactLabel(c)) + "</a>" : "(contact gone)"));
     var org = o.org || (c && c.company) || "";
     if (org) rows.push(row("Organisation", esc(org)));
     var tags = ['<span class="vtag">' + esc(stageLabel(o.stage)) + "</span>"];
@@ -624,7 +666,7 @@
     h += '<label class="ol">Title</label>' + inp("title", o.title, 'maxlength="300"');
     h += '<label class="ol">With</label><div class="oppwho"><input data-owho value="' + esc(contactLabel(c)) + '" autocomplete="off" spellcheck="false" data-name="' + esc(contactLabel(c)) +
       '" list="oppContacts-' + o.id + '" title="Who this is with. Start typing another name to move it to them."><datalist id="oppContacts-' + o.id + '"></datalist>' +
-      (c ? '<a class="btn" href="/m/crm?open=' + c.id + '" title="The whole contact: address, notes, profile">Contact</a>' : "") + "</div>";
+      (c ? '<a class="btn" href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="The contact card, beside the board">Contact</a>' : "") + "</div>";
     h += '<div class="orow"><div><label class="ol">Organisation</label>' + inp("org_name", o.org, 'maxlength="320" placeholder="' + esc(c && c.company ? c.company : "None on the contact") +
       '" title="Empty means the contact\'s company. Set it here and it stays with this opportunity."') + "</div></div>";
     h += '<label class="ol">Discipline</label><select data-odisc>' + (function () {
@@ -665,7 +707,7 @@
   }
   function drawOpp() {
     var o = detail;
-    if (!o) return;
+    if (!o || CARD) return;                           // a contact card is showing: the opportunity redraws when you go back
     var c = C[o.contact_id], editing = EDIT && !o.archived;
     $("dTitle").textContent = o.title || "(unnamed)";
     var back = $("dBack");
@@ -763,8 +805,23 @@
   }
 
   /* ---- events ---- */
+  /* Clicking outside the panel saves what you typed and closes it, like the Mac. Both the press and the click
+     must be outside (the panel redraws on blur, which can detach the element that was pressed). */
+  var DOWN_OUTSIDE = false;
+  function outsidePanel(t) {
+    if (!t || !t.closest || !t.isConnected) return false;
+    if (!$("panel").classList.contains("on")) return false;
+    return !t.closest("#panel, #modal, #mscrim, #toasts, .moveto, [data-modal], .menu, .mmore, header");
+  }
+  document.addEventListener("pointerdown", function (e) { DOWN_OUTSIDE = outsidePanel(e.target); }, true);
   document.addEventListener("click", function (e) {
     var t = e.target;
+    if (DOWN_OUTSIDE && outsidePanel(t) && !t.closest(".pcard[data-opp], a[data-contact]")) {
+      DOWN_OUTSIDE = false;
+      closeOpp();                                     // flushes the field being typed in, waits for saves, asks only if one failed
+      return;
+    }
+    DOWN_OUTSIDE = false;
     var m = t.closest("[data-modal]");
     if (m) { modalPick(parseInt(m.getAttribute("data-modal"), 10)); return; }
     if (t.id === "mscrim") { dismissModal(); return; }
@@ -787,10 +844,19 @@
       });
       return;
     }
-    if (t.closest("#dBack")) { window.location.href = "/m/crm?open=" + $("dBack").getAttribute("data-contact"); return; }
+    if (t.closest("#dBack")) {
+      if (CARD && OPP) backToOpp();
+      else if ($("dBack").getAttribute("data-contact")) openContactCard(parseInt($("dBack").getAttribute("data-contact"), 10));
+      return;
+    }
+    var oo = t.closest("[data-openopp]");
+    if (oo) { e.preventDefault(); openOpp(parseInt(oo.getAttribute("data-openopp"), 10)); return; }
     var link = t.closest("a");
     if (link && link.closest(".pcard") && !link.hasAttribute("data-contact")) return;   // Open mail / Open contact: plain links
-    if (link && link.hasAttribute("data-contact")) { return; }                          // the contact card is a page of its own
+    if (link && link.hasAttribute("data-contact")) {                                    // the contact card opens beside the board
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;              // a new tab still goes to the CRM
+      e.preventDefault(); openContactCard(parseInt(link.getAttribute("data-contact"), 10)); return;
+    }
     var a2 = t.closest("[data-act]");
     if (a2) {
       var act = a2.getAttribute("data-act"), id = parseInt(a2.getAttribute("data-id"), 10);
