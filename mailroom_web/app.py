@@ -620,7 +620,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         for r in list(data["waiting"]) + list(data["back"]):
             if r.key == key:
                 return r.message_id
-        raise HTTPException(409, "Only mail that needs you can be handled or put off.")
+        if msg.direction != "inbox":
+            raise HTTPException(409, "Only mail you received can be handled or put off.")
+        return msg.id                                   # any received mail: Handled and Remind me are on every row
 
     @app.get("/m/today")
     def m_today(request: Request, user=Depends(require_user), db=Depends(get_db)):
@@ -648,6 +650,33 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                              for b in boxes if not b.last_sync_at and not b.last_error]
         out["months_target"] = settings.history_months
         return JSONResponse(out)
+
+    @app.get("/m/api/due")
+    def m_api_due(request: Request, scope=Depends(scope_for)):
+        """The Mac's reminder cards (parity fix 13): what is due now, from the user's own reminders, contact follow-up
+        dates and opportunity next steps. Names and subjects of this user's own rows only, to this user."""
+        from .datefmt import zone
+        now = utcnow()
+        local = now.astimezone(zone(_tz_of(request, scope.user))).date().isoformat()
+        items = []
+        if scope.mailboxes():
+            for r in today.build_today(scope, now, _tz_of(request, scope.user))["back"][:10]:
+                items.append({"key": f"mail-{r.message_id}", "kind": "mail", "id": r.message_id,
+                              "title": "Back today", "who": r.from_name or r.from_addr, "text": r.subject,
+                              "when": "", "open": f"/messages/{r.message_id}", "show": ""})
+        for c in [c for c in scope.follow_up_contacts() if c.follow_up <= local][:10]:
+            _, recent = scope.contact_conversations(c.id, now)
+            items.append({"key": f"contact-{c.id}", "kind": "contact", "id": c.id, "title": "Reminder",
+                          "who": c.name or c.email or c.org_name or "(unnamed contact)", "text": c.org_name or "",
+                          "when": c.follow_up, "open": f"/messages/{recent[0].id}" if recent else "",
+                          "show": f"/m/crm?open={c.id}"})
+        mail_ids = scope.project_mail_ids()
+        for p in scope.next_steps_due(now)[:10]:
+            mid = mail_ids.get(p.id)
+            items.append({"key": f"opp-{p.id}", "kind": "opp", "id": p.id, "title": "Next step",
+                          "who": p.title, "text": p.next_step, "when": p.due,
+                          "open": f"/messages/{mid}" if mid else "", "show": f"/m/pipeline?opp={p.id}"})
+        return JSONResponse({"today": local, "items": items})
 
     @app.get("/m/api/messages/{message_id}")
     def m_api_message(message_id: int, scope=Depends(scope_for)):
@@ -715,6 +744,44 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_reminder_undo(reminder_id: int, scope=Depends(scope_for)):
         scope.undo_reminder(reminder_id)
         return JSONResponse({"ok": True})
+
+    # Sending from the Digest stays on the Digest (parity fix 2): the same checks and the same outbox as
+    # the old pages (invariant 5): review shows everything, send needs confirm=yes, then the undo window.
+    @app.post("/m/api/messages/{message_id}/reply/review")
+    def m_api_reply_review(message_id: int, body: str = Form(""), cc: list[str] = Form([]),
+                           scope=Depends(scope_for)):
+        try:
+            ctx = scope.check_reply(message_id, body, cc)
+        except sender.ReplyError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        return JSONResponse({"ok": True, "to": ctx["to"], "cc": ctx["cc"], "from": ctx["mailbox"].username,
+                             "subject": ctx["subject"], "body": ctx["body"], "seconds": settings.undo_seconds})
+
+    @app.post("/m/api/messages/{message_id}/reply/send")
+    def m_api_reply_send(message_id: int, body: str = Form(""), cc: list[str] = Form([]),
+                         confirm: str = Form(""), scope=Depends(scope_for)):
+        try:
+            if confirm != "yes":
+                raise sender.ReplyError("Confirm before sending.")
+            ctx = scope.check_reply(message_id, body, cc)
+            if scope.user.is_demo:                    # same checks, then nowhere to go
+                return JSONResponse({"ok": True, "demo": True, "to": ctx["to"], "cc": ctx["cc"],
+                                     "from": ctx["mailbox"].username, "subject": ctx["subject"], "seconds": 0})
+            row = scope.queue_reply(message_id, body, cc)
+        except sender.ReplyError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        return JSONResponse({"ok": True, "outbox_id": row.id, "to": ctx["to"], "cc": ctx["cc"],
+                             "from": ctx["mailbox"].username, "subject": ctx["subject"],
+                             "seconds": max(0, int((row.send_after - utcnow()).total_seconds())),
+                             "undo": f"/m/api/outbox/{row.id}/undo", "send_now": f"/m/api/outbox/{row.id}/send-now"})
+
+    @app.post("/m/api/outbox/{outbox_id}/undo")
+    def m_api_outbox_undo(outbox_id: int, scope=Depends(scope_for)):
+        return JSONResponse({"ok": scope.cancel_outbox(outbox_id)})
+
+    @app.post("/m/api/outbox/{outbox_id}/send-now")
+    def m_api_outbox_send_now(outbox_id: int, scope=Depends(scope_for)):
+        return JSONResponse({"ok": scope.send_now_outbox(outbox_id)})
 
     @app.post("/m/api/fetch")
     def m_api_fetch(scope=Depends(scope_for)):
@@ -914,17 +981,28 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         form = await request.form()
         return {k: v for k, v in form.items() if k.startswith("cf_") and isinstance(v, str)}
 
+    def blank_fields(*names):
+        """Which of these fields were sent EMPTY: an empty form value reads as "missing" to FastAPI, yet an empty date
+        is how a reminder is cleared (Done on a reminder card, Clear in the contact panel)."""
+        async def dep(request: Request):
+            form = await request.form()
+            return {n for n in names if n in form and form[n] == ""}
+        return dep
+
     @app.post("/m/api/contacts/{contact_id}/edit")
     def m_api_contact_edit(contact_id: int, name: str | None = Form(None), kind: str | None = Form(None),
                            org_name: str | None = Form(None), job_title: str | None = Form(None),
                            phone: str | None = Form(None), links: str | None = Form(None),
                            location: str | None = Form(None), tags: str | None = Form(None),
                            notes: str | None = Form(None), follow_up: str | None = Form(None),
-                           confirmed: str | None = Form(None), cf=Depends(cf_form), scope=Depends(scope_for)):
+                           confirmed: str | None = Form(None), cf=Depends(cf_form), blank=Depends(blank_fields("follow_up")),
+                           scope=Depends(scope_for)):
         """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
                                       follow_up=follow_up, confirmed=confirmed).items() if v is not None}
+        if "follow_up" in blank:
+            form["follow_up"] = ""
         form.update(cf)
         e = scope.update_contact(contact_id, form)
         return JSONResponse({"undo": f"/m/api/contacts/edits/{e.id}/undo",
@@ -1068,13 +1146,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_project_edit(project_id: int, title: str | None = Form(None), org_name: str | None = Form(None),
                            next_step: str | None = Form(None), due: str | None = Form(None),
                            notes: str | None = Form(None), contact_id: str | None = Form(None),
-                           discipline: str = Form(""), set_discipline: str = Form(""), scope=Depends(scope_for)):
+                           discipline: str = Form(""), set_discipline: str = Form(""),
+                           blank=Depends(blank_fields("due")), scope=Depends(scope_for)):
         """Only the fields sent change. Undo restores the old values. (`discipline` is only read when
         `set_discipline=1` comes with it: an empty Form value counts as missing, yet "" must be able to mean none.)"""
         form = {k: v for k, v in dict(title=title, org_name=org_name, next_step=next_step, due=due,
                                       notes=notes).items() if v is not None}
         if set_discipline == "1":
             form["discipline"] = discipline
+        if "due" in blank:
+            form["due"] = ""
         if form.get("due", "").strip() and not projects_mod.clean_due(form["due"]):
             raise HTTPException(400, "That date is not a date.")
         if contact_id is not None and not contact_id.strip().isdecimal():
@@ -2327,6 +2408,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/messages/{message_id}/track")
     def message_track(message_id: int, scope=Depends(scope_for)):
         p = scope.track_message(message_id)
+        if "pipeline" in settings.carbon_views:
+            return RedirectResponse(f"/m/pipeline?opp={p.id}", status_code=303)
         return RedirectResponse(f"/projects/{p.id}", status_code=303)
 
     @app.post("/projects/{project_id}/link")
@@ -2353,8 +2436,21 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      else "Could not read this message right now. Try again in a moment.")
         msg = scope.message(message_id)
         card = scope.contact_ids_by_email().get((msg.from_addr or "").lower()) if not scope.user.is_demo else None
-        return render(request, "message.html", user=scope.user, msg=msg, text=text, error=error,
-                      contact_id=card)
+        def people(raw):
+            try:
+                return [(p.get("name") or "", p.get("email") or "") for p in json.loads(raw or "[]") if p.get("email")]
+            except ValueError:
+                return []
+        filed = None
+        try:
+            filed = scope.filed_here(msg, utcnow())
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("filed-here failed error_type=%s", type(e).__name__)
+        return render(request, "m/message.html", user=scope.user, msg=msg, text=text, error=error,
+                      contact_id=card, to_people=people(msg.to_json), cc_people=people(msg.cc_json), filed=filed,
+                      view="today", can_reply=msg.direction == "inbox")
 
     @app.post("/messages/{message_id}/no-reply")
     def message_no_reply(message_id: int, scope=Depends(scope_for)):

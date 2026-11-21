@@ -36,7 +36,7 @@ class Settings:
     magic_link_per_window: int = 5         # requests per email per window
     session_days: int = 30
     # Replies: seconds between pressing Send and the hand-off to SMTP.
-    undo_seconds: int = 10
+    undo_seconds: int = 30
     # Worker.
     sync_interval_seconds: int = 180
     max_backoff_seconds: int = 3600        # a failing mailbox is retried at most this rarely
@@ -123,7 +123,7 @@ def load_settings(env=None) -> Settings:
         mail_smtp_user=env.get("MAIL_SMTP_USER", ""),
         mail_smtp_password=env.get("MAIL_SMTP_PASSWORD", ""),
         sync_interval_seconds=int(env.get("SYNC_INTERVAL_SECONDS", "180")),
-        undo_seconds=max(0, int(env.get("UNDO_SECONDS", "10"))),
+        undo_seconds=max(0, int(env.get("UNDO_SECONDS", "30"))),
         anthropic_api_key=env.get("ANTHROPIC_API_KEY", "").strip(),
         ai_model=env.get("AI_MODEL", "").strip() or Settings.ai_model,
         ai_sort_monthly_limit=max(0, int(env.get("AI_SORT_MONTHLY_LIMIT", "200") or 200)),

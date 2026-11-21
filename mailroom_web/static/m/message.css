@@ -1,0 +1,17 @@
+/* The opened message in the Mac shell (templates/m/message.html). Mac tokens only. */
+.mview{max-width:760px;margin:0 auto;padding:8px 4px 56px}
+.mview .mback a{color:var(--accent);text-decoration:none;font-size:13px}
+.mview .msubj{margin:10px 0 12px;font:600 22px/1.3 var(--font-display);letter-spacing:-0.02em;color:var(--primary);overflow-wrap:anywhere}
+.mview .mmeta{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0 0 16px;font-size:13px}
+.mview .mmeta dt{color:var(--muted)}
+.mview .mmeta dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.mview .maddr{color:var(--muted)}
+.mview .mfiled{color:var(--muted)}
+.mview .mfiled b{color:var(--ink);font-weight:600}
+.mview .txt{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6;margin:0 0 8px;
+  padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm)}
+.mview .mnote{color:var(--muted);font-size:12.5px;margin:0 0 18px}
+.mview .error{color:var(--error)}
+.mview .macts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mview .macts form{margin:0}
+.mview .macts .btn{text-decoration:none}

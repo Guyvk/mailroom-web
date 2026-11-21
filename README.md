@@ -75,7 +75,7 @@ is ever issued.
 | `MAIL_FROM`, `MAIL_SMTP_*` | Sender and server for the smtp backend. |
 | `SYNC_INTERVAL_SECONDS` | Worker: how often each mailbox is synced (default 180). Failures back off (x2 each time, up to an hour). |
 | `OPERATOR_EMAIL` | Optional: mail an alert when a mailbox has not synced for an hour (a log line is always written). |
-| `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 10). |
+| `UNDO_SECONDS` | Seconds between pressing Send and the hand-off to SMTP (default 30, like the Mac app). |
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | AI drafts. Off until the key is set; model defaults to `claude-sonnet-5-5`. Each user also switches it on in Settings; 100 drafts a month. |
 | `AI_SORT_MONTHLY_LIMIT` | Messages a month that Mailroom's AI may sort for one user who switched on AI sorting (slice 62; default 200, separate from drafts; 0 = none). Your own AI key has no monthly cap. At most 100 a day and 20 per sync either way. |
 | `ADMIN_EMAILS` | Comma-separated addresses that may open `/admin` (counts and the three measures; ids only). Nobody is admin if unset. |

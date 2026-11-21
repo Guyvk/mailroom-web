@@ -72,6 +72,7 @@ def build_today(scope, now: datetime, tz_name: str = ""):
         rem = reminders.get(r.key)
         if rem is not None and rem.message_id == r.message_id:
             if rem.remind_on.date() > local_today:
+                r.reminder_id = rem.id
                 later += 1
                 later_rows.append(r)
                 continue
@@ -82,7 +83,22 @@ def build_today(scope, now: datetime, tz_name: str = ""):
             continue                    # too old, and not a postponed one
         waiting.append(r)
     piles = {}
+    # Handled and Remind me work on every row, not only Needs you (parity fix 6): a conversation marked
+    # handled leaves the piles, and a reminded one waits out of sight and comes back in its own pile.
+    rules_conv = scope.conversation_rule_keys()
+    pile_keys = scope.thread_keys_all() if (reminders or rules_conv) and data["recent"] else {}
     for r in data["recent"]:
+        key = pile_keys.get(r.message_id, "")
+        if key and key in rules_conv:
+            continue
+        rem = reminders.get(key) if key else None
+        if rem is not None and rem.message_id == r.message_id:
+            if rem.remind_on.date() > local_today:
+                r.reminder_id = rem.id
+                later += 1
+                later_rows.append(r)
+                continue
+            r.reminder_id = rem.id
         r.pile = pile_of_row(r, sorter)
         piles.setdefault(r.pile, []).append(r)
     counts = {p: len(v) for p, v in piles.items()}

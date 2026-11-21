@@ -171,6 +171,17 @@
         renderCrm();
         announcePeople();
         if (open) openContact(open);
+        /* "+ CRM" on a Digest row: a new contact with the sender's name and address filled in. Nothing is saved until Save. */
+        var newEmail = (p.get("newemail") || "").slice(0, 254), newName = (p.get("newname") || "").slice(0, 200);
+        if (!open && (newEmail || newName)) {
+          newContact();
+          if (detail && detail.id === null) {
+            detail.name = newName; draft = {};
+            if (newName) draft.name = newName;
+            if (newEmail) draft.email = newEmail;
+            drawContact();
+          }
+        }
         return;
       }
       renderCrm();

@@ -97,7 +97,7 @@ def test_track_as_project_from_a_conversation(site):
     site.post(c, f"/messages/{m}/track", {})                                          # a second project, same link ok
     # the card of the contact lists its projects
     assert "Website for the shop" in c.get(f"/contacts/{p.contact_id}").text
-    assert "Track as project" in c.get(f"/messages/{m}").text
+    assert "+ Opp" in c.get(f"/messages/{m}").text
 
 
 def test_next_steps_due_show_on_today_and_stop_the_done_message(site):

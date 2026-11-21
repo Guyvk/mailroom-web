@@ -116,7 +116,7 @@ def test_templates_have_no_inline_style_or_script_and_fields_have_labels():
             assert field and field.group(1) in ids, f"no label for {tag[:60]} in {path.name}"
         for img in re.findall(r"<img\b[^>]*>", html):
             assert "alt=" in img, f"picture without alt text in {path.name}"
-    base = (ROOT / "mailroom_web/templates/base.html").read_text()
+    base = (ROOT / "mailroom_web/templates/base_plain.html").read_text()
     assert 'name="viewport" content="width=device-width, initial-scale=1' in base and 'lang="en"' in base
     assert 'href="#main"' in base and 'id="main"' in base and 'aria-label="Main"' in base
 
@@ -132,17 +132,18 @@ def test_unknown_address_gets_the_plain_error_page(site):
 
 
 def test_phone_bar_and_more_hold_every_place(site):
+    """One top bar everywhere (parity fix 8): the Mac's tabs, and More holding the rest, on every signed-in page."""
     c = site.login("owner@example.com")
-    page = c.get("/").text
-    bar = page.split('<nav class="tabs"')[1].split("</nav>")[0]
-    for href in ('href="/"', 'href="/mailboxes"', 'href="/feedback?from=/"', 'href="/settings"', 'href="/data"',
-                 'href="/help"', 'action="/logout"', 'id="theme-toggle"'):
-        assert href in bar, href
-    assert 'aria-current="page"' in bar.split("Today")[0]
-    assert page.count('id="theme-toggle"') == 1 and 'href="/admin"' not in page
-    assert "owner@example.com" in bar                     # your own address, under More
-
-
+    for path in ("/", "/mailboxes", "/data", "/help", "/feedback"):
+        page = c.get(path).text
+        bar = page.split('<nav class="tabs"')[1].split("</nav>")[0]
+        assert "Digest" in bar and "Settings" in bar and ">Today<" not in bar and "Projects" not in bar
+        more = page.split('id="mmore"')[1].split("</details>")[0]
+        for href in ('href="/mailboxes"', 'href="/feedback?from=', 'href="/data"', 'href="/help"',
+                     'action="/logout"', 'id="theme-toggle"'):
+            assert href in more, (path, href)
+        assert page.count('id="theme-toggle"') == 1 and 'href="/admin"' not in page
+        assert "owner@example.com" in more                # your own address, under More
 def test_carbon_crm_panel_markup_has_no_inline_style_or_handlers(site):
     c = site.login("owner@example.com")
     html = c.get("/m/crm").text

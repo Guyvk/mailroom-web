@@ -5,7 +5,7 @@
   <h1>Tell us what happened</h1>
   {% if sent %}
   <p role="status">Thank you. We read every note.</p>
-  <p><a class="button primary" href="/">Back to Today</a></p>
+  <p><a class="button primary" href="/m/today">Back to the Digest</a></p>
   {% else %}
   <form method="post" action="/feedback" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

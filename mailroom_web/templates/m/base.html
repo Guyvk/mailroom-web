@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/static/m/web.css">
 {% block styles %}{% endblock %}
 </head>
-<body data-view="{{ view }}" data-csrf="{{ csrf_token }}" data-tz="{{ tz }}" data-tz-saved="{{ tz_saved }}">
+<body data-view="{{ view }}" data-csrf="{{ csrf_token }}" data-tz="{{ tz }}" data-tz-saved="{{ tz_saved }}"{% if user and not user.is_demo %} data-cards="1"{% endif %}>
 <header>
   <h1>The <span>Mailroom</span></h1>
   <nav class="tabs" id="tabs" aria-label="Main">
@@ -49,7 +49,8 @@
   </details>
   {% endif %}
 </header>
-<main id="main">
+{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
+<main id="main"{% if legacy %} class="legacy has-bar"{% endif %}>
 {% block content %}{% endblock %}
 </main>
 <footer id="foot"><a href="/help">Help</a> {% include "_legal_line.html" %}{% if user and not user.is_demo %} <a class="feedback-fab" href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>{% endif %}</footer>
@@ -77,6 +78,7 @@
 </aside>
 <script src="/static/dates.js"></script>
 <script src="/static/m/more.js"></script>
+{% if user and not user.is_demo %}<script src="/static/m/reminders.js"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

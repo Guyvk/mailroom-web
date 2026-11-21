@@ -30,6 +30,7 @@ def digest_json(scope, data, boxes):
                 "from": name, "initials": initials(name), "mailbox": r.mailbox_label,
                 "subject": r.subject, "preview": r.preview, "unread": bool(r.unread),
                 "waiting": r.waiting, "back": back, "needs": needs,
+                "reminder_id": getattr(r, "reminder_id", 0), "email": r.from_addr or "",
                 "contact_id": cids.get((r.from_addr or "").lower()),
                 "date": r.date.isoformat() if r.date else "",
                 "day": _stamp(r.date)[0], "time": _stamp(r.date)[1],
@@ -59,7 +60,7 @@ def digest_json(scope, data, boxes):
         if c.kind == "needs_you":
             continue
         b = cat_mod.bid(c)
-        items = newest([row(r) for r in data.get("pile_rows", {}).get(b, []) if r.message_id not in have])
+        items = newest([row(r, back=bool(getattr(r, "reminder_id", 0))) for r in data.get("pile_rows", {}).get(b, []) if r.message_id not in have])
         if c.hidden:
             hidden += len(items)
             continue
