@@ -4105,7 +4105,7 @@ function replyBlock(r,i){
       placeholder="Write a reply, or pick an opening above."></textarea>
     <div class="ractions">
       <button class="act send" onclick="sendReply(${i})">Send</button>
-      <span class="rto">from ${esc(r.account_address||r.account||'')}<br>
+      <span class="rto">Reply from ${esc(r.account_address||r.account||'')}<br>
         to ${esc(r.email||'')}</span>
     </div>
   </div>`;
