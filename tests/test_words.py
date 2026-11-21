@@ -41,7 +41,8 @@ def leaks(html):
     html = re.sub(r'<form[^>]*action="/settings/prefs".*?</form>', "", html, flags=re.S)   # the words form itself
     p = Seen()
     p.feed(html)
-    return [(k, t) for k, t in p.found if DEFAULT.search(t)]
+    # "Let's stay in contact" is the name of a feature, not the word for a contact
+    return [(k, t) for k, t in p.found if DEFAULT.search(t.replace("stay in contact", ""))]
 
 
 def test_rewriter_cases_articles_and_code_values():
@@ -114,3 +115,12 @@ def test_plain_error_lines_use_the_users_words(site):
     for path in ("/m/api/projects/99999", "/m/api/contacts/99999"):
         r = c.get(path)
         assert r.status_code == 404 and not DEFAULT.search(r.text), r.text
+
+
+def test_review_fixes_feature_name_class_names_and_quoted_names():
+    r = Rewriter({"contact": "Person", "contacts": "People"})
+    assert r.text("Let's stay in contact") == "Let's stay in contact"
+    assert r.text("write to contact@example.com") == "write to contact@example.com"
+    out = r.js(open("mailroom_web/static/m/digest.js").read())
+    assert '"act " + "crm"' in out and "act people" not in out
+

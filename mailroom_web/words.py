@@ -13,7 +13,7 @@ import re
 # Words that mean "a contact" / "a project" in the interface. The Mac page calls a project an "opportunity" and the
 # board "Pipeline"; both follow the user's project words.
 _WORD = re.compile(
-    r"(?P<art>\b[Aa]n?\s+)?(?<![\w\-/.#@=])(?P<w>contacts?|opportunit(?:y|ies)|projects?|pipeline|crm)(?![\w\-]|\.\w)",
+    r"(?P<art>\b[Aa]n?\s+)?(?<![\w\-/.#@=])(?<!stay in )(?P<w>contacts?|opportunit(?:y|ies)|projects?|pipeline|crm)(?![\w\-@]|\.\w)",
     re.IGNORECASE)
 _QUOTES = "\"'"
 _VOWELS = "aeiouAEIOU"

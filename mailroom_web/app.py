@@ -329,7 +329,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
         if isinstance(exc.detail, str) and request.cookies.get(auth.SESSION_COOKIE) and re.search(
-                r"contact|opportunit|project|pipeline|crm", exc.detail, re.I):
+                r"contact|opportunit|project|pipeline|crm", exc.detail, re.I) and not re.search(
+                r"[“”]|: ", exc.detail):         # a line that may quote the user's own names is left as it is
             rw = _words_for(request)         # the plain error line in the user's own words (slice 64)
             if rw is not None:
                 exc.detail = rw.text(exc.detail)
