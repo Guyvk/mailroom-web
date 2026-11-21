@@ -620,7 +620,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         for r in list(data["waiting"]) + list(data["back"]):
             if r.key == key:
                 return r.message_id
-        raise HTTPException(409, "Only mail that needs you can be handled or put off.")
+        if msg.direction != "inbox":
+            raise HTTPException(409, "Only mail you received can be handled or put off.")
+        return msg.id                                   # any received mail: Handled and Remind me are on every row
 
     @app.get("/m/today")
     def m_today(request: Request, user=Depends(require_user), db=Depends(get_db)):
@@ -715,6 +717,44 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_api_reminder_undo(reminder_id: int, scope=Depends(scope_for)):
         scope.undo_reminder(reminder_id)
         return JSONResponse({"ok": True})
+
+    # Sending from the Digest stays on the Digest (parity fix 2): the same checks and the same outbox as
+    # the old pages (invariant 5): review shows everything, send needs confirm=yes, then the undo window.
+    @app.post("/m/api/messages/{message_id}/reply/review")
+    def m_api_reply_review(message_id: int, body: str = Form(""), cc: list[str] = Form([]),
+                           scope=Depends(scope_for)):
+        try:
+            ctx = scope.check_reply(message_id, body, cc)
+        except sender.ReplyError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        return JSONResponse({"ok": True, "to": ctx["to"], "cc": ctx["cc"], "from": ctx["mailbox"].username,
+                             "subject": ctx["subject"], "body": ctx["body"], "seconds": settings.undo_seconds})
+
+    @app.post("/m/api/messages/{message_id}/reply/send")
+    def m_api_reply_send(message_id: int, body: str = Form(""), cc: list[str] = Form([]),
+                         confirm: str = Form(""), scope=Depends(scope_for)):
+        try:
+            if confirm != "yes":
+                raise sender.ReplyError("Confirm before sending.")
+            ctx = scope.check_reply(message_id, body, cc)
+            if scope.user.is_demo:                    # same checks, then nowhere to go
+                return JSONResponse({"ok": True, "demo": True, "to": ctx["to"], "cc": ctx["cc"],
+                                     "from": ctx["mailbox"].username, "subject": ctx["subject"], "seconds": 0})
+            row = scope.queue_reply(message_id, body, cc)
+        except sender.ReplyError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        return JSONResponse({"ok": True, "outbox_id": row.id, "to": ctx["to"], "cc": ctx["cc"],
+                             "from": ctx["mailbox"].username, "subject": ctx["subject"],
+                             "seconds": max(0, int((row.send_after - utcnow()).total_seconds())),
+                             "undo": f"/m/api/outbox/{row.id}/undo", "send_now": f"/m/api/outbox/{row.id}/send-now"})
+
+    @app.post("/m/api/outbox/{outbox_id}/undo")
+    def m_api_outbox_undo(outbox_id: int, scope=Depends(scope_for)):
+        return JSONResponse({"ok": scope.cancel_outbox(outbox_id)})
+
+    @app.post("/m/api/outbox/{outbox_id}/send-now")
+    def m_api_outbox_send_now(outbox_id: int, scope=Depends(scope_for)):
+        return JSONResponse({"ok": scope.send_now_outbox(outbox_id)})
 
     @app.post("/m/api/fetch")
     def m_api_fetch(scope=Depends(scope_for)):

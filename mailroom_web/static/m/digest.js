@@ -27,6 +27,16 @@
       return r.json();
     });
   }
+  /* Like post, but a refusal comes back as data ({ok:false, error}) so the page can show the server's plain words. */
+  function postJ(url, data) {
+    var body = new URLSearchParams();
+    Object.keys(data || {}).forEach(function (k) {
+      [].concat(data[k]).forEach(function (v) { body.append(k, v); });
+    });
+    body.set("csrf_token", csrf);
+    return fetch(url, { method: "POST", credentials: "same-origin", body: body, headers: { Accept: "application/json" } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; }); });
+  }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   /* The Mac's date wording (today 14:05 / yesterday / Thu / 13 Nov / 13 Nov 2025), in the user's time zone. */
   function when(r) {
@@ -36,29 +46,68 @@
   }
 
   /* ---- toasts (left column, like the Mac) ---- */
-  function toast(kind, title, text, actions, node) {
-    var host = document.getElementById("toasts");
+  function toast(kind, title, text, actions, node, opts) {
+    opts = opts || {};
+    var host = document.getElementById("toasts"), iv = null;
     var t = el("div", "toast " + kind);
     var tt = el("div", "tt", title);
     var x = btn("tclose", "×", "Dismiss", function () { drop(); });
     x.setAttribute("aria-label", "Dismiss");
     tt.appendChild(x);
     t.appendChild(tt);
-    if (text) t.appendChild(el("div", "tx", text));
+    var tx = null;
+    if (text || opts.countdown) { tx = el("div", "tx", text || ""); t.appendChild(tx); }
     if (node) t.appendChild(node);
+    if (opts.countdown && tx) {                    /* a send that can still be undone counts down, like the Mac */
+      var left = opts.countdown;
+      var say = function () { tx.textContent = opts.countdownText(left); };
+      say();
+      iv = setInterval(function () {
+        left--;
+        if (left <= 0) { clearInterval(iv); iv = null; tx.textContent = opts.countdownDone; return; }
+        say();
+      }, 1000);
+    }
     if (actions && actions.length) {
       var a = el("div", "tact");
       actions.forEach(function (ac) { a.appendChild(btn("tbtn", ac[0], "", function () { ac[1](); drop(); })); });
       t.appendChild(a);
     }
     function drop() {
+      if (iv) { clearInterval(iv); iv = null; }
       t.classList.add("out");
       setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
     }
     host.appendChild(t);
     toastN++;
-    setTimeout(drop, kind.indexOf("bad") > -1 ? 12000 : kind.indexOf("warn") > -1 ? 20000 : 8000);
+    setTimeout(drop, opts.ms || (kind.indexOf("bad") > -1 ? 12000 : kind.indexOf("warn") > -1 ? 20000 : 8000));
+    return { drop: drop };
   }
+  /* ---- the Mac's in-page dialog (the page's #modal), built with textContent only ---- */
+  function closeModal() {
+    document.getElementById("mscrim").classList.remove("on");
+    document.getElementById("modal").classList.remove("on");
+  }
+  function askModal(title, body, actions) {
+    var modal = document.getElementById("modal"), foot = document.getElementById("mFoot"), mb = document.getElementById("mBody");
+    document.getElementById("mTitle").textContent = title;
+    mb.textContent = ""; mb.appendChild(body);
+    foot.textContent = "";
+    var safe = null;
+    actions.forEach(function (a) {
+      var b = el("button", "btn " + (a.cls || ""), a.label);
+      b.type = "button";
+      b.addEventListener("click", function () { closeModal(); if (a.fn) a.fn(); });
+      if (a.safe) safe = b;
+      foot.appendChild(b);
+    });
+    document.getElementById("mscrim").classList.add("on");
+    modal.classList.add("on");
+    (safe || foot.lastChild).focus();
+  }
+  document.getElementById("mscrim").addEventListener("click", closeModal);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeModal(); });
+  function para(text, cls) { return el("p", cls || "", text); }
   function failed() { toast("bad", "That did not work", "Nothing was changed. Try again."); }
 
   /* ---- data ---- */
@@ -282,13 +331,19 @@
         }]]);
     }).catch(failed);
   }
-  function later(row, choice) {
-    post("/m/api/messages/" + row.id + "/later", { choice: choice }).then(function (r) {
+  function later(row, date) {
+    post("/m/api/messages/" + row.id + "/later", { choice: "date", date: date }).then(function (r) {
       doneIds[row.id] = true; render();
       toast("ok", "Back " + (window.MrDates ? MrDates.on(MrDates.fmt(r.date, false)) : "on " + r.date), "It comes back in the same place.",
         [["Undo", function () {
           post(r.undo).then(function () { delete doneIds[row.id]; load(); }).catch(failed);
         }]]);
+    }).catch(failed);
+  }
+  function bringBack(row) {
+    post("/m/api/reminders/" + row.reminder_id + "/undo").then(function () {
+      toast("ok", "Back now", "It is in the digest again.");
+      load();
     }).catch(failed);
   }
   function track(row) {
@@ -297,13 +352,52 @@
 
   /* ---- message card ---- */
   function tag(cls, text) { return el("span", "tag" + (cls ? " " + cls : ""), text); }
-  function laterMenu(row, host) {
-    var old = host.querySelector(".laterq");
-    if (old) { old.parentNode.removeChild(old); return; }
-    var q = el("div", "tact laterq");
-    q.appendChild(btn("tbtn", "Tomorrow", "", function () { later(row, "tomorrow"); }));
-    q.appendChild(btn("tbtn", "Next week", "", function () { later(row, "nextweek"); }));
-    host.appendChild(q);
+  /* The Mac's Remind me sheet: four quick mornings, a date box, and Bring it back now for one already put off.
+     Days are worked out from the user's own today, so "Saturday" is the next Saturday after today. */
+  var DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function ymd(ms) { var d = new Date(ms); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+  function dayMs(iso) { var p = iso.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function shortDay(iso) { var d = new Date(dayMs(iso)); return DAYN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONN[d.getUTCMonth()]; }
+  function remindChoices(todayIso) {
+    var base = dayMs(todayIso), tomorrow = base + 86400000;
+    function next(dow) { var t = tomorrow; while (new Date(t).getUTCDay() !== dow) t += 86400000; return t; }
+    var seen = {}, out = [];
+    [["Tomorrow", tomorrow], ["Saturday", next(6)], ["Monday", next(1)], ["In a week", base + 7 * 86400000]].forEach(function (c) {
+      var iso = ymd(c[1]);
+      if (seen[iso]) return;                       /* on a Friday, tomorrow IS Saturday */
+      seen[iso] = 1; out.push({ label: c[0], iso: iso });
+    });
+    return out;
+  }
+  function remindSheet(row) {
+    var todayIso = window.MrDates && MrDates.todayIso ? MrDates.todayIso() : ymd(Date.now());
+    var chosen = "", box = el("div", "rmsheet");
+    box.appendChild(para("This message leaves the digest until the morning of the day you pick, and comes back in the same place. Nothing is sent, nothing is marked read, and the message itself is not touched.", "hint"));
+    var hidden = row.reminder_id && !row.back;
+    if (row.reminder_id) box.appendChild(para(hidden ? "It is put off now. Picking a day moves it." : "It is back in your digest now. Picking a day puts it off again.", "hint"));
+    var quick = el("div", "rmquick"), sum = el("p", "rmsum", "Pick a day. It comes back that morning.");
+    var input = el("input", "rmdate"); input.type = "date"; input.min = ymd(dayMs(todayIso) + 86400000);
+    input.setAttribute("aria-label", "Pick another day");
+    function pick(iso) {
+      chosen = iso; input.value = iso;
+      sum.textContent = "Comes back on " + shortDay(iso) + ".";
+      [].forEach.call(quick.children, function (b) { b.classList.toggle("on", b.getAttribute("data-iso") === iso); });
+    }
+    remindChoices(todayIso).forEach(function (c) {
+      var b = el("button", "rmq", c.label); b.type = "button"; b.setAttribute("data-iso", c.iso);
+      b.appendChild(el("span", "", shortDay(c.iso)));
+      b.addEventListener("click", function () { pick(c.iso); });
+      quick.appendChild(b);
+    });
+    input.addEventListener("change", function () { if (input.value) pick(input.value); });
+    box.appendChild(quick); box.appendChild(input); box.appendChild(sum);
+    var actions = [{ label: "Remind me", cls: "primary", fn: function () {
+      if (!chosen) { toast("warn", "Pick a day", "Choose Tomorrow, Saturday, Monday, In a week or a date first."); return; }
+      later(row, chosen);
+    } }];
+    if (hidden) actions.push({ label: "Bring it back now", fn: function () { bringBack(row); } });
+    actions.push({ label: "Cancel", safe: true });
+    askModal("Remind me about this", box, actions);
   }
   function crmButton(r) {
     if (r.contact_id) {
@@ -311,9 +405,12 @@
       a.title = "Open this contact in the CRM";
       return a;
     }
-    /* A contact appears only after a real two-way exchange (invariant 23); it is never made from one message. */
+    /* Opens a new contact in the CRM with the sender's name and address filled in. Nothing is saved until Save there. */
     return btn("act " + "crm", "+ CRM", "Add this sender to the CRM", function () {
-      toast("ok", "Not a contact yet", "People are added to the CRM after you have written to each other. Nothing is added from one message.");
+      var q = new URLSearchParams();
+      if (r.email) q.set("newemail", r.email);
+      if (r.from && r.from.indexOf("@") < 0) q.set("newname", r.from);
+      window.location.href = "/m/crm?" + q.toString();
     });
   }
   function fixMenu(r, host) {
@@ -357,7 +454,7 @@
     "about", "please", "thanks", "hi", "hello", "regards", "best", "been", "just", "know", "like", "make", "time", "when", "what", "there", "here",
     "they", "can", "could", "should", "its"];
   var NL_WORDS = new RegExp("\\b(" + NL_LIST.join("|") + ")\\b", "gi"), EN_WORDS = new RegExp("\\b(" + EN_LIST.join("|") + ")\\b", "gi");
-  var REPLY_LANG = {};
+  var REPLY_LANG = {}, RESTORE = {};
   /* Counts, English takes a tie, subject + first 400 characters only (the Mac's rule). */
   function detectLang(r, text) {
     var t = (r.subject || "") + " " + String(text || r.preview || "").slice(0, 400);
@@ -456,8 +553,8 @@
     f.appendChild(note);
     f.appendChild(ta);
     var ra = el("div", "ractions");
-    var send = el("button", "act send", "Review"); send.type = "submit";
-    send.title = "Read it through once more. Nothing is sent until you confirm.";
+    var send = el("button", "act send", "Send"); send.type = "submit";
+    send.title = "Shows you the whole message first. Nothing is sent until you confirm.";
     if (!info.can_send) { send.disabled = true; send.title = "This mailbox has no outgoing (SMTP) server set up."; }
     ra.appendChild(send);
     var rto = el("span", "rto"); rto.appendChild(document.createTextNode("from " + info.from));
@@ -465,6 +562,81 @@
     ra.appendChild(rto);
     f.appendChild(ra);
     host.appendChild(f);
+    var back = RESTORE[r.id];                 /* after Undo send the words are back in the box */
+    if (back) {
+      delete RESTORE[r.id];
+      ta.value = back.body; ta.setAttribute("data-scaf", "");
+      [].forEach.call(f.querySelectorAll("input[name=cc]"), function (cb) {
+        cb.checked = back.cc.indexOf(cb.value) > -1; cb.parentNode.classList.toggle("keep", cb.checked);
+      });
+      grow(ta); ta.focus();
+    }
+    /* Send stays on the Digest: the page shows the whole message in the Mac's dialog, then a countdown notice with
+       Undo send and Send now. The form still posts to the review page when scripts are off. */
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var ccs = [].filter.call(f.querySelectorAll("input[name=cc]"), function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
+      sendReply(r, ta.value, ccs, send);
+    });
+  }
+  function reopen(id) {
+    var m = document.getElementById("m" + id);
+    if (!m) return;
+    var t = m.closest ? m.closest(".thread") : null;
+    if (t) t.classList.add("unfolded");
+    if (!m.classList.contains("expanded")) m.querySelector(".row").click();
+    m.scrollIntoView({ block: "center" });
+  }
+  function sendReply(r, body, ccs, sendBtn) {
+    if (!body.trim()) { askModal("Nothing to send", para("The reply is empty."), [{ label: "OK", safe: true }]); return; }
+    sendBtn.disabled = true;
+    postJ("/m/api/messages/" + r.id + "/reply/review", { body: body, cc: ccs }).then(function (x) {
+      sendBtn.disabled = false;
+      if (!x.ok) { askModal("Not ready to send", para(x.error || "That did not work. Your reply is still in the box."), [{ label: "OK", safe: true }]); return; }
+      var box = el("div", "rvw"), kv = el("dl", "kv");
+      [["to", x.to.join(", ")], ["cc", x.cc.join(", ")], ["from", x.from], ["subject", x.subject]].forEach(function (p) {
+        if (!p[1]) return;
+        kv.appendChild(el("dt", "", p[0])); kv.appendChild(el("dd", "", p[1]));
+      });
+      box.appendChild(kv);
+      box.appendChild(el("div", "rvbody", x.body));
+      box.appendChild(para("It goes in " + x.seconds + " seconds. Until then the notice on the left has an Undo; after that it is gone and cannot be taken back.", "hint"));
+      askModal("Send this reply?", box, [
+        { label: "Send it", cls: "primary", fn: function () { doSend(r, x.body, x.cc, body, ccs); } },
+        { label: "Cancel", safe: true }]);
+    }).catch(function () {
+      sendBtn.disabled = false;
+      toast("bad", "Not sent", "Could not reach Mailroom. Your reply is still in the box.");
+    });
+  }
+  function doSend(r, cleanBody, cleanCc, typed, typedCc) {
+    postJ("/m/api/messages/" + r.id + "/reply/send", { body: typed, cc: typedCc, confirm: "yes" }).then(function (x) {
+      if (!x.ok) { toast("bad", "Not sent", (x.error || "That did not work.") + " Your reply is still in the box."); return; }
+      if (x.demo) { toast("ok", "Nothing was sent", "This is the demo: a reply goes nowhere."); return; }
+      /* Handled straight away, like the Mac: if you undo, the message and your words come back. */
+      doneIds[r.id] = true; render();
+      var secs = x.seconds;
+      toast("ok", "Sending to " + (x.to[0] || ""), "", [
+        ["Undo send", function () { undoSend(r, x, cleanBody, cleanCc); }],
+        ["Send now", function () { sendNow(r, x); }]], null,
+        { ms: (secs + 6) * 1000, countdown: secs,
+          countdownText: function (n) { return "From " + x.from + "\n" + x.subject + "\nGoes in " + n + (n === 1 ? " second." : " seconds."); },
+          countdownDone: "It goes out now. Settings, Sent shows what happened." });
+    }).catch(function () { toast("bad", "Not sent", "Could not reach Mailroom. Your reply is still in the box."); });
+  }
+  function undoSend(r, x, body, ccs) {
+    postJ(x.undo).then(function (u) {
+      if (!u.ok) { toast("bad", "Too late to undo", "It has already gone out. Settings, Sent shows it."); return; }
+      delete doneIds[r.id]; RESTORE[r.id] = { body: body, cc: ccs };
+      load().then(function () { reopen(r.id); });
+      toast("ok", "Not sent", "Your reply is back in the box.");
+    }).catch(failed);
+  }
+  function sendNow(r, x) {
+    postJ(x.send_now).then(function (u) {
+      if (!u.ok) { toast("warn", "Not sent now", "It was already on its way. Settings, Sent shows what happened."); return; }
+      toast("ok", "Sending", "It is being handed to your mail server now.");
+    }).catch(failed);
   }
   function card(r) {
     var m = el("div", "msg" + (r.waiting || r.back ? " hot" : ""));
@@ -488,12 +660,12 @@
     acts.appendChild(crmButton(r));
     var mail = el("a", "act mail", "Mail"); mail.href = "/messages/" + r.id;
     mail.title = "Open this message on its own page"; acts.appendChild(mail);
-    if (r.needs) acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
-      function () { laterMenu(r, mid); }));
+    acts.appendChild(btn("act later", "Remind me", "Take this out of the digest until a morning you pick. It comes back in the same place.",
+      function () { remindSheet(r); }));
     if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
     acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
       function () { fixMenu(r, mb); }));
-    if (r.needs) acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
+    acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
       function () { markDone([r.id], r.id); }));
     row.appendChild(acts);
     m.appendChild(row);
@@ -589,6 +761,16 @@
       groups(items).forEach(function (g) { s.appendChild(thread(g)); });
       list.appendChild(s);
     });
+    var lh = query ? laterHits() : [];
+    if (lh.length) {                       /* a search also finds what you put off; Remind me there offers Bring it back now */
+      any = true;
+      var ls = el("section", "bucket"); ls.id = "b-later";
+      var lhh = el("div", "bhead");
+      lhh.appendChild(el("span", "bdot")); lhh.appendChild(el("h2", "", "Put off until later")); lhh.appendChild(el("span", "n", String(lh.length)));
+      ls.appendChild(lhh);
+      lh.forEach(function (r) { ls.appendChild(card(r)); });
+      list.appendChild(ls);
+    }
     if (!any && D.first_sync && D.first_sync.length) {
       var rd = el("p", "empty", "Reading your mail: starting now. Mailroom reads your newest mail first, usually within a minute. This page refreshes by itself.");
       rd.setAttribute("role", "status");

@@ -94,19 +94,28 @@ def test_fetch_new_mail_only_flags_mailboxes_and_is_tenant_scoped(site):
     assert flags == {mb: True, mb2: False}
 
 
-def test_handled_and_remind_me_only_work_on_mail_that_needs_you(site):
+def test_handled_and_remind_me_work_on_every_row_not_only_needs_you(site):
+    """Parity fix 6: a newsletter row can be handled or put off too; it then leaves its pile, and a reminder brings it back."""
     c = site.login("owner@example.com")
     u, mb = make_mailbox(site)
     news = add(site, u, mb, "news@x.org", 3, "Weekly", bulk=True)
+    other = add(site, u, mb, "other@x.org", 3, "Offers", bulk=True)
     tok = site.csrf(c)
-    assert c.post(f"/m/api/messages/{news}/done", data={"csrf_token": tok}).status_code == 409
-    assert c.post(f"/m/api/messages/{news}/later", data={"csrf_token": tok, "choice": "tomorrow"}).status_code == 409
-    from sqlalchemy import select
-    from mailroom_web.models import ConversationRule, Reminder
-    with site.factory() as db:
-        assert db.scalar(select(ConversationRule)) is None and db.scalar(select(Reminder)) is None
-    rows = [r for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"]]
-    assert [r["needs"] for r in rows if r["id"] == news] == [False]
+    ids = lambda: [r["id"] for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"]]
+    assert news in ids() and other in ids()
+    assert c.post(f"/m/api/messages/{news}/done", data={"csrf_token": tok}).status_code == 200
+    r = c.post(f"/m/api/messages/{other}/later", data={"csrf_token": tok, "choice": "tomorrow"})
+    assert r.status_code == 200
+    now = ids()
+    assert news not in now and other not in now
+    d = c.get("/m/api/digest").json()
+    assert d["later"] == 1 and [x["id"] for x in d["later_items"]] == [other] and d["later_items"][0]["reminder_id"]
+    # undoing the reminder ("Bring it back now") puts it back in its pile
+    assert c.post(r.json()["undo"], data={"csrf_token": tok}).status_code == 200
+    assert other in ids()
+    # someone else's message is still a 404
+    b = site.login("b@example.com")
+    assert b.post(f"/m/api/messages/{news}/done", data={"csrf_token": site.csrf(b)}).status_code == 404
 
 
 def test_remind_me_on_an_older_message_acts_on_the_threads_waiting_message(site):
