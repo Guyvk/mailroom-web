@@ -24,6 +24,14 @@ SESSION_COOKIE = "mr_session"
 _NEXT_RE = re.compile(r"^/[A-Za-z0-9/_\-.?=&%]*$")
 
 
+
+def link_life(minutes: int) -> str:
+    """'4 hours', '1 hour' or '15 minutes': how long a sign-in link works, in plain words."""
+    if minutes % 60 == 0:
+        h = minutes // 60
+        return f"{h} hour" + ("" if h == 1 else "s")
+    return f"{minutes} minutes"
+
 def safe_next(value):
     """A same-site path to return to after sign-in, or "" (no open redirects)."""
     value = value or ""
@@ -52,7 +60,7 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     to learn who has an account.
     """
     now = now or utcnow()
-    window_start = now - timedelta(minutes=settings.magic_link_minutes)
+    window_start = now - timedelta(minutes=settings.magic_link_window_minutes)
     recent = db.scalar(select(func.count()).select_from(LoginToken).where(
         LoginToken.email == email, LoginToken.created_at >= window_start)) or 0
     if recent >= settings.magic_link_per_window:
@@ -74,7 +82,7 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
                 "a minute later:")
     mailer.send(email, subject,
                 f"{lead}\n\n{link}\n\n"
-                f"It works once and expires in {settings.magic_link_minutes} minutes. "
+                f"It works once and expires in {link_life(settings.magic_link_minutes)}. "
                 "If you did not ask for it, ignore this message.\n")
     return True
 

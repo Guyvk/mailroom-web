@@ -32,8 +32,9 @@ class Settings:
     digest_days: int = 14
     waiting_days: int = 30
     backup_days: int = 30                  # backups of deleted data are gone after this
-    magic_link_minutes: int = 15
+    magic_link_minutes: int = 240          # a sign-in link works once, for 4 hours (owner decision 21 Nov)
     magic_link_per_window: int = 5         # requests per email per window
+    magic_link_window_minutes: int = 15    # the rate-limit window (not the link's life)
     session_days: int = 30
     # Replies: seconds between pressing Send and the hand-off to SMTP.
     undo_seconds: int = 30
