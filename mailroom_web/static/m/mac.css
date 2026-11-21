@@ -1166,6 +1166,7 @@ select.mlink{appearance:none;background-image:none}
 .act.drafter{border-color:rgba(var(--good-rgb),.4);color:var(--accent)}
 .act.drafter:hover:not(:disabled){background:rgba(var(--good-rgb),.10);
   border-color:var(--accent)}
+.rhelp{font-size:12px;color:var(--accent)}
 .redwrap{display:none}
 .redwrap.on{display:block}
 /* The redacted tag is a button now, so it has to be told what the spans

@@ -628,7 +628,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if own is not None:
             if own.model not in json.loads(own.models_json or "[]"):
                 raise ai_mod.AiError("Pick a model under Settings > AI first.", "bad_model")
-            self._ai_throttle("draft", 20, 60)
+            self._ai_throttle("draft", ai_mod.OWN_DRAFTS_PER_MINUTE, 60)
             client = self._own_provider(own, own_http)
         else:
             client = ai

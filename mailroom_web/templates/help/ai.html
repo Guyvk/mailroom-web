@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}How Mailroom uses AI - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <p class="label"><a href="/help">Help</a></p>
+  <h1>How Mailroom uses AI</h1>
+  {% set app = '' %}
+  {% include "help/ai_text.html" %}
+</div>
+{% endblock %}

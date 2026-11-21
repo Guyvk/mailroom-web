@@ -18,6 +18,7 @@ import urllib.request
 from .redact import _normalize, looks_private, redact
 
 MAX_CHARS = 6000
+OWN_DRAFTS_PER_MINUTE = 20     # own-key drafts per user per minute (stops a loop; quoted on /help/ai)
 
 SYSTEM = (
     "You write a short first draft of an email reply for the user to review and edit. "
