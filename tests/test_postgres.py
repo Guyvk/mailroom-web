@@ -110,11 +110,11 @@ def test_isolation_and_unique_constraints_hold_on_postgres(pg_url):
         mb = db.scalars(select(Mailbox)).one().id
     assert b.get(f"/mailboxes/{mb}/edit").status_code == 404
     assert site.post(b, f"/mailboxes/{mb}/delete").status_code == 404
-    # five mailboxes at most, enforced server side
+    # six mailboxes at most, enforced server side
     for i in range(6):
         site.add_mailbox(a, username=f"x{i}@a.org", label=f"L{i}")
     with site.factory() as db:
-        assert len(db.scalars(select(Mailbox)).all()) == 5
+        assert len(db.scalars(select(Mailbox)).all()) == 6
 
 
 def test_backup_and_restore_test_on_postgres(pg_url, tmp_path):

@@ -110,14 +110,14 @@ def test_test_connection_on_edit_uses_saved_password_when_empty(site):
     assert PW not in r.text
 
 
-def test_limit_of_five_mailboxes_enforced_server_side(site):
+def test_limit_of_six_mailboxes_enforced_server_side(site):
     c = site.login("a@example.com")
-    for i in range(5):
+    for i in range(6):
         assert site.add_mailbox(c, username=f"u{i}@example.com").status_code == 303
-    r = site.add_mailbox(c, username="u6@example.com")
-    assert r.status_code == 400 and "up to 5" in r.text
+    r = site.add_mailbox(c, username="u8@example.com")
+    assert r.status_code == 400 and "up to 6" in r.text
     with site.factory() as db:
-        assert len(list(db.scalars(select(Mailbox)))) == 5
+        assert len(list(db.scalars(select(Mailbox)))) == 6
     # the limit is per user
     other = site.login("b@example.com")
     assert site.add_mailbox(other).status_code == 303

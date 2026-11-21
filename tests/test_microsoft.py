@@ -197,15 +197,15 @@ def test_microsoft_mailbox_edit_only_changes_the_name_and_cannot_be_tested():
     assert "Nothing to test" in out["message"]
 
 
-def test_five_mailbox_limit_applies():
+def test_six_mailbox_limit_applies():
     site, ms = with_ms()
     c = site.login("a@example.com")
-    for i in range(5):
+    for i in range(6):
         ms.email = f"u{i}@corp.example"
         assert callback(c, connect(site, ms, c)).status_code == 303
     ms.email = "u9@corp.example"
     r = callback(c, connect(site, ms, c))
-    assert r.status_code == 400 and "up to 5" in r.text and len(mailboxes(site)) == 5
+    assert r.status_code == 400 and "up to 6" in r.text and len(mailboxes(site)) == 6
 
 
 def _ms_mailbox(site, ms):
