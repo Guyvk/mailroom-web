@@ -770,6 +770,14 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             out.setdefault(e.contact_id, []).append(e.email)
         return out
 
+    def merged_counts(self) -> dict:
+        """{kept contact id: how many contacts were merged into it}, for the CRM Status column."""
+        out = {}
+        for mid in self.db.scalars(select(Contact.merged_into).where(
+                Contact.user_id == self.user.id, Contact.merged_into.is_not(None))):
+            out[mid] = out.get(mid, 0) + 1
+        return out
+
     def hidden_contacts(self):
         """"Not a contact" rows (restorable), never merged-away ones."""
         return list(self.db.scalars(select(Contact).where(

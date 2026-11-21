@@ -243,7 +243,7 @@
     name: function (c) { return (c.name || c.company) ? contactLabel(c).toLowerCase() : LAST; },
     co: function (c) { return (c.company || LAST).toLowerCase(); },
     ad: function (c) { return (c.email || LAST).toLowerCase(); },
-    st: function (c) { return -(Date.parse(c.last) || 0); },
+    st: function (c) { return -(c.st_rank || 0); },   /* the Mac: most marks first (it counts meetings, which are not here) */
     rem: function (c) { return c.follow_up || LAST; },
     tick: function (c) { return c.confirmed ? 0 : 1; }
   };
@@ -361,7 +361,10 @@
         (rem ? '<span class="rm' + (due ? " due" : "") + '">' + (c.follow_up ? esc(dueDate(c.follow_up) || c.follow_up) +
           (whenText(c.follow_up) ? " <i>" + esc(whenText(c.follow_up)) + "</i>" : "") : "—") + "</span>" : "") +
         '<span class="st">' + (c.hidden ? '<span class="gone-tag">not a contact</span>' : "") +
-        "</span></div>";
+        (c.status || []).map(function (s) {
+          return '<span class="' + ({ "new": "new-tag", dup: "dup-tag", merge: "merge-tag", edited: "edited" }[s.k] || "edited") + '"' +
+            (s.k === "dup" ? ' title="Might already be in your contacts"' : "") + ">" + esc(s.t) + "</span>";
+        }).join("") + "</span></div>";
     }).join("") : '<div class="empty emptybox"></div>');
     if (!shown.length) {
       var e = list.firstChild;
