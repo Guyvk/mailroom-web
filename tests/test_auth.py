@@ -37,15 +37,15 @@ def test_token_is_single_use(site):
     assert r.status_code == 400 and "already used" in r.text
 
 
-def test_token_expires_after_15_minutes(site):
+def test_token_expires_after_4_hours(site):
     c = site.client()
     site.post(c, "/login", {"email": "a@example.com"})
     token = re.search(r"token=([\w-]+)", site.mailer.outbox[-1]["body"]).group(1)
     with site.factory() as db:
         tok = db.scalar(select(LoginToken))
-        assert tok.expires_at - tok.created_at == timedelta(minutes=15)
-        assert auth.consume_link(db, token, now=utcnow() + timedelta(minutes=16)) is None
-        assert auth.consume_link(db, token, now=utcnow() + timedelta(minutes=14)) is not None
+        assert tok.expires_at - tok.created_at == timedelta(hours=4)
+        assert auth.consume_link(db, token, now=utcnow() + timedelta(hours=4, minutes=1)) is None
+        assert auth.consume_link(db, token, now=utcnow() + timedelta(hours=3, minutes=59)) is not None
 
 
 def test_token_stored_hashed(site):

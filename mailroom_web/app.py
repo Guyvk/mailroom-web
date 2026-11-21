@@ -51,7 +51,7 @@ def legal_limits(settings: Settings) -> dict:
     (docs/site/build.py SITE_LIMITS) must equal these for the default settings (tests/test_legal.py)."""
     return dict(retention_months=round(settings.retention_days / 30.4), backup_days=settings.backup_days,
                 ai_limit=settings.ai_monthly_limit, mailbox_limit=settings.mailbox_limit,
-                session_days=settings.session_days)
+                session_days=settings.session_days, link_life=auth.link_life(settings.magic_link_minutes))
 
 
 def ai_text_limits(settings: Settings) -> dict:
@@ -393,7 +393,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           error="We could not send the sign-in email just now. "
                                 "Please try again in a few minutes.")
         # Same answer whether or not the address is known, or rate limited.
-        return render(request, "link_sent.html", minutes=settings.magic_link_minutes)
+        return render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes))
 
     def signed_in(db, user, next_path):
         """Start a session and go to the right first screen (shared by magic link and Google)."""

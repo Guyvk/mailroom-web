@@ -67,7 +67,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    (exactly `POST /hi/<token>`, matched by the full route pattern and no other path or method, invariant 29): a guest has no cookie, the private link token is its authentication (a made-up
    token is a plain 404, asserted by the same test), backed by a honeypot, a per-IP limit, the flood guard and a 16 KB body cap. New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
-7. **Sign-in links:** random, stored hashed, single use, 15 minutes. Sessions
+7. **Sign-in links:** random, stored hashed, single use, 4 hours (owner decision 21 Nov; at most 5 requests per address per 15 minutes). Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https.
 8. **Mailbox failures stay local.** One mailbox failing never affects another;
    a failed sync stores nothing but its own `last_error`.

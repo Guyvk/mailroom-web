@@ -1123,7 +1123,7 @@ def security_page():
 <p>Each of these rules has its own automated test.</p>'''),
      ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect by IMAP and SMTP. Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
 <p>Mailroom stores your mailbox password encrypted with AES-GCM. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
-<p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 15 minutes. There is no Mailroom password to forget or leak.</p>'''),
+<p>You sign in to Mailroom itself with a link sent to your email. Each link works once and expires after 4 hours. There is no Mailroom password to forget or leak.</p>'''),
      ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
 <p>Mailroom's logs hold ids, counts and the names of error types, never a subject, a message, an address or a password. Every record belongs to one account, and a page reads only the records of the account that is signed in.</p>'''),
      ("Where your data lives", '''<p>''' + HOSTING + '''</p>
@@ -1585,7 +1585,7 @@ PRIVACY_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", 
 # The server's autopilot builds the site from `git archive HEAD site docs/site` only, so mailroom_web/ is not there.
 # A full checkout refreshes this copy on every build; the autopilot reads it. tests/test_site.py keeps the two equal.
 PRIVACY_COPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "privacy_text.html")
-SITE_LIMITS = {"retention_months": 12, "backup_days": 30, "ai_limit": 100, "mailbox_limit": 6, "session_days": 30}
+SITE_LIMITS = {"retention_months": 12, "backup_days": 30, "ai_limit": 100, "mailbox_limit": 6, "session_days": 30, "link_life": "4 hours"}
 
 
 def shared_text(source, copy, limits):
