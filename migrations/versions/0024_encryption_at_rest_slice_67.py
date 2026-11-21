@@ -7,7 +7,7 @@ Downgrading needs `python -m mailroom_web.encrypt_existing --rollback` FIRST (se
 old column lengths).
 
 Revision ID: 0024
-Revises: 0022
+Revises: 0023
 """
 from alembic import op
 import sqlalchemy as sa
