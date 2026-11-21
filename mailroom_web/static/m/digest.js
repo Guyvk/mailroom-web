@@ -70,7 +70,7 @@
     }
     if (actions && actions.length) {
       var a = el("div", "tact");
-      actions.forEach(function (ac) { a.appendChild(btn("tbtn", ac[0], "", function () { ac[1](); drop(); })); });
+      actions.forEach(function (ac) { a.appendChild(btn("tbtn", ac[0], "", function () { ac[1](); if (!ac[2]) drop(); })); });   /* a third item true keeps the notice up */
       t.appendChild(a);
     }
     function drop() {
@@ -80,7 +80,7 @@
     }
     host.appendChild(t);
     toastN++;
-    setTimeout(drop, opts.ms || (kind.indexOf("bad") > -1 ? 12000 : kind.indexOf("warn") > -1 ? 20000 : 8000));
+    if (!opts.sticky) setTimeout(drop, opts.ms || (kind.indexOf("bad") > -1 ? 12000 : kind.indexOf("warn") > -1 ? 20000 : 8000));
     return { drop: drop };
   }
   /* ---- the Mac's in-page dialog (the page's #modal), built with textContent only ---- */
@@ -344,6 +344,7 @@
     }).catch(failed);
   }
   function track(row) {
+    if (row.opp_url) { window.location.href = row.opp_url; return; }       /* already an opp: open it, never a second one */
     post("/m/api/messages/" + row.id + "/track").then(function (r) { window.location.href = r.url; }).catch(failed);
   }
 
@@ -465,16 +466,17 @@
     return /^[A-Za-zÀ-ÿ'\-]{2,}$/.test(f) ? f : "";
   }
   function scaffoldText(r, id, lang) {
+    var sign = (lang === "nl" ? "Groet," : "Thanks,") + (r.signoff ? "\n" + r.signoff : "");
     var s = SCAF.filter(function (x) { return x[0] === id; })[0];
     if (!s) return "";
     var nm = firstName(r);
     var greet = lang === "nl" ? (nm ? "Hallo " + nm + "," : "Hallo,") : (nm ? "Hi " + nm + "," : "Hi,");
-    return greet + "\n\n" + (lang === "nl" ? s[3] : s[2]) + "\n\n" + (lang === "nl" ? "Groet," : "Thanks,");
+    return greet + "\n\n" + (lang === "nl" ? s[3] : s[2]) + "\n\n" + sign;
   }
   function grow(box) { box.style.setProperty("height", "auto"); box.style.setProperty("height", Math.min(box.scrollHeight + 2, 420) + "px"); }
   /* The reply box is a plain form: Review posts to the existing review page (then confirm=yes and the undo window).
      Draft a reply only puts text in the box (invariant 12: on a press, off until switched on, never sent). */
-  function replyBox(r, host, info, text) {
+  function replyBox(r, host, info, text, whole) {
     host.textContent = "";
     if (!info) return;
     var f = el("form", "reply");
@@ -491,10 +493,15 @@
     var sc = el("div", "rscaf");
     SCAF.forEach(function (x) {
       sc.appendChild(btn("act", x[1], "The standard opening, in the language set on the right.", function () {
-        /* Replace only an untouched box: something you typed is never overwritten. */
-        if (ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf")) return;
         var t = scaffoldText(r, x[0], lang());
-        ta.value = t; ta.setAttribute("data-scaf", t.trim()); ta.setAttribute("data-scafid", x[0]); grow(ta); ta.focus();
+        var put = function () { ta.value = t; ta.setAttribute("data-scaf", t.trim()); ta.setAttribute("data-scafid", x[0]); grow(ta); ta.focus(); };
+        /* Only an untouched box is replaced without asking: something you typed is never overwritten silently. */
+        if (ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf")) {
+          askModal("Replace what you have written?", para("The reply box already has text in it that you typed."),
+            [{ label: "Replace it", cls: "danger", fn: put }, { label: "Keep it", safe: true }]);
+          return;
+        }
+        put();
       }));
     });
     var drafter = !(info && info.ai) ? null : btn("act drafter", "Draft a reply", "Read this message and write a reply to edit. Sends this one message, with private details taken out, to the AI chosen in Settings. Nothing is sent as an email until you review it.",
@@ -503,10 +510,19 @@
         note.className = "rnote on"; note.textContent = "Reading the message and writing a reply. A few seconds.";
         post("/m/api/messages/" + r.id + "/ai-draft").then(function (d) {
           if (d.error) { note.className = "rnote bad"; note.textContent = d.error; toast("bad", "No draft", d.error); return; }
-          var typed = ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf") ? ta.value.trim() + "\n\n" : "";
-          ta.value = typed + d.body; ta.setAttribute("data-scaf", typed ? "" : d.body.trim()); ta.removeAttribute("data-scafid");
-          grow(ta); ta.focus();
-          note.className = "rnote on"; note.textContent = d.note + (d.limit ? " " + d.used + " of " + d.limit + " drafts used this month." : "");
+          var said = d.note + (d.limit ? " " + d.used + " of " + d.limit + " drafts used this month." : "");
+          var place = function () {
+            ta.value = d.body; ta.setAttribute("data-scaf", d.body.trim()); ta.removeAttribute("data-scafid");   /* a flip must not rewrite a draft */
+            grow(ta); ta.focus();
+            note.className = "rnote on"; note.textContent = said;
+          };
+          if (ta.value.trim() && ta.value.trim() !== ta.getAttribute("data-scaf")) {
+            askModal("Replace what you have written?", para("The reply box already has text in it that you typed."),
+              [{ label: "Replace it", cls: "danger", fn: place },
+               { label: "Keep it", safe: true, fn: function () { note.className = "rnote on"; note.textContent = "Draft discarded \u2014 your text is untouched. " + said; } }]);
+            return;
+          }
+          place();
         }).catch(function () {
           note.className = "rnote bad"; note.textContent = "Could not write a draft right now."; toast("bad", "No draft", "Could not write a draft right now.");
         }).then(function () { drafter.disabled = false; drafter.textContent = "Draft a reply"; });
@@ -542,13 +558,20 @@
         var l = el("label", "rccp keep");
         var cb = el("input"); cb.type = "checkbox"; cb.name = "cc"; cb.value = a; cb.checked = true;
         cb.addEventListener("change", function () { l.classList.toggle("keep", cb.checked); });
-        l.appendChild(cb); l.appendChild(el("span", "", a));
+        var nm = "";
+        ((whole && whole.recipients) ? whole.recipients.to.concat(whole.recipients.cc) : []).forEach(function (p) { if (p.email.toLowerCase() === a.toLowerCase() && p.name) nm = p.name; });
+        l.title = a;
+        l.appendChild(cb); l.appendChild(el("span", "", nm || a));
         cc.appendChild(l);
       });
       f.appendChild(cc);
     }
     f.appendChild(note);
     f.appendChild(ta);
+    ta.addEventListener("keydown", function (e) {
+      if ((e.key !== "k" && e.key !== "K") || !(e.metaKey || e.ctrlKey)) return;
+      e.preventDefault(); askLink(ta);
+    });
     var ra = el("div", "ractions");
     var send = el("button", "act send", "Send"); send.type = "submit";
     send.title = "Shows you the whole message first. Nothing is sent until you confirm.";
@@ -576,6 +599,50 @@
       sendReply(r, ta.value, ccs, send);
     });
   }
+  /* A link at the cursor, or around the selected words as [words](url): nobody receives that syntax, the server turns it
+     into "words <url>" and the review dialog shows the result (the Mac's insertLink / askLink / render_plain). */
+  function cleanUrl(u) { return String(u || "").trim().replace(/\s+/g, "%20"); }
+  function insertLink(box, url) {
+    if (!box || !url) return;
+    var value = box.value, at = typeof box.selectionStart === "number" ? box.selectionStart : value.length;
+    var end = typeof box.selectionEnd === "number" ? box.selectionEnd : at;
+    var before = value.slice(0, at), after = value.slice(end), raw = value.slice(at, end), picked = raw.trim(), piece;
+    if (picked) {
+      piece = raw.match(/^\s*/)[0] + "[" + picked.replace(/[\[\]]/g, "") + "](" + cleanUrl(url) + ")" + raw.match(/\s*$/)[0];
+    } else {
+      piece = (!before || /\s$/.test(before) ? "" : " ") + url + (!after || /^\s/.test(after) ? "" : " ");
+    }
+    box.value = before + piece + after;
+    var caret = (before + piece).length;
+    box.focus();
+    try { box.setSelectionRange(caret, caret); } catch (e) { /* not selectable */ }
+    grow(box);
+  }
+  function askLink(box) {
+    var at = box.selectionStart, end = box.selectionEnd, picked = box.value.slice(at, end).trim();
+    var body = el("div", "");
+    var p = para("", "");
+    if (picked) { p.appendChild(document.createTextNode("The words ")); p.appendChild(el("b", "", picked)); p.appendChild(document.createTextNode(" will be followed by the address.")); }
+    else p.textContent = "The address goes in where the cursor is.";
+    body.appendChild(p);
+    var inp = el("input", "mlink"); inp.type = "url"; inp.placeholder = "https://"; inp.autocomplete = "off"; inp.spellcheck = false;
+    inp.setAttribute("aria-label", "Link address");
+    inp.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); var go = document.querySelector("#mFoot .btn.primary"); if (go) go.click(); }
+    });
+    body.appendChild(inp);
+    body.appendChild(para("Replies are plain text, so the words cannot themselves become clickable \u2014 the address goes in beside them, which every mail app turns into a link.", "hint dlghint"));
+    askModal("Add a link", body, [
+      { label: "Add it", cls: "primary", fn: function () {
+        var url = cleanUrl(inp.value);
+        if (!url) return;
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;       /* typed without a scheme: assume https */
+        try { box.setSelectionRange(at, end); } catch (e) { /* not selectable */ }
+        insertLink(box, url);
+      } },
+      { label: "Cancel", safe: true }]);
+    setTimeout(function () { inp.focus(); }, 0);
+  }
   function reopen(id) {
     var m = document.getElementById("m" + id);
     if (!m) return;
@@ -597,6 +664,8 @@
       });
       box.appendChild(kv);
       box.appendChild(el("div", "rvbody", x.body));
+      if (/\[[^\]\n]+\]\([^)\n]*\)/.test(body) || x.body !== body.trim())
+        box.appendChild(para("Sent as the text above: each link goes in beside its words.", "hint"));
       box.appendChild(para("It goes in " + x.seconds + " seconds. Until then the notice on the left has an Undo; after that it is gone and cannot be taken back.", "hint"));
       askModal("Send this reply?", box, [
         { label: "Send it", cls: "primary", fn: function () { doSend(r, x.body, x.cc, body, ccs); } },
@@ -606,27 +675,77 @@
       toast("bad", "Not sent", "Could not reach Mailroom. Your reply is still in the box.");
     });
   }
+  /* A press that never reached the server. The attempt is written to this browser BEFORE the request and removed the moment
+     the server confirms; anything still there on the next load is a reply nobody knows the fate of, shown with the words
+     handed back. Your own unsent words, in your own browser, gone as soon as the send is confirmed. */
+  var ATTEMPT_KEY = "mailroom.sendattempts.v1";
+  function readAttempts() { try { return JSON.parse(localStorage.getItem(ATTEMPT_KEY) || "[]") || []; } catch (e) { return []; } }
+  function writeAttempts(list) { try { localStorage.setItem(ATTEMPT_KEY, JSON.stringify(list.slice(-20))); } catch (e) { /* storage refused: never block a send */ } }
+  function noteAttempt(r, text, cc) {
+    var id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), list = readAttempts();
+    list.push({ id: id, rowId: r.id, to: r.email || "", account: r.mailbox || "", subject: r.subject || "", cc: cc || [], text: text, at: new Date().toISOString() });
+    writeAttempts(list);
+    return id;
+  }
+  function clearAttempt(id) { writeAttempts(readAttempts().filter(function (a) { return a.id !== id; })); }
+  function failAttempt(id, why) {
+    var list = readAttempts();
+    list.forEach(function (a) { if (a.id === id) a.failed = why || ""; });
+    writeAttempts(list);
+  }
+  function showAttempt(id) {
+    var a = readAttempts().filter(function (x) { return x.id === id; })[0];
+    if (!a) return;
+    var box = el("div", "rvw"), kv = el("dl", "kv");
+    [["to", a.to], ["subject", a.subject], ["written", String(a.at || "").replace("T", " ").slice(0, 16)]].forEach(function (p) {
+      kv.appendChild(el("dt", "", p[0])); kv.appendChild(el("dd", "", p[1] || ""));
+    });
+    box.appendChild(kv);
+    box.appendChild(el("div", "rvbody", a.text || ""));
+    box.appendChild(para("Select and copy it. This is the only copy: nothing on disk holds what a reply said.", "hint"));
+    askModal("The reply that may not have gone", box, [{ label: "Close", safe: true }]);
+  }
+  /* "May not have been sent", never "was not sent": a reply queued a moment before the tab died looks the same. */
+  function checkStrandedSends() {
+    readAttempts().forEach(function (a) {
+      toast("bad", a.failed ? "This reply was not sent" : "This reply may not have been sent",
+        (a.subject ? a.subject + "\n" : "") + "To " + (a.to || "") + (a.failed ? "\n\n" + a.failed : "")
+          + "\n\nYour words were kept. Check Settings \u2192 Sent before sending it again.",
+        [["Show the text", function () { showAttempt(a.id); }, true], ["Discard", function () { clearAttempt(a.id); }]], null, { sticky: true });
+    });
+  }
   function doSend(r, cleanBody, cleanCc, typed, typedCc) {
+    var attempt = noteAttempt(r, typed, typedCc);
     postJ("/m/api/messages/" + r.id + "/reply/send", { body: typed, cc: typedCc, confirm: "yes" }).then(function (x) {
-      if (!x.ok) { toast("bad", "Not sent", (x.error || "That did not work.") + " Your reply is still in the box."); return; }
+      if (!x.ok) {
+        failAttempt(attempt, x.error || "");
+        toast("bad", "Not sent", (x.error || "That did not work.") + "\n\nYour reply is still in the box.",
+          [["Dismiss", function () { clearAttempt(attempt); }]], null, { sticky: true });
+        return;
+      }
+      clearAttempt(attempt);
       if (x.demo) { toast("ok", "Nothing was sent", "This is the demo: a reply goes nowhere."); return; }
       /* Handled straight away, like the Mac: if you undo, the message and your words come back. */
       doneIds[r.id] = true; render();
       var secs = x.seconds;
       toast("ok", "Sending to " + (x.to[0] || ""), "", [
-        ["Undo send", function () { undoSend(r, x, cleanBody, cleanCc); }],
+        ["Undo send", function () { undoSend(r, x, typed, typedCc); }],
         ["Send now", function () { sendNow(r, x); }]], null,
         { ms: (secs + 6) * 1000, countdown: secs,
           countdownText: function (n) { return "From " + x.from + "\n" + x.subject + "\nGoes in " + n + (n === 1 ? " second." : " seconds."); },
           countdownDone: "It goes out now. Settings, Sent shows what happened." });
-    }).catch(function () { toast("bad", "Not sent", "Could not reach Mailroom. Your reply is still in the box."); });
+    }).catch(function () {
+      failAttempt(attempt, "Could not reach Mailroom.");
+      toast("bad", "Not sent", "Could not reach Mailroom.\n\nYour reply is still in the box.",
+        [["Dismiss", function () { clearAttempt(attempt); }]], null, { sticky: true });
+    });
   }
   function undoSend(r, x, body, ccs) {
     postJ(x.undo).then(function (u) {
-      if (!u.ok) { toast("bad", "Too late to undo", "It has already gone out. Settings, Sent shows it."); return; }
+      if (!u.ok) { toast("bad", "Too late", "It has already gone out. Settings, Sent shows it."); return; }
       delete doneIds[r.id]; RESTORE[r.id] = { body: body, cc: ccs };
       load().then(function () { reopen(r.id); });
-      toast("ok", "Not sent", "Your reply is back in the box.");
+      toast("ok", "Not sent", "Pulled back. Your reply is in the box again.");
     }).catch(failed);
   }
   function sendNow(r, x) {
@@ -671,15 +790,53 @@
     var mb = el("div", "mbody");
     var pre = el("pre", "txt", "");
     mb.appendChild(pre);
+    var trackBtn = acts.querySelector(".act.track");
     body.appendChild(mb);
     var rep = el("div", "");
     body.appendChild(rep);
     m.appendChild(body);
 
-    row.addEventListener("click", function () { toggle(m, r, pre, rep); });
+    row.addEventListener("click", function () { toggle(m, r, pre, rep, mb, trackBtn); });
     return m;
   }
-  function toggle(m, r, pre, rep) {
+  /* Inside an opened message, as the Mac has it: the sender's CRM block, who it was addressed to (you shown as "you"),
+     the text, then the address and why it is filed where it is. Built with textContent only. */
+  function openedExtras(mb, pre, d, trackBtn, r) {
+    var day = function (v) { return String(v || "").slice(0, 10); };
+    var c = d.crm;
+    if (c) {
+      var head = c.name || c.company || c.role, rest = [c.role, c.company].filter(function (v) { return v && v !== head; });
+      var blk = el("div", "crmblock"), any = false;
+      if (head) {
+        var id = el("div", "crm-id"); id.appendChild(el("b", "", head));
+        if (rest.length) { id.appendChild(document.createTextNode(" ")); id.appendChild(el("span", "crm-sub", rest.join(" · "))); }
+        blk.appendChild(id); any = true;
+      }
+      if (c.first_seen || c.last_seen) { blk.appendChild(el("div", "crm-span", (day(c.first_seen) || "?") + " → " + (day(c.last_seen) || "?"))); any = true; }
+      if (c.note) { blk.appendChild(el("div", "crm-note", c.note)); any = true; }
+      if (any) mb.insertBefore(blk, pre);
+    }
+    var rc = d.recipients || {}, me = String(d.account_address || "").toLowerCase(), line = el("div", "rcpt"), parts = 0;
+    [["To", rc.to], ["Cc", rc.cc]].forEach(function (g) {
+      if (!(g[1] || []).length) return;
+      if (parts++) line.appendChild(document.createTextNode(" · "));
+      line.appendChild(el("b", "", g[0]));
+      g[1].forEach(function (p, n) {
+        if (n) line.appendChild(document.createTextNode(", "));
+        var you = p.email.toLowerCase() === me, sp = el("span", you ? "you" : "", you ? "you" : (p.name || p.email));
+        sp.title = p.email; line.appendChild(sp);
+      });
+    });
+    if (parts) mb.insertBefore(line, pre);
+    var f = d.filed;
+    mb.appendChild(el("div", "meta", (d.email || r.email || "") + (f ? " · filed here because " + f.reason : "")));
+    if (d.opp && trackBtn) {
+      trackBtn.textContent = "Opp ✓"; trackBtn.classList.add("on");
+      trackBtn.title = "On the Pipeline board as " + d.opp.title;
+      r.opp_url = d.opp_url;
+    }
+  }
+  function toggle(m, r, pre, rep, mb, trackBtn) {
     var open = m.classList.toggle("expanded");
     if (open && !pre.getAttribute("data-loaded")) {
       pre.textContent = "Loading…";
@@ -688,7 +845,9 @@
         .then(function (d) {
           pre.textContent = d.error || d.text || "No plain-text body.";
           pre.setAttribute("data-loaded", "1");
-          if (!D.demo) replyBox(r, rep, d.reply, d.text);
+          r.signoff = d.signoff || "";
+          openedExtras(mb, pre, d, trackBtn, r);
+          if (!D.demo) replyBox(r, rep, d.reply, d.text, d);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });
     }
@@ -800,4 +959,5 @@
     }).catch(failed).then(function () { fb.disabled = false; fb.textContent = "Fetch new mail"; });
   });
   load();
+  checkStrandedSends();
 })();

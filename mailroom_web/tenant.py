@@ -212,7 +212,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if not ctx["can_send"]:
             raise sender.ReplyError("This mailbox has no outgoing (SMTP) server set up. "
                                     "Add one under Mailboxes first.")
-        ctx["body"] = sender.clean_body(body)
+        ctx["body"] = sender.clean_body(sender.render_plain(body))
         ctx["cc"] = sender.validate_cc(ctx["cc_options"], cc_wanted)
         return ctx
 
@@ -1391,6 +1391,22 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             self.db.add(row)
             self.db.commit()
         return row
+
+    def project_for_message(self, message_id: int):
+        """The live (not archived, not deleted) project this message's conversation is already on, or None:
+        the card shows "Opp ✓" and opens it instead of making a second one (the Mac's trackOpp)."""
+        key = self._thread_key_of(self.message(message_id))
+        for link in self.db.scalars(select(ProjectThread).where(
+                ProjectThread.user_id == self.user.id, ProjectThread.thread_key == key).order_by(ProjectThread.id)):
+            p = self.db.scalar(self._projects_q(False).where(Project.id == link.project_id))
+            if p is not None:
+                return p
+        return None
+
+    def intake_name(self) -> str:
+        """The name the user chose for "Let's stay in contact": the sign-off on the reply openings, when set."""
+        row = self.db.scalar(select(IntakeSetting).where(IntakeSetting.user_id == self.user.id))
+        return (row.display_name or "").strip() if row is not None else ""
 
     def track_message(self, message_id: int) -> Project:
         """"Track as project": title from the subject, contact from the sender, conversation linked."""
