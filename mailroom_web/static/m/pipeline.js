@@ -319,7 +319,7 @@
     });
     var live = D.projects.filter(function (o) { return !isFinal(o.stage); }).length, closed = D.projects.length - live;
     $("pipeSub").textContent = cards.length + " " + (cards.length === 1 ? "reminder" : "reminders") + ", " + live + " " +
-      (live === 1 ? "opportunity" : "opportunities") + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. Drag to move, sideways or up and down.";
+      (live === 1 ? "opportunity"/*w*/ : "opportunities"/*w*/) + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. Drag to move, sideways or up and down.";
   }
 
   /* The way back for archived opportunities, including ones whose contact is gone: a list, newest change first. */

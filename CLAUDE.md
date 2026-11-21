@@ -330,6 +330,14 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     contact-field names, preferences, token names. Honest limit stated on /privacy and /security: the server holds the keys
     to work while the user is away. Tests: `tests/test_encryption.py`; TOMs: `docs/legal/TOMS.md`.
 
+31. **Your own words are rewritten only in fixed text (slice 64).** `words.py` (`Rewriter`, pure text, no database, no
+    logging) puts the user's words (Settings > Words: contact/contacts, project/projects; a missing plural is the word + s)
+    in place of Contact(s), CRM, Project(s), Opportunity/ies and Pipeline in templates (a Jinja extension rewrites static
+    template text and `{% %}` strings at compile time, never a `{{ value }}`), in the page scripts (`/static/m/*.js` is served
+    per user, private and uncached, string literals only; a lone word the source marks `/*w*/` is wording) and in plain
+    error lines. User data (names, subjects, notes) never goes through it. Legal pages, admin and signed-out pages keep
+    the default words. Words cannot hold `< > & quotes backslash`. Tests: `tests/test_words.py`.
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

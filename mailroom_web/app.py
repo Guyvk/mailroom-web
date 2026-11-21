@@ -14,6 +14,7 @@ from urllib.parse import quote
 from pathlib import Path
 
 from jinja2 import pass_context
+from markupsafe import Markup
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
@@ -28,7 +29,7 @@ from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
 from . import security, datefmt, crypto, supportview
 from .security import SecretBox, csrf_ok, csrf_token_for, hash_token
-from . import prefs as prefs_mod
+from . import prefs as prefs_mod, words as words_mod
 from .tenant import MailboxLimitReached, TenantScope
 
 log = logging.getLogger("mailroom_web.app")
@@ -78,6 +79,22 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ai_available_global = ai is not None
     ai_limiter = ai_mod.RateLimiter()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
+    templates.env.add_extension(words_mod.WordsExtension)
+
+    @pass_context
+    def _w(context, text):
+        """Fixed template text in the signed-in user's own words (slice 64); identity until they set some."""
+        rw = context.get("_words")
+        return Markup(rw.text(text) if rw is not None else text)
+
+    templates.env.globals["W"] = _w
+
+    @pass_context
+    def _l(context, text):
+        rw = context.get("_words")
+        return rw.lit(text) if rw is not None else text
+
+    templates.env.globals["L"] = _l
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
     templates.env.filters["initials"] = lambda name: "".join(
@@ -178,6 +195,31 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.mailer = mailer
+    def _words_for(request: Request):
+        """The signed-in user's Rewriter, or None (visitors, demo, nothing set, any failure: default words)."""
+        try:
+            with session_factory() as wdb:
+                u = auth.user_for_session(wdb, request.cookies.get(auth.SESSION_COOKIE))
+                if u is None or u.is_demo:
+                    return None
+                rw = words_mod.Rewriter(TenantScope(wdb, u, settings, secretbox).prefs().get("words", {}))
+                return rw if rw.active else None
+        except Exception as e:
+            log.warning("words lookup failed error_type=%s", type(e).__name__)
+            return None
+
+    @app.get("/static/m/{name}.js")
+    def page_script(request: Request, name: str):
+        """The page scripts, with the signed-in user's own words in their fixed text (slice 64). Same file for
+        everyone who has set no words; a user with words gets a private, uncached copy."""
+        path = (HERE / "static" / "m" / f"{name}.js").resolve()
+        if path.parent != (HERE / "static" / "m").resolve() or not path.is_file():
+            raise HTTPException(404, "Not found")
+        source = path.read_text(encoding="utf-8")
+        rw = _words_for(request) if request.cookies.get(auth.SESSION_COOKIE) else None
+        headers = {"Cache-Control": "private, no-store", "Vary": "Cookie"} if rw else {}
+        return Response(rw.js(source) if rw else source, media_type="text/javascript", headers=headers)
+
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     def current_user(request: Request, db=Depends(get_db)):
@@ -270,13 +312,27 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     own = npr.get("words", {})
                     ctx["words_projects"] = own.get("projects") or "Pipeline"
                     ctx["words_project"] = own.get("project") or "opportunity"
+                    ctx["_words"] = words_mod.Rewriter(own)
             except Exception as e:
                 log.warning("nav counts failed error_type=%s", type(e).__name__)
+        if user is not None and not user.is_demo and ctx.get("is_error"):
+            try:                                    # error pages keep the user's words too (slice 64)
+                with session_factory() as edb:
+                    own = TenantScope(edb, user, settings, secretbox).prefs()
+                    ctx["nav_tabs"] = prefs_mod.tabs(own)
+                    ctx["_words"] = words_mod.Rewriter(own.get("words", {}))
+            except Exception as e:
+                log.warning("error page words failed error_type=%s", type(e).__name__)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
     # Starlette's own class, so an address that matches no route gets the same plain page.
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
+        if isinstance(exc.detail, str) and request.cookies.get(auth.SESSION_COOKIE) and re.search(
+                r"contact|opportunit|project|pipeline|crm", exc.detail, re.I):
+            rw = _words_for(request)         # the plain error line in the user's own words (slice 64)
+            if rw is not None:
+                exc.detail = rw.text(exc.detail)
         if exc.status_code in (403, 404):
             # Whoever is signed in keeps the navigation (on a phone the bar is the only way around).
             user = None
