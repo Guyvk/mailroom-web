@@ -325,7 +325,7 @@
     var all = D.contacts, total = all.length;
     var withAddr = all.filter(function (c) { return !!c.email; }).length;
     var confirmed = all.filter(function (c) { return c.confirmed; }).length;
-    $("crmLede").innerHTML = "<b>" + plural(total, "contact", "contacts") + ".</b> " + withAddr + " with an address.";
+    $("crmLede").innerHTML = "<b>" + plural(total, "contact"/*w*/, "contacts"/*w*/) + ".</b> " + withAddr + " with an address.";
     $("crmSub").textContent = (total - confirmed) + " not confirmed yet. Click any contact to open it. " +
       "Edits are saved to your account at once and can be undone.";
     var tc = document.querySelector("#tabs .tc");
@@ -415,7 +415,7 @@
     if (!ids.length) return;
     var named = ids.slice(0, 3).map(function (id) { return esc(contactLabel(byId[id])); }).join(", ");
     var more = ids.length > 3 ? ", and " + (ids.length - 3) + " more" : "";
-    askModal("Remove " + plural(ids.length, "contact", "contacts") + "?",
+    askModal("Remove " + plural(ids.length, "contact"/*w*/, "contacts"/*w*/) + "?",
       "<b>" + named + esc(more) + "</b>.<br><br>They disappear from the CRM and Mailroom will not add their addresses again. " +
       "Nothing is deleted from your mail. You can undo this from the toast, or bring them back from the " +
       "<b>Not a contact</b> filter.",
@@ -491,7 +491,7 @@
       if (bad && !undo.length) failed();
       else if (bad) toast("bad", "Some were merged", plural(done.length, "contact was", "contacts were") + " merged into the one you kept, out of " +
         others.length + "; the rest were not. You can undo the merged ones for 30 seconds.", [["Undo", function () { undoMerges(undo); }]], 30000);
-      else toast("ok", "Merged", plural(others.length + 1, "contact", "contacts") + " are now one. You can undo this for 30 seconds.",
+      else toast("ok", "Merged", plural(others.length + 1, "contact"/*w*/, "contacts"/*w*/) + " are now one. You can undo this for 30 seconds.",
         [["Undo", function () { undoMerges(undo); }]], 30000);
     }).then(load);
   }
@@ -509,7 +509,7 @@
   function bulkTag() {
     var ids = picked().filter(function (c) { return !c.hidden; }).map(function (c) { return c.id; });
     if (!ids.length) return;
-    askModal("Tag " + plural(ids.length, "contact", "contacts"),
+    askModal("Tag " + plural(ids.length, "contact"/*w*/, "contacts"/*w*/),
       "This tag is added to each of them. Tags already there stay." +
       '<input id="mTyped" class="typed" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Tag" aria-label="Tag" list="mTagList">' +
       '<datalist id="mTagList">' + ((D && D.tag_list) || []).map(function (t) { return '<option value="' + esc(t.name) + '">'; }).join("") + "</datalist>",
@@ -533,7 +533,7 @@
       if (undo.length) SELECTED = {};
       if (bad && !undo.length) failed();
       else if (bad) partial(undo, ids.length, "tagged");
-      else toast("ok", "Tagged", "“" + tag + "” added to " + plural(ids.length, "contact", "contacts") + ".", [["Undo", function () { undoAll(undo); }]]);
+      else toast("ok", "Tagged", "“" + tag + "” added to " + plural(ids.length, "contact"/*w*/, "contacts"/*w*/) + ".", [["Undo", function () { undoAll(undo); }]]);
     }).then(refresh);
   }
 

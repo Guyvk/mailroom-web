@@ -22,7 +22,7 @@ def _word(text):
     t = " ".join((text or "").split())
     if len(t) > LIMITS["word"]:
         raise PrefError("A word is at most 30 characters.")
-    if any(c in t for c in "<>&\"'`") or any(ord(c) < 32 for c in t):
+    if any(c in t for c in "<>&\"'`\\") or any(ord(c) < 32 for c in t):
         raise PrefError("Words can't hold < > & or quote marks.")
     return t
 
