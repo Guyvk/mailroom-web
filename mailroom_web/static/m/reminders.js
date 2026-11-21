@@ -36,7 +36,7 @@
       a.appendChild(b); t.appendChild(a);
     }
     host().appendChild(t);
-    setTimeout(drop, 12000);
+    setTimeout(drop, 30000);
   }
   function failed() { note("bad", "That did not work", "Nothing was changed. Try again."); }
   function words(iso, today) {

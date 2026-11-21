@@ -79,7 +79,7 @@
       setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
     }
     host.appendChild(t);
-    setTimeout(drop, ms || (kind.indexOf("bad") > -1 ? 12000 : 8000));
+    setTimeout(drop, ms || 30000);
   }
   function failed(err) {
     toast("bad", "That did not work", (err && err.detail ? err.detail + " " : "") + "Nothing was changed. Try again.");
@@ -312,7 +312,7 @@
       if (isFinal(key)) list.sort(function (a, b) { return String(b.closed_at || "").localeCompare(String(a.closed_at || "")); });
       cols.push(pipeColumn(key, s[1], list.length, list.map(oppCard).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches."
         : key === liveFirst() ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or drag a reminder in."
-        : isFinal(key) ? "Nothing finished yet." : "Drag a card here.") + "</div>"));
+        : isFinal(key) ? "Nothing closed yet." : "Drag a card here.") + "</div>"));
     });
     box.innerHTML = cols.join("");
     box.style.gridTemplateColumns = "repeat(" + cols.length + ",272px)";

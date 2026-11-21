@@ -76,7 +76,7 @@
       setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
     }
     host.appendChild(t);
-    setTimeout(drop, ms || (kind.indexOf("bad") > -1 ? 12000 : 8000));
+    setTimeout(drop, ms || 30000);
   }
   function failed(e) {
     toast("bad", "That did not work", e && e.detail ? e.detail + ". Nothing was changed." : "Nothing was changed. Try again.");

@@ -311,3 +311,23 @@ def test_classic_edit_undo_records_only_changed_fields(tmp_path):
     from mailroom_web import tenant
     src = inspect.getsource(tenant.TenantScope.update_project)
     assert "changed = {k for k, v in vals.items() if getattr(p, k) != v}" in src
+
+
+def test_landed_put_off_mail_leaves_the_reminders_column(site):
+    """Parity (deep CRM): the Mac lists only mail still waiting; once its morning has come it is back in the digest."""
+    c, cid, tok = setup(site)
+    with site.factory() as db:
+        m = db.scalar(select(Message).where(Message.direction == "inbox"))
+        db.add(Reminder(user_id=m.user_id, thread_key="k", message_id=m.id, remind_on=utcnow() - timedelta(hours=1)))
+        db.commit()
+    assert board(c)["reminders"]["mails"] == []
+
+
+def test_due_cards_follow_the_date_even_with_a_note_and_without_a_next_step(site):
+    c, cid, tok = setup(site)
+    c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "follow_up": "2020-01-01 call about X"})
+    make(site, c, tok, cid, "No step", due="2020-01-02")
+    items = {i["kind"]: i for i in c.get("/m/api/due").json()["items"]}
+    assert items["contact"]["when"] == "2020-01-01" and items["opp"]["when"] == "2020-01-02"
+    c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "follow_up": "call about X"})
+    assert "contact" not in {i["kind"] for i in c.get("/m/api/due").json()["items"]}
