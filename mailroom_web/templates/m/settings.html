@@ -2,7 +2,7 @@
 {% block title %}Settings - Mailroom{% endblock %}
 {% block content %}
 {% set sections = [
-  ('reminders', 'Reminders', (later|length + followups|length)|string),
+  ('reminders', 'Reminders', rem.badge),
   ('handled', 'Handled', (handled|length + never|length)|string),
   ('archived', 'Archived projects', archived|length|string),
   ('boards', 'Pipelines', board_defs|length|string),
@@ -38,10 +38,29 @@
   <button class="sechead" type="button" data-flip="{{ sid }}" aria-expanded="false" aria-controls="scb-{{ sid }}"><h3>{{ title }}</h3><span class="secbadge">{% if sid == 'apps' and conflicts %}{{ badge }} &middot; <b class="bad">{{ conflicts|length }} to settle</b>{% else %}{{ badge }}{% endif %}</span><span class="secchev" aria-hidden="true"></span></button>
   <div class="secbody" id="scb-{{ sid }}">
   {% if sid == 'reminders' %}
-    <p>Conversations you put off with Later, and people you set a follow-up date for. They come back on their day.</p>
-    {% for r, m in later %}<div class="srow"><span class="ssub">{{ m.subject or '(no subject)' }}</span><span class="swho">{{ m.from_name or m.from_addr }}</span><span class="swhen">back {{ r.remind_on.date()|day }}</span><button class="sdrop" type="button" data-post="/m/api/reminders/{{ r.id }}/undo" title="Stop this reminder" aria-label="Stop this reminder">&times;</button></div>{% endfor %}
-    {% for c in followups %}<div class="srow"><span class="ssub"><a href="/m/crm?open={{ c.id }}">{{ c.name or c.email }}</a></span><span class="swho">follow-up</span><span class="swhen">{{ (c.follow_up or '').split(' ', 1)[0]|day }}{% if (c.follow_up or '').split(' ', 1)|length > 1 %} {{ c.follow_up.split(' ', 1)[1] }}{% endif %}</span></div>{% endfor %}
-    {% if not later and not followups %}<p class="hint show">Nothing is waiting for a day.</p>{% endif %}
+    <p>Everything you have asked to be brought back, in one place: dates you put on people, and mail you put off. Both are here because both answer the same question &mdash; <b>what have I told myself to come back to?</b> &mdash; and having to look in two places for that is how one of them gets forgotten.</p>
+    <div class="remgroup">People</div>
+    <p>A date on a contact. It shows as a reminder on the left on the day, and stays there until you press Done or set another.</p>
+    {% for c in rem.people %}<div class="remrow" id="rr-c{{ c.id }}">
+      <span class="rl"><a href="/m/crm?open={{ c.id }}" title="Open this contact">{{ c.name }}</a>{% if c.company %} <span class="rsub">{{ c.company }}</span>{% endif %}</span>
+      <span class="wtag{% if c.due %} due{% endif %}">{{ c.date }} &middot; {{ c.words }}</span>
+      {% if c.sent_id %}<a class="btn" href="/messages/{{ c.sent_id }}" title="{{ c.title }}">Open mail</a>{% else %}<button class="btn" type="button" disabled title="{{ c.title }}">Open mail</button>{% endif %}
+      <button class="btn" type="button" data-rem-done="{{ c.id }}" data-name="{{ c.name }}" data-date="{{ c.date }}" title="Clear the date. Only the reminder goes.">Done</button>
+    </div>{% endfor %}
+    {% if not rem.people %}<p class="hint show">No contact has a date on it. Open one and set <b>Reminder</b> in the panel.</p>{% endif %}
+    <div class="remgroup">Mail</div>
+    <p>A message taken out of the digest until the morning it names, and then put back <b>where it was</b> &mdash; same bucket, same order, nothing bumped to the top. Nothing is sent, nothing is marked read and no mailbox is touched: the page simply does not draw it until then.</p>
+    {% if not rem.waiting and not rem.landed %}<p class="hint show">Nothing is put off. Press <b>Remind me</b> on a message and pick a day.</p>{% else %}
+    {% if rem.waiting %}{% for r in rem.waiting %}<div class="remrow two" id="rr-m{{ r.id }}">
+      <span class="rl"><b title="{{ r.subject }}">{{ r.subject }}</b><span class="rsub">{% if r.sender %}{{ r.sender }} &middot; {% endif %}put off {{ r.at }}</span></span>
+      <span class="wtag">{{ r.date }} &middot; {{ r.words }}</span>
+      <button class="btn" type="button" data-rem-clear="{{ r.id }}" data-mid="{{ r.mid }}" data-subject="{{ r.subject }}" data-date="{{ r.date }}">Bring it back</button>
+    </div>{% endfor %}{% else %}<p class="hint show">Nothing is waiting &mdash; every reminder set has already come back.</p>{% endif %}
+    {% if rem.landed %}<p class="rmdone">Already back in the digest</p>{% for r in rem.landed %}<div class="remrow two" id="rr-m{{ r.id }}">
+      <span class="rl"><b title="{{ r.subject }}">{{ r.subject }}</b><span class="rsub">{% if r.sender %}{{ r.sender }} &middot; {% endif %}put off {{ r.at }}</span></span>
+      <span class="wtag">came back {{ r.date }}</span>
+      <button class="btn" type="button" data-rem-clear="{{ r.id }}" data-mid="{{ r.mid }}" data-subject="{{ r.subject }}" data-date="{{ r.date }}">Clear</button>
+    </div>{% endfor %}{% endif %}{% endif %}
   {% elif sid == 'handled' %}
     <p><b>Handled</b> is what you say about a message; <b>unread</b> is what the mailbox says. A message can be read and still not dealt with, which is most of what makes an inbox feel full. Handled is stored here, per conversation, and your mailbox is never changed. Press &times; to bring one back.</p>
     <dl class="kv"><dt>Handled</dt><dd>{{ handled|length }} {{ 'conversation' if handled|length == 1 else 'conversations' }}</dd>
