@@ -48,3 +48,28 @@ def test_panel_phone_notes_links_escape_and_e_key(chromium, live, size):  # noqa
         assert not errors
     finally:
         ctx.close()
+
+
+def test_reminder_card_redraws_after_a_date_is_set_in_the_panel(chromium, live):  # noqa: F811
+    ctx = chromium.new_context(**SIZES["desktop"])
+    page = ctx.new_page()
+    page.set_default_timeout(10_000)
+    try:
+        _sign_in(page, live)
+        cid = _post(ctx, live, "/m/api/contacts/new", name="Sara Kim", email="sara@kim.example")["id"]
+        page.goto(live.url + "/m/crm")
+        assert page.locator(".toast.rem").count() == 0
+        _post(ctx, live, f"/m/api/contacts/{cid}/edit", follow_up="2020-01-01 call about the quote")
+        page.locator("[data-row]").first.click()
+        page.locator("#panel.on").wait_for()
+        page.locator("#dEdit").click()
+        page.locator("#f_name").fill("Sara K.")
+        page.locator("#dSave").click()                     # any change on the page redraws the cards
+        card = page.locator(".toast.rem")
+        card.first.wait_for()
+        assert "days overdue" in card.first.inner_text() and "NaN" not in card.first.inner_text()
+        card.get_by_role("button", name="Done").click()
+        page.get_by_text("Reminder cleared").wait_for()
+        assert page.locator(".toast.rem").count() == 0
+    finally:
+        ctx.close()

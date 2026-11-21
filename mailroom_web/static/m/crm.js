@@ -233,6 +233,7 @@
         "not-same": ["Kept apart", "They stay in New people as a separate person."],
         dismiss: ["Cleared", "They are gone from New people. You can undo this for 30 seconds."] }[act];
       return load().then(function () {
+        if (act === "add" && r && r.id) openContact(r.id);
         toast("ok", words[0], words[1], [["Undo", function () {
           post(r.undo).then(load).catch(failed);
         }]], act === "merge" || act === "dismiss" ? 30000 : 10000);
@@ -252,7 +253,7 @@
   function shuffleRank(c) { if (SHUFFLE[c.id] === undefined) SHUFFLE[c.id] = Math.random(); return SHUFFLE[c.id]; }
   var SORT_KEYS = {
     shuffle: shuffleRank,
-    name: function (c) { return (c.name || c.company) ? contactLabel(c).toLowerCase() : LAST; },
+    name: function (c) { return contactLabel(c) === "(unnamed contact)" ? LAST : contactLabel(c).toLowerCase(); },
     co: function (c) { return (c.company || LAST).toLowerCase(); },
     ad: function (c) { return (c.email || LAST).toLowerCase(); },
     st: function (c) { return -(c.st_rank || 0); },   /* the Mac: most marks first (it counts meetings, which are not here) */
@@ -473,8 +474,14 @@
   }
   function bulkRestore() {
     var ids = picked().filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
-    ids.reduce(function (p, id) { return p.then(function () { return post("/m/api/contacts/" + id + "/show"); }); }, Promise.resolve())
-      .then(function () { SELECTED = {}; toast("ok", "Restored", plural(ids.length, "contact is", "contacts are") + " back in your contacts."); })
+    var undos = [];
+    ids.reduce(function (p, id) { return p.then(function () { return post("/m/api/contacts/" + id + "/show").then(function (r) { if (r && r.undo) undos.push(r.undo); }); }); }, Promise.resolve())
+      .then(function () {
+        SELECTED = {};
+        toast("ok", "Restored", plural(ids.length, "contact is", "contacts are") + " back in your contacts.", [["Undo", function () {
+          undos.reduce(function (p, u) { return p.then(function () { return post(u); }); }, Promise.resolve()).then(load).catch(function () { failed(); load(); });
+        }]]);
+      })
       .then(load).catch(function () { failed(); load(); });
   }
   function mergeScore(c) {
@@ -1037,5 +1044,9 @@
   window.addEventListener("load", syncHeaderOffset);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncHeaderOffset);
   syncHeaderOffset();
+  var lastPick = Date.now();
+  document.addEventListener("visibilitychange", function () {      // new people appear without a reload, at most once a minute
+    if (!document.hidden && Date.now() - lastPick > 60000) { lastPick = Date.now(); if (!newFormDirty() && !(mode === "edit" && Object.keys(draft).length)) load(); }
+  });
   load();
 })();

@@ -20,5 +20,13 @@ CLAUDE.md invariants or the server model (undo through the server, tags instead 
 - Mac's five default disciplines seeded as tags: changes existing users' tags.
 
 ## Fixed
-(see the PR description; updated per commit)
 - Reminders: a follow-up with a note after the date is due on its date and reads "today/tomorrow/in N days" (was "NaN"); an opportunity with a date but no next step reminds; Done/New date wording and 12 s toasts like the Mac; cards redraw after any change made on the CRM or pipeline page.
+- Pipeline: put-off mail that has already landed leaves the Reminders column; "Nothing closed yet."; toasts last 30 s like the Mac.
+- Contact panel: phones are a comma list formatted like the Mac's `formatPhone` when you leave the box and one dial link each; web addresses typed in Notes move to Links on save; Escape steps from edit back to view (saving), `e` opens Edit; open-contact links respect an unsaved draft; leaving the page with an unsaved new contact warns; "Reminder set / cleared" toast wording.
+- Merge: notes joined with the Mac's rule line (skipped when already contained), both phone numbers kept, an empty main address is filled.
+- CRM list: name sort puts rows with only an email in order; search sees notes up to 5000 characters; Bulk Restore has Undo; Add on a new person opens the contact; the list picks up new people when the tab returns (at most once a minute).
+
+## Still different (not done in this run)
+Per-address rows with labels, attachments, Write, "Add a new contact" face in the opportunity dialog, digest `+ Opp` dialog,
+inline contact editing beside the board, duplicate-reason text, intake-toast per entry, "Not a contact" typed-DELETE confirm
+(web keeps its plain confirm because removal is undoable), `edited`/`new`/`duplicate?` tag meanings, Phone-days/Merged filters. See the part files.
