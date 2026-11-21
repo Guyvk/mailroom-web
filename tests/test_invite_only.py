@@ -39,8 +39,8 @@ def test_new_address_without_code_gets_invite_only_page_and_no_account():
     site = invite_site()
     c = site.client()
     r = spend(site, c, ask_link(site, c, "new@example.com"))
-    assert r.status_code == 403 and "invite-only during the beta" in r.text
-    assert "mailroom.studio/#join" in r.text and users(site) == 0
+    assert r.status_code == 200 and "invite-only during the beta" in r.text   # slice 68: a code field, not a dead end
+    assert 'name="invite_code"' in r.text and "mailroom.studio/#join" in r.text and users(site) == 0
     assert "mr_session" not in r.headers.get("set-cookie", "")
 
 
@@ -48,7 +48,7 @@ def test_wrong_code_is_refused_and_creates_nothing():
     site = invite_site()
     c = site.client()
     r = spend(site, c, ask_link(site, c, "new@example.com", "not-a-real-code"))
-    assert r.status_code == 403 and users(site) == 0
+    assert r.status_code == 200 and 'name="invite_code"' in r.text and users(site) == 0
 
 
 def test_valid_code_creates_the_account_and_is_used_up():
@@ -63,7 +63,7 @@ def test_valid_code_creates_the_account_and_is_used_up():
         assert ic.used_by_user_id == u.id and ic.used_at is not None
     c2 = site.client()                                   # the same code cannot be used twice
     r = spend(site, c2, ask_link(site, c2, "other@example.com", code))
-    assert r.status_code == 403 and users(site) == 1
+    assert r.status_code == 200 and users(site) == 1
 
 
 def test_existing_users_and_admins_are_never_blocked():
@@ -166,4 +166,4 @@ def test_a_paying_buyer_is_not_blocked_by_invite_only():
     c = site.client()
     assert spend(site, c, ask_link(site, c, "buyer@example.com")).status_code == 303
     c = site.client()
-    assert spend(site, c, ask_link(site, c, "refunded@example.com")).status_code == 403
+    assert spend(site, c, ask_link(site, c, "refunded@example.com")).status_code == 200

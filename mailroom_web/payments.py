@@ -192,13 +192,14 @@ def locked_user_ids(db, settings) -> set:
     return demo | {u.id for u in db.scalars(select(User)) if not is_unlocked(db, settings, u)}
 
 
-def new_invite_codes(db, n: int):
+def new_invite_codes(db, n: int, email: str = ""):
     """Make n single-use codes; returns the plain codes (shown once, never stored)."""
     n = max(1, min(int(n), 50))
     codes = []
     for _ in range(n):
         code = secrets.token_urlsafe(9)
-        db.add(InviteCode(code_hash=hash_token(code)))
+        db.add(InviteCode(code_hash=hash_token(code),
+                          invited_email_hash=hash_token(email.strip().lower()) if email else None))
         codes.append(code)
     db.commit()
     return codes

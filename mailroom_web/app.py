@@ -334,9 +334,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         try:
             user = auth.consume_link(db, token, allow_new=ending.load(settings) is None,
                                      exempt=settings.admin_emails,
-                                     invite_required=settings.signup_mode == "invite")
-        except auth.InviteRequired:
-            return render(request, "invite_only.html", status=403,
+                                     invite_required=settings.signup_mode == "invite",
+                                     ttl_minutes=settings.magic_link_minutes)
+        except auth.InviteRequired as need:
+            # The address is proven: ask for the code here instead of a dead end (no second mail).
+            return render(request, "invite_only.html", ticket=need.ticket, next=auth.safe_next(next),
                           waitlist_url=settings.waitlist_url)
         except auth.SignupClosed:
             return render(request, "verify.html", status=400, token="",
@@ -344,6 +346,36 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is None:
             return render(request, "verify.html", status=400, token="",
                           error="This link has expired or was already used. Ask for a new one.")
+        return _signed_in(db, user, next)
+
+    invite_ip = intake_mod.Limiter()
+
+    @app.post("/auth/invite")
+    def invite_submit(request: Request, ticket: str = Form(""), invite_code: str = Form(""),
+                      next: str = Form(""), db=Depends(get_db)):
+        """The code typed on the confirm page. The ticket (made when the sign-in link was spent) fixes
+        the address; nothing in this request can name one."""
+        def again(error, status=400, live=True):
+            return render(request, "invite_only.html", status=status, ticket=ticket if live else "",
+                          next=auth.safe_next(next), error=error, waitlist_url=settings.waitlist_url)
+        ip = request.client.host if request.client else "?"
+        if not invite_ip.allow(ip, 20, utcnow()):
+            raise HTTPException(429, "Too many tries. Wait a few minutes.", headers={"Retry-After": "600"})
+        user, why = auth.redeem_ticket(db, ticket, invite_code, allow_new=ending.load(settings) is None,
+                                       exempt=settings.admin_emails)
+        if user is None:
+            if why == "code":
+                return again("That code did not work. Check it and try again, or ask for a new one.")
+            if why == "tries":
+                return again("Too many wrong codes. Ask for a new sign-in link.", live=False)
+            if why == "closed":
+                return render(request, "verify.html", status=400, token="",
+                              error="Mailroom is closing and no longer accepts new accounts.")
+            return render(request, "verify.html", status=400, token="",
+                          error="This page has expired. Ask for a new sign-in link.")
+        return _signed_in(db, user, next)
+
+    def _signed_in(db, user, next):
         session_token = auth.start_session(db, settings, user)
         target = auth.safe_next(next)
         if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
@@ -1591,7 +1623,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(400, "Enter a valid email address.")
         if isinstance(mailer, ConsoleMailer):          # the dev mailer would print the address and the code
             raise HTTPException(503, "Mail is not set up on this server (MAIL_BACKEND), so no invitation was sent.")
-        code = payments.new_invite_codes(db, 1)[0]
+        code = payments.new_invite_codes(db, 1, email=address)[0]    # only this address can use it
         subject, body = beta.invite_mail(settings, code)
         try:
             await run_in_threadpool(mailer.send, address, subject, body,
