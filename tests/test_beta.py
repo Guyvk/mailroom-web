@@ -104,6 +104,7 @@ def test_admin_sends_a_beta_invite_with_a_working_code():
         db.add(friend)
         db.commit()
         assert payments.redeem(db, friend, code) is True
+        assert db.scalar(select(InviteCode.invited_email_hash).where(InviteCode.used_by_user_id == friend.id))
     plain = s.login("nobody@example.com")
     assert s.post(plain, "/admin/beta-invite", {"email": "x@example.com"}).status_code == 404
     assert s.post(boss, "/admin/beta-invite", {"email": "not-an-email"}).status_code == 400

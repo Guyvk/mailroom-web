@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .config import Settings
 from .mailer import Mailer
-from .models import InviteCode, LoginToken, Payment, Session, User, utcnow
+from .models import InviteCode, InviteTicket, LoginToken, Payment, Session, User, utcnow
 from .security import hash_token, new_token
 
 EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
@@ -83,12 +83,41 @@ class SignupClosed(Exception):
     """A new address tried to sign in while the service is closing."""
 
 
+TICKET_MAX_ATTEMPTS = 5
+
+
 class InviteRequired(Exception):
-    """A new address tried to sign in without a valid, unused invite code."""
+    """A new address, whose link was just proven, has no valid invite code yet.
+    `ticket` is the plain one-time ticket for the code form (never logged)."""
+
+    def __init__(self, ticket: str = ""):
+        super().__init__()
+        self.ticket = ticket
+
+
+def _spend_invite(db, user_id, email, code_hash, now) -> bool:
+    """Spend one invite for this user and address with a guarded UPDATE, or return False.
+    The typed code first; else an unused invite that was mailed to exactly this address.
+    An invite mailed to an address works for that address only."""
+    eh = hash_token(email.strip().lower())
+    ok_for_address = (InviteCode.invited_email_hash.is_(None)) | (InviteCode.invited_email_hash == eh)
+    if code_hash:
+        res = db.execute(update(InviteCode).where(
+            InviteCode.code_hash == code_hash, InviteCode.used_at.is_(None), ok_for_address)
+            .values(used_by_user_id=user_id, used_at=now))
+        if res.rowcount == 1:
+            return True
+    for cid in db.scalars(select(InviteCode.id).where(
+            InviteCode.invited_email_hash == eh, InviteCode.used_at.is_(None)).order_by(InviteCode.id).limit(3)):
+        res = db.execute(update(InviteCode).where(InviteCode.id == cid, InviteCode.used_at.is_(None))
+                         .values(used_by_user_id=user_id, used_at=now))
+        if res.rowcount == 1:
+            return True
+    return False
 
 
 def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
-                 invite_required: bool = False):
+                 invite_required: bool = False, ttl_minutes: int = 15):
     """Spend a link. Returns the User, or None if unknown, used or expired."""
     now = now or utcnow()
     if not token:
@@ -104,16 +133,20 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
         return None
     email, invite_hash = db.execute(select(LoginToken.email, LoginToken.invite_hash).where(
         LoginToken.token_hash == h)).one()
-    return admit(db, email, invite_hash, now, allow_new, exempt, invite_required)
+    return admit(db, email, invite_hash, now, allow_new, exempt, invite_required,
+                 ttl_minutes=ttl_minutes, link_hash=h)
 
 
-def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_required: bool = False):
+def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_required: bool = False,
+          ttl_minutes: int = 15, link_hash=None):
     """The one decision on who may have an account, shared by the magic link and Google sign-in.
 
     An existing address (as stored, already cleaned) logs in. A new one is made only if the service
     is not closing (admins excepted) and, in invite mode, a valid unused invite code is spent in the
-    same transaction (admins and buyers need none). Returns the User, or None if two sign-ins for
-    one new address raced. Raises SignupClosed / InviteRequired (nothing is saved then).
+    same transaction (admins and buyers need none); an invite that was mailed to exactly this address is used
+    without typing. Returns the User, or None if two sign-ins for
+    one new address raced. Raises SignupClosed, or InviteRequired carrying a one-time ticket for the code
+    form (the address is proven by the caller; nothing else is saved; `link_hash` keeps the spent link spent).
     """
     user = db.scalar(select(User).where(User.email == email))
     if user is None and not allow_new and email.lower() not in exempt:
@@ -131,14 +164,95 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
                 db.rollback()
                 return None
             # One guarded UPDATE spends the code for this user, or the account is never made.
-            res = db.execute(update(InviteCode).where(
-                InviteCode.code_hash == (invite_hash or ""), InviteCode.used_at.is_(None))
-                .values(used_by_user_id=user.id, used_at=now))
-            if not invite_hash or res.rowcount != 1:
+            if not _spend_invite(db, user.id, email, invite_hash or "", now):
                 db.rollback()
-                raise InviteRequired()
+                # The address is proven (the link was just spent): keep the link spent and hand out a
+                # short-lived ticket so the person can type a code on the next page.
+                if link_hash is not None:
+                    again = db.execute(update(LoginToken).where(
+                        LoginToken.token_hash == link_hash, LoginToken.used_at.is_(None),
+                        LoginToken.expires_at > now).values(used_at=now))
+                    if again.rowcount != 1:
+                        db.rollback()
+                        return None
+                ticket = new_ticket(db, email, now, ttl_minutes)
+                raise InviteRequired(ticket)
     db.commit()
     return user
+
+
+def new_ticket(db, email: str, now, ttl_minutes: int = 15) -> str:
+    """A random single-use ticket for one proven address; only its hash is stored. Commits."""
+    ticket = new_token()
+    db.add(InviteTicket(token_hash=hash_token(ticket), email=email, created_at=now,
+                        expires_at=now + timedelta(minutes=ttl_minutes)))
+    db.commit()
+    return ticket
+
+
+def ticket_live(db, ticket: str, now=None) -> bool:
+    now = now or utcnow()
+    return bool(ticket) and db.scalar(select(InviteTicket.id).where(
+        InviteTicket.token_hash == hash_token(ticket), InviteTicket.used_at.is_(None),
+        InviteTicket.expires_at > now)) is not None
+
+
+def redeem_ticket(db, ticket: str, code: str, now=None, allow_new: bool = True, exempt=()):
+    """Create the account for the address a ticket was issued to, with a typed invite code.
+
+    Returns (user, "") on success, else (None, reason) with reason "gone" (unknown, spent or
+    expired ticket), "tries" (too many wrong codes), "code" (wrong or used code; the ticket stays
+    valid) or "closed". The ticket never names another address: the account is made for the
+    ticket's own email. Each try is counted first by one guarded UPDATE, so parallel tries cannot
+    beat the cap; the code and the ticket are spent in the same transaction as the account."""
+    now = now or utcnow()
+    if not ticket or len(ticket) > 200:
+        return None, "gone"
+    h = hash_token(ticket)
+    row = db.execute(select(InviteTicket.email, InviteTicket.attempts).where(
+        InviteTicket.token_hash == h, InviteTicket.used_at.is_(None),
+        InviteTicket.expires_at > now)).first()
+    if row is None:
+        return None, "gone"
+    if row.attempts >= TICKET_MAX_ATTEMPTS:
+        return None, "tries"
+    counted = db.execute(update(InviteTicket).where(
+        InviteTicket.token_hash == h, InviteTicket.used_at.is_(None), InviteTicket.expires_at > now,
+        InviteTicket.attempts < TICKET_MAX_ATTEMPTS).values(attempts=InviteTicket.attempts + 1))
+    db.commit()
+    if counted.rowcount != 1:
+        return None, "tries"
+    email = row.email
+    if not allow_new and email.lower() not in exempt:
+        return None, "closed"
+    code = (code or "").strip()
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        return None, "gone"                # a ticket never signs in an existing account
+    user = User(email=email)
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:                 # the address got an account meanwhile: it logs in the normal way
+        db.rollback()
+        return None, "gone"
+    if not _spend_invite(db, user.id, email, hash_token(code) if code and len(code) <= 100 else "", now):
+        db.rollback()
+        return None, "code"
+    spent = db.execute(update(InviteTicket).where(
+        InviteTicket.token_hash == h, InviteTicket.used_at.is_(None)).values(used_at=now))
+    if spent.rowcount != 1:
+        db.rollback()
+        return None, "gone"
+    db.commit()
+    return user, ""
+
+
+def purge_tickets(db, now) -> int:
+    """Worker job: delete invite tickets a day after they expired. By age only; reads no row."""
+    from sqlalchemy import delete
+    n = db.execute(delete(InviteTicket).where(InviteTicket.expires_at < now - timedelta(days=1))).rowcount
+    db.commit()
+    return n or 0
 
 
 def set_checkin_optout(db, user_id):

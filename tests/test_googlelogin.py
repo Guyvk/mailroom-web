@@ -84,7 +84,8 @@ def test_invite_mode_refuses_without_code_and_accepts_with_one():
     c = site.client()
     _, state, _ = start(site, c)
     r = c.get(f"/login/google/callback?code=x&state={state}")
-    assert r.status_code == 403 and "invite-only during the beta" in r.text and users(site) == 0
+    assert r.status_code == 200 and "invite-only during the beta" in r.text and users(site) == 0
+    assert 'name="invite_code"' in r.text            # slice 68: a code field, not a dead end
     assert "mr_session" not in r.headers.get("set-cookie", "")
     with site.factory() as db:
         code = payments.new_invite_codes(db, 1)[0]

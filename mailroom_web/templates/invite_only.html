@@ -3,8 +3,22 @@
 {% block content %}
 <div class="card narrow">
   <h1>Mailroom is invite-only during the beta</h1>
-  <p>This address has no account yet, and the invite code was missing, wrong or already used. No account was created.</p>
+  {% if ticket %}
+  <p>Your email address is confirmed. Type your invite code to create your account.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/auth/invite">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="ticket" value="{{ ticket }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <label for="invite_code">Invite code</label>
+    <input id="invite_code" name="invite_code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" required>
+    <button class="primary" type="submit">Create my account</button>
+  </form>
+  <p class="hint">No code? <a href="{{ waitlist_url }}">Join the waitlist</a>.</p>
+  {% else %}
+  {% if error %}<p class="error">{{ error }}</p>{% else %}<p>This address has no account yet. No account was created.</p>{% endif %}
   <p>Want in? <a class="button primary" href="{{ waitlist_url }}">Join the waitlist</a></p>
   <p class="hint">Already have an account? <a href="/login">Log in with that address</a>. Got an invite code? <a href="/join">Create your account</a> with your address and the code.</p>
+  {% endif %}
 </div>
 {% endblock %}
