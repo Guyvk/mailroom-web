@@ -213,3 +213,26 @@ def test_google_does_not_use_an_invite_for_another_address():
     _, state, _ = start(site, c)
     assert c.get(f"/login/google/callback?code=x&state={state}").status_code == 200
     assert users(site) == 0
+
+
+def test_addressed_invite_cannot_be_spent_by_another_account_on_unlock():
+    site = invite_site()
+    with site.factory() as db:
+        code = payments.new_invite_codes(db, 1, email="alice@example.com")[0]
+        bob = User(email="bob@example.com")
+        alice = User(email="alice@example.com")
+        db.add_all([bob, alice])
+        db.commit()
+        assert payments.redeem(db, bob, code) is False
+        assert payments.redeem(db, alice, code) is True
+
+
+def test_ticket_does_not_sign_in_an_existing_account():
+    site = invite_site()
+    c = site.client()
+    t = ticket_of(spend(site, c, ask_link(site, c, "a@example.com")))
+    with site.factory() as db:
+        db.add(User(email="a@example.com"))
+        db.commit()
+    r = claim(site, c, t, new_code(site))
+    assert r.status_code == 400 and "mr_session" not in r.headers.get("set-cookie", "")

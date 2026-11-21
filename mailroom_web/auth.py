@@ -226,21 +226,18 @@ def redeem_ticket(db, ticket: str, code: str, now=None, allow_new: bool = True, 
     if not allow_new and email.lower() not in exempt:
         return None, "closed"
     code = (code or "").strip()
-    user = db.scalar(select(User).where(User.email == email))
-    if user is None:
-        user = User(email=email)
-        db.add(user)
-        try:
-            db.flush()
-        except IntegrityError:             # the address got an account meanwhile: let it sign in
-            db.rollback()
-            user = db.scalar(select(User).where(User.email == email))
-            if user is None:
-                return None, "gone"
-        else:
-            if not _spend_invite(db, user.id, email, hash_token(code) if code and len(code) <= 100 else "", now):
-                db.rollback()
-                return None, "code"
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        return None, "gone"                # a ticket never signs in an existing account
+    user = User(email=email)
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:                 # the address got an account meanwhile: it logs in the normal way
+        db.rollback()
+        return None, "gone"
+    if not _spend_invite(db, user.id, email, hash_token(code) if code and len(code) <= 100 else "", now):
+        db.rollback()
+        return None, "code"
     spent = db.execute(update(InviteTicket).where(
         InviteTicket.token_hash == h, InviteTicket.used_at.is_(None)).values(used_at=now))
     if spent.rowcount != 1:

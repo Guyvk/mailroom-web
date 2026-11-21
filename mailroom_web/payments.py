@@ -218,8 +218,10 @@ def redeem(db, user, code: str) -> bool:
     code = (code or "").strip()
     if not code or len(code) > 100:
         return False
+    eh = hash_token(user.email.strip().lower())       # an invite mailed to an address is for that address only
     res = db.execute(update(InviteCode).where(
-        InviteCode.code_hash == hash_token(code), InviteCode.used_at.is_(None))
+        InviteCode.code_hash == hash_token(code), InviteCode.used_at.is_(None),
+        (InviteCode.invited_email_hash.is_(None)) | (InviteCode.invited_email_hash == eh))
         .values(used_by_user_id=user.id, used_at=utcnow()))
     db.commit()
     return res.rowcount == 1
