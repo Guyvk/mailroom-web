@@ -62,18 +62,34 @@
   function failed() { toast("bad", "That did not work", "Nothing was changed. Try again."); }
 
   /* ---- data ---- */
-  var first = true, pollTimer = null;
+  var first = true, pollTimer = null, pendingRender = false;
+  /* True while anything in the list is being written or is open: a typed reply, a focused box,
+     an open reply form, the Remind me / Wrong bucket sheets, the new-category form. */
+  function editing() {
+    var list = document.getElementById("list");
+    if (document.getElementById("catform")) return true;
+    if (!list) return false;
+    var a = document.activeElement;
+    if (a && list.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) return true;
+    var boxes = list.querySelectorAll("textarea, input[type=text], input[type=date]");
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].value && boxes[i].value.trim()) return true;
+    return !!list.querySelector(".msg.expanded .reply, .laterq, .fix, .sending");
+  }
   function load() {
     /* The old pages' undo bar (?rule= / ?later= / ?pile=) comes back from the server as a toast. */
     var qs = first ? window.location.search : "";
     return fetch("/m/api/digest" + qs, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (d) {
-        D = d; render();
+        D = d;
+        /* A re-render rebuilds every card, so it never happens while someone is typing or has an open
+           reply, draft, sheet or form: the new data is kept and shown when the editor is closed. */
+        if (editing() && !first) pendingRender = true; else { pendingRender = false; render(); }
         if (first) { first = false; startToasts(d); }
         /* First sync still running: look again every 5 seconds until it is done. */
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
         if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; load(); }, 5000);
+        else if (pendingRender) pollTimer = setTimeout(function () { pollTimer = null; if (!editing()) { pendingRender = false; render(); } else load(); }, 5000);
       })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
   }
