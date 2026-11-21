@@ -105,6 +105,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     templates.env.globals["L"] = _l
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
+    templates.env.filters["correction_label"] = lambda key: (
+        "this one message" if (key or "").startswith("#") else
+        f"everything from {key}" if (key or "").startswith("@") else key)
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
     templates.env.filters["initials"] = lambda name: "".join(
         w[0] for w in re.findall(r"[^\W_]+", name or "")[:2]).upper() or "?"
@@ -792,9 +795,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"mailboxes": len(boxes)})
 
     @app.post("/m/api/messages/{message_id}/pile")
-    def m_api_pile(message_id: int, pile: str = Form(""), scope=Depends(scope_for)):
-        rule, edit = scope.set_category(message_id, pile)
-        return JSONResponse({"pile": rule.pile, "name": scope.category_by_bid(rule.pile).name,
+    def m_api_pile(message_id: int, pile: str = Form(""), reach: str = Form("sender"), scope=Depends(scope_for)):
+        rule, edit = scope.set_category(message_id, pile, reach)
+        return JSONResponse({"pile": rule.pile, "name": scope.category_by_bid(rule.pile).name, "reach": reach,
                              "undo": f"/m/api/category-edits/{edit.id}/undo"})
 
     # --- your own categories (slice 43): JSON for the Digest "+" pill and Settings > Categories ---
