@@ -133,6 +133,21 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
         return None
     email, invite_hash = db.execute(select(LoginToken.email, LoginToken.invite_hash).where(
         LoginToken.token_hash == h)).one()
+    return admit(db, email, invite_hash, now, allow_new, exempt, invite_required,
+                 ttl_minutes=ttl_minutes, link_hash=h)
+
+
+def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_required: bool = False,
+          ttl_minutes: int = 15, link_hash=None):
+    """The one decision on who may have an account, shared by the magic link and Google sign-in.
+
+    An existing address (as stored, already cleaned) logs in. A new one is made only if the service
+    is not closing (admins excepted) and, in invite mode, a valid unused invite code is spent in the
+    same transaction (admins and buyers need none); an invite that was mailed to exactly this address is used
+    without typing. Returns the User, or None if two sign-ins for
+    one new address raced. Raises SignupClosed, or InviteRequired carrying a one-time ticket for the code
+    form (the address is proven by the caller; nothing else is saved; `link_hash` keeps the spent link spent).
+    """
     user = db.scalar(select(User).where(User.email == email))
     if user is None and not allow_new and email.lower() not in exempt:
         db.rollback()                      # no new accounts while the service is closing (admins excepted)
@@ -153,12 +168,13 @@ def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
                 db.rollback()
                 # The address is proven (the link was just spent): keep the link spent and hand out a
                 # short-lived ticket so the person can type a code on the next page.
-                again = db.execute(update(LoginToken).where(
-                    LoginToken.token_hash == h, LoginToken.used_at.is_(None),
-                    LoginToken.expires_at > now).values(used_at=now))
-                if again.rowcount != 1:
-                    db.rollback()
-                    return None
+                if link_hash is not None:
+                    again = db.execute(update(LoginToken).where(
+                        LoginToken.token_hash == link_hash, LoginToken.used_at.is_(None),
+                        LoginToken.expires_at > now).values(used_at=now))
+                    if again.rowcount != 1:
+                        db.rollback()
+                        return None
                 ticket = new_ticket(db, email, now, ttl_minutes)
                 raise InviteRequired(ticket)
     db.commit()

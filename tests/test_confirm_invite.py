@@ -176,3 +176,40 @@ def test_purge_tickets_deletes_old_only():
     with site.factory() as db:
         assert auth.purge_tickets(db, utcnow()) == 0
         assert auth.purge_tickets(db, utcnow() + timedelta(days=3)) == 1
+
+
+# --- Google path (slice 68, D): same rules as the email link -------------------------------------
+def test_google_without_code_shows_the_code_field_then_signs_in():
+    from tests.test_googlelogin import mk, start
+    site, _ = mk(signup_mode="invite")
+    c = site.client()
+    _, state, _ = start(site, c)
+    r = c.get(f"/login/google/callback?code=x&state={state}")
+    assert r.status_code == 200 and users(site) == 0 and not site.mailer.outbox
+    code = new_code(site)
+    ok = claim(site, c, ticket_of(r), code)
+    assert ok.status_code == 303 and users(site) == 1
+    with site.factory() as db:
+        assert db.scalar(select(User.email)) == "ann@example.com"
+
+
+def test_google_uses_an_invite_mailed_to_that_google_address():
+    from tests.test_googlelogin import mk, start
+    site, _ = mk(signup_mode="invite")
+    with site.factory() as db:
+        payments.new_invite_codes(db, 1, email="ann@example.com")
+    c = site.client()
+    _, state, _ = start(site, c)
+    assert c.get(f"/login/google/callback?code=x&state={state}").status_code == 303
+    assert users(site) == 1
+
+
+def test_google_does_not_use_an_invite_for_another_address():
+    from tests.test_googlelogin import mk, start
+    site, _ = mk(signup_mode="invite")
+    with site.factory() as db:
+        payments.new_invite_codes(db, 1, email="someone.else@example.com")
+    c = site.client()
+    _, state, _ = start(site, c)
+    assert c.get(f"/login/google/callback?code=x&state={state}").status_code == 200
+    assert users(site) == 0
