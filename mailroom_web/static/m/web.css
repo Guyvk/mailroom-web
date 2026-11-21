@@ -153,15 +153,15 @@ a.fixb{text-decoration:none}
 .people{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px 14px;margin:0 0 14px}
 .people h2{font-size:16px;margin:0 0 4px}
 .people .sub{margin:0 0 8px}
-.pcard{border-top:1px solid var(--border);padding:10px 0;display:grid;gap:4px}
-.pcard:first-of-type{border-top:0}
-.pcard .pname{font-weight:600}
-.pcard .pmeta,.pcard .pnote{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.pcard .pnote{white-space:pre-wrap}
-.pcard .pdup{border-left:3px solid var(--border);padding:4px 10px;font-size:13px}
-.pcard .pact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.pcard .pact .btn{margin:0}
-@media (max-width:899px){.pcard .pact .btn{min-height:44px}}
+.npcard{border-top:1px solid var(--border);padding:10px 0;display:grid;gap:4px}
+.npcard:first-of-type{border-top:0}
+.npcard .npname{font-weight:600}
+.npcard .npmeta,.npcard .npnote{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.npcard .npnote{white-space:pre-wrap}
+.npcard .npdup{border-left:3px solid var(--border);padding:4px 10px;font-size:13px}
+.npcard .npact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.npcard .npact .btn{margin:0}
+@media (max-width:899px){.npcard .npact .btn{min-height:44px}}
 
 /* ---- More menu in the Mac bar (Mailboxes, Your data, Help, Admin, Feedback, theme, Log out) ---- */
 .mmore{position:relative}

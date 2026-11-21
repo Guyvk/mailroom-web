@@ -190,16 +190,16 @@
       '<p class="sub">They typed their own details through your private link. Nothing is added until you press Add.</p>';
     list.forEach(function (p) {
       var meta = [p.company, p.role, p.email, p.phone].filter(Boolean).map(esc).join(" · ");
-      h += '<div class="pcard" data-person="' + p.id + '"><span class="pname">' + esc(p.name) + '</span>' +
-        (meta ? '<span class="pmeta">' + meta + '</span>' : "") +
-        '<span class="pmeta">Catch up: ' + esc(plainDate(p.catch_up_on)) + '</span>' +
-        (p.note ? '<span class="pnote">' + esc(p.note) + '</span>' : "");
+      h += '<div class="npcard" data-person="' + p.id + '"><span class="npname">' + esc(p.name) + '</span>' +
+        (meta ? '<span class="npmeta">' + meta + '</span>' : "") +
+        '<span class="npmeta">Catch up: ' + esc(plainDate(p.catch_up_on)) + '</span>' +
+        (p.note ? '<span class="npnote">' + esc(p.note) + '</span>' : "");
       if (p.dup) {
-        h += '<div class="pdup"><b>Might already be in your CRM:</b> <a href="#" data-open="' + p.dup.id + '">' +
+        h += '<div class="npdup"><b>Might already be in your CRM:</b> <a href="#" data-open="' + p.dup.id + '">' +
           esc(p.dup.name || p.dup.company || p.dup.email || "this contact") + '</a>' +
           (p.dup.email ? " · " + esc(p.dup.email) : "") + '</div>';
       }
-      h += '<div class="pact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
+      h += '<div class="npact"><button type="button" class="btn primary" data-pact="add" data-pid="' + p.id + '">Add</button>' +
         (p.dup ? '<button type="button" class="btn" data-pact="merge" data-pid="' + p.id + '">Merge into them</button>' +
           '<button type="button" class="btn" data-pact="not-same" data-pid="' + p.id + '">Not the same person</button>' : "") +
         '<button type="button" class="btn" data-pact="dismiss" data-pid="' + p.id + '">Dismiss</button>' +
