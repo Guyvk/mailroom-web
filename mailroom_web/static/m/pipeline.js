@@ -81,8 +81,8 @@
     host.appendChild(t);
     setTimeout(drop, ms || 30000);
   }
-  function failed(err) {
-    toast("bad", "That did not work", (err && err.detail ? err.detail + " " : "") + "Nothing was changed. Try again.");
+  function failed(err, title) {
+    toast("bad", title || "That did not work", (err && err.detail ? err.detail + " " : "") + "Nothing was changed. Try again.");
   }
 
   /* ---- modal (the Mac's askModal) ---- */
@@ -361,7 +361,7 @@
       moved(r, o, "In " + stageLabel(done.stage || stage) + (done.outcome ? " · " + outcomeLabel(done.outcome) : "") + ".");
       if (OPP === id) { detail = r.project; PENDING = false; drawOpp(); }
       return refresh();
-    }).catch(function (err) { failed(err); return refresh(); });     // redraw from what the server holds
+    }).catch(function (err) { failed(err, "Not moved"); return refresh(); });     // redraw from what the server holds
   }
   function askClosing(id) { CLOSING = id; renderPipeline(); }
 
@@ -802,7 +802,7 @@
         }]]);
       if (on) closeOpp(true); else { detail = r.project; drawOpp(); }
       return refresh();
-    }).catch(failed);
+    }).catch(function (e) { failed(e, on ? "Not archived" : "Not brought back"); });
   }
 
   /* ---- events ---- */

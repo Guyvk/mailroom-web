@@ -73,3 +73,35 @@ def test_reminder_card_redraws_after_a_date_is_set_in_the_panel(chromium, live):
         assert page.locator(".toast.rem").count() == 0
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("size", ["phone", "desktop"])
+def test_phone_filter_shows_recent_self_added_with_a_day_tag_and_whole_reminder_note(chromium, live, size):  # noqa: F811
+    from datetime import date
+    ctx = chromium.new_context(**SIZES[size])
+    page = ctx.new_page()
+    page.set_default_timeout(10_000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        _sign_in(page, live)
+        today = date.today().isoformat()
+        a = _post(ctx, live, "/m/api/contacts/new", name="Ada Self", email="ada@self.example",
+                  notes=f"Added themselves through Let's stay in contact on {today}.")["id"]
+        _post(ctx, live, "/m/api/contacts/new", name="Old Hand", email="old@hand.example",
+              notes="Added themselves through Let's stay in contact on 2020-01-01.")
+        _post(ctx, live, "/m/api/contacts/new", name="Plain Person", email="plain@p.example")
+        _post(ctx, live, f"/m/api/contacts/{a}/edit", follow_up="2099-01-01 ring about the quote")
+        page.goto(live.url + "/m/crm")
+        page.select_option("#filter", "phone")
+        rows = page.locator("[data-row]")
+        rows.first.wait_for()
+        assert rows.count() == 1 and "Ada Self" in rows.first.inner_text()
+        assert page.locator(".phone-tag").count() == 1
+        page.select_option("#filter", "followup")
+        assert "ring about the quote" in page.locator("[data-row]").first.inner_text()
+        page.select_option("#filter", "merged")
+        page.locator(".emptybox").wait_for()
+        assert not errors
+    finally:
+        ctx.close()

@@ -334,3 +334,38 @@ def test_merge_follows_the_mac_rules_notes_rule_phone_union_and_primary_address(
     assert d["notes"] == "first\n\n---\nsecond"
     assert d["phone"] == "+31 6 12 34 56 78, +351 900 000 001"
     assert d["emails"] == ["b@x.org"]
+
+
+# --- part 2, group 1: phone / merged / new filters, the phone-day tag, the whole reminder note --------------------
+
+def test_phone_at_reads_the_add_note_newest_wins_else_the_intake_day():
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from mailroom_web.carbon_crm import phone_at
+    made = datetime(2026, 11, 3, 9, tzinfo=timezone.utc)
+    c = lambda **k: SimpleNamespace(**{"notes": "", "source": "manual", "created_at": made, **k})   # noqa: E731
+    assert phone_at(c()) == ""
+    assert phone_at(c(source="intake")) == "2026-11-03"
+    note = "Added themselves through Let's stay in contact on 2026-10-01.\n\n---\nAdded themselves through Let's stay in contact on 2026-11-09."
+    assert phone_at(c(notes=note, source="manual")) == "2026-11-09"
+    assert phone_at(c(notes="met at a party")) == ""
+
+
+def test_list_json_carries_phone_at_and_the_page_has_the_new_filters(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    row = c.get("/m/api/contacts").json()["contacts"][0]
+    assert row["phone_at"] == ""
+    html = c.get("/m/crm").text
+    for v in ('value="phone"', 'value="merged"', 'value="new"'):
+        assert v in html
+    assert html.index('value="phone"') < html.index('value="addressed"')          # the Mac's order
+    js = c.get("/static/m/crm.js").text
+    assert 'f === "phone"' in js and "isPhoneRecent" in js and "phone-tag" in js
+    assert "esc(c.follow_up)" in js                                              # the whole note, as the Mac prints it
+
+
+def test_pipeline_failure_titles_follow_the_mac(site):
+    c = site.login("owner@example.com")
+    js = c.get("/static/m/pipeline.js").text
+    assert '"Not moved"' in js and '"Not archived"' in js and '"Not brought back"' in js

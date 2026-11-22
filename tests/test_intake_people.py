@@ -492,3 +492,23 @@ def test_dismissed_entries_are_purged_after_30_days(site):
         assert intake.purge_uncollected(db, now + timedelta(days=31)) == 1
         db.commit()
     assert [e.id for e in entries(site)] == [ids[1]]
+
+
+# --- part 2: the reason a person looks like a duplicate, the welcome mark, per-person toasts ----------------------
+def test_duplicate_reason_and_welcome_mark_in_the_people_list(site):
+    c, link = turn_on(site)
+    first = make_contact(site, name="Someone Else", addr="main@example.org")
+    with site.factory() as db:
+        db.add(ContactEmail(user_id=db.scalar(select(User.id)), contact_id=first, email="ada@example.org"))
+        db.commit()
+    send(site, link)                                                        # alternate address
+    make_contact(site, name="Grace Hopper", addr="grace@example.org", phone="+31 (0)6 12 34 56 78")
+    send(site, link, name="G H", email="x@example.org", phone="06 12345678")
+    make_contact(site, name="  alan   TURING ", addr="alan@example.org")
+    send(site, link, name="Alan Turing", email="other@example.org", phone="")
+    send(site, link, name="Alan", email="other2@example.org", phone="")
+    ps = people(c)
+    assert [p["dup"]["why"] if p["dup"] else None for p in ps] == ["same email", "same phone", "same name", None]
+    assert all("welcome" in p for p in ps)
+    js = c.get("/static/m/crm.js").text
+    assert " added themselves" in js and "Possibly " in js and "Worked out when the form entry came in" in js

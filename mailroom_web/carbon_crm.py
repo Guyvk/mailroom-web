@@ -1,14 +1,28 @@
 """JSON behind the carbon-copy CRM (/m/crm). Reads through TenantScope only; no mail text, nothing logged."""
 
+import re
+
 from . import contacts as contacts_mod, projects as projects_mod, tags as tags_mod, timeago
 from .carbon import initials
+
+
+_PHONE_NOTE = re.compile(r"through Let's stay in contact on (\d{4}-\d{2}-\d{2})")
+
+
+def phone_at(c):
+    """The day this person filled in the "Let's stay in contact" form (the Mac's `phoneAt`): the newest date named in
+    the note the Add action writes (a merge keeps it too), else the day an intake contact was made. "" if none."""
+    best = max(_PHONE_NOTE.findall(c.notes or ""), default="")
+    if not best and c.source == "intake" and c.created_at:
+        best = c.created_at.date().isoformat()
+    return best
 
 
 def _row(c, emails, now, names, hidden=False, cols=None):
     return {"id": c.id, "name": c.name or "", "email": c.email, "emails": ([c.email] if c.email in (emails or []) else []) + [a for a in (emails or []) if a != c.email] if emails else ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
             "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
-            "notes": (c.notes or "")[:5000], "imported": bool(c.imported_from),
+            "notes": (c.notes or "")[:5000], "imported": bool(c.imported_from), "phone_at": phone_at(c),
             "last": c.last_contact.isoformat() if c.last_contact else "",
             "ago": timeago.ago(c.last_contact, now) if c.last_contact else "",
             "msg_in": c.msg_in, "msg_out": c.msg_out, "initials": initials(c.name or c.email),

@@ -219,7 +219,7 @@ def test_pipeline_js_failed_saves_keep_text_dialog_and_panel():
     assert "Your text is still in the dialog" in js and "oppDialog(seed);                                    // keep the draft" in js
     assert "Close without saving?" in js and "Object.keys(FAILED).length" in js
     mv = js.split("function moveOpp(")[1].split("\n  function askClosing")[0]
-    assert "failed(err); return refresh()" in mv                  # a refused move redraws from the server
+    assert "failed(err, \"Not moved\"); return refresh()" in mv                  # a refused move redraws from the server
 
 
 def test_pipeline_js_creation_undo_keeps_both_undos_when_the_date_clear_fails():

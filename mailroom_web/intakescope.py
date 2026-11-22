@@ -158,14 +158,32 @@ class IntakeMixin:
             Contact.id == e.dup_contact_id, Contact.user_id == self.user.id,
             Contact.hidden.is_(False), Contact.merged_into.is_(None)))
 
+    def _dup_why(self, e, d) -> str:
+        """Why this contact looks like the same person, in the order _find_dup checks: same email, phone, name.
+        Worked out on read from what is stored, so nothing new is kept."""
+        if e.email:
+            addr = e.email.lower()
+            if (d.email or "").lower() == addr or self.db.scalar(select(ContactEmail.id).where(
+                    ContactEmail.user_id == self.user.id, ContactEmail.contact_id == d.id,
+                    ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr))):
+                return "same email"
+        pk = intake_mod.phone_key(e.phone)
+        if pk and intake_mod.phone_key(d.phone) == pk:
+            return "same phone"
+        nk = intake_mod.name_key(e.name)
+        if nk and intake_mod.name_key(d.name) == nk:
+            return "same name"
+        return ""
+
     def new_people(self) -> list:
         out = []
         for e in self.db.scalars(self._waiting_q().order_by(IntakeEntry.id)):
             d = self._visible_dup(e)
             out.append({"id": e.id, "name": e.name, "email": e.email, "phone": e.phone, "company": e.company,
                         "role": e.role, "note": e.note, "catch_up_on": e.catch_up_on, "when": e.created_at.isoformat(),
-                        "dup": {"id": d.id, "name": d.name or "", "email": d.email or "", "company": d.org_name or ""}
-                        if d else None})
+                        "welcome": e.welcome,
+                        "dup": {"id": d.id, "name": d.name or "", "email": d.email or "", "company": d.org_name or "",
+                                "why": self._dup_why(e, d)} if d else None})
         return out
 
     def _claim(self, entry_id: int, now):
