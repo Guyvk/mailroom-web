@@ -289,6 +289,12 @@
       .filter(Boolean).join(" ").toLowerCase();
     return hay.indexOf(q) > -1;
   }
+  var PHONE_DAYS = 30;
+  function isPhoneRecent(c) {                       /* the Mac's phone filter: added themselves in the last 30 days */
+    if (!c.phone_at) return false;
+    var t = Date.parse(c.phone_at + "T12:00:00");
+    return !isNaN(t) && Date.now() - t < PHONE_DAYS * 864e5;
+  }
   function passesFilter(c, f) {
     if (f === "hidden") return c.hidden;
     if (c.hidden) return false;
@@ -298,6 +304,8 @@
     if (f === "unaddressed") return !c.email;
     if (f === "confirmed") return !!c.confirmed;
     if (f === "unconfirmed") return !c.confirmed;
+    if (f === "phone") return isPhoneRecent(c);
+    if (f === "new" || f === "merged") return (c.status || []).some(function (s) { return s.k === (f === "new" ? "new" : "merge"); });
     if (f === "followup") return !!c.follow_up;
     if (f === "due") return isDue(c.follow_up);
     return true;
@@ -353,7 +361,8 @@
     $("crmCount").textContent = (f === "hidden" ? plural(shown.length, "removed contact", "removed contacts") + " shown"
       : (shown.length === total ? shown.length + " shown" : shown.length + " of " + total + " shown")) +
       " · " + confirmed + " confirmed";
-    shown.sort(sorter());
+    if (f === "phone") shown.sort(function (a, b) { return String(b.phone_at).localeCompare(String(a.phone_at)); });   /* newest first is the point of it */
+    else shown.sort(sorter());
     visible = shown.map(function (c) { return c.id; });
 
     var rem = remindersShowing();
@@ -371,9 +380,10 @@
         '<span class="co">' + esc(c.company || "") + "</span>" +
         '<span class="ad' + (c.email ? "" : " none") + '">' + esc(c.email || "no address") + "</span>" +
         xf.map(function (f) { return '<span class="xc">' + esc(colValue(c, f)) + "</span>"; }).join("") +
-        (rem ? '<span class="rm' + (due ? " due" : "") + '">' + (c.follow_up ? esc(dueDate(c.follow_up) || c.follow_up) +
+        (rem ? '<span class="rm' + (due ? " due" : "") + '">' + (c.follow_up ? esc(c.follow_up) +
           (whenText(c.follow_up) ? " <i>" + esc(whenText(c.follow_up)) + "</i>" : "") : "—") + "</span>" : "") +
         '<span class="st">' + (c.hidden ? '<span class="gone-tag">not a contact</span>' : "") +
+        (f === "phone" && c.phone_at ? '<span class="phone-tag" title="Added themselves on the phone form">' + esc(fmtDay(c.phone_at)) + "</span>" : "") +
         (c.status || []).map(function (s) {
           return '<span class="' + ({ "new": "new-tag", dup: "dup-tag", merge: "merge-tag", edited: "edited" }[s.k] || "edited") + '"' +
             (s.k === "dup" ? ' title="Might already be in your contacts"' : "") + ">" + esc(s.t) + "</span>";

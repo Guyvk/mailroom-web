@@ -30,3 +30,12 @@ CLAUDE.md invariants or the server model (undo through the server, tags instead 
 Per-address rows with labels, attachments, Write, "Add a new contact" face in the opportunity dialog, digest `+ Opp` dialog,
 inline contact editing beside the board, duplicate-reason text, intake-toast per entry, "Not a contact" typed-DELETE confirm
 (web keeps its plain confirm because removal is undoable), `edited`/`new`/`duplicate?` tag meanings, Phone-days/Merged filters. See the part files.
+
+## Part 2 (branch parity-deep-crm-pipeline-2)
+Every fix obeys invariant 32 (nothing here changes what a user made; filters only show).
+
+### Group 1: CRM list filters and tags (done, tested incl. browser)
+- D2/E9/K8 "From your phone · 30 days" filter: contacts that filled in Let's stay in contact in the last 30 days (newest first, a day tag on each row); the day comes from the note the Add action writes (newest wins, a merge keeps it) or an intake contact's creation day (`carbon_crm.phone_at`).
+- D3 "New this week" and "Merged" filters (the web's meaning of new/+N; the `edited`/`new`/`duplicate?` meaning stays Needs Guy).
+- E15 the reminder column prints the whole follow-up text with its when-text, like the Mac.
+- E5/H4 pipeline failure toast titles "Not moved", "Not archived", "Not brought back".
