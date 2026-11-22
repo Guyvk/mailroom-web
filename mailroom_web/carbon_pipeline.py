@@ -2,6 +2,7 @@
 user typed (titles, next steps, notes) plus mail headers of linked and put-off conversations, never mail
 text, and nothing is logged."""
 
+from .models import utcnow
 from fastapi import HTTPException
 
 from . import projects as projects_mod, tags as tags_mod
@@ -54,7 +55,10 @@ def board_json(scope, now, board_id=None, opp_id=None):
     counts = scope.board_counts()
     cids = scope.contact_ids_by_email()
     later = []
+    now = utcnow()
     for r, m in scope.later_reminders():
+        if r.remind_on <= now:                       # the Mac lists only mail still waiting; a landed one is back in the digest
+            continue
         addr = (m.from_addr or "").lower()
         later.append({"message_id": m.id, "subject": m.subject or "", "sender": m.from_name or m.from_addr or "",
                       "addr": addr, "contact_id": cids.get(addr), "date": r.remind_on.date().isoformat()})

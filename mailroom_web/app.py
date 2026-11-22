@@ -668,14 +668,20 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         def sent_words(m):
             when = (m.date or m.fetched_at).astimezone(zi)
             return f"{datefmt.DAYS[when.weekday()]} {when.day} {datefmt.MONTHS[when.month - 1]}, {when:%H:%M}"
-        due_contacts = [c for c in scope.follow_up_contacts() if c.follow_up.split(" ", 1)[0] <= local][:10]
+        import re as _re
+
+        def _day(c):                       # a follow-up may carry a note after the date: only the date counts
+            m = _re.match(r"\s*(\d{4}-\d{2}-\d{2})", c.follow_up or "")
+            return m.group(1) if m else ""
+        due_contacts = sorted([c for c in scope.follow_up_contacts() if _day(c) and _day(c) <= local],
+                              key=lambda c: (_day(c), c.id))[:10]
         due_projects = scope.next_steps_due(now)[:10]
         sent = scope.last_sent_to_contacts() if due_contacts or due_projects else {}
         for c in due_contacts:
             m = sent.get(c.id)
             items.append({"key": f"contact-{c.id}", "kind": "contact", "id": c.id, "title": "Reminder",
                           "who": c.name or c.email or c.org_name or "(unnamed contact)", "text": c.org_name or "",
-                          "when": c.follow_up.split(" ", 1)[0], "open": f"/messages/{m.id}" if m else "",
+                          "when": _day(c), "open": f"/messages/{m.id}" if m else "",
                           "open_title": (f"Open the last mail you sent them \u2014 {sent_words(m)}" + (f", {m.subject}" if m.subject else ""))
                           if m else "Nothing in the archive was ever sent to this address",
                           "show": f"/m/crm?open={c.id}"})

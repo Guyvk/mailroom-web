@@ -8,7 +8,7 @@ def _row(c, emails, now, names, hidden=False, cols=None):
     return {"id": c.id, "name": c.name or "", "email": c.email, "emails": ([c.email] if c.email in (emails or []) else []) + [a for a in (emails or []) if a != c.email] if emails else ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
             "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
-            "notes": (c.notes or "")[:1000], "imported": bool(c.imported_from),
+            "notes": (c.notes or "")[:5000], "imported": bool(c.imported_from),
             "last": c.last_contact.isoformat() if c.last_contact else "",
             "ago": timeago.ago(c.last_contact, now) if c.last_contact else "",
             "msg_in": c.msg_in, "msg_out": c.msg_out, "initials": initials(c.name or c.email),

@@ -47,7 +47,7 @@
     var a = Date.UTC.apply(null, iso.split("-").map(function (n, i) { return i === 1 ? n - 1 : +n; }));
     var b = Date.UTC.apply(null, today.split("-").map(function (n, i) { return i === 1 ? n - 1 : +n; }));
     var d = Math.round((a - b) / 86400000);
-    return d === 0 ? "today" : d === 1 ? "tomorrow" : d === -1 ? "1 day overdue" : d < 0 ? (-d) + " days overdue" : "in " + d + " days";
+    return isNaN(d) ? "" : d === 0 ? "today" : d === 1 ? "tomorrow" : d === -1 ? "1 day overdue" : d < 0 ? (-d) + " days overdue" : "in " + d + " days";
   }
   function gone(key) {
     var c = document.getElementById("rem-" + key);
@@ -140,5 +140,9 @@
     }
   });
 
-  if (body.getAttribute("data-cards") === "1") show();
+  if (body.getAttribute("data-cards") === "1") {
+    show();
+    window.mrRemindersRefresh = show;      /* other scripts call this after they change a date */
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) show(); });
+  }
 })();
