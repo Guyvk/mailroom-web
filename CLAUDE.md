@@ -338,6 +338,24 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     error lines. User data (names, subjects, notes) never goes through it. Legal pages, admin and signed-out pages keep
     the default words. Words cannot hold `< > & quotes backslash`. Tests: `tests/test_words.py`.
 
+32. **What a user made is theirs; Mailroom never changes it (22 Nov, Guy: "once people start using the app and input things, we can
+    never change their settings and labels they made").** USER-MADE = every setting value and every label or organising thing a user created or
+    changed: categories and their rules and order, bucket/pile corrections, tags (name, colour, order), disciplines, contact fields, project
+    steps/stages and their names, own words (slice 64), welcome-mail text, intake form text, morning-mail and display settings, mailbox names,
+    AI settings, and the labels/tags they put on contacts, projects and messages. Once it exists, NO code path other than that user's own
+    action may rename, recolour, reorder, merge, re-sort, reset, overwrite, hide or delete it: not migrations, not deploys, not startup or seed
+    code, not "apply defaults" or setup scripts (`setupfile.py` / `setupscope.py` now only ADD), not imports or the sync API overwriting a value
+    the user set by hand without the preview/undo of invariant 26 (a pushed record that matches a hand-made contact by email only fills its
+    empty fields and then waits as a conflict, `syncapi.py`), not admin tools, not new features. ALLOWED: (a) adding NEW things beside theirs
+    that are off/empty or clearly new, without changing theirs; (b) new defaults and seeds go ONLY to accounts that do not have that thing yet
+    (brand-new accounts, or an area the user has never touched); for existing accounts a new default is at most an OFFER the user clicks
+    ("Add the Mac's five disciplines?"), never applied automatically; (c) storage-only changes that leave what the user sees and uses identical
+    (encryption/re-keying under invariant 30, column moves, a reversible schema migration that copies values unchanged); (d) the user's own
+    delete-everything / account deletion, and deletion the law requires. A migration that must touch user-made rows must keep every value
+    exactly and say so in its docstring. When in doubt: do not change it; list it under "Needs Guy". Tests: `tests/test_user_owned.py` (a built
+    account snapshotted byte for byte across migrations to head, restart, the worker pass, apply-setup, a sync-API push, previews; plus a guard
+    that only the user's own scopes may import or write these tables).
+
 ## Working notes
 
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.

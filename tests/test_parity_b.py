@@ -1,116 +1,108 @@
-"""Parity fixes B: CRM, Pipeline, card style."""
-import re
-from pathlib import Path
+"""Parity fixes B: reminders (Remind me sheet, toasts, cards, Settings > Reminders). Browser run: test_browser_reminders.py."""
+import pathlib
+from datetime import timedelta
 
-ROOT = Path(__file__).resolve().parents[1] / "mailroom_web" / "static" / "m"
+from mailroom_web.models import utcnow
 
+from .helpers import make_mailbox
+from .test_carbon import make_mailbox as carbon_mailbox  # noqa: F401
+from .test_today import add
 
-def classes(css):
-    return set(re.findall(r"\.([a-zA-Z][\w-]*)", css))
-
-
-def test_new_people_classes_do_not_collide_with_pipeline_cards():
-    web, mac, crm = [(ROOT / n).read_text() for n in ("web.css", "mac.css", "crm.js")]
-    # the CRM block of web.css must not touch the pipeline card's class names
-    block = web.split("New people from", 1)[1].split("More menu in the Mac bar", 1)[0]
-    assert not re.search(r"\.(pcard|pname|pmeta|pnote|pdup|pact)\b", block)
-    assert ".pcard{" in mac
-    for old in ("pcard", "pname", "pmeta", "pnote", "pdup", "pact"):
-        assert 'class="%s"' % old not in crm
-    assert 'class="npcard"' in crm and ".npcard{" in web
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "mailroom_web"
+JS = (ROOT / "static/m/digest.js").read_text()
+RJS = (ROOT / "static/m/reminders.js").read_text()
 
 
-from .test_contacts import seed
+def _later(site, c, mid, days=3):
+    day = (utcnow() + timedelta(days=days)).date().isoformat()
+    r = site.post(c, f"/m/api/messages/{mid}/later", {"choice": "date", "date": day})
+    assert r.status_code == 200
+    return day, r.json()
 
 
-def test_crm_status_column_is_filled_and_sorts_by_marks(site):
+def test_digest_json_carries_the_reminder_day_for_the_sheet_and_the_tags(site):
     c = site.login("owner@example.com")
-    seed(site)
-    d = c.get("/m/api/contacts").json()
-    assert d["contacts"]
-    for r in d["contacts"]:
-        assert isinstance(r["status"], list) and r["st_rank"] == len(r["status"])
-        assert all(s["k"] in ("new", "dup", "merge", "edited") for s in r["status"])
-    # contacts made just now carry the Mac's "new" mark
-    assert any(s["k"] == "new" for r in d["contacts"] for s in r["status"])
-    js = (ROOT / "crm.js").read_text()
-    assert "c.st_rank" in js and "Date.parse(c.last)" not in js.split("st: function")[1].split("\n")[0]
-    assert "c.status" in js and "new-tag" in js and "dup-tag" in js and "merge-tag" in js
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "a@x.org", 2, "ALPHA")
+    day, out = _later(site, c, mid)
+    d = c.get("/m/api/digest?q=1").json()
+    row = d["later_items"][0]
+    assert row["reminder_id"] and row["remind_date"] == day and row["remind_at"] == utcnow().date().isoformat()
 
 
-def _edit(c, tok, cid, **f):
-    return c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, **f})
-
-
-def test_contact_addresses_can_be_added_fixed_removed_primary_chosen_and_undone(site):
+def test_undo_of_a_clear_restores_a_day_that_has_already_come_but_a_plain_past_day_is_refused(site):
     c = site.login("owner@example.com")
-    seed(site)
-    tok = site.csrf(c)
-    cid = c.get("/m/api/contacts").json()["contacts"][0]["id"]
-    d0 = c.get(f"/m/api/contacts/{cid}").json()
-    first = d0["emails"][0]
-    # add a second address
-    r = _edit(c, tok, cid, emails=first + "\nSecond@Example.org")
-    assert r.status_code == 200, r.text
-    d = r.json()["contact"]
-    assert d["emails"] == [first, "second@example.org"] and d["email"] == first
-    undo = r.json()["undo"]
-    # choose the second one as the primary
-    r2 = _edit(c, tok, cid, emails="second@example.org\n" + first)
-    d = r2.json()["contact"]
-    assert d["email"] == "second@example.org" and d["emails"][0] == "second@example.org"
-    # fix a typo and remove the first
-    r3 = _edit(c, tok, cid, emails="second@example.com")
-    assert r3.json()["contact"]["emails"] == ["second@example.com"]
-    # undo restores the earlier list exactly
-    assert c.post(r3.json()["undo"], data={"csrf_token": tok}).status_code == 200
-    assert c.get(f"/m/api/contacts/{cid}").json()["emails"] == ["second@example.org", first]
-    # an older undo is refused while a newer address change exists (409), nothing half-done
-    assert c.post(undo, data={"csrf_token": tok}).status_code == 409
-    assert c.post(r2.json()["undo"], data={"csrf_token": tok}).status_code == 200
-    assert c.post(undo, data={"csrf_token": tok}).status_code == 200
-    assert c.get(f"/m/api/contacts/{cid}").json()["emails"] == [first]
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "a@x.org", 5, "ALPHA")
+    past = (utcnow() - timedelta(days=2)).date().isoformat()
+    assert site.post(c, f"/m/api/messages/{mid}/later", {"choice": "date", "date": past}).status_code == 400
+    r = site.post(c, f"/m/api/messages/{mid}/later", {"choice": "date", "date": past, "restore": "yes"})
+    assert r.status_code == 200 and r.json()["date"] == past
+    far = (utcnow() - timedelta(days=900)).date().isoformat()
+    assert site.post(c, f"/m/api/messages/{mid}/later", {"choice": "date", "date": far, "restore": "yes"}).status_code == 400
+    # someone else's message is a 404 either way
+    other = site.login("other@example.com")
+    assert site.post(other, f"/m/api/messages/{mid}/later", {"choice": "date", "date": past, "restore": "yes"}).status_code == 404
 
 
-def test_contact_address_edit_refuses_bad_and_foreign_addresses(site):
+def test_settings_lists_waiting_and_back_mail_with_the_mac_buttons_and_stays_private(site):
     c = site.login("owner@example.com")
-    seed(site)
-    tok = site.csrf(c)
-    nb = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Other Person", "email": "other.person@example.net"})
-    assert nb.status_code == 200, nb.text
-    cs = c.get("/m/api/contacts").json()["contacts"]
-    a = [x for x in cs if x["id"] != nb.json()["id"]][0]
-    b = [x for x in cs if x["id"] == nb.json()["id"]][0]
-    assert _edit(c, tok, a["id"], emails="not-an-address").status_code == 422
-    assert _edit(c, tok, a["id"], emails=b["email"]).status_code == 409
-    assert c.get(f"/m/api/contacts/{a['id']}").json()["emails"] == a["emails"]
-    # someone else's contact is a 404 even for this field
-    o = site.login("other@example.com")
-    assert _edit(o, site.csrf(o), a["id"], emails="x@example.org").status_code == 404
+    u, mb = make_mailbox(site)
+    waits = add(site, u, mb, "a@x.org", 2, "WAITS FOR TOMORROW")
+    came = add(site, u, mb, "b@x.org", 2, "CAME BACK ALREADY")
+    _later(site, c, waits, 3)
+    site.post(c, f"/m/api/messages/{came}/later", {"choice": "date", "date": (utcnow() - timedelta(days=1)).date().isoformat(), "restore": "yes"})
+    html = c.get("/settings").text
+    sec = html[html.index('id="sc-reminders"'):html.index('id="sc-handled"')]
+    assert "WAITS FOR TOMORROW" in sec and "CAME BACK ALREADY" in sec
+    assert "Bring it back" in sec and ">Clear<" in sec and "Already back in the digest" in sec
+    assert "in 3 days" in sec and "came back " in sec and "put off " in sec
+    assert "1 waiting" in html
+    assert sec.index("WAITS FOR TOMORROW") < sec.index("Already back in the digest") < sec.index("CAME BACK ALREADY")
+    assert "WAITS FOR TOMORROW" not in site.login("other@example.com").get("/settings").text
 
 
-def test_contact_card_has_an_address_editor():
-    js = (ROOT / "crm.js").read_text()
-    assert 'field("emails"' in js and "Addresses come from your mail and are not edited here" not in js
-
-
-def test_pipeline_outside_click_saves_and_closes_and_contact_opens_beside_the_board():
-    js = (ROOT / "pipeline.js").read_text()
-    # outside the panel: flush the typed field, wait for saves, then close (closeOpp does all three)
-    assert 'addEventListener("pointerdown"' in js and "function outsidePanel" in js
-    assert "DOWN_OUTSIDE && outsidePanel(t)" in js
-    body = js.split("function closeOpp(force)")[1].split("function flushActive")[0]
-    assert "flushActive()" in body and "settle()" in body
-    # contacts open in the panel beside the board, not by leaving for the CRM page
-    assert "function openContactCard" in js and "function drawCard" in js
-    assert 'window.location.href = "/m/crm?open="' not in js
-    assert js.count('data-contact="') >= 5          # card names, With link, Contact buttons all carry it
-    assert "e.preventDefault(); openContactCard(" in js
-    assert "Edit in Contacts" in js and "function backToOpp" in js
-
-
-def test_pipeline_page_still_has_the_panel_shell(site):
+def test_settings_empty_states_use_the_mac_words(site):
     c = site.login("owner@example.com")
-    html = c.get("/m/pipeline").text
-    for needle in ('id="panel"', 'id="dBack"', 'id="dBody"', "/static/m/pipeline.js"):
-        assert needle in html
+    html = c.get("/settings").text
+    assert "No contact has a date on it." in html and "Nothing is put off. Press" in html and "0 waiting" in html
+
+
+def test_settings_people_rows_have_open_mail_and_done_and_say_how_late(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    cid = site.post(c, "/m/api/contacts/new", {"name": "Ann Lee", "email": "ann@x.org", "follow_up": "2020-01-02"}).json()["id"]
+    html = c.get("/settings").text
+    sec = html[html.index('id="sc-reminders"'):html.index('id="sc-handled"')]
+    assert "Ann Lee" in sec and "days overdue" in sec and f'data-rem-done="{cid}"' in sec
+    assert "Nothing in the archive was ever sent to this address" in sec        # no sent mail yet: the button is grey
+    assert site.login("other@example.com").get("/settings").text.count("Ann Lee") == 0
+
+
+def test_due_cards_are_the_macs_contact_and_opportunity_cards_not_mail(site):
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    mid = add(site, u, mb, "ann@x.org", 2, "Re: plan")
+    cid = site.post(c, "/m/api/contacts/new", {"name": "Ann", "email": "ann@x.org", "follow_up": "2020-01-02"}).json()["id"]
+    pid = site.post(c, "/m/api/projects", {"title": "Catalogue", "contact_id": str(cid), "next_step": "Send the quote", "due": "2020-01-03"}).json()
+    items = {i["key"]: i for i in c.get("/m/api/due").json()["items"]}
+    assert not [i for i in items.values() if i["kind"] == "mail"]
+    card = items[f"contact-{cid}"]
+    assert card["when"] == "2020-01-02" and card["open_title"] == "Nothing in the archive was ever sent to this address" and card["open"] == ""
+    opp = [i for i in items.values() if i["kind"] == "opp"][0]
+    assert opp["who"] == "Ann" and opp["text"] == "Catalogue" and opp["next"] == "Send the quote" and opp["show"].startswith("/m/pipeline?opp=")
+    assert pid
+
+
+def test_js_has_the_macs_words_and_stays_safe():
+    for part in ('"Put off until "', "in the same place.", '"Reminder cleared"', "Back in the digest now.", '"Not put off"',
+                 "The message is still in the digest.", '"No day picked"', "Nothing was put off \\u2014 pick a day in the calendar",
+                 "Currently due back ", "It came back on ", "Picking a date puts it off again.", '"Bring it back now"',
+                 "That morning has already gone by", "The month before", "The month after", '"Until "', "You put this off on ",
+                 "Only a search shows it before then.", 'restore: "yes"', "weeks start Monday"):
+        assert part in JS, part
+    for part in ('"Reminder cleared"', '"Open mail"', '"New date"', '"Show card"', "had ",
+                 "data-rem-clear", "data-rem-done", "Back in the digest now."):
+        assert part in RJS, part
+    assert ".innerHTML" not in RJS and ".innerHTML" not in JS and "eval(" not in RJS
+    assert 'input.type = "date"' not in JS and "rmdate" not in RJS

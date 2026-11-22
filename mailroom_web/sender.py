@@ -139,6 +139,25 @@ def clean_body(body):
     return body
 
 
+_LINK_RE = re.compile(r"\[([^\]\n]+)\]\(([^)\n]*)\)")
+
+
+def clean_url(url):
+    """A space cannot be in an address: it is encoded rather than allowed to stop the match (the Mac's clean_url)."""
+    return re.sub(r"\s+", "%20", str(url or "").strip())
+
+
+def render_plain(body):
+    """What the text part says: the reply box's `[words](https://x)` becomes `words <https://x>` (the Mac's
+    render_plain). Nobody receives the bracket syntax. Pure text; the review shows this same result."""
+    def one(m):
+        url = clean_url(m.group(2))
+        if not url:
+            return m.group(1)
+        return f"{m.group(1)} <{url}>" if re.match(r"(?:https?|mailto):", url, re.I) else f"{m.group(1)} ({url})"
+    return _LINK_RE.sub(one, body or "")
+
+
 def threading_headers(original):
     """(In-Reply-To, References) from the original; both empty if it has no id."""
     mid = (original.message_id_raw or "").strip().strip("<>")

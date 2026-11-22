@@ -2,7 +2,7 @@
 {% block title %}Settings - Mailroom{% endblock %}
 {% block content %}
 {% set sections = [
-  ('reminders', 'Reminders', (later|length + followups|length)|string),
+  ('reminders', 'Reminders', rem.badge),
   ('handled', 'Handled', (handled|length + never|length)|string),
   ('archived', 'Archived projects', archived|length|string),
   ('boards', 'Pipelines', board_defs|length|string),
@@ -13,7 +13,8 @@
   ('display', 'Display', ''),
   ('rhythm', 'Words, tabs and rhythm', ''),
   ('start', 'Start again', ''),
-  ('sent', 'Sent', outbox|length|string),
+  ('sent', 'Sent', sent_rows|length|string if sent_rows else 'none'),
+  ('warnings', 'Warnings', (mailboxes|selectattr('last_error')|list|length)|string if (mailboxes|selectattr('last_error')|list) else 'none'),
   ('intake', 'Let\'s stay in contact', 'on' if intake.enabled else 'off'),
   ('welcome', 'Welcome mail', 'on' if welcome.enabled else 'off'),
   ('ai', 'AI drafts', ('not yet' if not (mailroom_ai or own_ai) else ('on' if user.ai_enabled else 'off'))),
@@ -37,12 +38,34 @@
   <button class="sechead" type="button" data-flip="{{ sid }}" aria-expanded="false" aria-controls="scb-{{ sid }}"><h3>{{ title }}</h3><span class="secbadge">{% if sid == 'apps' and conflicts %}{{ badge }} &middot; <b class="bad">{{ conflicts|length }} to settle</b>{% else %}{{ badge }}{% endif %}</span><span class="secchev" aria-hidden="true"></span></button>
   <div class="secbody" id="scb-{{ sid }}">
   {% if sid == 'reminders' %}
-    <p>Conversations you put off with Later, and people you set a follow-up date for. They come back on their day.</p>
-    {% for r, m in later %}<div class="srow"><span class="ssub">{{ m.subject or '(no subject)' }}</span><span class="swho">{{ m.from_name or m.from_addr }}</span><span class="swhen">back {{ r.remind_on.date()|day }}</span><button class="sdrop" type="button" data-post="/m/api/reminders/{{ r.id }}/undo" title="Stop this reminder" aria-label="Stop this reminder">&times;</button></div>{% endfor %}
-    {% for c in followups %}<div class="srow"><span class="ssub"><a href="/m/crm?open={{ c.id }}">{{ c.name or c.email }}</a></span><span class="swho">follow-up</span><span class="swhen">{{ (c.follow_up or '').split(' ', 1)[0]|day }}{% if (c.follow_up or '').split(' ', 1)|length > 1 %} {{ c.follow_up.split(' ', 1)[1] }}{% endif %}</span></div>{% endfor %}
-    {% if not later and not followups %}<p class="hint show">Nothing is waiting for a day.</p>{% endif %}
+    <p>Everything you have asked to be brought back, in one place: dates you put on people, and mail you put off. Both are here because both answer the same question &mdash; <b>what have I told myself to come back to?</b> &mdash; and having to look in two places for that is how one of them gets forgotten.</p>
+    <div class="remgroup">People</div>
+    <p>A date on a contact. It shows as a reminder on the left on the day, and stays there until you press Done or set another.</p>
+    {% for c in rem.people %}<div class="remrow" id="rr-c{{ c.id }}">
+      <span class="rl"><a href="/m/crm?open={{ c.id }}" title="Open this contact">{{ c.name }}</a>{% if c.company %} <span class="rsub">{{ c.company }}</span>{% endif %}</span>
+      <span class="wtag{% if c.due %} due{% endif %}">{{ c.date }} &middot; {{ c.words }}</span>
+      {% if c.sent_id %}<a class="btn" href="/messages/{{ c.sent_id }}" title="{{ c.title }}">Open mail</a>{% else %}<button class="btn" type="button" disabled title="{{ c.title }}">Open mail</button>{% endif %}
+      <button class="btn" type="button" data-rem-done="{{ c.id }}" data-name="{{ c.name }}" data-date="{{ c.date }}" title="Clear the date. Only the reminder goes.">Done</button>
+    </div>{% endfor %}
+    {% if not rem.people %}<p class="hint show">No contact has a date on it. Open one and set <b>Reminder</b> in the panel.</p>{% endif %}
+    <div class="remgroup">Mail</div>
+    <p>A message taken out of the digest until the morning it names, and then put back <b>where it was</b> &mdash; same bucket, same order, nothing bumped to the top. Nothing is sent, nothing is marked read and no mailbox is touched: the page simply does not draw it until then.</p>
+    {% if not rem.waiting and not rem.landed %}<p class="hint show">Nothing is put off. Press <b>Remind me</b> on a message and pick a day.</p>{% else %}
+    {% if rem.waiting %}{% for r in rem.waiting %}<div class="remrow two" id="rr-m{{ r.id }}">
+      <span class="rl"><b title="{{ r.subject }}">{{ r.subject }}</b><span class="rsub">{% if r.sender %}{{ r.sender }} &middot; {% endif %}put off {{ r.at }}</span></span>
+      <span class="wtag">{{ r.date }} &middot; {{ r.words }}</span>
+      <button class="btn" type="button" data-rem-clear="{{ r.id }}" data-mid="{{ r.mid }}" data-subject="{{ r.subject }}" data-date="{{ r.date }}">Bring it back</button>
+    </div>{% endfor %}{% else %}<p class="hint show">Nothing is waiting &mdash; every reminder set has already come back.</p>{% endif %}
+    {% if rem.landed %}<p class="rmdone">Already back in the digest</p>{% for r in rem.landed %}<div class="remrow two" id="rr-m{{ r.id }}">
+      <span class="rl"><b title="{{ r.subject }}">{{ r.subject }}</b><span class="rsub">{% if r.sender %}{{ r.sender }} &middot; {% endif %}put off {{ r.at }}</span></span>
+      <span class="wtag">came back {{ r.date }}</span>
+      <button class="btn" type="button" data-rem-clear="{{ r.id }}" data-mid="{{ r.mid }}" data-subject="{{ r.subject }}" data-date="{{ r.date }}">Clear</button>
+    </div>{% endfor %}{% endif %}{% endif %}
   {% elif sid == 'handled' %}
-    <p>Conversations you marked Done and senders whose mail never needs a reply. Press &times; to bring one back.</p>
+    <p><b>Handled</b> is what you say about a message; <b>unread</b> is what the mailbox says. A message can be read and still not dealt with, which is most of what makes an inbox feel full. Handled is stored here, per conversation, and your mailbox is never changed. Press &times; to bring one back.</p>
+    <dl class="kv"><dt>Handled</dt><dd>{{ handled|length }} {{ 'conversation' if handled|length == 1 else 'conversations' }}</dd>
+      <dt>Never need a reply</dt><dd>{{ never|length }} {{ 'sender' if never|length == 1 else 'senders' }}</dd></dl>
+    <div class="srow"><button class="btn" type="button" id="showAgain"{% if not handled %} disabled{% endif %}>Show them all again</button></div>
     {% for r, subject in handled %}<div class="srow"><span class="ssub">{{ subject or '(conversation no longer stored)' }}</span><span class="swho">done</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/conversation/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this conversation back">&times;</button></div>{% endfor %}
     {% for r in never %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">never needs a reply</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/sender/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this sender back">&times;</button></div>{% endfor %}
     {% if not handled and not never %}<p class="hint show">Nothing handled yet.</p>{% endif %}
@@ -77,8 +100,21 @@
     <p>Up to 10 extra fields for your contacts: text, a date, a web link, a phone number or one of your own choices. They show on the contact card when you press Edit, and can be a column in Contacts. Everything here can be undone.</p>
     <div id="fieldroot" data-field-editor><noscript><p class="hint show">Turn on JavaScript to edit contact fields.</p></noscript></div>
   {% elif sid == 'display' %}
-    <p>Light, dark, or the same as your device. Remembered in this browser.</p>
-    <div class="cf"><label for="appearance">Appearance</label><select id="appearance"><option value="system">Same as my device</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="opt themes">
+      <span class="t">Night mode
+        <span class="d">Changes the colours and nothing else: no mail, no contact and no other setting moves with it. Remembered in this browser.</span>
+        <div class="tsw" id="appearance" role="radiogroup" aria-label="Night mode">
+          <label class="topt"><input type="radio" name="appearance" value="light"><span><b>Light</b><span class="d">The design as drawn: a pale ground, white cards, one blue for anything you can press.</span></span></label>
+          <label class="topt"><input type="radio" name="appearance" value="dark"><span><b>Dark</b><span class="d">The same system on navy, for reading at night.</span></span></label>
+          <label class="topt"><input type="radio" name="appearance" value="system"><span><b>Match my system</b><span class="d">Follows your device, and follows it while the page is open: if it turns dark at sunset, so does this. Right now that means <span id="sysnow">light</span>.</span></span></label>
+        </div>
+      </span>
+    </div>
+    <div class="opt">
+      <input type="checkbox" id="p_dense">
+      <span class="t">Compact rows
+        <span class="d">Tighter spacing in the message list.</span></span>
+    </div>
   {% elif sid == 'rhythm' %}
     <p>What Mailroom calls things, which tabs show and in what order, and how long before someone counts as waiting. Leave a box empty to keep the standard.{% if prefs_saved %} <b>Saved.</b>{% endif %}</p>
     <form method="post" action="/settings/prefs" class="card">
@@ -239,16 +275,27 @@
     </div>
     {% endfor %}{% endif %}
   {% elif sid == 'sent' %}
-    <p>The replies that left through Mailroom: when, how many people, and what became of each. The text is not kept once a reply is final.</p>
-    {% for o in outbox %}<div class="srow"><span class="ssub">{% if o.kind == 'welcome' %}Welcome mail to {{ welcome_names.get(o.entry_id) or 'a new contact' }}{% else %}Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}{% endif %}</span><span class="swho">{{ o.status }}</span><span class="swhen">{{ o.created_at|ago }}</span>
-      {% if o.error_class %}<span class="swhy">{{ o.error_class }}</span>{% elif o.status == 'sent' and o.filed is sameas false %}<span class="swhy">Sent, but not filed in the Sent folder.</span>{% endif %}</div>{% endfor %}
-    {% if not outbox %}<p class="hint show">No replies sent yet.</p>{% endif %}
+    <p>Outgoing replies, newest first, going back 7 days: what went, and what did not. One you pulled back inside its undo window is not here; you did that on purpose. A send that failed <b>is</b>. The text of a reply is not kept once it is final. The &times; puts a line away in this browser; the record of the send itself is kept.</p>
+    <div id="sentList">
+    {% for o in sent_rows %}{% set unfiled = o.status == 'sent' and o.filed is sameas false %}<div class="srow" data-sent-id="{{ o.id }}">
+      {% if o.status == 'failed' %}<span class="tag red">Not sent</span>{% elif o.status == 'uncertain' %}<span class="tag red">Not sure</span>{% elif unfiled %}<span class="tag later">Not in Sent</span>{% endif %}
+      <span class="ssub">{% if o.kind == 'welcome' %}Welcome mail to {{ welcome_names.get(o.entry_id) or 'a new contact' }}{% else %}Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}{% endif %}</span>
+      <span class="swhen" data-iso="{{ o.created_at.isoformat() }}">{{ o.created_at|day }}</span>
+      <button class="sdrop" type="button" data-sent-away="{{ o.id }}" title="Put this line away" aria-label="Put this line away">&times;</button>
+      {% if o.status == 'failed' %}<p class="swhy">It did not go. The mail server refused it.</p>{% elif o.status == 'uncertain' %}<p class="swhy">Mailroom could not tell whether it went. It was not tried again. Check your Sent folder before you write it again.</p>{% elif unfiled %}<p class="swhy">It went (the recipient has it), but no copy could be filed in your Sent folder, so it will not appear in your mail app.</p>{% endif %}
+    </div>{% endfor %}
+    </div>
+    <p class="hint show" id="sentNone"{% if sent_rows %} hidden{% endif %}>Nothing has gone out in the last 7 days.</p>
+  {% elif sid == 'warnings' %}
+    <p>Everything the page knows is wrong, whether or not it is showing. A warning stays here until the thing it is about is fixed.</p>
+    {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m.last_error }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
+    {% if not mailboxes|selectattr('last_error')|list %}<p class="hint show">Nothing is wrong right now.</p>{% endif %}
   {% elif sid == 'categories' %}
     <p>Categories sort your mail on Today. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>
     <div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit categories.</p></noscript></div>
   {% elif sid == 'corrections' %}
     <p>Senders you moved to another category. Press &times; to put a sender back where your rules would have put it.</p>
-    {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
+    {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address|correction_label }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
     {% if not corrections %}<p class="hint show">No corrections yet.</p>{% endif %}
   {% elif sid == 'imports' %}
     <p>Contacts and projects you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>

@@ -295,3 +295,7 @@ Mac (FTP), not from the cloud. The builder never edits `site/` (slice 30 builds 
 ## Decision, 21 Nov (Guy)
 
 MVP launch: Mac-only features (WhatsApp chats, AI chat profiles, Calendly meetings, iPhone contacts, Local edits / Review and apply) are left out of the web launch; later.
+
+## Decision, 22 Nov (Guy): what a user made is theirs (hard invariant 32)
+
+"Once people start using the app and input things, we can never change their settings and labels they made." Written into `CLAUDE.md` as invariant 32, tested by `tests/test_user_owned.py`. Audit of the code on 22 Nov found two violations, both fixed: (1) `apply_setup` / `setupscope.py` renamed, recoloured, reordered and added rules to a user's existing categories and tags; it now only adds what is missing, after the user's own, and skips what exists; (2) the sync API overwrote a hand-made (web, imported, intake) contact's name, tags and notes when a pushed record matched it by email; it now fills only empty fields and the record waits as a conflict afterwards. Everything else checked is clean: starter categories and the first board are made only where the user has none, preferences fill defaults on read, packs only add on a press, migrations 0012/0013 seed only the tables they create. New defaults for existing accounts are an offer the user clicks, never applied. Downgrading below 0012-0014 drops the user tables (an operator rollback, listed under Needs Guy).

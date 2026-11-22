@@ -4,8 +4,7 @@
   var toggle = document.getElementById("theme-toggle");
   if (toggle) toggle.addEventListener("click", function () {
     var root = document.documentElement;
-    var cur = root.getAttribute("data-appearance") ||
-      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var cur = root.getAttribute("data-appearance") || "light";
     var next = cur === "dark" ? "light" : "dark";
     root.setAttribute("data-appearance", next);
     try { localStorage.setItem("mr-theme", next); } catch (e) {}

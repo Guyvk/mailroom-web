@@ -122,7 +122,7 @@ class AiSortMixin:
         sorter = self.sorter()
         decided = set(self.db.scalars(select(AiSort.message_id).where(AiSort.user_id == u.id)))
         for r in digest.build_digest(self, now)["recent"]:
-            if r.message_id in decided or (r.from_addr or "").lower() in sorter.corrections:
+            if r.message_id in decided or sorter.correction_for(r):
                 continue
             if sorter.bucket_for(r) != sorter.catch_all:
                 continue                                   # only what would land in the catch-all

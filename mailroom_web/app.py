@@ -105,6 +105,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     templates.env.globals["L"] = _l
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
+    templates.env.filters["correction_label"] = lambda key: (
+        "this one message" if (key or "").startswith("#") else
+        f"everything from {key}" if (key or "").startswith("@") else key)
     templates.env.filters["fromjson"] = lambda text: json.loads(text or "{}")
     templates.env.filters["initials"] = lambda name: "".join(
         w[0] for w in re.findall(r"[^\W_]+", name or "")[:2]).upper() or "?"
@@ -659,30 +662,83 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         now = utcnow()
         local = now.astimezone(zone(_tz_of(request, scope.user))).date().isoformat()
         items = []
-        if scope.mailboxes():
-            for r in today.build_today(scope, now, _tz_of(request, scope.user))["back"][:10]:
-                items.append({"key": f"mail-{r.message_id}", "kind": "mail", "id": r.message_id,
-                              "title": "Back today", "who": r.from_name or r.from_addr, "text": r.subject,
-                              "when": "", "open": f"/messages/{r.message_id}", "show": ""})
+        # Mail that has come back is not a card on the Mac: it is back in its own place with a "back" tag.
+        zi = zone(_tz_of(request, scope.user))
+
+        def sent_words(m):
+            when = (m.date or m.fetched_at).astimezone(zi)
+            return f"{datefmt.DAYS[when.weekday()]} {when.day} {datefmt.MONTHS[when.month - 1]}, {when:%H:%M}"
         import re as _re
 
         def _day(c):                       # a follow-up may carry a note after the date: only the date counts
             m = _re.match(r"\s*(\d{4}-\d{2}-\d{2})", c.follow_up or "")
             return m.group(1) if m else ""
-        for c in sorted([c for c in scope.follow_up_contacts() if _day(c) and _day(c) <= local],
-                        key=lambda c: (_day(c), c.id))[:10]:
-            _, recent = scope.contact_conversations(c.id, now)
+        due_contacts = sorted([c for c in scope.follow_up_contacts() if _day(c) and _day(c) <= local],
+                              key=lambda c: (_day(c), c.id))[:10]
+        due_projects = scope.next_steps_due(now)[:10]
+        sent = scope.last_sent_to_contacts() if due_contacts or due_projects else {}
+        for c in due_contacts:
+            m = sent.get(c.id)
             items.append({"key": f"contact-{c.id}", "kind": "contact", "id": c.id, "title": "Reminder",
                           "who": c.name or c.email or c.org_name or "(unnamed contact)", "text": c.org_name or "",
-                          "when": _day(c), "open": f"/messages/{recent[0].id}" if recent else "",
+                          "when": _day(c), "open": f"/messages/{m.id}" if m else "",
+                          "open_title": (f"Open the last mail you sent them \u2014 {sent_words(m)}" + (f", {m.subject}" if m.subject else ""))
+                          if m else "Nothing in the archive was ever sent to this address",
                           "show": f"/m/crm?open={c.id}"})
         mail_ids = scope.project_mail_ids()
-        for p in scope.next_steps_due(now)[:10]:
+        names = scope.project_contact_names()
+        ids_by_contact = {p.id: p.contact_id for p in due_projects}
+        for p in due_projects:
             mid = mail_ids.get(p.id)
+            if not mid and p.contact_id in sent:
+                mid = sent[p.contact_id].id                 # the Mac: the mail it was made from, else the last mail sent to them
+            who = names.get(ids_by_contact[p.id]) or p.title
             items.append({"key": f"opp-{p.id}", "kind": "opp", "id": p.id, "title": "Next step",
-                          "who": p.title, "text": p.next_step, "when": p.due,
-                          "open": f"/messages/{mid}" if mid else "", "show": f"/m/pipeline?opp={p.id}"})
+                          "who": who, "contact": f"/m/crm?open={p.contact_id}" if p.contact_id in names else "",
+                          "text": p.title, "next": p.next_step, "when": p.due,
+                          "open": f"/messages/{mid}" if mid else "", "open_title": "Open the mail this is about" if mid
+                          else "No mail on record for this", "show": f"/m/pipeline?opp={p.id}"})
         return JSONResponse({"today": local, "items": items})
+
+    def _opened_extras(scope, message_id):
+        """What the Mac shows inside an opened message besides its text: who it was addressed to, the sender's CRM
+        block, where it is filed and why, whether it is already an opp, and the name for the sign-off. Headers and
+        the user's own contact row only; read after the tenant check, never logged."""
+        msg = scope.message(message_id)
+
+        def people(raw):
+            try:
+                return [{"name": p.get("name") or "", "email": p.get("email") or ""}
+                        for p in json.loads(raw or "[]") if isinstance(p, dict) and p.get("email")]
+            except ValueError:
+                return []
+        out = {"recipients": {"to": people(msg.to_json), "cc": people(msg.cc_json)},
+               "account_address": "", "crm": None, "filed": None, "opp": None, "signoff": "", "email": msg.from_addr or ""}
+        try:
+            out["account_address"] = scope.mailbox(msg.mailbox_id).username
+        except HTTPException:
+            pass
+        if scope.user.is_demo:
+            return out
+        try:
+            cid = scope.contact_ids_by_email().get((msg.from_addr or "").lower()) if msg.direction == "inbox" else None
+            if cid:
+                c = scope.contact(cid)
+                day = lambda d: d.date().isoformat() if d else ""
+                out["crm"] = {"id": c.id, "name": c.name or "", "company": c.org_name or "", "role": c.job_title or "",
+                              "first_seen": day(c.first_contact), "last_seen": day(c.last_contact),
+                              "note": (c.notes or "")[:400]}
+            out["filed"] = scope.filed_here(msg, utcnow())
+            p = scope.project_for_message(message_id)
+            if p is not None:
+                out["opp"] = {"id": p.id, "title": p.title or ""}
+                out["opp_url"] = (f"/m/pipeline?opp={p.id}" if "pipeline" in settings.carbon_views else f"/projects/{p.id}")
+            out["signoff"] = scope.intake_name()
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("opened-message extras failed error_type=%s", type(e).__name__)
+        return out
 
     @app.get("/m/api/messages/{message_id}")
     def m_api_message(message_id: int, scope=Depends(scope_for)):
@@ -705,7 +761,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      "ai_used": used, "ai_limit": limit}
         except HTTPException:
             pass                                   # a sent message has no reply box
-        return JSONResponse({"text": text, "error": error, "reply": reply})
+        return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id)})
 
     @app.post("/m/api/messages/{message_id}/ai-draft")
     def m_api_ai_draft(message_id: int, scope=Depends(scope_for)):
@@ -738,9 +794,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/m/api/messages/{message_id}/later")
     def m_api_later(request: Request, message_id: int, choice: str = Form(""), date: str = Form(""),
-                    scope=Depends(scope_for)):
+                    restore: str = Form(""), scope=Depends(scope_for)):
         target = _needs_target(scope, message_id)
-        when = today.parse_later(choice, date, utcnow(), _tz_of(request, scope.user))
+        when = today.parse_later(choice, date, utcnow(), _tz_of(request, scope.user), restore == "yes")
         if when is None:
             raise HTTPException(400, "Pick tomorrow, next week or a date in the future.")
         rem = scope.set_reminder(target, when)
@@ -798,9 +854,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"mailboxes": len(boxes)})
 
     @app.post("/m/api/messages/{message_id}/pile")
-    def m_api_pile(message_id: int, pile: str = Form(""), scope=Depends(scope_for)):
-        rule, edit = scope.set_category(message_id, pile)
-        return JSONResponse({"pile": rule.pile, "name": scope.category_by_bid(rule.pile).name,
+    def m_api_pile(message_id: int, pile: str = Form(""), reach: str = Form("sender"), scope=Depends(scope_for)):
+        rule, edit = scope.set_category(message_id, pile, reach)
+        return JSONResponse({"pile": rule.pile, "name": scope.category_by_bid(rule.pile).name, "reach": reach,
                              "undo": f"/m/api/category-edits/{edit.id}/undo"})
 
     # --- your own categories (slice 43): JSON for the Digest "+" pill and Settings > Categories ---
@@ -1522,10 +1578,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
-                      later=scope.later_reminders(), followups=scope.follow_up_contacts(),
+                      rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
                       handled=scope.handled_rows(), never=scope.sender_rule_rows(),
                       archived=scope.archived_projects(), tags=scope.contact_tags(),
                       mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=scope.welcome_state(),
+                      sent_rows=[o for o in scope.outbox_journal(50) if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)],
                       welcome_names=scope.welcome_names(scope.outbox_journal()),
                       corrections=scope.correction_rows(),
                       board_defs=scope.board_defs(), board_counts=scope.board_counts(),
