@@ -39,3 +39,7 @@ Every fix obeys invariant 32 (nothing here changes what a user made; filters onl
 - D3 "New this week" and "Merged" filters (the web's meaning of new/+N; the `edited`/`new`/`duplicate?` meaning stays Needs Guy).
 - E15 the reminder column prints the whole follow-up text with its when-text, like the Mac.
 - E5/H4 pipeline failure toast titles "Not moved", "Not archived", "Not brought back".
+
+### Group 2: New people announcements (done, API + JS-source tests; no browser test: the live fixture has no intake form)
+- K2/K3 one toast per new person (up to three, else one summary), title "NAME added themselves", body in the Mac's words adapted to the web model ("Waiting in New people"); a possible duplicate or a failed welcome mail is a `warn` toast; the welcome mail result (queued / sent / failed / none) is told in the toast; 30 s; Open scrolls to that person's card.
+- G2/K5 the duplicate hint now says why ("same email" / "same phone" / "same name", worked out on read, nothing new stored) and carries the Mac's line "Worked out when the form entry came in. Nothing is merged unless you say so."
