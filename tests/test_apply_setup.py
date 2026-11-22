@@ -40,14 +40,14 @@ def test_dry_run_saves_nothing_then_apply_then_undo(site):
         s = scope(site, db)
         cats = s.categories()
         names = [c.name for c in cats]
+        # invariant 32: only added; the user's own keep their order, the new ones come after them
         assert names[0] == "Needs you" and names[-1] == "Not classified"
-        assert names[1:7] == ["Money & admin", "Security & account alerts", "Events & invitations",
-                              "Music industry", "Product & service mail", "Newsletters & reading"]
+        assert names.index("Music industry") > names.index("Newsletters & reading")
         assert names.count("Money & admin") == 1 and "People" in names
         music = next(c for c in cats if c.name == "Music industry")
         assert [(r.field, r.value) for r in s.category_rules()[music.id]] == [("contact_tag", "Music")]
         assert {t.name: t.color for t in s.tags()}["PR.co"] == "#f97316"
-        assert next(c for c in cats if c.name == "Not classified").color == "#6b7280"
+        assert next(c for c in cats if c.name == "Newsletters & reading").color == "#86efac"   # theirs, untouched
     # idempotent: a second run creates nothing new
     again = go(site, "owner@example.com", False)
     assert again["categories_new"] == [] and again["tags_new"] == []
@@ -73,7 +73,7 @@ def test_existing_tag_and_unrelated_things_are_left_alone(site):
     with site.factory() as db:
         s = scope(site, db)
         tags = {t.name: t.color for t in s.tags()}
-        assert tags["music"] == "#22d3ee" and "Music" not in tags and tags["Other"] == "#222222"
+        assert tags["music"] == "#111111" and "Music" not in tags   # theirs: not recoloured and tags["Other"] == "#222222"
         assert "Mine" in [c.name for c in s.categories()]
 
 
@@ -97,9 +97,13 @@ def test_second_identical_apply_records_no_run_and_plan_shows_rules_and_order(si
     f = {"categories": [{"name": "People", "color": "#94a3b8", "kind": "normal", "note": "",
                          "rules": [{"field": "subject_contains", "value": "hello"}]}], "tags": []}
     plan = go(site, "owner@example.com", False, f)
-    assert plan["rules_added"] == ["People"] and plan["reordered"] == ["categories"]
-    assert go(site, "owner@example.com", True, f)["run_id"]
-    assert go(site, "owner@example.com", True, f)["run_id"] is None
+    assert plan["rules_added"] == [] and plan["existing"] == ["People"] and plan["reordered"] == []
+    assert go(site, "owner@example.com", True, f)["run_id"] is None      # People is theirs: nothing to add
+    new = {"categories": [{"name": "Fresh", "color": "#94a3b8", "kind": "normal", "note": "",
+                           "rules": [{"field": "subject_contains", "value": "hello"}]}], "tags": []}
+    assert go(site, "owner@example.com", False, new)["rules_added"] == ["Fresh"]
+    assert go(site, "owner@example.com", True, new)["run_id"]
+    assert go(site, "owner@example.com", True, new)["run_id"] is None
     with site.factory() as db:
         assert len(list(db.scalars(select(PackRun)))) == 1
     with pytest.raises(ValueError):

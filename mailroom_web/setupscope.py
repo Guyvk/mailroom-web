@@ -1,6 +1,10 @@
 """One account's own setup from a JSON file (slice 55): categories (name, colour, note, kind, order, plain rules)
-and tags/disciplines (name, colour, order). Same names (case-insensitive) are updated, never doubled; everything
-else is left alone. It is one undoable step: a PackRun whose journal lists what was created and what was changed.
+and tags/disciplines (name, colour, order).
+Invariant 32 (what a user made is theirs): this ONLY ADDS. A category or tag whose name (case-insensitive) is
+already there is left exactly as the user has it: no rename, recolour, new note, extra rules or reordering, and
+the file's own item is skipped (listed as "existing" in the plan). New items go after what the user has. It is one
+undoable step: a PackRun whose journal lists what was created. (Journals written before this rule may also list
+changes; undoing such a run still puts those back, because undo is the user's own action.)
 It only sorts and labels: no mail-server code, nothing logged."""
 
 import json
@@ -67,9 +71,7 @@ class SetupMixin:
         cats = self.categories()
         tagkeys = {t.name_key: t for t in self.tags()}
         plan = {"categories_new": [], "categories_updated": [], "rules_added": [], "reordered": [],
-                "tags_new": [], "tags_updated": [], "data": data}
-        rules = self.category_rules()
-        normals = [c for c in cats if c.kind == "normal"]
+                "tags_new": [], "tags_updated": [], "existing": [], "data": data}
         n_new = sum(1 for i in data["categories"] if self._setup_match(i, cats) is None)
         if len(cats) + n_new > cat_mod.MAX_CATEGORIES:
             raise ValueError(f"You can have at most {cat_mod.MAX_CATEGORIES} categories.")
@@ -81,21 +83,12 @@ class SetupMixin:
                 plan["categories_new"].append(item["name"])
                 plan["rules_added"] += [item["name"]] * len(item["rules"])
             else:
-                if (c.name, c.color, c.note) != (item["name"], item["color"], item["note"] or c.note):
-                    plan["categories_updated"].append(item["name"])
-                have = {(r.field, cat_mod.norm(r.value)) for r in rules.get(c.id, [])}
-                if c.kind == "normal":
-                    plan["rules_added"] += [item["name"] for f, v in item["rules"] if (f, cat_mod.norm(v)) not in have]
-        want = [i["name"] for i in data["categories"] if i["kind"] == "normal"]
-        now = [c.name for c in normals if c.name in want]
-        if want != now or any(c.name not in want for c in normals[:len(want)]):
-            plan["reordered"].append("categories")
+                plan["existing"].append(c.name)       # theirs: left exactly as it is
         for item in data["tags"]:
-            t = tagkeys.get(tg.norm(item["name"]))
-            if t is None:
+            if tg.norm(item["name"]) in tagkeys:
+                plan["existing"].append(item["name"])
+            else:
                 plan["tags_new"].append(item["name"])
-            elif t.color != item["color"]:
-                plan["tags_updated"].append(item["name"])
         return plan
 
     def setup_apply(self, data):
@@ -118,8 +111,7 @@ class SetupMixin:
         return self._setup_record(made)
 
     def _setup_record(self, made):
-        if not any(made[k] for k in ("categories", "tags", "updated_categories", "updated_tags", "added_rules")) \
-                and made["positions"] == made.get("positions_after") and made["tag_positions"] == made.get("tag_positions_after"):
+        if not made["categories"] and not made["tags"]:
             return None
         run = PackRun(user_id=self.user.id, pack_ids="setup", journal=json.dumps(made), created_at=utcnow())
         self.db.add(run)
@@ -127,70 +119,39 @@ class SetupMixin:
         return run
 
     def _setup_body(self, data, made):
-        # tags first: a rule can name one of them
-        existing = {t.name_key: t for t in self.tags()}
-        before_tag_pos = {str(t.id): t.position for t in existing.values()}
-        ordered_tags = []
+        """Adds what is missing and touches nothing else (invariant 32)."""
+        existing = {t.name_key for t in self.tags()}
         for item in data["tags"]:
-            t = existing.get(tg.norm(item["name"]))
-            if t is None:
-                t, _ = self.create_tag(item["name"], item["color"])
-                made["tags"].append(t.id)
-            elif t.color != item["color"]:
-                made["updated_tags"].append({"id": t.id, "before": t.color, "after": item["color"]})
-                t.color = item["color"]
-            ordered_tags.append(t)
-        rest = [t for t in self._tag_rows() if t.id not in {x.id for x in ordered_tags}]
-        for pos, t in enumerate(ordered_tags + rest, 1):
-            t.position = pos
-        made["tag_positions"] = before_tag_pos
-        made["tag_positions_after"] = {str(t.id): t.position for t in self._tag_rows()}
+            if tg.norm(item["name"]) in existing:
+                continue
+            t, _ = self.create_tag(item["name"], item["color"])
+            made["tags"].append(t.id)
         self.db.commit()
-
         cats = self.categories()
-        before_pos = {str(c.id): c.position for c in cats}
-        ordered = []
         for item in data["categories"]:
-            c = self._setup_match(item, cats)
-            if c is None:
-                c, _ = self.create_category(item["name"], item["color"], item["note"])
-                made["categories"].append({"id": c.id, "name": c.name, "rules": []})
-                created = made["categories"][-1]
-            else:
-                created = None
-                before = {"name": c.name, "color": c.color, "note": c.note}
-                after = {"name": item["name"], "color": item["color"], "note": item["note"] or c.note}
-                taken = any(o.id != c.id and cat_mod.norm(o.name) == cat_mod.norm(after["name"]) for o in cats)
-                if taken:
-                    after["name"] = c.name
-                if before != after:
-                    made["updated_categories"].append({"id": c.id, "before": before, "after": after})
-                    c.name, c.color, c.note = after["name"], after["color"], after["note"]
-                    self.db.commit()
-            have = {(r.field, r.value) for r in self.category_rules().get(c.id, [])}
+            if self._setup_match(item, cats) is not None:
+                continue
+            c, _ = self.create_category(item["name"], item["color"], item["note"])
+            created = {"id": c.id, "name": c.name, "rules": []}
+            made["categories"].append(created)
             for field, value in item["rules"]:
-                if c.kind != "normal" or (field, value) in have and field != "contact_tag":
-                    continue
-                if field == "contact_tag" and any(r.field == field and cat_mod.norm(r.value) == cat_mod.norm(value)
-                                                  for r in self.category_rules().get(c.id, [])):
+                if c.kind != "normal":
                     continue
                 try:
                     r, _ = self.add_rule(c.id, field, value)
                 except ValueError:
                     continue
-                if created is not None:
-                    created["rules"].append(r.id)
-                else:
-                    made.setdefault("added_rules", []).append(r.id)
-            ordered.append(c)
+                created["rules"].append(r.id)
             cats = self.categories()
-        normals = [c for c in self.categories() if c.kind == "normal"]
-        first = [c for c in ordered if c.kind == "normal"]
-        for pos, c in enumerate(first + [c for c in normals if c.id not in {x.id for x in first}], 1):
+        # new ones go AFTER the user's own (create_category puts a new one on top, where its rules would take
+        # mail from theirs): theirs keep their relative order and so keep winning
+        new_ids = {x["id"] for x in made["categories"]}
+        normals = [c for c in cats if c.kind == "normal"]
+        ordered = [c for c in normals if c.id not in new_ids] + \
+                  [c for i in [x["id"] for x in made["categories"]] for c in normals if c.id == i]
+        for pos, c in enumerate(ordered, 1):
             c.position = pos
-        made["positions"] = before_pos
         self.db.commit()
-        made["positions_after"] = {str(c.id): c.position for c in self.categories()}
 
     def setup_undo_extras(self, j) -> list:
         """Put back what a setup run changed (only when untouched since); the created ones are removed by pack_undo."""
