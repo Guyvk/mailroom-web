@@ -107,8 +107,13 @@ def _contact_by_ext(scope, source, ext):
         Contact.user_id == scope.user.id, Contact.source == source, Contact.external_id == ext)))
 
 
-def _apply_contact(scope, rec, c: dict, now):
+def _apply_contact(scope, rec, c: dict, now, fill_only=False):
+    """fill_only (invariant 32): the contact was made or edited by the user (a web, imported or intake contact that the
+    pushed record matched by email): only EMPTY fields are filled, nothing the user set is replaced, and the
+    record counts as edited on the web afterwards, so later pushes wait as conflicts instead of overwriting."""
     for k, v in _contact_values(c).items():
+        if fill_only and getattr(rec, k, None) not in ("", None):
+            continue
         setattr(rec, k, scope.fit_tags(v) if k == "tags" else v)      # one list of tags: new names only while there is room
     emails = [e.strip().lower()[:320] for e in [c["email"]] + list(c["other_emails"]) if e and "@" in e]
     for e in emails:
@@ -123,7 +128,9 @@ def _apply_contact(scope, rec, c: dict, now):
         rec.first_contact = first
     if last and (rec.last_contact is None or last > rec.last_contact):
         rec.last_contact = last
-    rec.updated_at = rec.synced_at = now
+    rec.updated_at = now
+    if not fill_only:
+        rec.synced_at = now
 
 
 def _find_contact(scope, source, c):
@@ -205,9 +212,13 @@ def apply_push(scope, data: PushIn, now=None) -> dict:
             _apply_contact(scope, rec, c, now)
             n["contacts_created"] += 1
             continue
+        user_made = not by_ext and rec.source != "mail"       # an auto-built contact (source "mail") holds nothing the user typed
         if not by_ext and rec.external_id is None:
             rec.source, rec.external_id = src, c["external_id"]
-        if _edited_on_web(rec):
+        if user_made:
+            _apply_contact(scope, rec, c, now, fill_only=True)
+            n["contacts_updated"] += 1
+        elif _edited_on_web(rec):
             if _already_settled(scope, "contact", rec, c):
                 continue
             _conflict(scope, "contact", rec, src, c, now)
