@@ -97,3 +97,41 @@ def test_pipeline_from_a_message_asks_for_a_contact_then_opens_the_dialog(chromi
         assert not errors
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("size", ["phone", "desktop"])
+def test_card_shows_merged_in_and_undoes_the_merge(chromium, live, size):  # noqa: F811
+    from mailroom_web.security import csrf_token_for
+    from .test_browser_journeys import SECRET
+    ctx = chromium.new_context(**SIZES[size])
+    page = ctx.new_page()
+    page.set_default_timeout(10_000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        _sign_in(page, live)
+
+        def post(url, **data):
+            ck = {c["name"]: c["value"] for c in ctx.cookies()}
+            data["csrf_token"] = csrf_token_for(SECRET, ck["mr_csrf"])
+            r = ctx.request.post(live.url + url, form=data)
+            assert r.status == 200, r.text()
+            return r.json()
+        a = post("/m/api/contacts/new", name="Ana Keep", email="ana@keep.example")["id"]
+        b = post("/m/api/contacts/new", name="Ben Gone", email="ben@gone.example")["id"]
+        post(f"/m/api/contacts/{a}/merge", other_id=b)
+        page.goto(live.url + f"/m/crm?open={a}")
+        page.locator("#panel.on").wait_for()
+        assert "merged into this card" in page.inner_text("#panel").lower() and "Ben Gone" in page.inner_text("#panel")
+        page.locator('[data-act="unmerge"]').click()
+        page.locator("#modal.on").wait_for()
+        assert "Undo this merge?" in page.inner_text("#modal")
+        page.locator("#mFoot .primary").dispatch_event("click")
+        page.get_by_text("Ben Gone is a separate contact again.").wait_for()
+        page.locator('[data-act="unmerge"]').wait_for(state="detached")
+        assert "merged into this card" not in page.inner_text("#panel").lower()
+        cs = ctx.request.get(live.url + "/m/api/contacts").json()["contacts"]
+        assert sorted(c["name"] for c in cs) == ["Ana Keep", "Ben Gone"]
+        assert not errors
+    finally:
+        ctx.close()

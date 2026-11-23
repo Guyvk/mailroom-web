@@ -820,6 +820,24 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             out[mid] = out.get(mid, 0) + 1
         return out
 
+    def merged_from(self, contact_id: int, now=None) -> list:
+        """Who was merged into this card (the Mac's merged_from): name, day, and, while the 30 seconds of invariant 23
+        last, the log id that undoes it. Own rows only; nothing here changes anything."""
+        now = now or utcnow()
+        out = []
+        for o in self.db.scalars(select(Contact).where(Contact.user_id == self.user.id,
+                                                       Contact.merged_into == contact_id).order_by(Contact.id)):
+            log = self.db.scalar(select(ContactMerge).where(
+                ContactMerge.user_id == self.user.id, ContactMerge.kept_id == contact_id,
+                ContactMerge.merged_id == o.id, ContactMerge.undone.is_(False)).order_by(ContactMerge.id.desc()))
+            left = 0
+            if log is not None:
+                left = max(0, contacts_mod.MERGE_UNDO_SECONDS - int((now - log.created_at).total_seconds()))
+            out.append({"id": o.id, "name": o.name or o.org_name or o.email or "(unnamed contact)",
+                        "when": log.created_at.isoformat() if log is not None else "",
+                        "merge_id": log.id if log is not None and left else 0, "seconds_left": left})
+        return out
+
     def hidden_contacts(self):
         """"Not a contact" rows (restorable), never merged-away ones."""
         return list(self.db.scalars(select(Contact).where(

@@ -79,6 +79,7 @@
       setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
     }
     host.appendChild(t);
+    if (t.scrollIntoView) t.scrollIntoView({ block: "nearest" });          // the newest toast is always in view, like the Mac
     setTimeout(drop, ms || 30000);
   }
   function failed(err, title) {

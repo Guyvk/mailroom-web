@@ -100,6 +100,7 @@ def detail_json(scope, contact_id, now):
         "notes": c.notes, "links": c.links.splitlines(), "phone": c.phone, "org": org,
         "first": c.first_contact.isoformat() if c.first_contact else "",
         "imported_from": c.imported_from,
+        "merged_from": scope.merged_from(c.id, now),
         "projects": [_project(p, _names(scope)) for p in scope.contact_projects(c.id)],
         "archived_projects": [_project(p, _names(scope)) for p in scope.contact_projects(c.id, archived=True)],
         "waiting": [{"id": w.message.id, "subject": w.message.subject, "date": w.message.date.isoformat() if w.message.date else ""}
