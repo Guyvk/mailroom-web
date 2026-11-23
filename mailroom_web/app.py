@@ -1012,6 +1012,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope.undo_pile_rule(rule_id)
         return JSONResponse({"ok": True})
 
+    @app.get("/m/api/messages/{message_id}/opp-seed")
+    def m_api_opp_seed(message_id: int, scope=Depends(scope_for)):
+        """What the digest's "+ Opp" needs before it opens the new-opportunity dialog (the Mac's trackOpp): the
+        opportunity this message already belongs to, else whether the sender is a contact. Own rows only; a
+        header read, never logged. Nothing is made here."""
+        from . import conversations
+        msg = scope.message(message_id)
+        p = scope.project_for_message(message_id)
+        if p is not None:
+            return JSONResponse({"opp_id": p.id, "opp_title": p.title or "", "contact_id": 0, "title": "", "sender": ""})
+        scope.sync_contacts()
+        addr = (msg.from_addr or "").lower() if msg.direction != "sent" else ""
+        cid = scope.contact_ids_by_email().get(addr) if addr else None
+        title = conversations._PREFIX_RE.sub("", msg.subject or "").strip()
+        return JSONResponse({"opp_id": 0, "opp_title": "", "contact_id": cid or 0, "title": title,
+                             "sender": msg.from_name or msg.from_addr or "", "date": ""})
+
     @app.post("/m/api/messages/{message_id}/track")
     def m_api_track(message_id: int, scope=Depends(scope_for)):
         p = scope.track_message(message_id)
