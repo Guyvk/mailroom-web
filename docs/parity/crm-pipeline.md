@@ -43,3 +43,21 @@ Every fix obeys invariant 32 (nothing here changes what a user made; filters onl
 ### Group 2: New people announcements (done, API + JS-source tests; no browser test: the live fixture has no intake form)
 - K2/K3 one toast per new person (up to three, else one summary), title "NAME added themselves", body in the Mac's words adapted to the web model ("Waiting in New people"); a possible duplicate or a failed welcome mail is a `warn` toast; the welcome mail result (queued / sent / failed / none) is told in the toast; 30 s; Open scrolls to that person's card.
 - G2/K5 the duplicate hint now says why ("same email" / "same phone" / "same name", worked out on read, nothing new stored) and carries the Mac's line "Worked out when the form entry came in. Nothing is merged unless you say so."
+
+## Part 3 (branch parity-deep-crm-pipeline-3)
+Every fix obeys invariant 32 (nothing here changes what a user made).
+
+### Done (tested; browser tests in `tests/test_browser_crm_parity3.py`)
+- G6/G7 "Add a new contact" face in the New opportunity dialog (Name, Email, Company; typed text kept when toggling; the Mac's validation wording). The contact is made through the hand-made contact route; if the opportunity is then refused the toast says "Contact added ... the opportunity was not saved" with Undo (takes the contact back). Undo of a saved opportunity removes the opportunity only: the contact stays in the CRM (a contact with an opportunity cannot be discarded, invariant 23).
+- H1 digest `+ Opp`: asks `/m/api/messages/<id>/opp-seed` first (existing opp opens, sender not a contact gives "Not in the CRM yet", else the Pipeline opens the dialog with the subject as title and the message linked via `/m/pipeline?message=<id>`; no subject in any URL).
+- I2/I3 "Merged into this card" section on the contact card; "Undo merge" per merged record, only inside the 30 seconds of invariant 23.
+- J3 CRM and Pipeline toasts scroll into view (digest already did).
+- D7/A1 board filter says "Show one discipline / Any discipline / No discipline set". Option order stays the user's own tag order (not A-Z): the user's order is theirs.
+- Mac's five disciplines (music, pr, pr_co, web3, regen): one-click offer under Settings > Disciplines and tags, adds only the missing ones, with Undo. Nothing is applied automatically.
+
+### Needs Guy (added in part 3)
+- **Mac five disciplines for brand-new accounts**: not built. Seeding them in `auth.py` broke 20 tests that rely on a new account having no tags and the invariant 32 guard (`test_user_owned`: only the user's own scopes write tags). It also puts the owner's own business words into every customer's account. Say if you want it and how (a TenantScope seed at first sign-in, tests updated).
+- Address rows with labels, Write, attachments, `edited`/`new`/`duplicate?` meanings: unchanged (see above).
+
+### Not done in this run
+F13 (inline contact edit beside the board: the card is still read-only with "Edit in Contacts"), and clicking every remaining unclicked row in a browser.

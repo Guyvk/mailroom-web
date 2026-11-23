@@ -189,18 +189,8 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
             from . import crypto
             db.flush()
             crypto.ring_for(db, user.id)
-            new_account_defaults(db, user)
     db.commit()
     return user
-
-
-def new_account_defaults(db, user) -> None:
-    """Invariant 32(b): a BRAND-NEW account starts with the Mac's five disciplines as its tags. Called only where an
-    account is made, so no existing account is ever touched (they get a one-click offer in Settings instead)."""
-    from . import tags as tg
-    from .models import Tag
-    for pos, name in enumerate(tg.MAC_DISCIPLINES, start=1):
-        db.add(Tag(user_id=user.id, name=name, name_key=tg.norm(name), color=tg.default_color(name), position=pos))
 
 
 def new_ticket(db, email: str, now, ttl_minutes: int = 15) -> str:
@@ -257,10 +247,6 @@ def redeem_ticket(db, ticket: str, code: str, now=None, allow_new: bool = True, 
     except IntegrityError:                 # the address got an account meanwhile: it logs in the normal way
         db.rollback()
         return None, "gone"
-    if db.info.get("mr_kek"):
-        from . import crypto
-        crypto.ring_for(db, user.id)
-        new_account_defaults(db, user)
     if not _spend_invite(db, user.id, email, hash_token(code) if code and len(code) <= 100 else "", now):
         db.rollback()
         return None, "code"

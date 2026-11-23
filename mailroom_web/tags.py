@@ -39,7 +39,7 @@ def _tidy(text):
     return " ".join(unicodedata.normalize("NFKC", text or "").split())
 
 
-# The Mac's default list (build_app.py DISCIPLINES): given to brand-new accounts, offered to existing ones (invariant 32).
+# The Mac's default list (build_app.py DISCIPLINES). Offered by one click in Settings (tags.js); never applied by itself.
 MAC_DISCIPLINES = ("music", "pr", "pr_co", "web3", "regen")
 
 
