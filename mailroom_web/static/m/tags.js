@@ -32,12 +32,15 @@
   function say(status, text, undo) {
     status.textContent = "";
     status.appendChild(document.createTextNode(text + " "));
-    if (undo) {
+    if (undo && !(undo instanceof Array && !undo.length)) {
       var u = el("button", "fixb", "Undo"); u.type = "button";
       u.addEventListener("click", function () {
-        api(undo).then(function (x) {
-          if (x.ok) { D = { tags: x.tags, fields: x.fields }; draw(); say(status, "Undone."); }
-          else say(status, x.error || "Could not undo that.");
+        var urls = [].concat(undo).reverse(), last = null;      /* an offer made several tags: take them back newest first */
+        urls.reduce(function (p, url) {
+          return p.then(function (ok) { return ok === false ? false : api(url).then(function (x) { last = x; return x.ok; }); });
+        }, Promise.resolve(true)).then(function (ok) {
+          if (ok && last) { D = { tags: last.tags, fields: last.fields }; draw(); say(status, "Undone."); }
+          else say(status, (last && last.error) || "Could not undo that.");
         }).catch(function () { say(status, "Could not undo that. Nothing was changed."); });
       });
       status.appendChild(u);
@@ -113,6 +116,30 @@
     tools.appendChild(del);
     head.appendChild(tools);
     box.appendChild(head);
+    return box;
+  }
+  /* The Mac's five disciplines, offered (never applied) to an account that does not have them: one press adds the
+     ones that are missing, beside what is there. Nothing that exists is renamed, recoloured or moved. */
+  var MAC_FIVE = ["music", "pr", "pr_co", "web3", "regen"];
+  function macOffer() {
+    var have = {};
+    D.tags.forEach(function (t) { have[t.name.toLowerCase()] = true; });
+    var missing = MAC_FIVE.filter(function (n) { return !have[n]; });
+    if (!missing.length || D.tags.length + missing.length > meta.max_tags) return null;
+    var box = el("div", "catnewrow macoffer");
+    var b = el("button", "btn", "Add the Mac\u2019s five disciplines");
+    b.type = "button"; b.id = "tag-mac-five";
+    b.title = "Adds " + missing.join(", ") + " to your list. Your own tags stay exactly as they are.";
+    b.addEventListener("click", function () {
+      var undos = [], done = [];
+      missing.reduce(function (p, name) {
+        return p.then(function () { return change(tagStatus, "/m/api/tags", { name: name }, "", null).then(function (x) { if (x && x.ok) { undos.push(x.undo); done.push(name); } }); });
+      }, Promise.resolve()).then(function () {
+        say(tagStatus, done.length ? "Added " + done.join(", ") + "." : "Nothing was added.", undos);
+      });
+    });
+    box.appendChild(b);
+    box.appendChild(el("span", "hint show", "Adds " + missing.join(", ") + ". Yours stay as they are."));
     return box;
   }
   function tagNew() {
@@ -202,6 +229,8 @@
       tagRoot.appendChild(tagStatus);
       D.tags.forEach(function (t, i) { tagRoot.appendChild(tagCard(t, i)); });
       if (!D.tags.length) tagRoot.appendChild(el("p", "hint show", "No tags yet. Make one below, or type one on a contact card."));
+      var offer = macOffer();
+      if (offer) tagRoot.appendChild(offer);
       if (D.tags.length < meta.max_tags) tagRoot.appendChild(tagNew());
       else tagRoot.appendChild(el("p", "hint show", "You have " + meta.max_tags + " tags, the most there can be."));
     }

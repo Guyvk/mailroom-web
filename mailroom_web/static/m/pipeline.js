@@ -210,7 +210,7 @@
     (D.tag_list || []).forEach(function (t) { seen[t.name.toLowerCase()] = t.name; names.push(t.name.toLowerCase()); });     // your tags, in your order
     D.projects.concat(D.archived).forEach(function (o) { var k = (o.discipline || "").toLowerCase(); if (k && !seen[k]) { seen[k] = o.discipline; names.push(k); } });
     D.contacts.forEach(function (c) { (c.tags || []).forEach(function (t) { if (!seen[t.toLowerCase()]) { seen[t.toLowerCase()] = t; names.push(t.toLowerCase()); } }); });
-    sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
+    sel.innerHTML = '<option value="">Any discipline</option><option value="none">No discipline set</option>' +
       names.map(function (k) { return '<option value="' + esc(k) + '">' + esc(seen[k]) + "</option>"; }).join("");
     sel.value = keep;
     if (sel.value !== keep) sel.value = "";
