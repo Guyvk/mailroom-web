@@ -331,3 +331,38 @@ def test_due_cards_follow_the_date_even_with_a_note_and_without_a_next_step(site
     assert items["contact"]["when"] == "2020-01-01" and items["opp"]["when"] == "2020-01-02"
     c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "follow_up": "call about X"})
     assert "contact" not in {i["kind"] for i in c.get("/m/api/due").json()["items"]}
+
+
+def test_opp_seed_for_the_digest_plus_opp_button(site):
+    """H1: the digest asks before it opens the dialog: contact or not, and an existing opp is opened, never doubled."""
+    from .test_contacts import msg
+    c, cid, tok = setup(site)
+    with site.factory() as db:
+        from mailroom_web.models import Mailbox
+        u, mb = db.scalar(select(Message.user_id)), db.scalar(select(Mailbox.id))
+    pat = msg(site, u, mb, "inbox", "pat@x.org", "Pat Doe", 1, "Re: Fwd: Brochure")
+    once = msg(site, u, mb, "inbox", "once@y.org", "Once Only", 1, "Hello")
+    s = c.get(f"/m/api/messages/{pat}/opp-seed").json()
+    assert (s["opp_id"], s["contact_id"]) == (0, cid)
+    assert s["title"].endswith("Brochure") and not s["title"].lower().startswith("re:")
+    n = c.get(f"/m/api/messages/{once}/opp-seed").json()
+    assert n["contact_id"] == 0 and n["sender"] == "Once Only"
+    # nothing was made by asking
+    assert board(c)["projects"] == []
+    # once the message is on a card, the seed names it
+    made = make(site, c, tok, cid, "Brochure", message_id=str(pat))["project"]
+    assert c.get(f"/m/api/messages/{pat}/opp-seed").json()["opp_id"] == made["id"]
+    # someone else's message is a 404
+    other = site.login("other@example.com")
+    assert other.get(f"/m/api/messages/{pat}/opp-seed").status_code == 404
+
+
+def test_pipeline_js_new_contact_face_and_digest_dialog():
+    js = (ROOT / "mailroom_web/static/m/pipeline.js").read_text()
+    for needle in ("Add a new contact", "Goes into the CRM as a hand-added contact.", "Pick someone already in the CRM instead.",
+                   "A new contact needs a name or an address", "Pick one from the list, or add them.", "Pick a contact from the list, or add a new one.",
+                   "Contact added", "is in the CRM; the opportunity was not saved.", " was added to the CRM.", "/m/api/contacts/new",
+                   'q.get("message")', "/opp-seed"):
+        assert needle in js, needle
+    dj = (ROOT / "mailroom_web/static/m/digest.js").read_text()
+    assert "Not in the CRM yet" in dj and "/opp-seed" in dj and "Press + CRM on the message first, then Track." in dj

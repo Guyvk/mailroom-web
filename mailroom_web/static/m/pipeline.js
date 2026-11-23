@@ -37,7 +37,7 @@
   function fail(r) {
     return r.text().then(function (t) {
       var msg = "";
-      try { var j = JSON.parse(t); if (typeof j.detail === "string" && r.status === 400) msg = j.detail; } catch (e) { /* not json */ }
+      try { var j = JSON.parse(t); if (typeof j.detail === "string" && [400, 409, 422, 429].indexOf(r.status) > -1) msg = j.detail; } catch (e) { /* not json */ }
       var err = new Error("http " + r.status); err.detail = msg; throw err;
     });
   }
@@ -79,6 +79,7 @@
       setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
     }
     host.appendChild(t);
+    if (t.scrollIntoView) t.scrollIntoView({ block: "nearest" });          // the newest toast is always in view, like the Mac
     setTimeout(drop, ms || 30000);
   }
   function failed(err, title) {
@@ -188,6 +189,7 @@
         if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/pipeline");
         if (q.get("opp")) openOpp(parseInt(q.get("opp"), 10));
         else if (q.get("new")) oppDialog({ contact_id: parseInt(q.get("new"), 10) });
+        else if (q.get("message")) fromDigest(parseInt(q.get("message"), 10));
       } else if (OPP && !EDIT) {
         return reloadDetail();
       }
@@ -208,7 +210,7 @@
     (D.tag_list || []).forEach(function (t) { seen[t.name.toLowerCase()] = t.name; names.push(t.name.toLowerCase()); });     // your tags, in your order
     D.projects.concat(D.archived).forEach(function (o) { var k = (o.discipline || "").toLowerCase(); if (k && !seen[k]) { seen[k] = o.discipline; names.push(k); } });
     D.contacts.forEach(function (c) { (c.tags || []).forEach(function (t) { if (!seen[t.toLowerCase()]) { seen[t.toLowerCase()] = t; names.push(t.toLowerCase()); } }); });
-    sel.innerHTML = '<option value="">Any tag</option><option value="none">No tag set</option>' +
+    sel.innerHTML = '<option value="">Any discipline</option><option value="none">No discipline set</option>' +
       names.map(function (k) { return '<option value="' + esc(k) + '">' + esc(seen[k]) + "</option>"; }).join("");
     sel.value = keep;
     if (sel.value !== keep) sel.value = "";
@@ -438,7 +440,7 @@
     return hit.length === 1 ? parseInt(hit[0], 10) : 0;
   }
   function dialogState(o, who) {
-    return JSON.stringify([o.title || "", o.org || "", o.next_step || "", o.due || "", o.notes || "", who || "", o.discipline || ""]);
+    return JSON.stringify([o.title || "", o.org || "", o.next_step || "", o.due || "", o.notes || "", who || "", o.discipline || "", o.newContact ? 1 : 0, o.nc_name || "", o.nc_email || "", o.nc_org || ""]);
   }
   function field(id, label, value, placeholder) {
     return '<div class="cf"><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" class="mlink" type="text" autocomplete="off" spellcheck="false" value="' +
@@ -453,7 +455,7 @@
       opts.map(function (n) { return '<option value="' + esc(n) + '"' + (n.toLowerCase() === cur.toLowerCase() ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></div>";
   }
   function oppDialog(seed) {
-    SEED = Object.assign({ discipline: "", contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "", org: "", who: "", clearFollowUp: false, fromContact: 0 }, seed || {});
+    SEED = Object.assign({ discipline: "", contact_id: 0, title: "", next_step: "", due: "", notes: "", message_id: "", stage: "", org: "", who: "", clearFollowUp: false, fromContact: 0, newContact: false, nc_name: "", nc_email: "", nc_org: "" }, seed || {});
     if (isFinal(SEED.stage) || D.stages.every(function (s) { return s[0] !== SEED.stage; })) SEED.stage = liveFirst();
     var opts = pickLabels(), sc = SEED.contact_id ? C[SEED.contact_id] : null;
     var who = sc ? pickLabel(sc) : (SEED.who || "");
@@ -461,9 +463,13 @@
     if (!SEED.base) SEED.base = dialogState(SEED, who);        // what the dialog opened with, to tell a typed draft from an untouched one
     askModal("New opportunity",
       field("opp_title", "Title", SEED.title, "What it is, in one line") +
-      '<div class="cf"><label for="opp_who">With</label><input id="opp_who" class="mlink" type="text" autocomplete="off" spellcheck="false" list="oppContacts" value="' + esc(who) +
-      '" placeholder="Start typing a contact\'s name"><datalist id="oppContacts">' + opts.map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join("") +
-      '</datalist><div class="cd">Someone in the CRM, a person you have written to and heard back from.</div></div>' +
+      (SEED.newContact
+        ? '<div class="fsec">Add a new contact</div>' + field("opp_ncname", "Name", SEED.nc_name, "Their name") +
+          field("opp_ncemail", "Email", SEED.nc_email, "name@example.com") + field("opp_nccompany", "Company", SEED.nc_org, "Where they work") +
+          '<div class="cd">Goes into the CRM as a hand-added contact. <a href="#" data-ncoff>Pick someone already in the CRM instead.</a></div>'
+        : '<div class="cf"><label for="opp_who">With</label><input id="opp_who" class="mlink" type="text" autocomplete="off" spellcheck="false" list="oppContacts" value="' + esc(who) +
+          '" placeholder="Start typing a contact\'s name"><datalist id="oppContacts">' + opts.map(function (l) { return '<option value="' + esc(l) + '"></option>'; }).join("") +
+          '</datalist><div class="cd">Someone in the CRM, a person you have written to and heard back from. <a href="#" data-ncon>Add a new contact</a></div></div>') +
       discSelect("opp_disc", SEED.discipline, sc) +
       field("opp_org", "Organisation", SEED.org, sc && sc.company ? sc.company : "Empty means the contact's company") +
       field("opp_next", "Next step", SEED.next_step, "The one thing to do next") +
@@ -474,14 +480,15 @@
       (SEED.message_id ? ", with <b>Open mail</b> pointing at the message it came from" : "") + ".</p>",
       [{ label: "Cancel", safe: true }, { label: "Add", cls: "primary", fn: addOppFromDialog }], { roomy: true });
     DIALOG = true;
-    var f = $(who ? "opp_title" : "opp_who");
+    var f = $(SEED.newContact ? "opp_title" : (who ? "opp_title" : "opp_who"));
     if (f) f.focus();
   }
   function readDialog() {
     var v = function (id) { var e = $(id); return e ? e.value : ""; };
-    var who = v("opp_who").trim();
-    return Object.assign({}, SEED, { title: v("opp_title").trim(), org: v("opp_org").trim(), next_step: v("opp_next").trim(), due: v("opp_due"),
-      notes: v("opp_notes"), who: who, contact_id: pickId(who), discipline: v("opp_disc"), discTouched: SEED.discTouched || false });
+    var who = SEED.newContact ? "" : v("opp_who").trim();
+    var nc = SEED.newContact ? { nc_name: v("opp_ncname").trim(), nc_email: v("opp_ncemail").trim(), nc_org: v("opp_nccompany").trim() } : {};
+    return Object.assign({}, SEED, nc, { title: v("opp_title").trim(), org: v("opp_org").trim(), next_step: v("opp_next").trim(), due: v("opp_due"),
+      notes: v("opp_notes"), who: who, contact_id: SEED.newContact ? 0 : pickId(who), discipline: v("opp_disc"), discTouched: SEED.discTouched || false });
   }
   /* Scrim click or Escape on the new-opportunity dialog: a typed draft is never dropped without asking. */
   function dismissModal() {
@@ -507,7 +514,26 @@
       var e = $(focus); if (e) e.focus();
     };
     if (!seed.title) return complain("Say what it is", "An opportunity needs a title before it goes on the board.", "opp_title");
-    if (!seed.contact_id) return complain("Who is it with?", seed.who ? seed.who + "\nis not a contact in the CRM. Pick one from the list." : "Pick a contact from the list.", "opp_who");
+    if (seed.newContact) {
+      if (!seed.nc_name && !seed.nc_email) return complain("Who is it with?", "A new contact needs a name or an address \u2014 one is enough.", "opp_ncname");
+      var made = { name: seed.nc_name, email: seed.nc_email, org_name: seed.nc_org };
+      return post("/m/api/contacts/new", made).then(function (c) {
+        return refresh().then(function () { return c; });
+      }, function (err) {
+        toast("bad", "Contact not added", (err.detail ? err.detail + " " : "") + "Nothing was saved. Your text is still in the dialog.");
+        oppDialog(seed);
+        return null;
+      }).then(function (c) {
+        if (!c) return;
+        var label = seed.nc_name || seed.nc_email || seed.nc_org;
+        seed.newContact = false; seed.contact_id = c.id; seed.who = ""; seed.addedName = label; seed.addedUndo = c.undo;
+        saveOpp(seed);
+      });
+    }
+    if (!seed.contact_id) return complain("Who is it with?", seed.who ? seed.who + "\nis not a contact in the CRM. Pick one from the list, or add them." : "Pick a contact from the list, or add a new one.", "opp_who");
+    saveOpp(seed);
+  }
+  function saveOpp(seed) {
     var data = { title: seed.title, contact_id: String(seed.contact_id), org_name: seed.org, next_step: seed.next_step, due: seed.due, notes: seed.notes, stage: seed.stage || liveFirst(), board_id: String(D.board) };
     if (seed.discTouched) { data.discipline = seed.discipline || ""; data.set_discipline = "1"; }      // untouched: the server picks the contact's tag
     if (seed.message_id) data.message_id = String(seed.message_id);
@@ -518,7 +544,7 @@
         ? post("/m/api/contacts/" + seed.fromContact + "/edit", { follow_up: "" }).then(function (e) { undo.push(e.undo); }).catch(function () { /* the opportunity stands; the date stays on the contact */ })
         : Promise.resolve();
       return clear.then(refresh).then(function () {
-        toast("ok", "On the board", p.title + "\nIn " + stageLabel(p.stage) + ".", [["Undo", function () {
+        toast("ok", "On the board", p.title + "\nIn " + stageLabel(p.stage) + "." + (seed.addedName ? "\n" + seed.addedName + " was added to the CRM." : ""), [["Undo", function () {
           post(undo[0]).then(function (gone) {
             if (OPP === p.id) closeOpp(true);
             if (!undo[1]) return refresh();
@@ -532,9 +558,20 @@
         }]]);
       });
     }).catch(function (err) {
-      toast("bad", "Not saved", (err.detail ? err.detail + " " : "") + "The opportunity was not added. Your text is still in the dialog.");
+      if (seed.addedName) {                              // the contact is in; say so, and let it be taken back
+        toast("bad", "Contact added", seed.addedName + " is in the CRM; the opportunity was not saved.",
+          [["Undo", function () { post(seed.addedUndo).then(refresh).catch(function () { toast("bad", "Not undone", "The contact stays in the CRM."); }); }]]);
+      } else toast("bad", "Not saved", (err.detail ? err.detail + " " : "") + "The opportunity was not added. Your text is still in the dialog.");
       oppDialog(seed);                                    // keep the draft
     });
+  }
+  /* The digest's "+ Opp": the dialog opens with the subject as the title and the message linked (the Mac's trackOpp). */
+  function fromDigest(mid) {
+    getJson("/m/api/messages/" + mid + "/opp-seed").then(function (s) {
+      if (s.opp_id) return openOpp(s.opp_id);
+      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || "This sender") + "\nPress + CRM on the message first, then Track."); return; }
+      oppDialog({ contact_id: s.contact_id, title: s.title, message_id: mid, stage: "open" });
+    }).catch(function () { toast("bad", "Not found", "That message is not in your mail."); });
   }
   function promoteContact(id, stage) {
     var c = C[id];
@@ -823,13 +860,21 @@
       return;
     }
     DOWN_OUTSIDE = false;
+    var nc = t.closest && t.closest("[data-ncon], [data-ncoff]");
+    if (nc && DIALOG) {                                 // the two faces of "With": typed text is kept either way
+      e.preventDefault();
+      var d = readDialog(); d.newContact = nc.hasAttribute("data-ncon");
+      oppDialog(d);
+      var f0 = $(d.newContact ? "opp_ncname" : "opp_who"); if (f0) f0.focus();
+      return;
+    }
     var m = t.closest("[data-modal]");
     if (m) { modalPick(parseInt(m.getAttribute("data-modal"), 10)); return; }
     if (t.id === "mscrim") { dismissModal(); return; }
     if (t.closest("#pArch")) { setArch(!ARCH); return; }
     var bt = t.closest && t.closest("[data-board]");
     if (bt) { BOARD = bt.getAttribute("data-board"); closeOpp(true); ARCH = false; load(); return; }
-    if (t.closest("#newOpp")) { oppDialog({}); return; }
+    if (t.closest("#newOpp")) { if (D) oppDialog({}); return; }       // not before the board has loaded
     if (t.closest("#dClose")) { closeOpp(); return; }
     if (t.closest("#dEdit")) { EDIT = true; drawOpp(); var f = document.querySelector("[data-ofield=title]"); if (f) f.focus(); return; }
     if (t.closest("#dSave")) {

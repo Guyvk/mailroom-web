@@ -76,6 +76,7 @@
       setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 200);
     }
     host.appendChild(t);
+    if (t.scrollIntoView) t.scrollIntoView({ block: "nearest" });          // the newest toast is always in view, like the Mac
     setTimeout(drop, ms || 30000);
   }
   function failed(e) {
@@ -641,6 +642,28 @@
     if (c.archived_projects.length) h += '<div class="fsec">Archived · ' + c.archived_projects.length + "</div>" + c.archived_projects.map(oppLine).join("");
     return h;
   }
+  /* The Mac's merged_from: who was folded into this card. While the 30 seconds last the card can take the merge back. */
+  function mergedBlock(c) {
+    var m = c.merged_from || [];
+    if (!m.length) return "";
+    var h = '<div class="fsec">Merged into this card</div>';
+    m.forEach(function (o) {
+      h += '<div class="oppline"><span class="olt">' + esc(o.name) + '</span><span class="olm">' + (o.when ? "Merged " + esc(fmtDay(o.when)) : "Merged earlier") + "</span>" +
+        (o.merge_id ? '<button type="button" class="btn" data-act="unmerge" data-mid="' + o.merge_id + '" data-mname="' + esc(o.name) + '">Undo merge</button>' : "") + "</div>";
+    });
+    return h + '<div class="hint">' + (m.some(function (o) { return o.merge_id; }) ? "A merge can be undone for 30 seconds. " : "") +
+      "Everything from them is on this card; nothing was deleted.</div>";
+  }
+  function unmerge(btn) {
+    var mid = btn.getAttribute("data-mid"), name = btn.getAttribute("data-mname") || "That record";
+    askModal("Undo this merge?", "<b>" + esc(name) + "</b> becomes a separate contact again. Nothing is lost.",
+      [{ label: "Cancel", safe: true }, { label: "Undo merge", cls: "primary", fn: function () {
+        post("/m/api/contacts/merges/" + mid + "/undo").then(function () {
+          toast("ok", "Merge undone", name + " is a separate contact again.");
+          return refresh();
+        }).catch(function () { toast("bad", "Could not undo", "The 30 seconds are over, so this merge stays."); return refresh(); });
+      } }]);
+  }
   function conversationsBlock(c) {
     if (!c.waiting.length && !c.recent.length) return "";
     var seen = {}, h = '<div class="fsec">Conversations</div>';
@@ -804,7 +827,7 @@
         "<dt>messages</dt><dd>" + c.msg_in + " from them, " + c.msg_out + " to them</dd>" +
         "<dt>alt addresses</dt><dd>" + (esc(more) || "\u2014") + "</dd>" +
         (c.imported_from ? "<dt>source</dt><dd>" + esc(c.imported_from) + "</dd>" : "") + "</dl></div>";
-      if (!c.hidden) html += conversationsBlock(c);
+      if (!c.hidden) html += mergedBlock(c) + conversationsBlock(c);
     }
     if (isNew) { /* nothing to remove yet */ }
     else if (c.hidden) html += '<button type="button" class="btn cundel" data-act="show-one">Restore contact</button>';
@@ -1004,7 +1027,7 @@
     if (a) {
       var act = a.getAttribute("data-act");
       ({ "bulk-confirm": function () { bulkConfirm(true); }, "bulk-unconfirm": function () { bulkConfirm(false); },
-        "new-contact": newContact, "toggle-confirmed": toggleConfirmed, "bulk-tag": bulkTag, "bulk-merge": bulkMerge, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
+        "new-contact": newContact, "toggle-confirmed": toggleConfirmed, "bulk-tag": bulkTag, "bulk-merge": bulkMerge, unmerge: function () { unmerge(a); }, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
         "bulk-clear": clearPick, "hide-one": hideOne, "show-one": showOne,
         "add-tag": addTag, "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
       return;

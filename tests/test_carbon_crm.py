@@ -369,3 +369,28 @@ def test_pipeline_failure_titles_follow_the_mac(site):
     c = site.login("owner@example.com")
     js = c.get("/static/m/pipeline.js").text
     assert '"Not moved"' in js and '"Not archived"' in js and '"Not brought back"' in js
+
+
+def test_card_lists_who_was_merged_in_and_offers_undo_only_inside_the_30_seconds(site):
+    """I2/I3: merged_from on the card; the card-level Undo merge uses the same 30 s rule (invariant 23)."""
+    from datetime import timedelta
+    c = site.login("owner@example.com")
+    u, mb = seed(site)
+    msg(site, u, mb, "inbox", "lee@y.org", "Lee Roe", 3)
+    by, _ = ids(site, c)
+    a, b, tok = by["pat@x.org"], by["lee@y.org"], site.csrf(c)
+    assert c.get(f"/m/api/contacts/{a}").json()["merged_from"] == []
+    r = c.post(f"/m/api/contacts/{a}/merge", data={"csrf_token": tok, "other_id": b})
+    mf = c.get(f"/m/api/contacts/{a}").json()["merged_from"]
+    assert len(mf) == 1 and mf[0]["name"] == "Lee Roe" and mf[0]["merge_id"] and 0 < mf[0]["seconds_left"] <= 30
+    # someone else sees nothing of it
+    assert site.login("other@example.com").get(f"/m/api/contacts/{a}").status_code == 404
+    with site.factory() as db:
+        log = db.scalar(select(ContactMerge))
+        log.created_at -= timedelta(seconds=31)
+        db.commit()
+    mf = c.get(f"/m/api/contacts/{a}").json()["merged_from"]
+    assert mf[0]["name"] == "Lee Roe" and mf[0]["merge_id"] == 0 and mf[0]["seconds_left"] == 0
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/crm.js").read_text()
+    assert "Merged into this card" in js and "Undo this merge?" in js and "/m/api/contacts/merges/" in js

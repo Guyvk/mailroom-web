@@ -724,3 +724,15 @@ def test_undo_by_id_refuses_a_row_that_is_not_the_recorded_one(site):
 def test_tags_js_queues_a_second_edit_and_keeps_unsent_text():
     js = (ROOT / "mailroom_web/static/m/tags.js").read_text()
     assert "queue.push" in js and "saveDrafts" in js and "restoreDrafts" in js
+
+
+def test_mac_five_disciplines_are_only_an_offer_in_settings():
+    """Invariant 32: a new account starts with no tags; the Mac's five are one click in Settings and only add."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    js = (root / "mailroom_web/static/m/tags.js").read_text()
+    assert 'MAC_FIVE = ["music", "pr", "pr_co", "web3", "regen"]' in js and "Add the Mac" in js
+    assert "Your own tags stay exactly as they are." in js
+    from mailroom_web import tags as tg
+    assert tg.MAC_DISCIPLINES == ("music", "pr", "pr_co", "web3", "regen")
+    assert "new_account_defaults" not in (root / "mailroom_web/auth.py").read_text()

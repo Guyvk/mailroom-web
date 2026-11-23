@@ -28,6 +28,12 @@
       return r.json();
     });
   }
+  function getJson(url) {
+    return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    });
+  }
   /* Like post, but a refusal comes back as data ({ok:false, error}) so the page can show the server's plain words. */
   function postJ(url, data) {
     var body = new URLSearchParams();
@@ -422,7 +428,13 @@
   }
   function track(row) {
     if (row.opp_url) { window.location.href = row.opp_url; return; }       /* already an opp: open it, never a second one */
-    post("/m/api/messages/" + row.id + "/track").then(function (r) { window.location.href = r.url; }).catch(failed);
+    /* The Mac's trackOpp: the sender must already be a contact; then the pipeline opens its New opportunity dialog
+       for this message (nothing is made until Add is pressed there). */
+    getJson("/m/api/messages/" + row.id + "/opp-seed").then(function (s) {
+      if (s.opp_id) { window.location.href = "/m/pipeline?opp=" + s.opp_id; return; }
+      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || row.from || "This sender") + "\nPress + CRM on the message first, then Track."); return; }
+      window.location.href = "/m/pipeline?message=" + encodeURIComponent(row.id);
+    }).catch(failed);
   }
 
   /* ---- message card ---- */

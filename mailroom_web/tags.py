@@ -39,6 +39,10 @@ def _tidy(text):
     return " ".join(unicodedata.normalize("NFKC", text or "").split())
 
 
+# The Mac's default list (build_app.py DISCIPLINES). Offered by one click in Settings (tags.js); never applied by itself.
+MAC_DISCIPLINES = ("music", "pr", "pr_co", "web3", "regen")
+
+
 def clean_tag_name(text):
     if len(text or "") > 400:
         raise ValueError("A tag name can be at most 40 characters.")
