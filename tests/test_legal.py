@@ -19,7 +19,7 @@ def test_each_legal_page_is_public_final_and_has_no_owner_notes(site, path, titl
     assert r.status_code == 200 and title in r.text
     assert "Draft" not in r.text and "[Owner" not in r.text and "not yet reviewed" not in r.text
     assert "<script" not in r.text.replace('<script src="/static/', "")      # no inline scripts
-    assert "Last changed 20 November 2026" in r.text
+    assert re.search(r"Last changed \d{1,2} (November|December) 2026", r.text)   # privacy: 13 Dec (site analytics)
 
 
 def test_no_owner_notes_or_draft_banner_left_in_any_legal_template():
