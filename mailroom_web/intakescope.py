@@ -242,12 +242,16 @@ class IntakeMixin:
             form["discipline"] = disc
         return self.create_project(form, contact.id, commit=commit)
 
-    def add_typed_person(self, entry: dict):
+    def add_typed_person(self, entry: dict, where=None):
         """The owner typed someone in on the phone (/m/add): a contact (and the project talked about, if any) saved
         straight into the CRM in one transaction. Same fields as a guest's entry, no entry row. (Contact, Project|None)."""
         form = {"name": entry["name"], "org_name": entry["company"], "job_title": entry["role"],
                 "phone": entry["phone"], "location": entry["location"], "notes": entry["note"],
                 "follow_up": entry["catch_up_on"]}
+        if where:                     # "Where we met" (the Mac's to_contact): a note line + an Apple Maps pin in Links
+            line, link = intake_mod.where_we_met(where, utcnow().date().isoformat())
+            form["notes"] = line + ("\n\n" + form["notes"] if form["notes"] else "")
+            form["links"] = link
         try:
             c = self.create_contact(form, entry["email"], commit=False)
             proj = self.make_project_for(c, {"title": entry["project_title"], "org": entry["project_org"],

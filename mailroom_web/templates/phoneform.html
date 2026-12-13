@@ -131,6 +131,8 @@
     <button class="btn" id="add" type="submit">Add</button>
     {% if mode == 'owner' %}
     <p class="small">This goes straight into your contact list. You can undo it right after.</p>
+    <p class="small" id="where" hidden>📍 Where we met is noted too, from this
+      phone's location.</p>
     {% if intake_link %}<p class="small"><a href="{{ intake_link }}">Your form for guests</a></p>{% endif %}
     {% else %}
     <p class="small">Your details go to {{ who }}'s contact list and

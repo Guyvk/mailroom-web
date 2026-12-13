@@ -260,3 +260,33 @@ def purge_uncollected(db, now: datetime) -> int:
     gone = db.execute(delete(IntakeEntry).where(IntakeEntry.collected_at < now - timedelta(days=DISMISSED_KEEP_DAYS),
                                                 IntakeEntry.undo_json.like('%"dismissed"%')))
     return (res.rowcount or 0) + (gone.rowcount or 0)
+
+
+# --- "Where we met" (the Mac's intake.py, 2026-09-25): only on the owner's own /m/add, never the guest form ---------
+MAX_ACCURACY_M = 100_000             # a fix vaguer than this is not a place
+
+
+def clean_location(lat, lon, acc):
+    """(latitude, longitude, accuracy in metres) or None. All three or nothing: half a position is not somewhere."""
+    try:
+        lat, lon, acc = float(lat), float(lon), float(acc)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 0 <= acc <= MAX_ACCURACY_M):
+        return None
+    return round(lat, 5), round(lon, 5), round(acc)
+
+
+def maps_link(lat, lon):
+    """An Apple Maps pin. Opens in Maps on the Mac and on the phone alike."""
+    return f"https://maps.apple.com/?ll={lat:.5f},{lon:.5f}&q=Where%20we%20met"
+
+
+def distance_text(metres):
+    return f"{metres} m" if metres < 1000 else f"{metres / 1000:.1f} km".replace(".0 km", " km")
+
+
+def where_we_met(where, day):
+    """The Mac's note line and its Maps link for a contact added on the phone at a known spot."""
+    lat, lon, acc = where
+    return (f"Added on {day}, at {lat:.5f}, {lon:.5f} (to within {distance_text(acc)}).", maps_link(lat, lon))
