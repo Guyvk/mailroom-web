@@ -13,6 +13,11 @@ DAILY_CAP = 30                  # welcome mails per user per UTC day
 SAMPLE_NAME = "Alex"            # the preview
 _ADDR_RE = re.compile(r"^[^@\s,;<>\"()\[\]\\]+@[^@\s,;<>\"()\[\]\\]+\.[^@\s,;<>\"()\[\]\\]+$")
 _FIRST = "{first_name}"
+_PLACEHOLDER = re.compile(r"\{(first_name|name)\}")
+MAX_LINKS = 10
+LABEL_MAX = 40
+URL_MAX = 500
+_URL_OK = re.compile(r"^(https://|mailto:)[^\s<>\"()\[\]]+$", re.I)
 
 
 class WelcomeError(ValueError):
@@ -46,11 +51,51 @@ def first_name(full_name) -> str:
     return word if word and all(unicodedata.category(ch)[0] in "LM" or ch in "-'\u2019" for ch in word) else ""
 
 
-def render(subject, body, full_name) -> tuple:
-    """(subject, body) with {first_name} filled in by plain text insertion, in one pass (a name that itself reads
-    {first_name} is not filled again). The subject is one line whatever the name holds."""
-    name = first_name(full_name) or "there"
-    return clean_subject(subject.replace(_FIRST, name)), body.replace(_FIRST, name).strip()
+def full_name(value) -> str:
+    """The guest's whole name as plain text, for {name}: only when every word looks like a name (letters, marks,
+    hyphen, apostrophes, at most five words); anything else falls back to the first name or "there"."""
+    words = _plain(value, 100).split()[:5]
+    ok = words and all(all(unicodedata.category(ch)[0] in "LM" or ch in "-'\u2019" for ch in w) for w in words)
+    return " ".join(w[:NAME_MAX] for w in words) if ok else ""
+
+
+def clean_links(labels, urls) -> list:
+    """[{label, url}] from the settings boxes, in order. A row with neither is skipped; an address must start with
+    https:// or mailto: (invariant 29), a label is one short line (the address stands in for a missing label)."""
+    out = []
+    for label, url in zip(list(labels or []), list(urls or [])):
+        label, url = _plain(label, LABEL_MAX), _plain(url, URL_MAX + 1)
+        label = re.sub(r"[\[\]()<>]", " ", label).strip()
+        if not label and not url:
+            continue
+        if not url:
+            raise WelcomeError("Each link needs an address, or leave both boxes empty.")
+        if len(url) > URL_MAX or not _URL_OK.match(url):
+            raise WelcomeError("A link address starts with https:// (or mailto:) and has no spaces.")
+        out.append({"label": label or url[:LABEL_MAX], "url": url})
+    if len(out) > MAX_LINKS:
+        raise WelcomeError(f"At most {MAX_LINKS} links.")
+    return out
+
+
+def link_lines(links) -> str:
+    return "\n".join(f"[{l['label']}]({l['url']})" for l in links or [] if l.get("url"))
+
+
+def render(subject, body, name, links=None) -> tuple:
+    """(subject, body) with {first_name} and {name} filled in by plain text insertion, in one pass (a name that
+    itself reads {first_name} is not filled again), then the links under the message as `[label](url)` lines.
+    The subject is one line whatever the name holds."""
+    first = first_name(name) or "there"
+    whole = full_name(name) or first
+
+    def fill(m):
+        return first if m.group(1) == "first_name" else whole
+    text = _PLACEHOLDER.sub(fill, body).strip()
+    lines = link_lines(links)
+    if lines:
+        text = f"{text}\n\n{lines}"
+    return clean_subject(_PLACEHOLDER.sub(fill, subject)), text
 
 
 def clean_address(address) -> str:

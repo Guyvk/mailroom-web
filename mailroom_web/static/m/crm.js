@@ -209,10 +209,11 @@
     var h = '<h2>' + esc(plural(list.length, "new person", "new people")) + '</h2>' +
       '<p class="sub">They typed their own details through your private link. Nothing is added until you press Add.</p>';
     list.forEach(function (p) {
-      var meta = [p.company, p.role, p.email, p.phone].filter(Boolean).map(esc).join(" · ");
+      var meta = [p.company, p.role, p.location, p.email, p.phone].filter(Boolean).map(esc).join(" · ");
       h += '<div class="npcard" data-person="' + p.id + '"><span class="npname">' + esc(p.name) + '</span>' +
         (meta ? '<span class="npmeta">' + meta + '</span>' : "") +
         '<span class="npmeta">Catch up: ' + esc(plainDate(p.catch_up_on)) + '</span>' +
+        (p.project_title ? '<span class="npmeta">Project: ' + esc(p.project_title) + '</span>' : "") +
         (p.note ? '<span class="npnote">' + esc(p.note) + '</span>' : "");
       if (p.dup) {
         h += '<div class="npdup"><b>Might already be in your CRM:</b> <a href="#" data-open="' + p.dup.id + '">' +

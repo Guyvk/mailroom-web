@@ -388,11 +388,12 @@ def write(path, content):
 # ---------------- pictures ----------------
 CAPTION = "Screenshot of Mailroom with made-up data."
 ALT = {
-    "digest": "The Digest in Mailroom: a page headed 7 threads need you, with a button for each category and the first messages, each with the buttons + CRM, Mail, Remind me and Handled.",
+    "digest": "The Digest in Mailroom, with the tabs Digest, CRM, Pipeline and Settings: a page headed 8 threads need you, a button for each category and the first messages, each with the sender's address and the buttons CRM, Mail, Remind me, + Opp, Wrong bucket? and Handled.",
     "crm-list": "The CRM list in Mailroom: 25 made-up contacts sorted by name, with company and email address.",
     "crm-contact": "A contact open beside the CRM list in Mailroom: company, email address, a reminder date, notes, a pipeline card and the conversations with that person.",
-    "pipeline": "The Pipeline board in Mailroom: a Reminders column, then columns named Open and Talking, with cards that show a person, a company and a next step.",
+    "pipeline": "The Pipeline board in Mailroom: a discipline filter, search and Archived at the top, a Reminders column, then columns named Open and Talking, with cards that show a person, a company, a next step and when it is due.",
     "people": "The CRM in Mailroom with a box headed 2 new people: two people who filled in the contact form, with Add and Dismiss buttons, and one flagged Might already be in your CRM.",
+    "add": "The Add contact page on a phone: a button Hand my phone over, and below it a form headed I'll type it with name, email address, phone country and number.",
     "form": "The Let's stay in contact form on a phone: fields for name, email address, country, phone number, company, role and a note.",
 }
 
@@ -493,7 +494,7 @@ def pillar(sid, label, h2, intro, bullets, link, figure, extra_id=""):
 
 def home():
     title = "Mailroom: mail, people and projects on one page"
-    desc = "Open one page each morning and know who needs you. Mailroom reads up to six mailboxes and adds a simple CRM and a pipeline. EUR 50 once, no subscription."
+    desc = "Open one page each morning and know who needs you. Up to six mailboxes, a simple CRM, simple project management and a phone icon to add people. EUR 50 once."
     items = pick(SALES_OPEN, HOME_KEYS)
     usecases = [(h, t) for h, t in (("/email-for-freelancers/", "Freelancers"), (href("/for/creatives/"), "Musicians and creatives"),
                                     (href("/for/consultants/"), "Consultants and coaches"), (href("/for/pr/"), "PR and small agencies"),
@@ -504,7 +505,7 @@ def home():
 <div>
 <span class="label">For freelancers and independents with several mailboxes</span>
 <h1>Open one page each morning. Know who needs you.</h1>
-<p class="lead">Mailroom reads up to six mailboxes and sorts them into your own categories, with the people waiting on you first. Next to it: a simple CRM, a pipeline for your projects and a contact form for the people you meet. You keep your mail app. EUR 50 once.</p>
+<p class="lead">Mailroom reads up to six mailboxes and sorts them into your own categories, with the people waiting on you first. Next to it: a simple CRM, simple project management on a board, and an Add contact icon on your phone for the people you meet. You keep your mail app. EUR 50 once.</p>
 {cta_row()}
 </div>
 {shot("digest", hero=True)}
@@ -532,8 +533,8 @@ def home():
 
 {pillar("mail", "The morning view", "Every mailbox, sorted your way, on one page",
  "The Digest lists the mail of all your mailboxes on one page. The first category, Needs you, holds the people waiting on you, and a line at the top counts them, such as 7 threads need you.",
- ["Your own categories, up to 30, with rules by sender, domain, words, mailbox, list mail or contact tag. Wrong bucket? teaches Mailroom where a message belongs.",
-  "On each row: + CRM, Mail, Remind me (tomorrow or next week), + Opp and Handled.",
+ ["Your own categories, up to 30, with rules by sender, domain, words, mailbox, list mail or contact tag. Wrong bucket?, on every row, teaches Mailroom where a message belongs.",
+  "On each row: the sender's name and address, then + CRM, Mail, Remind me (tomorrow or next week), + Opp and Handled.",
   "Reply from the page. A reply box offers quick openings, the review page shows the whole message and every recipient, and you get 10 seconds to undo.",
   "An optional short mail on the days you pick, with up to 5 people waiting longest. You can switch it off."],
  ("/multiple-inboxes-one-view/", "How the morning view works"), "")}
@@ -542,32 +543,38 @@ def home():
  "A person becomes a contact after a real two-way exchange: they wrote and you answered, or the reverse. Newsletters and no-reply senders never do. You can add someone by hand too.",
  ["Name, job title, company, location, phone, links, notes and a reminder date, plus tags (up to 100, in colours) and up to 10 fields of your own.",
   "Import a CSV, Excel file, vCard, pasted list or a CardDAV account. You see a preview first, nothing is overwritten unless you tick it, and you can undo the whole import for 30 days.",
-  "Merge two cards (undo for 30 seconds). Hide anyone with Not a contact, and bring them back later.",
+  "Possible duplicates are flagged with the reason, such as the same email address or phone number. Merge two cards (undo for 30 seconds). Hide anyone with Not a contact, and bring them back later.",
+  "Filter the list by kind of work, or to show only the people you added on your phone, the new ones or the merged ones.",
   "Search, and export your contacts as CSV or vCard."],
  ("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), shot("crm-contact"))}
 
-{pillar("projects", "Pipeline", "From first mail to won, with the next step in view",
- "Press + Opp on a mail and it becomes a card on a board, with the person, a next step and a date.",
+{pillar("projects", "Projects", "Simple project management, from first mail to done",
+ "Every project is a card on a board, with the person, a next step and the day it is due. Press + Opp on a mail and it becomes one, or add it by hand.",
  ["Up to 10 boards, each with 2 to 12 stages you name. The first board starts as Open, Talking, Waiting on them, Active and Closed, with Won, Lost or Not now on the last one.",
   "A Reminders column collects your contact reminders and the mail you put off.",
-  "A colour on each card for the kind of work, so you see it at a glance.",
+  "Each card shows when its next step is due, or how many days overdue it is.",
+  "A colour on each card for the kind of work, and a filter for it, so you see at a glance what is gigs, teaching or client work.",
+  "Finished work goes to the archive with its notes, and you can search it and bring a card back.",
   "Drag cards on a computer. On a phone you get a list with Move to. Every change can be undone."],
  (href("/project-pipeline-for-freelancers/"), "How the pipeline works"), shot("pipeline"), extra_id="pipeline")}
 
 <section id="form"><div class="wrap two">
 <div>
-<span class="label">Contact form</span>
-<h2>Met someone? Hand them your phone.</h2>
-<p class="sub">Switch on Let's stay in contact and you get a private link and a QR code. The other person types their own details, and they arrive in your CRM as New people.</p>
+<span class="label">On your phone</span>
+<h2>Met someone? Add them from your phone.</h2>
+<p class="sub">Put the Add contact icon on your phone's home screen. One tap opens it, signed in, with two ways to add someone: hand your phone over and let them type, or type them in yourself.</p>
 <ul class="ticks">
-<li>They type name, email, phone, company, role, a note and when you should catch up. The catch-up day becomes a reminder.</li>
+<li>Hand it over: they fill in your Let's stay in contact form and arrive in your CRM as New people. You can also show them the QR code so they use their own phone.</li>
+<li>Type it yourself: name, email, phone with the country code, company, role and a note on where you met. It is in your CRM at once, with Open and Undo.</li>
+<li>A Next person button after each entry, for a busy evening.</li>
+<li>On the form they can also say when you should catch up. The catch-up day becomes a reminder.</li>
 <li>A possible duplicate is flagged as Might already be in your CRM. Nothing is added without your press, unless you switch on Add new people straight away.</li>
 <li>An optional welcome mail from your own mailbox, in your own words, once per address. It is off until you switch it on.</li>
 <li>The QR code is made on Mailroom's server. No QR service is used.</li>
 </ul>
 {f'<p><a href="{href("/lets-stay-in-contact/")}">How the contact form works</a></p>' if href("/lets-stay-in-contact/") else ""}
 </div>
-<div>{shot_phone("form")}</div>
+<div>{shot_phone("add")}</div>
 </div></section>
 
 <section id="packs"><div class="wrap">
@@ -948,8 +955,8 @@ def crm_page():
      ("What a card holds", '''<p>A card holds what you can see and edit: name, more than one email address, job title, company, location, kind of contact, phone, web links, tags, fields of your own, notes and a reminder date. Mailroom adds only dates and counts, such as when you first and last wrote. It never stores message text on a card. The card also lists your conversations with that person and the pipeline card linked to them.</p>
 ''' + shot("crm-contact")),
      ("Tags and fields of your own", '''<p>Tags are your own labels, in colours: a client, a beat, a city, a stage of friendship. You can have up to 100, with names up to 40 characters. Rename, recolour, merge or delete a tag whenever you like. Beside tags you can add up to 10 custom fields. Each one is text, a date, a link, a phone number or a choice. Every change to tags and fields can be undone. <a href="/#packs">Starter packs</a> bring tags that fit your trade.</p>
-<p>The list has a search box, and you can sort it and filter it by discipline.</p>'''),
-     ("Reminders and new people", '''<p>Set a reminder date on any card. It shows in the Reminders column of your <a href="/project-pipeline-for-freelancers/">pipeline</a>, so the people you meant to call do not disappear. People you meet in person arrive through the <a href="/lets-stay-in-contact/">contact form</a> as New people at the top of the CRM, and nothing is added until you press Add.</p>'''),
+<p>The list has a search box, and you can sort it and filter it: by discipline, or to show only the people you added from your phone in the last 30 days, the new ones this week, the imported ones or the merged ones.</p>'''),
+     ("Reminders and new people", '''<p>Set a reminder date on any card. It shows in the Reminders column of your <a href="/project-pipeline-for-freelancers/">pipeline</a>, so the people you meant to call do not disappear. People you meet in person arrive through the <a href="/lets-stay-in-contact/">contact form</a> as New people at the top of the CRM, and nothing is added until you press Add. Or you type them in yourself on your phone, with the <a href="/lets-stay-in-contact/">Add contact</a> icon on your home screen.</p>'''),
      ("Import your contacts, step by step", '''<p>Bring people in from the places they already live. You get a preview first, and nothing is saved until you press Import.</p>
 <ol class="steps">
 <li><b>Choose a source.</b> A CSV or Excel file (.xlsx, up to 5 MB and 5,000 rows), a vCard (.vcf) from your phone, Mac, Google or Outlook, a pasted list, or a contacts account over CardDAV (iCloud, Fastmail, Nextcloud or your own server, read-only).</li>
@@ -960,7 +967,7 @@ def crm_page():
 </ol>
 <p>People are matched by email address only, and any address of a contact counts. A match on name alone is never merged by itself. It goes to a list called might be the same person, and the default is to keep both. A contact you hid is not brought back.</p>
 <p>Mailroom recognises the export files of Google Contacts, Outlook, LinkedIn connections, HubSpot and Pipedrive. It does not connect to those services. You bring their export file. Files are read in memory and not stored, the rows wait for at most an hour, and you can make up to 10 imports a day.</p>'''),
-     ("Merge, hide and export", '''<p>Two cards for one person? Merge them, and undo within 30 seconds. Your contacts can leave at any time as CSV or vCard, and one download holds all your data, with contacts as vCard, CSV and JSON. You can delete everything from inside the app.</p>'''),
+     ("Merge, hide and export", '''<p>When two entries might be one person, Mailroom says why, such as the same email address or the same phone number. Two cards for one person? Merge them, and undo within 30 seconds. The card that stays lists what was merged into it. Your contacts can leave at any time as CSV or vCard, and one download holds all your data, with contacts as vCard, CSV and JSON. You can delete everything from inside the app.</p>'''),
      ("What it is not", '''<ul class="ticks nope">
 <li>No team sharing. It is for one person.</li>
 <li>No email campaigns and no bulk sending.</li>
@@ -995,13 +1002,15 @@ def crm_page():
 # ---- C. the pipeline ----
 def pipeline_page():
     sections = [
+     ("Simple project management", '''<p>Each project is a card with one next step and the day it is due. The card says <i>tomorrow</i>, <i>in 7 days</i> or <i>3 days overdue</i>, so the board shows at a glance what needs doing first. No task lists, no Gantt charts, no team: one person, one board, the next thing to do.</p>
+<p>Start a card from a mail with <b>+ Opp</b>, or with <b>+ New opportunity</b> on the board. Open a card and it shows beside the board, where you edit it.</p>'''),
      ("Boards, stages and outcomes that you name", '''<p>A board is a row of stages that a piece of work moves through. You can have up to 10 boards, one for client work, say, one for gigs and one for a funding round. Each board has 2 to 12 stages that you name. The last stage is the final one, and only that stage has outcomes: 1 to 6 of them, such as Won, Lost or Not now.</p>
 <p>Your first board starts as <b>Open, Talking, Waiting on them, Active</b> and <b>Closed</b>, with Won, Lost and Not now as the outcomes. Rename any of it. Mailroom will not let a card be stranded: a stage or outcome that still holds a card cannot be removed, only an empty board can be deleted, and you cannot delete your last board.</p>'''),
      ("What a card holds", '''<p>A card is one piece of work that might happen, or is happening. It has a title, a person, an organisation, a discipline, a next step, a date and notes. It links to the contact and to the conversations about it, and Mailroom reads the headers of those conversations from the mail it already keeps. It stores no message text on the card.</p>
-<p>When a piece of work is over you can archive the card. It leaves the board but stays on the contact's card, with its notes.</p>'''),
+<p>When a piece of work is over you can archive the card. It leaves the board but stays on the contact's card, with its notes. <b>Archived</b> lists every archived card, newest change first, with a search box, and you can bring a card back.</p>'''),
      ("Start a card from a mail", '''<p>Press <b>+ Opp</b> on a row in the <a href="/multiple-inboxes-one-view/">Digest</a> and the mail becomes a card on your board. Then add the next step and the day it is due.</p>'''),
      ("The Reminders column", '''<p>The first column of the board is not a stage. It is Reminders: your contact reminders and the mail you put off with Remind me, collected in one place.</p>'''),
-     ("Colours for your kinds of work", '''<p>A card has a discipline, one word that you pick from your own tags. It colours the card and lets you filter the board, so a board with gigs, teaching and design work reads at a glance. If you rename a tag, the cards that use it follow.</p>'''),
+     ("Colours for your kinds of work", '''<p>A card has a discipline, one word that you pick from your own tags. It colours the card and lets you filter the board, and the search box finds a card by title, person or company, so a board with gigs, teaching and design work reads at a glance. If you rename a tag, the cards that use it follow.</p>'''),
      ("On a computer and on a phone", '''<p>On a computer you drag cards from stage to stage. On a phone you get a list instead, and each card has a <b>Move to</b> button. A card in the final stage carries an outcome such as Won or Lost. Every change can be undone: an edit, a move, an archive, even deleting a card. Moving a card to another board puts it in the stage in the same position, and that can be undone too.</p>'''),
      ("Starter packs bring a board in your words", '''<p>Mailroom has nine starter packs: Academic, Consultant or coach, Music &amp; creative, Home &amp; family, Founder fundraising, Job search, Non-profit or community, PR or agency, and Trade or small shop. A pack adds categories, tags and a board with stages in that trade's words. You see what it adds before you accept, and one press undoes it.</p>'''),
      ("What it is not", '''<ul class="ticks nope">
@@ -1014,7 +1023,9 @@ def pipeline_page():
     ]
     who = ('<p>You have a handful of pieces of work in play at once, such as proposals, bookings, commissions or applications, and you want to see each one with its next step. '
            'If you track hundreds of deals with a team, this is too small for you on purpose.</p>')
-    faq = [("What is the pipeline for?",
+    faq = [("Is this project management?",
+            "A simple kind. Every project is a card with a person, a next step and the day it is due, on a board with stages you name. Overdue cards say so. There are no task lists, time tracking or team features."),
+           ("What is the pipeline for?",
             "To follow work from the first mail to the end. A card has a title, a person, an organisation, a discipline, a next step, a date and notes, and you move it from stage to stage."),
            ("Can I rename the stages?",
             "Yes. You can have up to 10 boards with 2 to 12 stages each, all named by you. The first board starts as Open, Talking, Waiting on them, Active and Closed, with Won, Lost and Not now as outcomes."),
@@ -1025,7 +1036,7 @@ def pipeline_page():
            ("Does the pipeline track money?",
             "No. There are no deal values, forecasts, invoices, automations, time tracking or client portal.")]
     pillar_page("/project-pipeline-for-freelancers/", "Project pipeline for freelancers | Mailroom",
-        "A simple project pipeline for freelancers: boards and stages you name, cards started from a mail, a Reminders column and undo. EUR 50 once, plus VAT.",
+        "Simple project management for freelancers: a board with stages you name, a next step and due day on each card, reminders and undo. EUR 50 once, plus VAT.",
         "A project pipeline for freelancers", "A project pipeline for freelancers", "Pipeline",
         "Press + Opp on a mail and it becomes a card on a board, with a person, a next step and a date. The board shows what is waiting, what is moving and what is done, and it is made for one person.",
         shot("pipeline"), sections, who, faq,
@@ -1039,8 +1050,13 @@ def form_page():
     sections = [
      ("The moment", '''<p>You meet someone after a gig. Or at a conference, at a market stall, in a meeting. They would like to stay in touch. You hold out your phone, or you let them scan the QR code. They type their name and how to reach them, on their own phone, and press Send. That is all they do.</p>
 <p>Later, at your desk, their details are waiting in your CRM. You typed nothing.</p>'''),
-     ("Switch it on", '''<p>Open Settings, then Let's stay in contact. The form is off until you switch it on. First you type the name people will see, up to 60 characters, and if you like one line to say hello. When you save, you get your private link and a QR code, and a button that opens the form on your phone.</p>
-<p>The guest sees only that name and that line, and nothing else about you or your account.</p>'''),
+     ("The Add contact icon on your phone", '''<p>Put Add contact, from the More menu, on your phone's home screen. It opens signed in, with two ways to add someone:</p>
+<ul>
+<li><b>Hand my phone over.</b> They type their own details in your Let's stay in contact form. <b>Next person</b> starts it again for whoever is next.</li>
+<li><b>I'll type it.</b> Name, email, phone with country code, company, role and a note. The person is a contact at once, with <b>Open</b> and <b>Undo</b> for 5 minutes.</li>
+</ul>
+''' + shot_phone("add")),
+     ("Switch it on", '''<p>Open Settings, then Let's stay in contact. The form is off until you switch it on. First you type the name people will see, up to 60 characters, and if you like one line to say hello. When you save, you get your private link and a QR code, and a button that opens the form on your phone.</p>'''),
      ("The private link and the QR code", '''<p>Your link is <code>/hi/</code> followed by 32 random characters. Mailroom stores it encrypted, so you can see it again, and anyone who has it can send you their details. If it ends up where it should not, press <b>Make a new link</b>. The old link stops working at once. Switching the form off and on again also makes a fresh link.</p>
 <p>The QR code is made on Mailroom's own server. No QR service sees your link. The form has a hidden trap field for bots and a cap on how fast details can come in.</p>'''),
      ("What the guest types", '''<p>A name, and an email address or a phone number. Optionally a company, a role and a note. The last question is <i>When shall we catch up?</i> with the choices Next week, In a month, In 3 months and No rush, or a day picked up to three years ahead. Nothing else is asked.</p>'''),
@@ -1051,7 +1067,7 @@ def form_page():
 <li><b>Not the same person</b> keeps the two apart.</li>
 <li><b>Dismiss</b> clears an entry you do not want to keep.</li>
 </ul>
-<p>Each of these can be undone. Nothing is added unless you press, with one exception you choose yourself: <b>Add new people straight away</b>, off until you switch it on. Even then a possible duplicate always waits for you, and no more than 50 people a day are added this way.</p>
+<p>Each of these can be undone. Nothing is added unless you press, unless you switch on <b>Add new people straight away</b>. Even then a possible duplicate waits for you, and at most 50 people a day are added this way.</p>
 ''' + shot("people")),
      ("The catch-up day is a reminder", '''<p>If the guest picked a day, the contact you add gets it as an ordinary reminder date. It shows on the card and in the Reminders column of your <a href="/project-pipeline-for-freelancers/">pipeline</a>, next to the other people you meant to write to.</p>'''),
      ("An optional welcome mail", '''<p>You can have Mailroom send a short welcome to each new person. It is off until you switch it on in Settings, under Welcome mail, and switching on needs a subject, a message and one of your mailboxes that can send. You write both texts yourself, up to 150 characters for the subject and 3,000 for the message, with your own links. <code>{first_name}</code> is replaced by the guest's first word when it looks like a name, and by the word "there" when it does not. You see a preview first.</p>
@@ -1077,10 +1093,10 @@ def form_page():
     ]
     who = ('<p>You meet people in person and want to follow up: musicians and photographers after a job, consultants at a conference, anyone with a market stall or a stand. '
            'If you never meet anyone new face to face, you will not need it.</p>')
-    faq = [("What is Let's stay in contact?",
+    faq = [("Can I add someone from my phone?",
+            "Yes. Put the Add contact icon on your home screen. It opens signed in, and you either hand your phone over so they type their own details, or type them in yourself. You can undo for 5 minutes."),
+           ("What is Let's stay in contact?",
             "A form for the people you meet. You get a private link and a QR code, the other person types their details on their own phone, and the details wait in your CRM for you."),
-           ("Is it a digital business card?",
-            "No. It is a form. There is no card or profile page, and there is no NFC."),
            ("What if someone is already in my CRM?",
             "Mailroom compares email address, phone number and full name, and says Might already be in your CRM. You choose Add, Merge into them, Not the same person or Dismiss. A possible duplicate always waits for you."),
            ("Can someone who has the link cause trouble?",

@@ -753,6 +753,14 @@ class IntakeEntry(Base):
     role: Mapped[str] = mapped_column(SealedText, default="")
     note: Mapped[str] = mapped_column(SealedText, default="")
     catch_up_on: Mapped[str] = mapped_column(SealedText, default="")
+    # slice 69 (the Mac form, carbon copy): where they are based, and a project talked about (all sealed, all optional)
+    location: Mapped[str] = mapped_column(SealedText, default="", server_default="")
+    project_title: Mapped[str] = mapped_column(SealedText, default="", server_default="")
+    project_org: Mapped[str] = mapped_column(SealedText, default="", server_default="")
+    project_discipline: Mapped[str] = mapped_column(SealedText, default="", server_default="")
+    project_next_step: Mapped[str] = mapped_column(SealedText, default="", server_default="")
+    project_due: Mapped[str] = mapped_column(SealedText, default="", server_default="")
+    project_notes: Mapped[str] = mapped_column(SealedText, default="", server_default="")
     collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # slice 58: worked out once on arrival; ids only (a contact of the same user), no text
     dup_contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -771,6 +779,7 @@ class WelcomeSetting(Base):
     mailbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     subject: Mapped[str] = mapped_column(SealedText, default="")
     body: Mapped[str] = mapped_column(SealedText, default="")
+    links_json: Mapped[str] = mapped_column(SealedText, default="", server_default="")   # slice 69: [{label, url}] under the message
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -873,8 +882,10 @@ def _register_encryption():
     reg(ContactAccount, text=("label", "url", "username"))
     reg(BoardEdit, text=("before_json",))
     reg(IntakeSetting, text=("display_name", "intro"))
-    reg(IntakeEntry, text=("name", "email", "phone", "company", "role", "note", "catch_up_on"))
-    reg(WelcomeSetting, text=("subject", "body"))
+    reg(IntakeEntry, text=("name", "email", "phone", "company", "role", "note", "catch_up_on", "location",
+                           "project_title", "project_org", "project_discipline", "project_next_step", "project_due",
+                           "project_notes"))
+    reg(WelcomeSetting, text=("subject", "body", "links_json"))
     reg(ContactField, text=("choices_json",))
     reg(UserPref, text=("data",))
     reg(PackRun, text=("journal",))
