@@ -51,7 +51,7 @@ def test_each_provider_page_has_steps_and_filled_in_hosts(site, key, imap, smtp,
     page = c.get(f"/mailboxes/new/{key}").text
     assert f'value="{imap}"' in page and f'value="{smtp}"' in page
     assert f'name="smtp_port" inputmode="numeric" value="{port}"' in page
-    assert "<ol" in page and "Test connection" not in page and "Advanced" in page and 'name="password"' in page
+    assert "<ol" in page and "Test connection" in page and "Advanced" in page and 'name="password"' in page
 
 
 def test_other_provider_leaves_hosts_empty_and_unknown_provider_is_404(site):
@@ -65,7 +65,7 @@ def test_microsoft_shows_sign_in_instead_of_a_password_box(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/microsoft").text
     assert "Sign in with Microsoft" in page and 'name="password"' not in page
-    assert "Test connection" not in page
+    assert "Test connection" in page
 
 
 def test_microsoft_hosts_are_refused_on_save(site):
@@ -148,7 +148,7 @@ def test_known_provider_shows_only_email_password_and_steps_with_the_rest_under_
     assert "App password" in before and "<ol" in before
     for field in ('name="imap_host"', 'name="imap_port"', 'name="smtp_host"', 'name="smtp_port"'):
         assert field not in before and field in advanced     # still there, still prefilled, closed
-    assert 'value="imap.gmail.com"' in advanced and "Test connection" not in page
+    assert 'value="imap.gmail.com"' in advanced and "Test connection" in page
     other = c.get("/mailboxes/new/other").text
     assert "<details" not in other.split('<form method="post" id="mailbox-form"')[-1]
 
