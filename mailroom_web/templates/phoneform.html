@@ -1,0 +1,157 @@
+{# The phone form, a carbon copy of the Mac's intake/index.html ("Let's stay in touch!"): the guest link /hi/<token>
+   (mode "guest") and the signed-in owner's home-screen page /m/add (mode "owner") are this one page. Standalone, like
+   the Mac's: its own CSS (/static/phoneform.css) and script (/static/phoneform.js), nothing else loaded. #}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ 'Add contact' if mode == 'owner' else 'Add me' }}">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f172a">
+<title>Let's stay in touch</title>
+<link rel="apple-touch-icon" href="/static/icons/add-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/add-192.png">
+{% if mode == 'owner' %}<link rel="manifest" href="/m/add.webmanifest">{% endif %}
+<link rel="stylesheet" href="/static/phoneform.css">
+</head>
+<body>
+<main>
+  <h1>Let's stay in touch!</h1>
+  {% if intro %}<p class="small intro">{{ intro }}</p>{% endif %}
+
+  <form id="f" class="card" novalidate autocomplete="on" method="post" action="{{ post_url }}"
+        data-post="{{ post_url }}" data-mode="{{ mode }}"{% if mode == 'owner' %} data-csrf="{{ csrf_token }}"{% endif %}{% if done %} hidden{% endif %}>
+    {% if mode == 'owner' %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
+    <div class="err{% if error %} show{% endif %}" id="err" role="alert">{{ error }}</div>
+
+
+    <div class="f">
+      <label for="name">Name</label>
+      <input id="name" name="name" autocomplete="name" maxlength="{{ limits.name }}" required
+             autocapitalize="words" enterkeyhint="next" value="{{ form.name or '' }}">
+    </div>
+    <div class="f">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="{{ limits.email }}"
+             inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="{{ form.email or '' }}">
+    </div>
+    <div class="f">
+      <label for="phone">Phone</label>
+      <div class="tel">
+        <label class="sr" for="cc">Country code</label><select id="cc" name="country" aria-label="Country code"></select>
+        <input id="phone" name="phone" type="tel" autocomplete="tel-national" maxlength="40"
+               inputmode="tel" enterkeyhint="next" placeholder="06 1234 5678" value="{{ form.phone or '' }}">
+      </div>
+      <p class="saved" id="saved" aria-live="polite"></p>
+    </div>
+    <div class="f">
+      <label for="company">Company</label>
+      <input id="company" name="company" autocomplete="organization" maxlength="{{ limits.company }}" enterkeyhint="next" value="{{ form.company or '' }}">
+    </div>
+    <div class="f">
+      <label for="job_title">What you do</label>
+      <input id="job_title" name="job_title" autocomplete="organization-title" maxlength="{{ limits.role }}" enterkeyhint="next" value="{{ form.job_title or '' }}">
+    </div>
+    <div class="f">
+      <label for="location">Where you're based</label>
+      <input id="location" name="location" autocomplete="address-level2" maxlength="{{ limits.location }}"
+             autocapitalize="words" enterkeyhint="next" placeholder="City, country" value="{{ form.location or '' }}">
+    </div>
+    <div class="f">
+      <span class="lbl" id="whenlbl">When shall we catch up?</span>
+      <div class="chips" role="group" aria-labelledby="whenlbl">
+        <button type="button" class="chip" data-days="7" aria-pressed="false">Next week</button>
+        <button type="button" class="chip" data-days="30" aria-pressed="false">In a month</button>
+        <button type="button" class="chip" data-days="91" aria-pressed="false">In 3 months</button>
+      </div>
+      <label class="pick" id="pick" for="follow_up">
+        <span aria-hidden="true">📅</span><span id="picklbl">Pick a date</span>
+        <input id="follow_up" name="follow_up" type="date" aria-label="Pick a date to catch up" value="{{ form.follow_up or '' }}">
+      </label>
+    </div>
+    <div class="f">
+      <label for="note">Anything else</label>
+      <textarea id="note" name="note" maxlength="{{ limits.note }}">{{ form.note or '' }}</textarea>
+    </div>
+
+    <label class="toggle" id="projtoggle" for="projon">
+      <span>We talked about a project</span>
+      <input type="checkbox" id="projon" role="switch" aria-controls="proj">
+    </label>
+    <div class="proj" id="proj" hidden>
+      <div class="f">
+        <label for="project_title">Project</label>
+        <input id="project_title" name="project_title" maxlength="{{ limits.project_title }}" enterkeyhint="next"
+               autocapitalize="sentences" placeholder="What it is, in one line" value="{{ form.project_title or '' }}">
+      </div>
+      <div class="f">
+        <label for="project_organisation">Organisation</label>
+        <input id="project_organisation" name="project_organisation" maxlength="{{ limits.project_org }}" enterkeyhint="next"
+               autocapitalize="words" placeholder="Empty means their company" value="{{ form.project_organisation or '' }}">
+      </div>
+      <div class="f">
+        <label for="project_discipline">Discipline</label>
+        {% if disciplines is not none %}
+        <select id="project_discipline" name="project_discipline" class="plain">
+          <option value="">—</option>
+          {% for d in disciplines %}<option value="{{ d }}"{% if form.project_discipline == d %} selected{% endif %}>{{ d }}</option>{% endfor %}
+        </select>
+        {% else %}
+        <input id="project_discipline" name="project_discipline" maxlength="{{ limits.project_discipline }}" enterkeyhint="next"
+               autocapitalize="words" value="{{ form.project_discipline or '' }}">
+        {% endif %}
+      </div>
+      <div class="f">
+        <label for="project_next_step">Next step</label>
+        <input id="project_next_step" name="project_next_step" maxlength="{{ limits.project_next_step }}" enterkeyhint="next"
+               autocapitalize="sentences" placeholder="The one thing to do next" value="{{ form.project_next_step or '' }}">
+      </div>
+      <div class="f">
+        <span class="lbl">When</span>
+        <label class="pick" id="pick2" for="project_due">
+          <span aria-hidden="true">📅</span><span id="picklbl2">Pick a date</span>
+          <input id="project_due" name="project_due" type="date" aria-label="Pick a date for the next step" value="{{ form.project_due or '' }}">
+        </label>
+      </div>
+      <div class="f">
+        <label for="project_notes">Notes</label>
+        <textarea id="project_notes" name="project_notes" maxlength="{{ limits.project_notes }}">{{ form.project_notes or '' }}</textarea>
+      </div>
+    </div>
+    <div class="trap" aria-hidden="true">
+      <label for="website">Website</label>
+      <input id="website" name="website" tabindex="-1" autocomplete="off">
+    </div>
+
+    <button class="btn" id="add" type="submit">Add</button>
+    {% if mode == 'owner' %}
+    <p class="small">This goes straight into your contact list. You can undo it right after.</p>
+    <p class="small" id="where" hidden>📍 Where we met is noted too, from this
+      phone's location.</p>
+    {% if intake_link %}<p class="small"><a href="{{ intake_link }}">Your form for guests</a></p>{% endif %}
+    {% else %}
+    <p class="small">Your details go to {{ who }}'s contact list and
+      nowhere else. Ask them any time to change or remove them.</p>
+    {% endif %}
+  </form>
+
+  <section id="done" class="card done"{% if not done %} hidden{% endif %} aria-live="polite">
+    <h2 id="thanks">Thanks — you're added.</h2>
+    <p>You can hand the phone back.</p>
+    <p class="when" id="donewhen"></p>
+    <p class="when" id="doneproj"></p>
+    {% if mode == 'owner' %}
+    <a class="btn quiet link" id="doneopen" href="/m/crm" hidden>Open in my CRM</a>
+    <button class="btn quiet" id="doneundo" type="button" hidden>Undo</button>
+    {% endif %}
+    <button class="btn quiet" id="again" type="button">Add another person</button>
+  </section>
+</main>
+<script src="/static/phoneform.js"></script>
+</body>
+</html>

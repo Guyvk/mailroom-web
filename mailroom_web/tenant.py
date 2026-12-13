@@ -1028,10 +1028,29 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             raise HTTPException(409, "That address already belongs to a contact")
         return c
 
-    def discard_contact(self, contact_id: int) -> None:
-        """Undo of create_contact: only a hand-made one, and only while nothing points at it."""
+    def _drop_made_project(self, project_id, contact_id) -> None:
+        """Undo of the project made together with a contact (the phone form): only that project, only untouched
+        and young, of this user and this contact. The row goes (nothing else points at a project made seconds ago)."""
+        p = self.project(project_id, deleted_ok=True)
+        if (p.contact_id != contact_id or p.source != "web" or p.updated_at != p.created_at
+                or utcnow() - p.created_at > timedelta(minutes=5)
+                or self.db.scalar(select(ProjectThread.id).where(ProjectThread.user_id == self.user.id,
+                                                                 ProjectThread.project_id == p.id))):
+            raise HTTPException(409, "This project can no longer be taken back")
+        self.db.execute(delete(ProjectEdit).where(ProjectEdit.user_id == self.user.id, ProjectEdit.project_id == p.id))
+        self.db.execute(delete(Project).where(Project.id == p.id, Project.user_id == self.user.id))
+
+    def discard_contact(self, contact_id: int, project_id=None) -> None:
+        """Undo of create_contact: only a hand-made one, and only while nothing points at it. `project_id` is the
+        project made with it by the phone form: taken back in the same transaction."""
         c = self.contact(contact_id, hidden_ok=True)
         uid = self.user.id
+        if project_id:
+            try:
+                self._drop_made_project(int(project_id), c.id)
+            except HTTPException:
+                self.db.rollback()
+                raise
         if (c.source not in ("manual", "intake") or c.hidden or c.updated_at != c.created_at
                 or utcnow() - c.created_at > timedelta(minutes=5)
                 or self.db.scalar(select(Project.id).where(Project.user_id == uid, Project.contact_id == c.id))
@@ -1320,7 +1339,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 return names[tags_mod.norm(t)]
         return ""
 
-    def create_project(self, form: dict, contact_id=None, board_id=None) -> Project:
+    def create_project(self, form: dict, contact_id=None, board_id=None, commit=True) -> Project:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
             raise HTTPException(400, "A project needs a title.")
@@ -1334,7 +1353,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         p = Project(user_id=self.user.id, contact_id=cid, board_id=bdef["id"],
                     stage=first, rank=self._end_rank(first, bdef["id"]), created_at=now, updated_at=now, **vals)
         self.db.add(p)
-        self.db.commit()
+        self.db.commit() if commit else self.db.flush()
         return p
 
     def update_project(self, project_id: int, form: dict, contact_id="keep") -> ProjectEdit:

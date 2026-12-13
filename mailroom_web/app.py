@@ -1144,55 +1144,74 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         c = scope.create_contact(form, email)
         return JSONResponse({"id": c.id, "undo": f"/m/api/contacts/{c.id}/discard"})
 
-    # --- "Add contact" on the phone: one home-screen icon, two ways to add a person ---------------------------
-    ADD_FIELDS = ("name", "email", "phone", "country", "company", "role", "note")
+    # --- "Add contact" on the phone: the home-screen icon opens the Mac's form, typed in by the owner ----------
+    FORM_KEYS = ("name", "email", "phone", "country", "company", "job_title", "role", "location", "note", "when",
+                 "when_date", "follow_up", "project_title", "project_organisation", "project_discipline",
+                 "project_next_step", "project_due", "project_notes", "website", "hp_check_field")
+    SHOW_KEYS = ("name", "email", "phone", "company", "job_title", "location", "note", "follow_up", "project_title",
+                 "project_organisation", "project_discipline", "project_next_step", "project_due", "project_notes")
 
-    def _add_page(request, scope, status=200, **ctx):
-        ctx.setdefault("form", {})
-        ctx.setdefault("error", "")
-        return render(request, "m/add.html", status=status, user=scope.user, view="crm",
-                      intake=scope.intake_state(), countries=intake_mod.COUNTRIES,
-                      country=(ctx["form"].get("country") or "NL"), **ctx)
+    def _form_data(f):
+        return {k: (f.get(k) if isinstance(f.get(k), str) else "") for k in FORM_KEYS}    # an uploaded file part is no text
+
+    def _form_keep(data):
+        """What the visitor typed, cleaned, to put back in the boxes after a refusal."""
+        keep = {k: intake_mod._text(data[k], 1000, multiline=True) for k in SHOW_KEYS}
+        keep["job_title"] = keep["job_title"] or intake_mod._text(data["role"], 300)
+        keep["follow_up"] = keep["follow_up"] or intake_mod._text(data["when_date"], 20)
+        return keep
+
+    def _wants_json(request):
+        return request.headers.get("x-requested-with") == "fetch"
+
+    def _phone_form(request, scope, status=200, **ctx):
+        return render(request, "phoneform.html", status=status, mode="owner", post_url="/m/add", limits=intake_mod.LIMITS,
+                      disciplines=list(scope.tag_name_map().values()), who="", intro="",
+                      intake_link=scope.intake_state().get("link") or "", **{"form": {}, "error": "", "done": False, **ctx})
 
     @app.get("/m/add")
     def m_add(request: Request, scope=Depends(scope_for)):
-        """The page the "Add contact" home-screen icon opens: hand the phone over (the user's own
-        "Let's stay in contact" form) or type the person in yourself."""
-        added = None
-        aid = request.query_params.get("added", "")
-        if aid.isdigit():
-            try:
-                c = scope.contact(int(aid))
-                added = {"id": c.id, "name": c.name or c.org_name or c.email or "Your new contact"}
-            except HTTPException:
-                added = None                   # someone else's id or a taken-back one: just the empty form
-        return _add_page(request, scope, added=added, undone=request.query_params.get("undone") == "1")
+        """The page the "Add contact" home-screen icon opens: the Mac's phone form, for the owner typing someone in."""
+        return _phone_form(request, scope, done=request.query_params.get("done") == "1")
 
     @app.post("/m/add")
     async def m_add_save(request: Request, scope=Depends(scope_for)):
         f = await request.form()
-        data = {k: (f.get(k) if isinstance(f.get(k), str) else "").strip() for k in ADD_FIELDS}
+        data = _form_data(f)
+        as_json = _wants_json(request)
+
+        def refuse(status, message):
+            if as_json:
+                return JSONResponse({"error": message}, status_code=status)
+            return _phone_form(request, scope, status=status, error=message, form=_form_keep(data))
         try:
-            phone = intake_mod.clean_phone(data["phone"], (data["country"] or "NL")[:2].upper())
+            entry = intake_mod.clean_entry(data, utcnow().date())
         except intake_mod.IntakeError as e:
-            return _add_page(request, scope, status=400, error=str(e), form=data)
-        form = {k: v for k, v in dict(name=data["name"], org_name=data["company"], job_title=data["role"],
-                                      phone=phone, notes=data["note"]).items() if v}
+            return refuse(400, str(e))
         try:
-            c = scope.create_contact(form, data["email"])
+            where = intake_mod.clean_location(*(f.get(k) if isinstance(f.get(k), str) else None
+                                                for k in ("latitude", "longitude", "accuracy_m")))
+            c, proj = scope.add_typed_person(entry, where)
         except HTTPException as e:
-            return _add_page(request, scope, status=e.status_code, error=str(e.detail), form=data)
-        return RedirectResponse(f"/m/add?added={c.id}", status_code=303)
+            return refuse(e.status_code, str(e.detail))
+        if not as_json:
+            return RedirectResponse("/m/add?done=1", status_code=303)
+        return JSONResponse({"ok": True, "id": c.id, "project_id": proj.id if proj else None,
+                             "undo_url": f"/m/add/{c.id}/undo", "open_url": f"/m/crm?open={c.id}"})
 
     @app.post("/m/add/{contact_id}/undo")
-    def m_add_undo(request: Request, contact_id: int, scope=Depends(scope_for)):
+    async def m_add_undo(request: Request, contact_id: int, scope=Depends(scope_for)):
+        f = await request.form()
+        pid = f.get("project") if isinstance(f.get("project"), str) and f.get("project", "").isdigit() else None
         try:
-            scope.discard_contact(contact_id)
+            scope.discard_contact(contact_id, pid)
         except HTTPException as e:
-            if e.status_code == 404:
-                raise
-            return _add_page(request, scope, status=409, error=str(e.detail))
-        return RedirectResponse("/m/add?undone=1", status_code=303)
+            if _wants_json(request):
+                return JSONResponse({"error": str(e.detail)}, status_code=e.status_code)
+            raise
+        if _wants_json(request):
+            return JSONResponse({"ok": True})
+        return RedirectResponse("/m/add", status_code=303)
 
     @app.get("/m/add.webmanifest")
     def m_add_manifest():
@@ -1686,12 +1705,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):
+        return _settings_view(request, scope)
+
+    def _settings_view(request, scope, status=200, welcome_form=None, welcome_error="", welcome_note=""):
         zones = list(morning.COMMON_ZONES)
         if scope.user.timezone not in zones:
             zones.insert(0, scope.user.timezone)
         used, limit = scope.ai_usage(utcnow())
         intake_info = scope.intake_state()
-        return render(request, "m/settings.html", user=scope.user, view="settings", zones=zones,
+        return render(request, "m/settings.html", status=status, user=scope.user, view="settings", zones=zones,
+                      welcome_error=welcome_error, welcome_note=welcome_note,
                       ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
                       ai_sort_used=scope.ai_sort_usage(utcnow())[0], ai_sort_unoffered=scope.ai_sort_unoffered(),
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
@@ -1700,7 +1723,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
                       handled=scope.handled_rows(), never=scope.sender_rule_rows(),
                       archived=scope.archived_projects(), tags=scope.contact_tags(),
-                      mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=scope.welcome_state(),
+                      mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=welcome_form or scope.welcome_state(),
                       sent_rows=[o for o in scope.outbox_journal(50) if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)],
                       welcome_names=scope.welcome_names(scope.outbox_journal()),
                       corrections=scope.correction_rows(),
@@ -1710,7 +1733,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
                       default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
                       open_section="rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
-                          "intake" if request.query_params.get("intake") else "welcome" if request.query_params.get("welcome") else "boards" if request.query_params.get("board") else (
+                          "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
                               "imports" if request.query_params.get("undone") else "")),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
@@ -1746,14 +1769,35 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(400, str(e))
         return RedirectResponse("/settings?intake=1&saved=1", status_code=303)
 
+    def _welcome_refused(request, scope, e, enabled, mailbox_id, subject, body, labels, urls):
+        """A refused save or test: the page again, with what was typed still in the boxes and the reason on top."""
+        return _settings_view(request, scope, status=400, welcome_error=str(e), welcome_form=scope.preview_welcome(
+            enabled, mailbox_id, subject, body, labels, urls))
+
     @app.post("/settings/welcome")
-    def settings_welcome(welcome_enabled: str = Form(""), mailbox_id: str = Form(""), subject: str = Form(""),
-                         body: str = Form(""), scope=Depends(scope_for)):
+    def settings_welcome(request: Request, welcome_enabled: str = Form(""), mailbox_id: str = Form(""),
+                         subject: str = Form(""), body: str = Form(""), link_label: list[str] = Form([]),
+                         link_url: list[str] = Form([]), scope=Depends(scope_for)):
         try:
-            scope.set_welcome(welcome_enabled == "yes", mailbox_id, subject, body)
+            scope.set_welcome(welcome_enabled == "yes", mailbox_id, subject, body, link_label, link_url)
         except welcome_mod.WelcomeError as e:
-            raise HTTPException(400, str(e))
+            return _welcome_refused(request, scope, e, welcome_enabled == "yes", mailbox_id, subject, body,
+                                    link_label, link_url)
         return RedirectResponse("/settings?welcome=1&saved=1", status_code=303)
+
+    @app.post("/settings/welcome/test")
+    def settings_welcome_test(request: Request, welcome_enabled: str = Form(""), mailbox_id: str = Form(""),
+                              subject: str = Form(""), body: str = Form(""), link_label: list[str] = Form([]),
+                              link_url: list[str] = Form([]), scope=Depends(scope_for)):
+        """Send me a test: what is typed, to the sending mailbox's own address only. Nothing is saved."""
+        try:
+            to = scope.send_welcome_test(mailbox_id, subject, body, link_label, link_url)
+        except welcome_mod.WelcomeError as e:
+            return _welcome_refused(request, scope, e, welcome_enabled == "yes", mailbox_id, subject, body,
+                                    link_label, link_url)
+        return _settings_view(request, scope, welcome_note=f"A test is on its way to {to}.",
+                              welcome_form=scope.preview_welcome(welcome_enabled == "yes", mailbox_id, subject, body,
+                                                                 link_label, link_url))
 
     @app.post("/settings/intake/regenerate")
     def settings_intake_regenerate(scope=Depends(scope_for)):
@@ -1768,11 +1812,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     intake_bad_ip = intake_mod.Limiter()
 
     def _intake_page(request, row, status=200, **ctx):
-        today = utcnow().date()
-        ctx.setdefault("done", False)
-        resp = render(request, "intake.html", status=status, row=row, countries=intake_mod.COUNTRIES,
-                      chips=intake_mod.CHIP_LABELS, limits=intake_mod.LIMITS, today=today.isoformat(),
-                      max_day=intake_mod.max_date(today).isoformat(), **{"form": {}, "error": "", "country": "NL", **ctx})
+        resp = render(request, "phoneform.html", status=status, mode="guest", post_url=request.url.path.removesuffix("/thanks"),
+                      limits=intake_mod.LIMITS, disciplines=None, who=row.display_name, intro=row.intro,
+                      intake_link="", **{"form": {}, "error": "", "done": False, **ctx})
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         return resp
 
@@ -1804,25 +1846,28 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         now = utcnow()
         ip = request.client.host if request.client else "?"
         if not intake_ip.allow(ip, intake_mod.IP_MAX, now):
+            if _wants_json(request):
+                return JSONResponse({"error": "Too many tries. Please wait a few minutes."}, status_code=429)
             return _intake_page(request, row, status=429, error="Too many tries. Please wait a few minutes.")
         f = await request.form()
-        thanks = RedirectResponse(f"/hi/{token}/thanks", status_code=303)
-        data = {k: (f.get(k) if isinstance(f.get(k), str) else "") for k in    # an uploaded file part is no text: ''
-                ("name", "email", "phone", "country", "company", "role", "note", "when", "when_date", "hp_check_field")}
-        if data["hp_check_field"].strip():          # the honeypot: people leave it empty, scripts fill it
+        as_json = _wants_json(request)
+        thanks = JSONResponse({"ok": True}) if as_json else RedirectResponse(f"/hi/{token}/thanks", status_code=303)
+        data = _form_data(f)
+        if data["hp_check_field"].strip() or data["website"].strip():    # the honeypot: people leave it empty, scripts fill it
             return thanks
         try:
             entry = intake_mod.clean_entry(data, now.date())
         except intake_mod.IntakeError as e:
-            keep = {k: intake_mod._text(data[k], 1000 if k == "note" else 300, multiline=True) for k in
-                    ("name", "email", "phone", "company", "role", "note", "when", "when_date")}
-            return _intake_page(request, row, status=400, error=str(e), form=keep,
-                                country=(data["country"] or "NL")[:2].upper())
+            if as_json:
+                return JSONResponse({"error": str(e)}, status_code=400)
+            return _intake_page(request, row, status=400, error=str(e), form=_form_keep(data))
         res = TenantScope(db, user, settings, secretbox).add_intake_entry(entry, now)
         if res != "ok":
-            return _intake_page(request, row, status=429, error=(
-                "This is getting a lot of answers right now. Please try again in a few minutes." if res == "flood"
-                else "This form is not taking more answers just now."))
+            msg = ("This is getting a lot of answers right now. Please try again in a few minutes." if res == "flood"
+                   else "This form is not taking more answers just now.")
+            if as_json:
+                return JSONResponse({"error": msg}, status_code=429)
+            return _intake_page(request, row, status=429, error=msg)
         return thanks
 
     @app.post("/settings/ai")

@@ -144,7 +144,7 @@ def test_thank_you_screen(site):
     r = send(site, link)
     assert r.status_code == 303 and r.headers["location"] == link + "/thanks"
     t = site.client().get(link + "/thanks")
-    assert t.status_code == 200 and "Thank you" in t.text and 'id="intake-form"' not in t.text
+    assert t.status_code == 200 and "Thanks — you're added." in t.text and 'id="done" class="card done" aria-live' in t.text
 
 
 # --- guards -----------------------------------------------------------------------------------------
