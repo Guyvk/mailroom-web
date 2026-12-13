@@ -2,14 +2,14 @@
 Storage-only and additive (invariant 32 c): every existing row keeps every value; a NULL through_id means "what was fetched
 up to created_at".
 
-Revision ID: 0026h
+Revision ID: 0028
 Revises: 0025
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = '0026h'
-down_revision = '0025'
+revision = '0028'
+down_revision = '0027'
 branch_labels = None
 depends_on = None
 
