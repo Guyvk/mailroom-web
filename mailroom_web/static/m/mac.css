@@ -1213,7 +1213,7 @@ button.tag.red:hover{border-color:var(--error)}
   justify-content:flex-end}
 /* Wrong bucket? asks about the message you are reading, so it turns up
    when there is one. On every closed row it was four words of noise. */
-.msg:not(.expanded) .acts .rebucket{display:none}
+/* Wrong bucket? is on every row, open or not (Guy 13 Dec): the picker opens under the row (.fixhost). */
 /* One height for the row, set here rather than left to the padding: the
    buttons carry one, two and three words, and .crm used to pick up the
    CRM *block*'s padding as well, so four buttons meant to be a set were

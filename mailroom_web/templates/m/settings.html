@@ -173,6 +173,7 @@
     <div class="cf"><label for="intake_link">Your private link. Anyone who has it can send you their details.</label>
     <input id="intake_link" type="text" readonly value="{{ intake.link }}"></div>
     <p><a class="btn" href="{{ intake.link }}" target="_blank" rel="noopener">Open on my phone</a></p>
+    <p class="hint show">On your phone, open <a href="/m/add">Add contact</a> and put it on your home screen: one tap to hand your phone over or type someone in.</p>
     <div role="img" aria-label="QR code for your private link">{{ intake_qr|safe }}</div>
     <p class="hint show">{{ intake.waiting }} waiting for you in your <a href="/m/crm">CRM</a>.</p>
     <form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button> <span class="hint show">The old link and its QR code stop working.</span></form>

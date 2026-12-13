@@ -1,11 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Let's stay in contact{% endblock %}
-{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Add me">
+<link rel="apple-touch-icon" href="/static/icons/add-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/add-192.png">{% endblock %}
 {% block content %}
 <div class="card narrow intake">
   {% if done %}
   <h1>Thank you</h1>
   <p role="status">Your details are with {{ row.display_name }}. They will be in touch.</p>
+  <p><a class="btn" href="/hi/{{ request.path_params.token }}">Next person</a></p>
   {% else %}
   <h1>Let's stay in contact</h1>
   <p class="intake-who"><b>{{ row.display_name }}</b></p>
