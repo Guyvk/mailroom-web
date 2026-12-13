@@ -10,6 +10,14 @@ import siteedit
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
 BASE = "https://mailroom.studio"
 APP = "https://app.mailroom.studio"
+# Cloudflare Web Analytics (Guy 13 Dec 2026): cookieless visit counts, dashboard at dash.cloudflare.com > Web analytics >
+# mailroom.studio. The token is public by design (it only says which site the counts belong to).
+CF_BEACON_TOKEN = "d4ee23b8f2f4415abf12cb6f8fa44996"
+ANALYTICS = ("<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' "
+             "data-cf-beacon='{\"token\": \"%s\"}'></script><!-- End Cloudflare Web Analytics -->\n" % CF_BEACON_TOKEN)
+# One sentence for every place the site talks about tracking, so the claims stay true and the same.
+ANALYTICS_NOTE = ("This website sets no cookies and shows no cookie banner. It counts visits with Cloudflare Web Analytics, "
+                  "which sets no cookies, stores no IP addresses and does not follow you to other sites.")
 DATE = "2026-11-20"
 E = html.escape
 
@@ -172,7 +180,7 @@ def questions(sales_open):
         "The full text is fetched from your mailbox when you open a message and is not stored. Mail details are deleted after 12 months. "
         "Your mailbox passwords are encrypted and never shown again. Backups are encrypted."),
      "hosting": ("Where is it hosted, and does the site track me?",
-        HOSTING + " This website has no trackers, sets no cookies and shows no cookie banner."),
+        HOSTING + " " + ANALYTICS_NOTE),
      "operator": ("Can the person who runs Mailroom read my mail?",
         "Not the full text, because it is not stored. But headers, previews, contacts and notes sit in the database, and technically the operator can see them. "
         "The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet."),
@@ -301,7 +309,7 @@ def head(title, desc, path, robots="index,follow", jsonld=None):
 <meta name="twitter:description" content="{E(desc)}">
 <meta name="twitter:image" content="{BASE}/og.png">
 <link rel="stylesheet" href="/assets/style.css?v=6">
-{ld}</head>
+{ld}{ANALYTICS}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top new"><div class="wrap">
@@ -589,7 +597,7 @@ def home():
 <span class="label">Privacy</span>
 <h2>Your mail stays in your mailbox</h2>
 <p class="sub">Mailroom keeps headers and a preview of at most 200 characters, never the full text. The full text is fetched from your mailbox when you open a message. Mail details are deleted after 12 months.</p>
-<p class="sub" style="margin-top:12px">{HOSTING} Your mailbox passwords are encrypted and never shown again, and backups are encrypted. This website has no trackers.</p>
+<p class="sub" style="margin-top:12px">{HOSTING} Your mailbox passwords are encrypted and never shown again, and backups are encrypted. This website sets no cookies and only counts visits, without tracking you.</p>
 <p class="sub" style="margin-top:12px"><b>What is not finished.</b> Today the person who runs Mailroom could technically see headers, previews, contacts and notes in the database. The policy is not to read customer mail. Encryption per person, which would end that, is being built. There is no date yet.</p>
 <p style="margin-top:12px">{f'<a href="{privacy_link}">Privacy and security in detail</a> · ' if privacy_link else ""}<a href="{APP}/privacy">Privacy policy of the app</a></p>
 </div>
@@ -1153,7 +1161,7 @@ def security_page():
 <li><b>If Mailroom ever closes:</b> at least 90 days of notice and a full export before anything is deleted.</li>
 </ul>'''),
      ("Payment", '''<p>Stripe sells Mailroom to you as merchant of record and adds the VAT at checkout. You enter your card at Stripe, not at Mailroom. Mailroom is told that an order is paid and never sees your card number. If you delete your account, the email on your order is blanked and only the order number, amount and status are kept for accounting.</p>'''),
-     ("This website", '''<p>This website has no trackers, sets no cookies, shows no cookie banner and loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>'''),
+     ("This website", '''<p>''' + ANALYTICS_NOTE + ''' Apart from that one script it loads nothing from other domains. The waitlist stores what the <a href="/privacy/">waitlist privacy note</a> says, and nothing else.</p>'''),
      ("Who is behind it", '''<p>Mailroom is sold by Mailroom by GvK, in Portugal. It is made and run by one person at GvK. Write to <a href="mailto:support@mailroom.studio">support@mailroom.studio</a>. The legal texts are separate from this page: the <a href="/privacy/">privacy note for this website</a> and the <a href="https://app.mailroom.studio/privacy">privacy policy of the app</a>.</p>
 <p>Last checked 20 November 2026.</p>'''),
     ]

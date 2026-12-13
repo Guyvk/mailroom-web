@@ -195,20 +195,28 @@ def test_sitemap_lists_every_indexable_page():
     assert "<lastmod>2026-11-20</lastmod>" in sm
 
 
-def test_nothing_is_loaded_from_another_domain_and_only_join_js_runs():
+CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js"     # Cloudflare Web Analytics, cookieless (13 Dec 2026)
+
+
+def is_beacon(sc):
+    return sc.get("src") == CF_BEACON and sc.get("type") == "module" and '"token"' in (sc.get("data-cf-beacon") or "")
+
+
+def test_nothing_is_loaded_from_another_domain_but_the_cloudflare_beacon_and_only_join_js_runs():
     for rel, pg in parsed().items():
         for s in pg.srcs:
-            assert not re.match(r"(https?:)?//", s), (rel, s)
+            assert s == CF_BEACON or not re.match(r"(https?:)?//", s), (rel, s)
+        assert sum(1 for sc in pg.scripts if is_beacon(sc)) == 1, rel         # every page counts visits, once
         for sc in pg.scripts:
-            assert sc.get("type") == "application/ld+json" or sc.get("src", "").startswith("/assets/join.js"), (rel, sc)
+            assert sc.get("type") == "application/ld+json" or sc.get("src", "").startswith("/assets/join.js") or is_beacon(sc), (rel, sc)
         for h in pg.hrefs:
             if re.match(r"https?://", h):
                 # the one outside link: Portugal's official complaints book (legal duty, a link only, nothing loaded);
                 # the privacy page also names the data protection authority and Anthropic's processing terms
-                extra = ("https://www.cnpd.pt", "https://www.anthropic.com/legal/") if rel == "privacy/index.html" else ()
+                extra = ("https://www.cnpd.pt", "https://www.anthropic.com/legal/", "https://www.cloudflare.com/privacypolicy/") if rel == "privacy/index.html" else ()
                 assert h.startswith(("https://app.mailroom.studio", "https://mailroom.studio", "https://www.livroreclamacoes.pt/Inicio/") + extra), (rel, h)
         if 'id="joinForm"' not in (SITE / rel).read_text():
-            assert not any(sc.get("src") for sc in pg.scripts), rel
+            assert not any(sc.get("src") for sc in pg.scripts if not is_beacon(sc)), rel
     text = "\n".join(p.read_text() for p in pages())
     assert "<style" not in text and "onclick=" not in text
 
