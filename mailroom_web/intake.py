@@ -24,7 +24,9 @@ DISMISSED_KEEP_DAYS = 30        # a dismissed entry is deleted this long after i
 KEEP_DAYS = 90                  # an entry nobody collected is deleted after this long (slice 58)
 IP_MAX = 10                     # posts per IP per window
 IP_BAD_MAX = 30                 # unknown links tried per IP per window
-LIMITS = {"name": 100, "email": 254, "company": 100, "role": 100, "note": 1000, "intro": 200, "display": 60}
+LIMITS = {"name": 100, "email": 254, "company": 100, "role": 100, "note": 1000, "intro": 200, "display": 60,
+          "location": 120, "project_title": 160, "project_org": 120, "project_discipline": 40,
+          "project_next_step": 200, "project_notes": 1000}
 CHIPS = {"week": 7, "month": 30, "quarter": 91}
 CHIP_LABELS = [("week", "Next week"), ("month", "In a month"), ("quarter", "In 3 months")]
 
@@ -139,17 +141,34 @@ def clean_entry(form, today: date) -> dict:
     from .auth import clean_email
     name = clean_line(form.get("name"), "name")
     if not name:
-        raise IntakeError("Please type your name.")
+        raise IntakeError("Please fill in your name.")
     typed_email = clean_line(form.get("email"), "email")
     email = clean_email(typed_email) if typed_email else ""
     if typed_email and email is None:
-        raise IntakeError("That does not look like an email address.")
+        raise IntakeError("That email address does not look right.")
     phone = clean_phone(form.get("phone"), form.get("country"))
     if not email and not phone:
-        raise IntakeError("Please give an email address or a phone number.")
-    return {"name": name, "email": email or "", "phone": phone, "company": clean_line(form.get("company"), "company"),
-            "role": clean_line(form.get("role"), "role"), "note": clean_note(form.get("note")),
-            "catch_up_on": catch_up(form.get("when"), form.get("when_date"), today)}
+        raise IntakeError("Please leave an email or a phone number.")
+    # The Mac's form names: job_title / follow_up; the older posts' role / when_date still read.
+    role = form.get("job_title") or form.get("role")
+    picked = form.get("follow_up") if form.get("follow_up") else form.get("when_date")
+    out = {"name": name, "email": email or "", "phone": phone, "company": clean_line(form.get("company"), "company"),
+           "role": clean_line(role, "role"), "location": clean_line(form.get("location"), "location"),
+           "note": clean_note(form.get("note")), "catch_up_on": catch_up(form.get("when"), picked, today)}
+    # A project talked about: whatever was typed counts, the switch only folds the fields away. A title is needed.
+    proj = {"project_title": clean_line(form.get("project_title"), "project_title"),
+            "project_org": clean_line(form.get("project_organisation", form.get("project_org")), "project_org"),
+            "project_discipline": clean_line(form.get("project_discipline"), "project_discipline"),
+            "project_next_step": clean_line(form.get("project_next_step"), "project_next_step"),
+            "project_notes": _text(form.get("project_notes"), LIMITS["project_notes"], multiline=True)}
+    try:
+        proj["project_due"] = catch_up("", form.get("project_due"), today)
+    except IntakeError:
+        raise IntakeError("Pick a project date from today up to three years ahead.") from None
+    if any(proj.values()) and not proj["project_title"]:
+        raise IntakeError("Give the project a title: what it is, in one line.")
+    out.update(proj)
+    return out
 
 
 def new_link_token() -> str:

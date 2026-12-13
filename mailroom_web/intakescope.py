@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete as sql_delete, func, select, update as sql_update
 
 from . import crypto
-from . import contacts as contacts_mod, intake as intake_mod
+from . import contacts as contacts_mod, intake as intake_mod, tags as tags_mod
 from .security import DecryptError
 from .models import Contact, ContactEmail, IntakeEntry, IntakeSetting, utcnow
 from .security import hash_token
@@ -93,6 +93,9 @@ class IntakeMixin:
         rows = self.db.scalars(select(IntakeEntry).where(IntakeEntry.user_id == self.user.id).order_by(IntakeEntry.id))
         return [{"created": r.created_at.isoformat(), "name": r.name, "email": r.email, "phone": r.phone,
                  "company": r.company, "role": r.role, "note": r.note, "catch_up_on": r.catch_up_on,
+                 "location": r.location, "project_title": r.project_title, "project_org": r.project_org,
+                 "project_discipline": r.project_discipline, "project_next_step": r.project_next_step,
+                 "project_due": r.project_due, "project_notes": r.project_notes,
                  "collected": r.collected_at.isoformat() if r.collected_at else "", "welcome": r.welcome} for r in rows]
 
     # --- slice 58: new people in the CRM (invariants 23 and 29) -------------------------------------------
@@ -181,6 +184,7 @@ class IntakeMixin:
             d = self._visible_dup(e)
             out.append({"id": e.id, "name": e.name, "email": e.email, "phone": e.phone, "company": e.company,
                         "role": e.role, "note": e.note, "catch_up_on": e.catch_up_on, "when": e.created_at.isoformat(),
+                        "location": e.location, "project_title": e.project_title,
                         "welcome": e.welcome,
                         "dup": {"id": d.id, "name": d.name or "", "email": d.email or "", "company": d.org_name or "",
                                 "why": self._dup_why(e, d)} if d else None})
@@ -220,6 +224,42 @@ class IntakeMixin:
                 Contact.user_id == self.user.id, Contact.email_bidx == crypto.bidx(self.db, self.user.id, "contacts.email", addr)))
         return self.db.scalar(select(Contact).where(Contact.id == cid, Contact.user_id == self.user.id)) if cid else None
 
+    def project_discipline_for(self, word: str) -> str:
+        """The typed discipline as the user's own tag spells it when it matches one; otherwise the word as typed
+        (the Mac keeps it too). '' leaves it to the contact's first tag (create_project)."""
+        word = " ".join((word or "").split())[:40]
+        return self.tag_name_map().get(tags_mod.norm(word), word) if word else ""
+
+    def make_project_for(self, contact, proj: dict, commit=False):
+        """A project talked about on the phone form becomes a Project of this user, linked to the contact, on the
+        first board's first stage. `proj` has title, org, discipline, next_step, due, notes. None without a title."""
+        if not (proj.get("title") or "").strip():
+            return None
+        form = {"title": proj["title"], "org_name": proj.get("org") or "", "next_step": proj.get("next_step") or "",
+                "due": proj.get("due") or "", "notes": proj.get("notes") or ""}
+        disc = self.project_discipline_for(proj.get("discipline"))
+        if disc:
+            form["discipline"] = disc
+        return self.create_project(form, contact.id, commit=commit)
+
+    def add_typed_person(self, entry: dict):
+        """The owner typed someone in on the phone (/m/add): a contact (and the project talked about, if any) saved
+        straight into the CRM in one transaction. Same fields as a guest's entry, no entry row. (Contact, Project|None)."""
+        form = {"name": entry["name"], "org_name": entry["company"], "job_title": entry["role"],
+                "phone": entry["phone"], "location": entry["location"], "notes": entry["note"],
+                "follow_up": entry["catch_up_on"]}
+        try:
+            c = self.create_contact(form, entry["email"], commit=False)
+            proj = self.make_project_for(c, {"title": entry["project_title"], "org": entry["project_org"],
+                                             "discipline": entry["project_discipline"],
+                                             "next_step": entry["project_next_step"], "due": entry["project_due"],
+                                             "notes": entry["project_notes"]})
+            self.db.commit()
+        except HTTPException:
+            self.db.rollback()
+            raise
+        return c, proj
+
     def add_person(self, entry_id: int, now=None, auto=False) -> Contact:
         """Add: the entry becomes a contact, the catch-up day its follow-up (a reminder), the note says where it
         came from, web addresses in their note become links. One transaction. Never a dead end: an address that
@@ -245,26 +285,35 @@ class IntakeMixin:
             lines.append(f"Email: {e.email} (already on another contact, so not added here).")
         note = "\n".join(lines) + ("\n\n" + text if text else "") + ("\n" + "\n".join(overflow) if overflow else "")
         form = {"name": e.name, "org_name": e.company, "job_title": e.role, "phone": e.phone, "links": kept,
-                "notes": note, "follow_up": e.catch_up_on}
+                "notes": note, "follow_up": e.catch_up_on, "location": e.location}
         self._claim(entry_id, now)
         try:
             c = self.create_contact(form, "" if owner is not None else e.email, source="intake", capped=False,
                                     commit=False)
+            proj = self.make_project_for(c, self._entry_project(e))
             e = self._intake_entry(entry_id)
             e.contact_id = c.id
-            e.undo_json = json.dumps({"auto": True}) if auto else ""
+            saved = {"auto": True} if auto else {}
+            if proj is not None:
+                saved["project"] = proj.id
+            e.undo_json = json.dumps(saved) if saved else ""
             self.db.commit()
         except HTTPException:
             self.db.rollback()
             raise
         return c
 
+    @staticmethod
+    def _entry_project(e) -> dict:
+        return {"title": e.project_title, "org": e.project_org, "discipline": e.project_discipline,
+                "next_step": e.project_next_step, "due": e.project_due, "notes": e.project_notes}
+
     def undo_add_person(self, entry_id: int) -> None:
         e = self._intake_entry(entry_id)
         saved = json.loads(e.undo_json or "{}")
         if e.collected_at is None or e.contact_id is None or "edit" in saved:
             raise HTTPException(404, "Not found")
-        self.discard_contact(e.contact_id)                      # 409 when it was changed or is too old
+        self.discard_contact(e.contact_id, saved.get("project"))   # 409 when it was changed or is too old
         e.collected_at, e.contact_id, e.undo_json = None, None, ""
         self.db.commit()
 
@@ -289,7 +338,7 @@ class IntakeMixin:
                                      "Press Not the same person to add them separately, or Dismiss.")
         form = {"notes": notes, "links": joined}
         for field, val in (("name", e.name), ("org_name", e.company), ("job_title", e.role),
-                           ("phone", e.phone), ("follow_up", e.catch_up_on)):
+                           ("phone", e.phone), ("follow_up", e.catch_up_on), ("location", e.location)):
             if val and not (getattr(c, field) or "").strip():
                 form[field] = val
         self._claim(entry_id, now)
@@ -304,9 +353,11 @@ class IntakeMixin:
                 email_id = row.id
                 if not c.email:
                     c.email, set_primary = addr, True
+            proj = self.make_project_for(c, self._entry_project(self._intake_entry(entry_id)))
             e = self._intake_entry(entry_id)
             e.contact_id = c.id
-            e.undo_json = json.dumps({"edit": edit.id, "email": email_id, "set_primary": set_primary})
+            e.undo_json = json.dumps({"edit": edit.id, "email": email_id, "set_primary": set_primary,
+                                      **({"project": proj.id} if proj is not None else {})})
             self.db.commit()
         except HTTPException:
             self.db.rollback()
@@ -322,6 +373,8 @@ class IntakeMixin:
         if now - e.collected_at > timedelta(seconds=contacts_mod.MERGE_UNDO_SECONDS):
             raise HTTPException(409, "That can no longer be undone.")
         c = self.contact(e.contact_id)
+        if saved.get("project"):                                  # the project made with the merge goes with it
+            self._drop_made_project(saved["project"], c.id)
         self.undo_contact_edit(saved["edit"])
         if saved.get("email"):
             row = self.db.scalar(select(ContactEmail).where(

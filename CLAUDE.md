@@ -246,8 +246,19 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     (filled = looks like success, nothing stored), at most 10 posts per IP per 10 minutes, 30 entries per user per 10 minutes and 500
     uncollected per user (inserted first, counted after, so parallel posts cannot slip under), a 16 KB body cap refused unread, and 30
     wrong links per IP per 10 minutes. The server cleans everything itself (control characters out, name/company/role 100, email 254,
-    note 1000; phone stored as + and digits, a typed `+`/`00` wins, national 0 dropped except Italy; catch-up day is a chip turned into the
-    nearest Monday after today, or a date from today to 3 years). Entries (`intake_entries`) hold only what the guest typed, no address or
+    note 1000, location 120, project title 160, its organisation 120, discipline 40, next step 200, notes 1000; phone stored as + and
+    digits, a typed `+`/`00` wins, national 0 dropped except Italy; catch-up day: the page (a carbon copy of the Mac's `intake/index.html`,
+    owner decision, Guy: "same as my app") turns a chip (data-days 7/30/91) into the nearest Monday after today in the browser, like the
+    Mac, and sends that date; the server also still turns a chip name into the same Monday; any date must be from today to 3 years, and
+    a project date likewise). **The form is the Mac's, field for field (slice 69):** Name, Email, Phone, Company, What you do, Where
+    you're based, the three chips + a date, Anything else, the switch "We talked about a project" (Project, Organisation, Discipline,
+    Next step, When, Notes; whatever is typed counts whether or not the switch is open; a project needs a title), the trap field
+    `website`, Add, "Thanks — you're added." and Add another person. The guest sees no tag names: Discipline is a plain box on the
+    guest page (a select of the owner's own tags only on the signed-in `/m/add`). Not copied from the Mac: the phone location ("where we met"):
+    an entry holds no trace of the guest's device. Add in the CRM puts the location on the contact and turns a filled project into a
+    Project linked to that contact (first board, first stage; discipline = the owner's tag when it matches, else the word as typed),
+    in the same transaction; undo takes both back. `/m/add` (the signed-in home-screen page) is the SAME form, saving straight into the
+    CRM through `TenantScope` (contact + project, with Undo, CSRF required). Entries (`intake_entries`) hold only what the guest typed, no address or
     other trace of the guest, and wait uncollected for the CRM; the form never sends, schedules or touches mail, neither module
     imports IMAP/SMTP code or logs, and no content is logged. The QR code is made on the server (`segno`, inline SVG, nothing goes to a QR
     service). Entries are in the export (never the link or the settings) and, with the settings, in delete-everything; key rotation (`rotate.py`) re-encrypts the stored link in the same all-or-nothing pass, and a link that cannot be read shows "Make a new link"; switching off then on mints a fresh link; the web server's access log of a `GET /hi/<token>` holds the token (accepted: it is a link the owner hands out, and regenerate ends it); demo accounts get 403 on Settings.
@@ -293,7 +304,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     entry carries a mark (`welcome`: queued, sent, failed, uncertain, skipped, cancelled); Settings > Sent shows "Welcome mail to <name>" with
     the time (the name is read from the entry, so no new content is stored). A failure is one quiet log line (class name only) and
     that mark. Welcome settings and the count of welcomed addresses are in the export (never the hashes), settings and log hashes are
-    removed by delete-everything. Neither module imports IMAP/SMTP code or logs. Tests: `tests/test_welcome_mail.py`.
+    removed by delete-everything. Neither module imports IMAP/SMTP code or logs. **Slice 69 (the Mac's welcome, carbon copy):** the message takes `{first_name}` and `{name}` (the whole name, only when every word looks like a name, else the first name or "there"), plus up to 10 links (label + `https://`/`mailto:` address, sealed `links_json`) added under it as `[label](url)` lines, which go out twice from that one string: text with the address beside the words and an HTML part with real anchors (`sender.render_html`: escape first; only http, https, mailto become an href; no link, no second part). **Send me a test** queues one outbox row (kind `welcome`, no entry) to the sending mailbox's own address only, not saved, not a welcome (no log row, not in the daily cap), at most 10 an hour. A refused save re-shows Settings with everything typed still in the boxes. Tests: `tests/test_welcome_mail.py`, `tests/test_phone_form.py`.
 
 30. **Content is sealed per user; staff see none of it (slice 67).** `crypto.py`: each user has a data key (DEK, 32
     random bytes) stored only wrapped by the KEK (`user_keys`); the KEK is the file `KEK_FILE` (default `/etc/mailroom/kek`,

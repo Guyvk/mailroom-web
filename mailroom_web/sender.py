@@ -27,6 +27,7 @@ Rules, each tested (tests/test_replies.py):
 """
 
 import hashlib
+import html
 import imaplib
 import json
 import logging
@@ -158,6 +159,22 @@ def render_plain(body):
     return _LINK_RE.sub(one, body or "")
 
 
+def render_html(body):
+    """The HTML part for a message with links: the text escaped first, then each `[words](url)` becomes an anchor
+    (only http, https and mailto may be an href; anything else stays as the plain rendering shows it)."""
+    out, last = [], 0
+    for m in _LINK_RE.finditer(body or ""):
+        out.append(html.escape((body or "")[last:m.start()]))
+        url = clean_url(m.group(2))
+        if re.match(r"(?:https?|mailto):", url, re.I):
+            out.append(f'<a href="{html.escape(url, quote=True)}">{html.escape(m.group(1))}</a>')
+        else:
+            out.append(html.escape(m.group(1) if not url else f"{m.group(1)} ({url})"))
+        last = m.end()
+    out.append(html.escape((body or "")[last:]))
+    return "".join(out).replace("\n", "<br>\n")
+
+
 def threading_headers(original):
     """(In-Reply-To, References) from the original; both empty if it has no id."""
     mid = (original.message_id_raw or "").strip().strip("<>")
@@ -186,7 +203,13 @@ def build_message(*, from_address, to, cc, subject, body, in_reply_to="", refere
     if in_reply_to:
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = references or in_reply_to
-    msg.set_content(body)
+    if auto and _LINK_RE.search(body or ""):
+        # The welcome mail's links go twice, from the one string: text with the address beside the words, and HTML
+        # with a real link (invariant 29). No link, no second part.
+        msg.set_content(render_plain(body))
+        msg.add_alternative(f"<html><body>{render_html(body)}</body></html>", subtype="html")
+    else:
+        msg.set_content(body)
     return msg
 
 
