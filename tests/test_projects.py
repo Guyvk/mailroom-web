@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from mailroom_web.models import Project, ProjectEdit, ProjectThread, utcnow
+from mailroom_web.models import Message, Project, ProjectEdit, ProjectThread, utcnow
 
 from .helpers import make_mailbox
 from .test_contacts import msg
@@ -241,3 +241,66 @@ def test_demo_cannot_track(site):
     assert site.post(c, f"/messages/{mid}/track", {}).status_code == 403
     with site.factory() as db:
         assert db.scalars(select(Project)).all() == []
+
+
+# --- parity 13 Dec ---------------------------------------------------------------------------------------
+
+def test_back_on_the_board_puts_the_card_at_the_bottom_and_undo_restores_the_place(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    a, b, d = make(site, c, "A"), make(site, c, "B"), make(site, c, "D")
+    site.post(c, f"/projects/{a}/archive")
+    r = c.post("/m/api/projects/%d/unarchive" % a, data={"csrf_token": site.csrf(c)})
+    assert r.status_code == 200
+    assert row(site, a).rank > max(row(site, b).rank, row(site, d).rank)
+    order = [p["title"] for p in c.get("/m/api/pipeline").json()["projects"] if p["stage"] == "open"]
+    assert order == ["B", "D", "A"]
+    undo = r.json()["undo"]
+    assert c.post(undo, data={"csrf_token": site.csrf(c)}).status_code == 200
+    assert row(site, a).archived is True and row(site, a).rank < row(site, b).rank
+
+
+def test_open_mail_falls_back_to_the_last_mail_sent_to_the_contact(site):
+    from .test_contacts import seed
+    c = site.login("owner@example.com")
+    seed(site)
+    cid = {x["email"]: x["id"] for x in c.get("/m/api/contacts").json()["contacts"]}["pat@x.org"]
+    r = c.post("/m/api/projects", data={"csrf_token": site.csrf(c), "title": "Quote for Pat", "contact_id": str(cid)})
+    assert r.status_code == 200
+    proj = [p for p in c.get("/m/api/pipeline").json()["projects"] if p["title"] == "Quote for Pat"][0]
+    assert proj["mail_id"]                                     # not a dead button any more
+    with site.factory() as db:
+        m = db.get(Message, proj["mail_id"])
+        assert m.direction == "sent"
+
+
+def test_the_contact_reminder_card_offers_the_last_mail_sent(site):
+    from .test_contacts import seed
+    c = site.login("owner@example.com")
+    seed(site)
+    cid = {x["email"]: x["id"] for x in c.get("/m/api/contacts").json()["contacts"]}["pat@x.org"]
+    c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": site.csrf(c), "follow_up": "2030-01-01 call"})
+    rem = c.get("/m/api/pipeline").json()["reminders"]
+    assert rem["last_sent"][str(cid)]["id"]
+    js = open("mailroom_web/static/m/pipeline.js").read()
+    assert "Nothing in the archive was ever sent to this address" in js
+
+
+def test_settings_archived_projects_shows_stage_names_not_codes(site):
+    c = site.login("owner@example.com")
+    make_mailbox(site)
+    pid = make(site, c, "Old job")
+    site.post(c, f"/projects/{pid}/move", {"stage": "talking"})
+    site.post(c, f"/projects/{pid}/archive")
+    html = c.get("/settings").text
+    block = html[html.index("Opportunities you took off the board"):]
+    block = block[:block.index("</section>")] if "</section>" in block else block[:2500]
+    assert "Old job" in block and "Talking" in block and ">talking<" not in block
+    assert 'data-undo-title="Back on the board"' in block
+
+
+def test_pipeline_js_first_click_outside_still_acts_and_the_card_is_editable():
+    js = open("mailroom_web/static/m/pipeline.js").read()
+    assert "A first click away from the panel is never swallowed" in js
+    for needle in ('data-act="card-edit"', 'data-act="card-save"', "data-cfield", '"/m/api/contacts/" + id + "/edit"'):
+        assert needle in js

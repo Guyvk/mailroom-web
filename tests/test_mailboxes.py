@@ -164,3 +164,14 @@ def test_provider_pages_link_to_the_setup_pages(site):
         r = c.get(path)
         assert r.status_code == 200, path
         assert f'href="{url}" target="_blank" rel="noopener noreferrer"' in r.text, path
+
+
+def test_the_mailbox_form_has_a_test_connection_button_that_posts_what_is_typed(site):
+    c = site.login("a@example.com")
+    site.add_mailbox(c)
+    with site.factory() as db:
+        mb_id = db.scalar(select(Mailbox.id))
+    form = c.get(f"/mailboxes/{mb_id}/edit").text
+    assert 'id="mailbox-test"' in form and "Test connection" in form and 'data-url="/mailboxes/test"' in form
+    js = open("mailroom_web/static/app.js").read()
+    assert "mailbox-test" in js and "Tested as typed; nothing was saved." in js
