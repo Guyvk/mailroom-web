@@ -159,6 +159,25 @@ function fail(msg, focus){
   window.scrollTo(0, 0);
 }
 
+/* "Where we met" (the Mac's intake/index.html): asked for as soon as the page opens, while the owner still holds
+   the phone, and again whenever it comes back into view. Never waited for: no position, a refusal or a timeout
+   just means the contact goes without one. Owner's /m/add only; the guest form never asks. */
+const MAX_ACCURACY_M = 100000;
+const FIX_FRESH_MS = 30*60e3;
+let FIX = null;
+function locate(){
+  if(!OWNER || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => {
+    const {latitude, longitude, accuracy} = p.coords;
+    if(!(accuracy >= 0 && accuracy <= MAX_ACCURACY_M)) return;
+    FIX = {latitude, longitude, accuracy_m:Math.round(accuracy), at:Date.now()};
+    const w = document.getElementById('where'); if(w) w.hidden = false;
+  }, () => {}, {enableHighAccuracy:true, timeout:20000, maximumAge:120000});
+}
+const freshFix = () => FIX && Date.now() - FIX.at < FIX_FRESH_MS ? FIX : null;
+locate();
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') locate(); });
+
 function read(){
   const v = {};
   for(const k of ['name','email','company','job_title','location','note']){
@@ -172,6 +191,12 @@ function read(){
   for(const k of PROJECT){ const s = $(k).value.trim(); if(s) v[k] = s; }
   if($('project_discipline').value.trim()) v.project_discipline = $('project_discipline').value.trim();
   if(projDue.value) v.project_due = projDue.value;
+  const fix = OWNER ? freshFix() : null;
+  if(fix){
+    v.latitude = +fix.latitude.toFixed(5);
+    v.longitude = +fix.longitude.toFixed(5);
+    v.accuracy_m = fix.accuracy_m;
+  }
   return v;
 }
 

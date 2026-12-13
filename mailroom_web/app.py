@@ -1151,7 +1151,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except intake_mod.IntakeError as e:
             return refuse(400, str(e))
         try:
-            c, proj = scope.add_typed_person(entry)
+            where = intake_mod.clean_location(*(f.get(k) if isinstance(f.get(k), str) else None
+                                                for k in ("latitude", "longitude", "accuracy_m")))
+            c, proj = scope.add_typed_person(entry, where)
         except HTTPException as e:
             return refuse(e.status_code, str(e.detail))
         if not as_json:

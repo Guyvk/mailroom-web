@@ -71,3 +71,34 @@ def test_icons_are_served(site):
     c = site.login("owner@example.com")
     for size in (180, 192, 512):
         assert c.get(f"/static/icons/add-{size}.png").status_code == 200
+
+
+FIX = {"latitude": "52.36433", "longitude": "4.88330", "accuracy_m": "35"}
+
+
+def test_m_add_notes_where_we_met_with_a_maps_pin_like_the_mac(site):
+    c = site.login("owner@example.com")
+    page = c.get("/m/add").text
+    assert 'id="where" hidden' in page and "Where we met is noted too" in page
+    r = site.post(c, "/m/add", {**MAC_FORM, **FIX}, headers=FETCH)
+    assert r.status_code == 200, r.text
+    [k] = contacts(site)
+    assert "at 52.36433, 4.88330 (to within 35 m)." in k.notes
+    assert k.links.strip() == "https://maps.apple.com/?ll=52.36433,4.88330&q=Where%20we%20met"
+
+
+def test_m_add_without_or_with_a_vague_fix_notes_no_place(site):
+    c = site.login("owner@example.com")
+    site.post(c, "/m/add", {**MAC_FORM, "latitude": "52.3", "longitude": "4.8"}, headers=FETCH)   # half a position
+    site.post(c, "/m/add", {**MAC_FORM, "name": "Vague", "email": "vague@example.org", **FIX,
+                            "accuracy_m": "200000"}, headers=FETCH)                              # vaguer than 100 km
+    for k in contacts(site):
+        assert "maps.apple.com" not in (k.links or "") and "to within" not in (k.notes or "")
+
+
+def test_the_guest_form_never_asks_for_or_keeps_a_place(site):
+    c, link = turn_on(site)
+    page = site.client().get(link).text
+    assert 'id="where"' not in page
+    site.client().post(link, data={**MAC_FORM, **FIX})
+    assert all("52.36433" not in repr(vars(e)) for e in entries(site))
