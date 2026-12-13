@@ -1061,7 +1061,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/m/api/calendar/skip")
     def m_api_calendar_skip(kind: str = Form(""), match: str = Form(""), clear: str = Form(""), scope=Depends(scope_for)):
-        key = f"{kind}:{match.strip().lower() if kind != 'message' else match.strip()}"
+        key = f"{'from' if kind == 'sender' else kind}:{match.strip().lower() if kind != 'message' else match.strip()}"
         if kind not in ("sender", "domain", "message") or not match.strip() or len(key) > 300:
             raise HTTPException(400, "Say which sender, domain or message.")
         if kind == "message":

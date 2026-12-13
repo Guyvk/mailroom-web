@@ -169,7 +169,7 @@ def test_calendar_dialog_ics_and_not_an_invitation(site):
     assert "BEGIN:VEVENT" in j["ics"] and "SUMMARY:Launch" in j["ics"]
     assert c.post(f"/m/api/messages/{mid}/calendar", data={"csrf_token": tok, "date": "nope"}).status_code == 400
     c.post("/m/api/calendar/skip", data={"csrf_token": tok, "kind": "sender", "match": "ev@x.org"})
-    assert "sender:ev@x.org" in c.get("/m/api/digest").json()["calendar_skips"]
+    assert "from:ev@x.org" in c.get("/m/api/digest").json()["calendar_skips"]
     c.post("/m/api/calendar/skip", data={"csrf_token": tok, "kind": "sender", "match": "ev@x.org", "clear": "yes"})
     assert c.get("/m/api/digest").json()["calendar_skips"] == []
     other = site.login("b@example.com")

@@ -56,11 +56,11 @@ def setup(site, email="owner@example.com"):
 def test_a_new_user_gets_todays_piles_as_the_starter_set(site):
     c = site.login("owner@example.com")
     got = cats(c)
-    assert [x["bid"] for x in got] == ["needsyou", "money", "security", "events", "people", "newsletters", "other"]
-    assert [x["kind"] for x in got] == ["needs_you", "normal", "normal", "normal", "normal", "normal", "catch_all"]
+    assert [x["bid"] for x in got] == ["needsyou", "money", "security", "events", "music", "product", "people", "newsletters", "other"]
+    assert [x["kind"] for x in got] == ["needs_you", "normal", "normal", "normal", "normal", "normal", "normal", "normal", "catch_all"]
     assert got[1]["name"] == "Money & admin" and got[1]["color"] == "#f5c563"
     # a second read does not seed twice
-    assert len(cats(c)) == 7
+    assert len(cats(c)) == 9
 
 
 def test_starter_sorting_is_exactly_the_old_classifier(site):
@@ -184,8 +184,8 @@ def test_rule_validation_and_limits(site):
     # needs-you and the catch-all have no rules of their own
     first = cats(c)[0]["id"]
     assert rule(site, c, first, "subject_contains", "hello").status_code == 400
-    # 30 categories at most (7 starter + 23 more)
-    for i in range(22):
+    # 30 categories at most (9 starter + 21 more)
+    for i in range(20):
         mk(site, c, f"Cat {i}")
     assert api(site, c, "/m/api/categories", {"name": "One too many"}).status_code == 400
     # 300 rules at most

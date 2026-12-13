@@ -437,7 +437,7 @@
      calendar, nothing goes to a third party). A sender or domain marked "not an invitation" loses the button. ---- */
   function calSkipped(r) {
     var skips = (D && D.calendar_skips) || [], a = (r.email || "").toLowerCase(), dom = a.split("@")[1] || "";
-    return skips.indexOf("message:" + r.id) > -1 || (a && skips.indexOf("sender:" + a) > -1) || (dom && skips.indexOf("domain:" + dom) > -1);
+    return skips.indexOf("message:" + r.id) > -1 || (a && skips.indexOf("from:" + a) > -1) || (dom && skips.indexOf("domain:" + dom) > -1);
   }
   function calendarOpen(r) {
     postJ("/m/api/messages/" + r.id + "/calendar", {}).then(function (d) {
@@ -472,7 +472,6 @@
       { label: "Cancel", safe: true }]);
   }
   function calSkip(r) {
-    var key = "sender:" + (r.email || "").toLowerCase();
     postJ("/m/api/calendar/skip", { kind: "sender", match: (r.email || "").toLowerCase() }).then(function (d) {
       if (!d.ok) throw new Error("x");
       D.calendar_skips = d.skips; render();

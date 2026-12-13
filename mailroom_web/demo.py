@@ -141,6 +141,16 @@ def create(db, now: datetime | None = None, limit: int = 200):
             from_addr=addr, from_name=name,
             to_json=json.dumps(to), subject=subject, date=when,
             preview=text[:200], unread=unread, bulk=bulk, fetched_at=when))
+    # Needs you is the Mac's: mail from people you have written to. The demo has written to its regular correspondents.
+    for who, addr in (("Marta Keller", "marta@brightpath.example"), ("Tom Vermeer", "tom@vermeer-bikes.example"),
+                      ("Jonas Albrecht", "jonas@harbourlogistics.example"), ("Sam", "sam@family.example")):
+        uid += 1
+        when = now - timedelta(days=90)
+        db.add(Message(
+            user_id=user.id, mailbox_id=boxes[0].id, direction="sent", uid=uid, message_id_raw=_mid(f"old{uid}", user.id),
+            thread_id=_mid(f"old{uid}", user.id), from_addr=MAILBOXES[0][1], from_name="You",
+            to_json=json.dumps([{"name": who, "email": addr}]), subject="Earlier", date=when,
+            preview="", unread=False, bulk=False, fetched_at=when))
     db.commit()
     return user
 

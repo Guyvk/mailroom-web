@@ -47,6 +47,10 @@ class Site:
     def add(self, sender, subject, days, bulk, to=ME):
         self.n += 1
         with self.live.factory() as db:
+            if not bulk and not getattr(self, "_known", None) == sender:      # Needs you = people you have written to
+                db.add(Message(user_id=self.user.id, mailbox_id=self.mb, direction="sent", uid=self.n + 5000,
+                               thread_id=f"s{self.n}", from_addr=ME, to_json=json.dumps([{"name": "", "email": sender}]),
+                               subject="Earlier", date=utcnow() - timedelta(days=300)))
             m = Message(user_id=self.user.id, mailbox_id=self.mb, direction="inbox", uid=self.n,
                         thread_id=f"t{self.n}", from_addr=sender, from_name=sender.split("@")[0].title(),
                         to_json=json.dumps([{"name": "", "email": to}]), subject=subject,

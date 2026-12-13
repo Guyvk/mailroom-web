@@ -84,10 +84,10 @@ def clean(data: dict) -> dict:
         if not isinstance(nm, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in nm):
             raise PrefError("bad mailboxes")
         out["needs_mailboxes"] = sorted(set(nm))
-    if "calendar_skips" in data:      # "This is not an invitation" (the Mac's calendar_skips): "sender:a@b", "domain:x.com", "message:12"
+    if "calendar_skips" in data:      # "This is not an invitation" (the Mac's calendar_skips): "from:address", "domain:x.com", "message:12"
         cs = data["calendar_skips"]
         if (not isinstance(cs, list) or len(cs) > 500 or not all(isinstance(x, str) and len(x) <= 300
-                                                                and x.partition(":")[0] in ("sender", "domain", "message") and x.partition(":")[2] for x in cs)):
+                                                                and x.partition(":")[0] in ("from", "domain", "message") and x.partition(":")[2] for x in cs)):
             raise PrefError("bad calendar skips")
         out["calendar_skips"] = list(dict.fromkeys(cs))
     return out

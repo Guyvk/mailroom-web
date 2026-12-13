@@ -66,7 +66,7 @@
     <dl class="kv"><dt>Handled</dt><dd>{{ handled|length }} {{ 'conversation' if handled|length == 1 else 'conversations' }}</dd>
       <dt>Never need a reply</dt><dd>{{ never|length }} {{ 'sender' if never|length == 1 else 'senders' }}</dd></dl>
     <div class="srow"><button class="btn" type="button" id="showAgain"{% if not handled %} disabled{% endif %}>Show them all again</button></div>
-    <div class="opt" style="margin-top:12px"><input type="checkbox" id="showDone"><span class="t">Keep handled messages in the digest <span class="d">Struck through and faded, rather than gone.</span></span></div>
+    <div class="opt"><input type="checkbox" id="showDone"><span class="t">Keep handled messages in the digest <span class="d">Struck through and faded, rather than gone.</span></span></div>
     {% for r, subject in handled %}<div class="srow"><span class="ssub">{{ subject or '(conversation no longer stored)' }}</span><span class="swho">done</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/conversation/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this conversation back">&times;</button></div>{% endfor %}
     {% for r in never %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">never needs a reply</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/sender/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this sender back">&times;</button></div>{% endfor %}
     {% if not handled and not never %}<p class="hint show">Nothing handled yet.</p>{% endif %}

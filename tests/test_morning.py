@@ -20,6 +20,8 @@ _n = [0]
 
 def add_waiting(site, u, mb, addr, days, subject, name="", now=TUE, to="me@example.com"):
     _n[0] += 1
+    from .helpers import wrote_to
+    wrote_to(site, u, mb, addr, uid=500000 + _n[0] * 10)
     with site.factory() as db:
         m = Message(user_id=u, mailbox_id=mb, direction="inbox", uid=_n[0],
                     thread_id=f"t{_n[0]}", from_addr=addr, from_name=name,
