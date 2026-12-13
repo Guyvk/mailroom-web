@@ -930,6 +930,15 @@
       toast("ok", "Sending", "It is being handed to your mail server now.");
     }).catch(failed);
   }
+  /* The sender's address beside the name on the line you see before opening: a display name alone
+     ("Forms Response Receipts", your own name on a forwarded mail) does not say who wrote. */
+  function senderAddr(top, r) {
+    var a = (r.email || "").trim();
+    if (!a || a.toLowerCase() === String(r.from || "").trim().toLowerCase()) return;
+    var s = el("span", "addr", a);
+    s.title = "Sent from " + a;
+    top.appendChild(s);
+  }
   function card(r) {
     var m = el("div", "msg" + (r.waiting || r.back ? " hot" : ""));
     m.id = "m" + r.id;
@@ -938,6 +947,7 @@
     var mid = el("div", "mid");
     var top = el("div", "top");
     top.appendChild(el("span", "who", r.from));
+    senderAddr(top, r);
     if (r.unread) top.appendChild(tag("unread", "unread"));
     top.appendChild(tag("acct", r.mailbox));
     var waitingOff = r.reminder_id && !r.back && r.remind_date;
@@ -966,11 +976,13 @@
       function () { remindSheet(r); }));
     if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
     acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
-      function () { fixMenu(r, mb); }));
+      function () { fixMenu(r, fixHost); }));
     acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
       function () { markDone([r.id], r.id); }));
     row.appendChild(acts);
     m.appendChild(row);
+    var fixHost = el("div", "fixhost");
+    m.appendChild(fixHost);
 
     var body = el("div", "body");
     var mb = el("div", "mbody");
@@ -1059,6 +1071,7 @@
     var mid = el("div", "mid");
     var top = el("div", "top");
     top.appendChild(el("span", "who", head.from));
+    senderAddr(top, head);
     top.appendChild(tag("count", g.length + " messages"));
     var senders = {}; g.forEach(function (r) { senders[(r.from || "").toLowerCase()] = 1; });
     var n = Object.keys(senders).length;

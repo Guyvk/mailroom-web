@@ -1101,6 +1101,65 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         c = scope.create_contact(form, email)
         return JSONResponse({"id": c.id, "undo": f"/m/api/contacts/{c.id}/discard"})
 
+    # --- "Add contact" on the phone: one home-screen icon, two ways to add a person ---------------------------
+    ADD_FIELDS = ("name", "email", "phone", "country", "company", "role", "note")
+
+    def _add_page(request, scope, status=200, **ctx):
+        ctx.setdefault("form", {})
+        ctx.setdefault("error", "")
+        return render(request, "m/add.html", status=status, user=scope.user, view="crm",
+                      intake=scope.intake_state(), countries=intake_mod.COUNTRIES,
+                      country=(ctx["form"].get("country") or "NL"), **ctx)
+
+    @app.get("/m/add")
+    def m_add(request: Request, scope=Depends(scope_for)):
+        """The page the "Add contact" home-screen icon opens: hand the phone over (the user's own
+        "Let's stay in contact" form) or type the person in yourself."""
+        added = None
+        aid = request.query_params.get("added", "")
+        if aid.isdigit():
+            try:
+                c = scope.contact(int(aid))
+                added = {"id": c.id, "name": c.name or c.org_name or c.email or "Your new contact"}
+            except HTTPException:
+                added = None                   # someone else's id or a taken-back one: just the empty form
+        return _add_page(request, scope, added=added, undone=request.query_params.get("undone") == "1")
+
+    @app.post("/m/add")
+    async def m_add_save(request: Request, scope=Depends(scope_for)):
+        f = await request.form()
+        data = {k: (f.get(k) if isinstance(f.get(k), str) else "").strip() for k in ADD_FIELDS}
+        try:
+            phone = intake_mod.clean_phone(data["phone"], (data["country"] or "NL")[:2].upper())
+        except intake_mod.IntakeError as e:
+            return _add_page(request, scope, status=400, error=str(e), form=data)
+        form = {k: v for k, v in dict(name=data["name"], org_name=data["company"], job_title=data["role"],
+                                      phone=phone, notes=data["note"]).items() if v}
+        try:
+            c = scope.create_contact(form, data["email"])
+        except HTTPException as e:
+            return _add_page(request, scope, status=e.status_code, error=str(e.detail), form=data)
+        return RedirectResponse(f"/m/add?added={c.id}", status_code=303)
+
+    @app.post("/m/add/{contact_id}/undo")
+    def m_add_undo(request: Request, contact_id: int, scope=Depends(scope_for)):
+        try:
+            scope.discard_contact(contact_id)
+        except HTTPException as e:
+            if e.status_code == 404:
+                raise
+            return _add_page(request, scope, status=409, error=str(e.detail))
+        return RedirectResponse("/m/add?undone=1", status_code=303)
+
+    @app.get("/m/add.webmanifest")
+    def m_add_manifest():
+        """What Android shows when the page is put on the home screen. No user data; opens in the browser
+        so the sign-in the browser already holds is used (a stand-alone window would ask to sign in again)."""
+        icons = [{"src": f"/static/icons/add-{s}.png", "sizes": f"{s}x{s}", "type": "image/png"} for s in (192, 512)]
+        return JSONResponse({"name": "Mailroom: add contact", "short_name": "Add contact", "start_url": "/m/add",
+                             "scope": "/m/add", "display": "browser", "background_color": "#0f172a",
+                             "theme_color": "#0f172a", "icons": icons}, media_type="application/manifest+json")
+
     @app.post("/m/api/contacts/{contact_id}/discard")
     def m_api_contact_discard(contact_id: int, scope=Depends(scope_for)):
         scope.discard_contact(contact_id)

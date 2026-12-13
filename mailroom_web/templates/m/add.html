@@ -1,0 +1,71 @@
+{# "Add contact": the page the home-screen icon opens. Two ways: hand the phone over (the user's own Let's stay in
+   contact form) or type the person in yourself. A plain form, no script: it works on any phone. #}
+{% extends "m/page.html" %}
+{% block title %}Add contact{% endblock %}
+{% block head %}
+<link rel="manifest" href="/m/add.webmanifest">
+<link rel="apple-touch-icon" href="/static/icons/add-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/add-192.png">
+<meta name="apple-mobile-web-app-title" content="Add contact">
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="/static/m/add.css">
+{% endblock %}
+{% block content %}
+<div class="card narrow madd">
+  <h1>Add a contact</h1>
+
+  {% if added %}
+  <div class="madd-done" role="status">
+    <p><b>{{ added.name }}</b> is in your CRM.</p>
+    <div class="madd-row">
+      <a class="btn" href="/m/crm?open={{ added.id }}">Open</a>
+      <form method="post" action="/m/add/{{ added.id }}/undo"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Undo</button></form>
+    </div>
+    <p class="hint show">Undo works for 5 minutes, until you change the contact.</p>
+  </div>
+  {% elif undone %}
+  <p class="madd-done" role="status">Taken back. Nothing was saved.</p>
+  {% endif %}
+
+  <section class="madd-way" aria-labelledby="way1">
+    <h2 id="way1">Let them type it</h2>
+    {% if intake.enabled and intake.link %}
+    <p>Hand your phone over. They fill in your "Let's stay in contact" form and land under New people in your CRM.</p>
+    <p><a class="btn primary madd-big" href="{{ intake.link }}">Hand my phone over</a></p>
+    {% else %}
+    <p>Switch on your "Let's stay in contact" form first. Then people can type their own details on your phone.</p>
+    <p><a class="btn madd-big" href="/settings?intake=1">Switch it on in Settings</a></p>
+    {% endif %}
+  </section>
+
+  <section class="madd-way" aria-labelledby="way2">
+    <h2 id="way2">I'll type it</h2>
+    <form method="post" action="/m/add" id="madd-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <label for="name">Name</label>
+      <input id="name" name="name" autocomplete="off" autocapitalize="words" maxlength="100" value="{{ form.name or '' }}">
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="off" maxlength="254" value="{{ form.email or '' }}">
+      <label for="country">Phone: country</label>
+      <select id="country" name="country">{% for c, n, d in countries %}<option value="{{ c }}"{% if c == country %} selected{% endif %}>{{ n }} (+{{ d }})</option>{% endfor %}</select>
+      <label for="phone">Phone number</label>
+      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40" value="{{ form.phone or '' }}">
+      <label for="company">Company</label>
+      <input id="company" name="company" autocomplete="off" maxlength="100" value="{{ form.company or '' }}">
+      <label for="role">Role</label>
+      <input id="role" name="role" autocomplete="off" maxlength="100" value="{{ form.role or '' }}">
+      <label for="note">Note</label>
+      <textarea id="note" name="note" rows="3" maxlength="1000" placeholder="Where you met, what you talked about">{{ form.note or '' }}</textarea>
+      <button class="btn primary madd-big" type="submit">Save to my CRM</button>
+    </form>
+  </section>
+
+  <details class="madd-help">
+    <summary>Put this page on your home screen</summary>
+    <p><b>iPhone:</b> in Safari, tap Share, then "Add to Home Screen".</p>
+    <p><b>Android:</b> in Chrome, tap the ⋮ menu, then "Add to Home screen".</p>
+    <p>The icon opens this page, signed in, ready for the next person.</p>
+  </details>
+</div>
+{% endblock %}

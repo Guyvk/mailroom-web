@@ -111,6 +111,18 @@ def test_buckets_behave_like_the_mac(chromium, live, scheme):  # noqa: F811
         assert page.evaluate("() => getComputedStyle(document.querySelector('#list .bhead')).position") == "sticky"
         assert page.evaluate("() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth") <= 0
 
+        # --- Guy 13 Dec: Wrong bucket? and the sender's address are on the row before it is opened -----------
+        closed = page.evaluate("""() => { const m = [...document.querySelectorAll('#list .msg')].find(e => e.textContent.includes('Ten links worth your time'));
+            const b = m.querySelector('.act.rebucket'), a = m.querySelector('.top .addr');
+            return [m.classList.contains('expanded'), !!b && b.offsetParent !== null, a ? a.textContent : '']; }""")
+        assert closed == [False, True, "news@costa-films.example"]
+        page.evaluate("""() => { const m = [...document.querySelectorAll('#list .msg')].find(e => e.textContent.includes('Ten links worth your time'));
+            m.querySelector('.act.rebucket').click(); }""")                              # no open first
+        assert page.evaluate("() => { const f = document.querySelector('#list .fix'); return !!f && f.offsetParent !== null; }")
+        page.evaluate("""() => { const m = [...document.querySelectorAll('#list .msg')].find(e => e.textContent.includes('Ten links worth your time'));
+            m.querySelector('.act.rebucket').click(); }""")                              # the same press closes it again
+        assert page.evaluate("() => document.querySelectorAll('#list .fix').length") == 0
+
         # --- Wrong bucket?: the row moves at once, no reload ---------------------------------------------
         _open_picker(page, "Ten links worth your time")
         names = page.evaluate("() => [...document.querySelectorAll('.fix .fb button')].map(b => b.textContent.trim())")
