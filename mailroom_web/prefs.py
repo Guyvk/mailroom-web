@@ -8,9 +8,9 @@ TAB_DEFAULT_NAMES = {"today": "Digest", "crm": "CRM", "pipeline": "Pipeline", "s
 WORD_KEYS = ("contacts", "contact", "projects", "project")
 WORD_DEFAULTS = {"contacts": "Contacts", "contact": "Contact", "projects": "Projects", "project": "Project"}
 LIMITS = {"word": 30, "vip": 50, "addr": 254}
-KEYS = ("words", "tab_order", "tab_hidden", "start_tab", "waiting_days", "morning_days", "vip", "needs_mailboxes")
+KEYS = ("words", "tab_order", "tab_hidden", "start_tab", "waiting_days", "morning_days", "vip", "needs_mailboxes", "calendar_skips")
 DEFAULTS = {"words": {}, "tab_order": list(TABS), "tab_hidden": [], "start_tab": "today",
-            "waiting_days": None, "morning_days": [0, 1, 2, 3, 4], "vip": [], "needs_mailboxes": []}
+            "waiting_days": None, "morning_days": [0, 1, 2, 3, 4], "vip": [], "needs_mailboxes": [], "calendar_skips": []}
 _ADDR = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
 
 
@@ -84,6 +84,12 @@ def clean(data: dict) -> dict:
         if not isinstance(nm, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in nm):
             raise PrefError("bad mailboxes")
         out["needs_mailboxes"] = sorted(set(nm))
+    if "calendar_skips" in data:      # "This is not an invitation" (the Mac's calendar_skips): "sender:a@b", "domain:x.com", "message:12"
+        cs = data["calendar_skips"]
+        if (not isinstance(cs, list) or len(cs) > 500 or not all(isinstance(x, str) and len(x) <= 300
+                                                                and x.partition(":")[0] in ("sender", "domain", "message") and x.partition(":")[2] for x in cs)):
+            raise PrefError("bad calendar skips")
+        out["calendar_skips"] = list(dict.fromkeys(cs))
     return out
 
 

@@ -121,6 +121,15 @@
     chain.then(function () { location.reload(); }).catch(function () { again.disabled = false; again.textContent = "That did not work. Try again."; });
   });
 
+  /* Handled: "Keep handled messages in the digest" (the Mac's PREFS.showHandled, per browser). */
+  var keep = $("showDone");
+  if (keep) {
+    try { keep.checked = localStorage.getItem("mr-show-handled") === "1"; } catch (e) { /* none */ }
+    keep.addEventListener("change", function () {
+      try { if (keep.checked) localStorage.setItem("mr-show-handled", "1"); else localStorage.removeItem("mr-show-handled"); } catch (e) { /* none */ }
+    });
+  }
+
   /* Display: the Mac's three-way night mode (light, dark, match my system, which follows the device live) and
      compact rows. Both are per browser (the theme must be known before first paint, see static/theme.js). */
   var box = $("appearance");

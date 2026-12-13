@@ -240,6 +240,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             subject=ctx["subject"], in_reply_to=irt, references=refs)
         self.db.add(row)
         self.db.commit()
+        self.no_reply_conversation(message_id, outbox_id=row.id)   # Handled on send, stored here (the Mac's saveHandled)
         return row
 
     def outbox_item(self, outbox_id: int) -> Outbox:
@@ -267,6 +268,10 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             Outbox.status == "queued").values(
                 status="cancelled", cancelled_at=now or utcnow(), body_text="",
                 to_json="[]", cc_json="[]", subject="", in_reply_to="", references=""))
+        if res.rowcount == 1:                          # a reply that was handled on send comes back with its words
+            for r in self.db.scalars(select(ConversationRule).where(
+                    ConversationRule.user_id == self.user.id, ConversationRule.outbox_id == outbox_id)):
+                self.db.delete(r)
         if res.rowcount == 1 and row.kind == "welcome" and row.entry_id:
             # the address stays burned in welcome_log (never welcomed twice); the entry says it was cancelled
             self.db.execute(update(IntakeEntry).where(IntakeEntry.id == row.entry_id, IntakeEntry.user_id == self.user.id)
@@ -311,7 +316,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             if r.key == key:
                 first = next((c for c in self.categories() if c.kind == "needs_you"), None)
                 return {"bucket": first.name if first else "Needs you",
-                        "reason": "the last message of the conversation is from a person and you have not answered"}
+                        "reason": "you have written to this address before"}
         labels = {mb.id: mb.label for mb in self.mailboxes()}
         cb, why = classify.classify(msg.from_addr, msg.subject, msg.preview, msg.bulk)
         row = digest._row(msg, labels, cb, why)
@@ -326,16 +331,37 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
     def thread_key(self, msg):
         return self._thread_key_of(msg)
 
-    def no_reply_conversation(self, message_id: int) -> ConversationRule:
-        """Mark the conversation of this message as needing no reply."""
+    def handled_marks(self) -> dict:
+        """{conversation key: (through_id, created_at)}: what Handled covers (the Mac's per-message HANDLED set)."""
+        return {r.thread_key: (r.through_id, r.created_at) for r in self.db.scalars(
+            select(ConversationRule).where(ConversationRule.user_id == self.user.id))}
+
+    def correspondents(self) -> dict:
+        """{address: times you wrote to it}: every To and Cc of every message you sent (the Mac's `correspondents()`)."""
+        tally = {}
+        for m in self.messages("sent"):
+            for raw in (m.to_json, m.cc_json):
+                for item in json.loads(raw or "[]"):
+                    a = (item.get("email") or "").strip().lower()
+                    if a:
+                        tally[a] = tally.get(a, 0) + 1
+        return tally
+
+    def no_reply_conversation(self, message_id: int, outbox_id=None) -> ConversationRule:
+        """Handled: mark the messages of this conversation that are stored now. A later message in it is new again
+        (the Mac marks the message, not the conversation for ever)."""
         msg = self.message(message_id)
-        key = self._thread_key_of(msg)
+        keys = self.thread_keys_all()
+        key = keys.get(msg.id, msg.thread_id or f"msg{msg.id}")
+        through = max([i for i, k in keys.items() if k == key] + [msg.id])
         rule = self.db.scalar(select(ConversationRule).where(
             ConversationRule.user_id == self.user.id, ConversationRule.thread_key == key))
         if rule is None:
-            rule = ConversationRule(user_id=self.user.id, thread_key=key)
+            rule = ConversationRule(user_id=self.user.id, thread_key=key, through_id=through, outbox_id=outbox_id)
             self.db.add(rule)
-            self.db.commit()
+        else:
+            rule.through_id = max(rule.through_id or 0, through)
+        self.db.commit()
         return rule
 
     def never_reply_sender(self, message_id: int) -> SenderRule:
@@ -1183,7 +1209,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         pool = self.messages("inbox") + self.messages("sent")
         own = self._own_addresses(pool)
         waiting = [w for w in conversations.waiting_on_you(
-            pool, own, now, self.conversation_rule_keys(), self.sender_rule_addresses())
+            pool, own, now, self.handled_marks(), self.sender_rule_addresses())
             if (w.message.from_addr or "").lower() in addrs]
 
         def involves(m):

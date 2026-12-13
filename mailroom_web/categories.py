@@ -19,7 +19,7 @@ NAME_MAX, NOTE_MAX, VALUE_MAX = 60, 200, 100
 KINDS = ("needs_you", "normal", "catch_all")
 FIELDS = ("from_address", "from_domain", "to_address", "mailbox", "subject_contains",
           "preview_contains", "list_mail", "contact_tag", "smart")
-SMART = ("money", "security", "events", "newsletters", "automated", "people")
+SMART = ("money", "security", "events", "newsletters", "automated", "people", "music", "product")
 FIELD_WORDS = {
     "from_address": "Sender is", "from_domain": "Sender's domain is", "to_address": "Sent to my address",
     "mailbox": "Arrived in mailbox", "subject_contains": "Subject contains",
@@ -27,7 +27,7 @@ FIELD_WORDS = {
     "smart": "Looks like",
 }
 SMART_WORDS = {"money": "money & bills", "security": "security alerts", "events": "invitations & events",
-               "newsletters": "newsletters", "automated": "automated mail", "people": "mail from people"}
+               "newsletters": "newsletters", "automated": "automated mail", "people": "mail from people", "music": "music industry mail", "product": "product & service mail"}
 # The Mac palette (same colours as the starter set) plus any #rrggbb.
 PALETTE = ("#00e599", "#f5c563", "#a78bfa", "#6366f1", "#94a3b8", "#86efac", "#6b7280",
            "#f87171", "#38bdf8", "#fb923c", "#f472b6", "#2dd4bf")
@@ -37,17 +37,20 @@ UNDO_KEEP_DAYS = 30
 NEEDS_NOTE = "Not list mail, and from an address you have written to before — or a thread you named by hand."
 # (key, name, colour, note, kind, [(field, value)]) in the Mac's order. The six piles of the app before
 # slice 43: each starter category holds one built-in detector that is exactly what classify() decided,
-# so a user who never opens Settings sees the same sorting as before.
+# so a user who never opens Settings sees the same sorting as before. Music and Product are the Mac's two other piles: they are
+# in the set a NEW account is seeded with, and never added to an existing one (invariant 32).
 STARTER = (
     ("needsyou", "Needs you", "#00e599", NEEDS_NOTE, "needs_you", ()),
     ("money", "Money & admin", "#f5c563", "The subject or body mentions a payment, an invoice, or a tax or benefits body.", "normal", (("smart", "money"),)),
     ("security", "Security & account alerts", "#a78bfa", "Logins, two-factor changes and account alerts, matched ahead of money so a card warning lands here rather than there.", "normal", (("smart", "security"),)),
     ("events", "Events & invitations", "#6366f1", "An invitation, or mail from an event platform — everything here has a date that expires.", "normal", (("smart", "events"),)),
+    ("music", "Music industry", "#22d3ee", "A known music domain, or a subject about labels, releases, promos or venues.", "normal", (("smart", "music"),)),
+    ("product", "Product & service mail", "#94a3b8", "Matched on the sending domain: a service you use, or one that wants you to.", "normal", (("smart", "product"),)),
     ("people", "People", "#94a3b8", "Mail from people that does not wait on a reply.", "normal", (("smart", "people"),)),
     ("newsletters", "Newsletters & reading", "#86efac", "A subscribed newsletter, or list mail the sender declared with no better home to go to.", "normal", (("smart", "newsletters"),)),
     ("other", "Not classified", "#6b7280", "No rule matched and the sender declared nothing, listed so the gap is visible rather than hidden in a wrong pile.", "catch_all", ()),
 )
-LEGACY_KEYS = ("people", "money", "security", "events", "newsletters", "other")
+LEGACY_KEYS = ("music", "product", "people", "money", "security", "events", "newsletters", "other")
 
 
 def norm(text):
@@ -233,7 +236,12 @@ class Sorter:
                 elif field == "contact_tag":
                     ok = norm(v) in self.tags_of.get(addr, ())
                 elif field == "smart":
-                    ok = row.bucket == v
+                    if v == "music":
+                        ok = classify.is_music(row.bucket, row.from_addr, row.subject, row.preview)
+                    elif v == "product":
+                        ok = classify.is_product(row.bucket, row.from_addr, row.subject, row.preview)
+                    else:
+                        ok = row.bucket == v
                 else:
                     ok = False
                 if ok:

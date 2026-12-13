@@ -233,7 +233,13 @@
     });
   }
   function laterHits() { return (D.later_items || []).filter(matches); }
-  function live(items) { return items.filter(function (r) { return !doneIds[r.id] && matches(r); }); }
+  /* Handled rows are sent by the server flagged `done` (and a press in this page marks the same in memory). They are
+     out of every count; a search finds them and Settings, "Keep handled messages in the digest" shows them, struck
+     through (the Mac's showHandled). */
+  function isDone(r) { return !!(r.done || doneIds[r.id]); }
+  function showHandled() { try { return localStorage.getItem("mr-show-handled") === "1"; } catch (e) { return false; } }
+  function live(items) { return items.filter(function (r) { return !isDone(r) && matches(r); }); }
+  function shownRows(items) { return (query || showHandled()) ? items.filter(matches) : live(items); }
 
   /* ---- lede, sub, pills ---- */
   function bold(parent, text) { parent.appendChild(el("b", "", text)); }
@@ -408,7 +414,7 @@
     post("/m/api/messages/" + row.id + "/later", { choice: "date", date: date }).then(function (r) {
       doneIds[row.id] = true; render();
       toast("ok", "Put off until " + remindShort(date),
-        (row.subject || "(no subject)") + "\nBack on " + remindDateText(date) + ", in the same place.",
+        (row.subject || "(no subject)") + "\nBack on " + remindDateText(date) + " at 07:00, in the same place.",
         [["Undo", function () {
           post(r.undo).then(function () { delete doneIds[row.id]; load(); })
             .catch(function () { toast("bad", "Reminder unchanged", "Nothing was changed. Try again."); });
@@ -425,6 +431,55 @@
             .catch(function () { toast("bad", "Not put back", "Nothing was changed. Try again."); });
         }]] : null);
     }).catch(function () { toast("bad", "Reminder unchanged", "Nothing was changed. Try again."); });
+  }
+  /* ---- Events: Add to calendar / This is not an invitation (the Mac's calendarDialog). The rules read the stored
+     subject and preview; every field is yours to correct; Save gives a .ics file (nothing is written to a mailbox or a
+     calendar, nothing goes to a third party). A sender or domain marked "not an invitation" loses the button. ---- */
+  function calSkipped(r) {
+    var skips = (D && D.calendar_skips) || [], a = (r.email || "").toLowerCase(), dom = a.split("@")[1] || "";
+    return skips.indexOf("message:" + r.id) > -1 || (a && skips.indexOf("sender:" + a) > -1) || (dom && skips.indexOf("domain:" + dom) > -1);
+  }
+  function calendarOpen(r) {
+    postJ("/m/api/messages/" + r.id + "/calendar", {}).then(function (d) {
+      if (!d.ok) throw new Error("x");
+      calendarDialog(r, d.fields);
+    }).catch(function () { toast("bad", "Could not read the event", "Try again in a moment."); });
+  }
+  function calendarDialog(r, f) {
+    var box = el("div", "caldlg"), inputs = {};
+    box.appendChild(para("Filled in by rules from the subject and the start of the mail. Check the date: a wrong one you can see and fix is better than a right one you never looked at.", "hint"));
+    [["title", "Title", f.title], ["date", "Date (YYYY-MM-DD)", f.date], ["start", "Starts (HH:MM)", f.start], ["end", "Ends (HH:MM)", f.end], ["location", "Where", f.location]].forEach(function (x) {
+      var row = el("div", "cf"), lab = el("label", "", x[1]), inp = el("input", "mlink"); inp.type = "text"; inp.value = x[2] || ""; inp.autocomplete = "off";
+      lab.htmlFor = inp.id = "cal_" + x[0]; inputs[x[0]] = inp; row.appendChild(lab); row.appendChild(inp); box.appendChild(row);
+    });
+    var nrow = el("div", "cf"), nl = el("label", "", "Notes"), nt = el("textarea", "mlink"); nt.rows = 5; nt.value = f.notes || ""; nl.htmlFor = nt.id = "cal_notes"; inputs.notes = nt;
+    nrow.appendChild(nl); nrow.appendChild(nt); box.appendChild(nrow);
+    var skipRow = el("label", "calskip"), skip = el("input"); skip.type = "checkbox"; skip.id = "cal_skip";
+    skipRow.appendChild(skip); skipRow.appendChild(document.createTextNode(" This is not an invitation (stop offering Calendar for mail from " + (r.email || "this sender") + ")"));
+    box.appendChild(skipRow);
+    askModal("Add to calendar", box, [
+      { label: "Save .ics file", cls: "primary", fn: function () {
+        if (skip.checked) { calSkip(r); return; }
+        var data = {}; Object.keys(inputs).forEach(function (k) { data[k] = inputs[k].value; });
+        postJ("/m/api/messages/" + r.id + "/calendar", data).then(function (d) {
+          if (!d.ok) { toast("bad", "Not saved", d.error || "Check the date and times."); return; }
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([d.ics], { type: "text/calendar" })); a.download = d.filename;
+          document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
+          toast("ok", "Calendar file saved", d.filename + "\nOpen it to add it to your calendar.");
+        }).catch(failed);
+      } },
+      { label: "Cancel", safe: true }]);
+  }
+  function calSkip(r) {
+    var key = "sender:" + (r.email || "").toLowerCase();
+    postJ("/m/api/calendar/skip", { kind: "sender", match: (r.email || "").toLowerCase() }).then(function (d) {
+      if (!d.ok) throw new Error("x");
+      D.calendar_skips = d.skips; render();
+      toast("ok", "Not an invitation", "Calendar is not offered for mail from " + r.email + " any more.", [["Undo", function () {
+        postJ("/m/api/calendar/skip", { kind: "sender", match: (r.email || "").toLowerCase(), clear: "yes" }).then(function (u) { D.calendar_skips = u.skips || []; render(); }).catch(failed);
+      }]]);
+    }).catch(failed);
   }
   function track(row) {
     if (row.opp_url) { window.location.href = row.opp_url; return; }       /* already an opp: open it, never a second one */
@@ -467,10 +522,12 @@
     return p;
   }
   function remindSheet(row) {
+    /* The Mac's REMIND_HOUR: it comes back at 07:00, so today can still be picked until then. */
     var todayIso = todayOf(), tomorrowIso = ymd(dayMs(todayIso) + 86400000), lastIso = ymd(dayMs(todayIso) + 366 * 86400000);
+    var firstIso = (window.MrDates && MrDates.nowHour && MrDates.nowHour() < 7) ? todayIso : tomorrowIso;
     var existing = row.reminder_id && row.remind_date ? row.remind_date : "";
-    var pending = existing && existing >= tomorrowIso;            /* still waiting: a day that can be kept */
-    var start = dayMs(pending ? existing : tomorrowIso), sd = new Date(start);
+    var pending = existing && existing >= firstIso;            /* still waiting: a day that can be kept */
+    var start = dayMs(pending ? existing : firstIso), sd = new Date(start);
     var pick = { year: sd.getUTCFullYear(), month: sd.getUTCMonth(), chosen: pending ? existing : "" };
     var box = el("div", "rmsheet");
     box.appendChild(para("This message leaves the digest until the morning of the day you pick, and comes back in the same place \u2014 same bucket, same order. Nothing is sent, nothing is marked read, and the message itself is not touched.", "hint"));
@@ -479,13 +536,13 @@
     var quick = el("div", "rmquick"), cal = el("div", "rmcal"), sum = el("p", "rmsum");
     function summary() {
       sum.textContent = "";
-      if (!pick.chosen) { sum.textContent = "Pick a day. It comes back that morning."; return; }
+      if (!pick.chosen) { sum.textContent = "Pick a day. It comes back that morning, at 07:00."; return; }
       sum.appendChild(document.createTextNode("Back on "));
       sum.appendChild(el("b", "", remindDateText(pick.chosen)));
-      sum.appendChild(document.createTextNode(", first thing in the morning."));
+      sum.appendChild(document.createTextNode(", at 07:00 \u2014 before the day's first fetch."));
     }
     function choose(iso) {
-      if (iso < tomorrowIso || iso > lastIso) return;
+      if (iso < firstIso || iso > lastIso) return;
       pick.chosen = iso;
       var d = new Date(dayMs(iso)); pick.year = d.getUTCFullYear(); pick.month = d.getUTCMonth();
       redraw();
@@ -518,7 +575,7 @@
       for (n = 1; n <= days; n++) (function (day) {
         var iso = pick.year + "-" + pad(pick.month + 1) + "-" + pad(day);
         var b = el("button", "rmday" + (pick.chosen === iso ? " on" : "") + (iso === todayIso ? " today" : ""), String(day)); b.type = "button";
-        if (iso < tomorrowIso) { b.disabled = true; b.title = "That morning has already gone by"; }
+        if (iso < firstIso) { b.disabled = true; b.title = "That morning has already gone by"; }
         else if (iso > lastIso) { b.disabled = true; b.title = "More than a year away"; }
         b.addEventListener("click", function () { choose(iso); });
         grid.appendChild(b);
@@ -940,7 +997,7 @@
     top.appendChild(s);
   }
   function card(r) {
-    var m = el("div", "msg" + (r.waiting || r.back ? " hot" : ""));
+    var m = el("div", "msg" + (r.waiting || r.back ? " hot" : "") + (isDone(r) ? " done" : ""));
     m.id = "m" + r.id;
     var row = el("div", "row");
     row.appendChild(el("div", "av", r.initials));
@@ -975,6 +1032,10 @@
         : "Take this out of the digest until a morning you pick. It comes back in the same place.",
       function () { remindSheet(r); }));
     if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
+    if (r.bucket === "events" && !calSkipped(r) && !D.demo) {
+      acts.appendChild(btn("act cal", "Calendar", "Put this in your calendar: you check the date, then save a .ics file",
+        function () { calendarOpen(r); }));
+    }
     acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
       function () { fixMenu(r, fixHost); }));
     acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
@@ -1034,8 +1095,24 @@
       r.opp_url = d.opp_url;
     }
   }
+  /* A long message becomes a frame: banner on top, reply and Send pinned at the bottom, the mail scrolling between
+     (the Mac's fitOpen). Measured with the body shown and `tall` off; re-measured when the text arrives and on resize. */
+  function frameChrome() {
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--frame-chrome"));
+    return v || 116;
+  }
+  function fitOpen(m) {
+    m.classList.remove("tall");
+    if (m.classList.contains("expanded") && m.scrollHeight > window.innerHeight - frameChrome()) m.classList.add("tall");
+  }
+  var fitTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll(".msg.expanded"), fitOpen); }, 150);
+  });
   function toggle(m, r, pre, rep, mb, trackBtn) {
     var open = m.classList.toggle("expanded");
+    if (open) fitOpen(m); else m.classList.remove("tall");
     /* 'start' with the scroll margin above, so the banner lands under the sticky header, not behind it. */
     if (open) { try { m.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { /* old browser */ } }
     if (open && !pre.getAttribute("data-loaded")) {
@@ -1048,6 +1125,7 @@
           r.signoff = d.signoff || "";
           openedExtras(mb, pre, d, trackBtn, r);
           if (!D.demo) replyBox(r, rep, d.reply, d.text, d);
+          fitOpen(m);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });
     }
@@ -1103,7 +1181,7 @@
     var any = false;
     D.buckets.forEach(function (b) {
       if (off[b.id]) return;
-      var items = live(b.items);
+      var items = shownRows(b.items);
       if (!items.length) return;
       any = true;
       var s = el("section", "bucket"); s.id = "b-" + b.id;
@@ -1115,6 +1193,7 @@
       h.appendChild(btn("btop", "top ↑", "Back to the top of the page", function () { window.scrollTo({ top: 0, behavior: "smooth" }); }));
       s.appendChild(h);
       s.appendChild(el("div", "bnote", b.note));
+      items.forEach(function (r) { r.bucket = b.id; });
       groups(items).forEach(function (g) { s.appendChild(thread(g)); });
       list.appendChild(s);
     });
@@ -1182,7 +1261,9 @@
      until no mailbox is waiting, and shows what arrived without a reload. */
   function fetchDone(ok) {
     fb.disabled = false; fb.textContent = "Fetch new mail";
-    if (ok) toast("ok", "Fetched", "New mail is in and the page was updated.");
+    var bad = (D && D.problems) || [];
+    if (ok && bad.length) toast("bad", "Could not fetch", bad.map(function (p) { return p.label + ": " + (p.error || "did not fetch"); }).join("\n"), null, null, { sticky: true });
+    else if (ok) toast("ok", "Fetched", "New mail is in and the page was updated.");
     else toast("warn", "Still checking", "Your mailboxes are slow to answer. The page updates by itself when they are read.");
   }
   function fetchWait(tries) {

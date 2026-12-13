@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -89,6 +89,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ai_limiter = ai_mod.RateLimiter()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.add_extension(words_mod.WordsExtension)
+    templates.env.template_class = release_mod.StampedTemplate      # CSS/JS links carry ?v=<release>
 
     @pass_context
     def _w(context, text):
@@ -674,8 +675,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             m = _re.match(r"\s*(\d{4}-\d{2}-\d{2})", c.follow_up or "")
             return m.group(1) if m else ""
         due_contacts = sorted([c for c in scope.follow_up_contacts() if _day(c) and _day(c) <= local],
-                              key=lambda c: (_day(c), c.id))[:10]
-        due_projects = scope.next_steps_due(now)[:10]
+                              key=lambda c: (_day(c), c.id))
+        due_projects = scope.next_steps_due(now.astimezone(zi))   # the local day, as the Mac; no limit on the number of cards (the Mac, BA 4646-4653)
         sent = scope.last_sent_to_contacts() if due_contacts or due_projects else {}
         for c in due_contacts:
             m = sent.get(c.id)
@@ -1028,6 +1029,48 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         title = conversations._PREFIX_RE.sub("", msg.subject or "").strip()
         return JSONResponse({"opp_id": 0, "opp_title": "", "contact_id": cid or 0, "title": title,
                              "sender": msg.from_name or msg.from_addr or "", "date": ""})
+
+    # Events: Add to calendar and "This is not an invitation" (the Mac's /mail/calendar, /mail/calendar/skip). The rules read
+    # the stored subject and 200-character preview; the user checks every field; the answer is a .ics the browser saves
+    # (the Mac's "Save a file instead"). Nothing is written to a mailbox or a calendar, nothing goes to a third party.
+    @app.post("/m/api/messages/{message_id}/calendar")
+    def m_api_calendar(message_id: int, title: str = Form(None), date: str = Form(None), start: str = Form(None),
+                       end: str = Form(None), location: str = Form(None), notes: str = Form(None),
+                       scope=Depends(scope_for)):
+        from . import calendar_event
+        msg = scope.message(message_id)
+        fields = calendar_event.extract({"subject": msg.subject, "snippet": msg.preview, "from_name": msg.from_name,
+                                         "from_addr": msg.from_addr, "message_id": f"{msg.id}",
+                                         "date": msg.date.isoformat() if msg.date else ""})
+        given = {"title": title, "date": date, "start": start, "end": end, "location": location, "notes": notes}
+        if any(v is not None for v in given.values()):
+            for k, v in given.items():
+                if v is not None:
+                    fields[k] = v[:4000]
+            try:
+                ics = calendar_event.build_ics(fields)
+            except ValueError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        else:
+            try:
+                ics = calendar_event.build_ics(fields) if fields.get("date") else None
+            except ValueError:
+                ics = None
+        name = re.sub(r"[^A-Za-z0-9]+", "-", fields.get("title") or "event").strip("-").lower()
+        return JSONResponse({"ok": True, "fields": fields, "ics": ics, "filename": (name or "event")[:60] + ".ics"})
+
+    @app.post("/m/api/calendar/skip")
+    def m_api_calendar_skip(kind: str = Form(""), match: str = Form(""), clear: str = Form(""), scope=Depends(scope_for)):
+        key = f"{kind}:{match.strip().lower() if kind != 'message' else match.strip()}"
+        if kind not in ("sender", "domain", "message") or not match.strip() or len(key) > 300:
+            raise HTTPException(400, "Say which sender, domain or message.")
+        if kind == "message":
+            scope.message(int(match) if match.strip().isdigit() else 0)                       # someone else's message is a 404
+        skips = [x for x in scope.prefs()["calendar_skips"] if x != key]
+        if clear != "yes":
+            skips.append(key)
+        scope.set_prefs({"calendar_skips": skips})
+        return JSONResponse({"ok": True, "skips": skips})
 
     @app.post("/m/api/messages/{message_id}/track")
     def m_api_track(message_id: int, scope=Depends(scope_for)):
