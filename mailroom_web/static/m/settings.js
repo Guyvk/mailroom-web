@@ -43,7 +43,19 @@
       p.disabled = true;
       var body = new URLSearchParams(); body.set("csrf_token", csrf);
       fetch(p.getAttribute("data-post"), { method: "POST", credentials: "same-origin", body: body, headers: { "X-CSRF-Token": csrf } })
-        .then(function (r) { if (!r.ok) throw new Error("x"); location.reload(); })
+        .then(function (r) {
+          if (!r.ok) throw new Error("x");
+          var title = p.getAttribute("data-undo-title");
+          if (!title) { location.reload(); return null; }
+          /* "Back on the board" says so, with an Undo (the Mac's unarchiveOpp), and the row leaves the list. */
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            var row = p.closest(".srow"); if (row) row.hidden = true;
+            toast(title, p.getAttribute("data-undo-text") || "", j.undo ? function () {
+              var b2 = new URLSearchParams(); b2.set("csrf_token", csrf);
+              fetch(j.undo, { method: "POST", credentials: "same-origin", body: b2, headers: { "X-CSRF-Token": csrf } }).then(function () { location.reload(); });
+            } : null);
+          });
+        })
         .catch(function () { p.disabled = false; p.title = "That did not work. Try again."; });
     }
   });

@@ -22,31 +22,31 @@ def _row(c, emails, now, names, hidden=False, cols=None):
     return {"id": c.id, "name": c.name or "", "email": c.email, "emails": ([c.email] if c.email in (emails or []) else []) + [a for a in (emails or []) if a != c.email] if emails else ([c.email] if c.email else []),
             "company": c.org_name, "job_title": c.job_title, "kind": c.kind, "location": c.location,
             "tags": [n for n in dict.fromkeys(names.get(tags_mod.norm(t), t) for t in tags_mod.split(c.tags))], "confirmed": bool(c.confirmed), "follow_up": c.follow_up, "hidden": hidden,
-            "notes": (c.notes or "")[:5000], "imported": bool(c.imported_from), "phone_at": phone_at(c),
+            "notes": c.notes or "", "imported": bool(c.imported_from), "phone_at": phone_at(c),
             "last": c.last_contact.isoformat() if c.last_contact else "",
             "ago": timeago.ago(c.last_contact, now) if c.last_contact else "",
             "msg_in": c.msg_in, "msg_out": c.msg_out, "initials": initials(c.name or c.email),
             "cols": {str(k): v for k, v in (cols or {}).get(c.id, {}).items()}}
 
 
-def statuses(rows, merged, now):
-    """The Mac's Status column, in its words: new, duplicate?, +N merged, edited. Fills row["status"] and
-    row["st_rank"] (how many marks, the Mac's sort: most first). Names only, no mail text."""
-    seen = {}
+def statuses(rows, merged, now, facts=None):
+    """The Mac's Status column, in its meaning (build_app.py:8071-8080), in its words:
+    `new` = added by hand or through the phone form and still within the week the web keeps in place of Apply
+    (mail-made contacts are never "new"); `duplicate?` = made from a form entry that arrived with a match still in
+    the CRM and not dismissed; `+N` = merged in; `edited` = changed by hand (a journalled edit, not undone), and a
+    new contact counts as edited like the Mac's. Fills row["status"] and row["st_rank"] (how many marks, most first).
+    Names only, no mail text."""
+    facts = facts or {"edited": set(), "dups": set()}
     for c, r in rows:
-        key = " ".join((c.name or "").lower().split())
-        if len(key.split()) >= 2:
-            seen.setdefault(key, []).append(r)
-    for c, r in rows:
-        key = " ".join((c.name or "").lower().split())
         st = []
-        if c.created_at and (now - c.created_at).days < 7:
+        fresh = c.source in ("manual", "intake") and c.created_at and (now - c.created_at).days < 7
+        if fresh:
             st.append({"k": "new", "t": "new"})
-        if len(seen.get(key, [])) > 1:
+        if c.id in facts["dups"] and fresh:
             st.append({"k": "dup", "t": "duplicate?"})
         if merged.get(c.id):
             st.append({"k": "merge", "t": "+%d" % merged[c.id]})
-        if c.updated_at and c.created_at and (c.updated_at - c.created_at).total_seconds() > 60:
+        if fresh or c.id in facts["edited"]:
             st.append({"k": "edited", "t": "edited"})
         r["status"] = st
         r["st_rank"] = len(st)
@@ -59,7 +59,7 @@ def list_json(scope, now):
     names, cols = scope.tag_name_map(), scope.column_values()
     cs = scope.contacts_list(sort="name")
     rows = [_row(c, emails.get(c.id), now, names, cols=cols) for c in cs]
-    statuses(list(zip(cs, rows)), scope.merged_counts(), now)
+    statuses(list(zip(cs, rows)), scope.merged_counts(), now, scope.status_facts(now))
     gone = [_row(c, emails.get(c.id), now, names, hidden=True, cols=cols) for c in scope.hidden_contacts()]
     return {"demo": bool(scope.user.is_demo), "contacts": rows, "hidden": gone,
             "tags": scope.tag_names(), "tag_list": scope.tags_json(), "fields": scope.fields_json(),
@@ -97,6 +97,7 @@ def detail_json(scope, contact_id, now):
     values = scope.field_values(c.id)
     out["cf"] = [dict(f, value=values.get(f["id"], "")) for f in scope.fields_json()]
     out.update({
+        "email_labels": scope.address_labels(c.id), "label_suggest": scope.known_address_labels(),
         "notes": c.notes, "links": c.links.splitlines(), "phone": c.phone, "org": org,
         "first": c.first_contact.isoformat() if c.first_contact else "",
         "imported_from": c.imported_from,

@@ -218,3 +218,4 @@ footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;displ
 .top .addr{color:var(--muted);font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .fixhost:empty{display:none}
 .fixhost{padding:0 17px 10px}
+#mBody .hint{font-size:12px;color:var(--muted)}

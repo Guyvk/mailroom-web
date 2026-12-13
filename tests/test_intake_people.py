@@ -512,3 +512,51 @@ def test_duplicate_reason_and_welcome_mark_in_the_people_list(site):
     assert all("welcome" in p for p in ps)
     js = c.get("/static/m/crm.js").text
     assert " added themselves" in js and "Possibly " in js and "Worked out when the form entry came in" in js
+
+
+# --- parity 13 Dec: the matching is the Mac's (+tag, Gmail dots), the Status tags mean what the Mac means ----
+def test_form_entry_matches_a_plus_tagged_or_gmail_dotted_address(site):
+    c, link = turn_on(site)
+    gid = make_contact(site, name="Gina Gee", addr="gina.gee@gmail.com")
+    send(site, link, name="G", email="ginagee+form@gmail.com", phone="")
+    ps = people(c)
+    assert ps[0]["dup"]["id"] == gid and ps[0]["dup"]["why"] == "same email" and "phone" in ps[0]["dup"]
+    other = make_contact(site, name="Ann Jansen", addr="a.jansen@firm.nl")
+    send(site, link, name="A", email="ajansen@firm.nl", phone="")           # dots only fold at Gmail
+    assert people(c)[1]["dup"] is None
+
+
+def test_status_tags_new_edited_and_duplicate_mean_what_the_mac_means(site):
+    c, link = turn_on(site)
+    existing = make_contact(site, name="Ada Lovelace", addr="ada.old@example.org")
+    send(site, link, name="Ada Lovelace", email="ada@example.org", phone="")       # same full name: a possible duplicate
+    pid = people(c)[0]["id"]
+    assert people(c)[0]["dup"]["id"] == existing
+    assert act(site, c, pid, "add").status_code == 200                              # Add anyway
+    rows = {r["name"] + r["email"]: r for r in c.get("/m/api/contacts").json()["contacts"]}
+    new = rows["Ada Lovelaceada@example.org"]
+    tags = [s["t"] for s in new["status"]]
+    assert "new" in tags and "duplicate?" in tags and "edited" in tags             # a form entry waiting on a look
+    old = rows["Ada Lovelaceada.old@example.org"]                                   # hand-made too, nothing wrong with it
+    assert "duplicate?" not in [s["t"] for s in old["status"]]
+
+
+def test_mail_made_contacts_are_never_new_or_edited_and_same_name_alone_is_not_a_duplicate(site):
+    from .test_contacts import seed, msg
+    c = site.login("owner@example.com")
+    u, mb = seed(site)
+    msg(site, u, mb, "inbox", "pat2@x.org", "Pat Doe", 5, "Hi")
+    msg(site, u, mb, "sent", "pat2@x.org", "Pat Doe", 4, "Re: Hi")
+    d = c.get("/m/api/contacts").json()["contacts"]
+    assert len(d) == 2 and all(r["status"] == [] for r in d)
+    tok = site.csrf(c)
+    c.post(f"/m/api/contacts/{d[0]['id']}/edit", data={"csrf_token": tok, "notes": "touched by hand"})
+    after = {r["id"]: [s["t"] for s in r["status"]] for r in c.get("/m/api/contacts").json()["contacts"]}
+    assert after[d[0]["id"]] == ["edited"] and after[d[1]["id"]] == []
+
+
+def test_crm_js_asks_already_in_your_crm_announces_late_arrivals_and_creates_the_badge():
+    js = open("mailroom_web/static/m/crm.js").read()
+    for needle in ('"Already in your CRM?"', '"Merge into them"', '"Not the same person"', '"Open both"', '"Later"',
+                   "announcedIds", 'document.createElement("b")'):
+        assert needle in js

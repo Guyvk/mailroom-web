@@ -812,6 +812,59 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             out.setdefault(e.contact_id, []).append(e.email)
         return out
 
+    def address_labels(self, contact_id: int) -> dict:
+        """{address: label} for the addresses of one contact that carry a label (the Mac's `email_tags`)."""
+        return {e.email: e.label for e in self.db.scalars(select(ContactEmail).where(
+            ContactEmail.user_id == self.user.id, ContactEmail.contact_id == contact_id)) if (e.label or "").strip()}
+
+    def known_address_labels(self) -> list:
+        """Every label this user has typed, plus the Mac's two to start from (`knownTags`), for the suggestions."""
+        seen = {"personal": "personal", "business": "business"}
+        for e in self.db.scalars(select(ContactEmail).where(ContactEmail.user_id == self.user.id)):
+            t = (e.label or "").strip()
+            if t:
+                seen[t.lower()] = t
+        return sorted(seen.values(), key=str.lower)
+
+    @staticmethod
+    def clean_label(text) -> str:
+        return " ".join(str(text or "").split())[:40]
+
+    def _clean_labels(self, raw) -> dict:
+        """{lower-case address: label} from the JSON the contact card sends; anything else is refused."""
+        if raw in (None, ""):
+            return {}
+        try:
+            data = json.loads(raw) if isinstance(raw, str) else raw
+        except ValueError:
+            raise HTTPException(422, "Those address labels could not be read") from None
+        if not isinstance(data, dict) or len(data) > 50:
+            raise HTTPException(422, "Those address labels could not be read")
+        out = {}
+        for k, v in data.items():
+            lab = self.clean_label(v)
+            if lab and isinstance(k, str):
+                out[k.strip().lower()[:320]] = lab
+        return out
+
+    def status_facts(self, now) -> dict:
+        """What the CRM Status column needs beyond the contact itself, in the Mac's meaning (build_app.py:8071-8080).
+        The Mac marks what is still waiting on Apply; the web has no Apply, so "waiting" is the last week.
+        `edited`: someone changed it by hand (an edit still in the journal, not undone). `dup`: a contact made from a
+        form entry that arrived with a match still in the CRM and that was not dismissed ("Not the same person")."""
+        week = now - timedelta(days=7)
+        edited = {cid for cid in self.db.scalars(select(ContactEdit.contact_id).where(
+            ContactEdit.user_id == self.user.id, ContactEdit.undone.is_(False), ContactEdit.created_at >= week))}
+        live = {c.id for c in self.db.scalars(self._visible_contacts())}
+        dups = set()
+        for e in self.db.scalars(select(IntakeEntry).where(
+                IntakeEntry.user_id == self.user.id, IntakeEntry.contact_id.is_not(None),
+                IntakeEntry.dup_contact_id.is_not(None))):
+            saved = e.undo_json or ""
+            if e.contact_id in live and e.dup_contact_id in live and '"edit"' not in saved and '"dismissed"' not in saved:
+                dups.add(e.contact_id)
+        return {"edited": edited, "dups": dups}
+
     def merged_counts(self) -> dict:
         """{kept contact id: how many contacts were merged into it}, for the CRM Status column."""
         out = {}
@@ -846,8 +899,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
     def contact_ids_by_email(self) -> dict:
         """{address: contact id} for visible contacts: Today and the message view link names to cards."""
         ids = {c.id for c in self.db.scalars(self._visible_contacts())}
-        return {e.email: e.contact_id for e in self.db.scalars(
-            select(ContactEmail).where(ContactEmail.user_id == self.user.id)) if e.contact_id in ids}
+        return contacts_mod.AddressMap((e.email, e.contact_id) for e in self.db.scalars(
+            select(ContactEmail).where(ContactEmail.user_id == self.user.id)) if e.contact_id in ids)
 
     def organisations(self):
         return [c for c in self.db.scalars(self._visible_contacts()) if c.kind == "organisation"]
@@ -863,9 +916,13 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
 
     def update_contact(self, contact_id: int, form: dict, commit: bool = True) -> ContactEdit:
         c = self.contact(contact_id)
-        new = contacts_mod.clean_fields(form)
+        try:
+            new = contacts_mod.clean_fields(form, strict=True)       # what was typed is refused, never cut quietly
+        except contacts_mod.FieldTooLong as err:
+            raise HTTPException(422, str(err)) from None
         cf = self._clean_cf(form)                                    # checked before anything is written
         addrs = self._clean_addresses(c, form["emails"]) if "emails" in form else None
+        labels = self._clean_labels(form["email_labels"]) if "email_labels" in form else None
         try:
             if "tags" in new:
                 new["tags"] = self.fit_tags(new["tags"], strict=True)
@@ -880,9 +937,13 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             changed = self.apply_field_values(c, cf)
             if changed["before"]:
                 saved["_cf"] = changed
-        if addrs is not None and addrs != self._address_list(c):
-            saved["_emails"] = {"before": self._address_list(c), "after": addrs}
-            self._set_addresses(c, addrs)
+        if addrs is not None or labels is not None:
+            have, had = self._address_list(c), self.address_labels(c.id)
+            want = addrs if addrs is not None else have
+            want_labels = {a: l for a, l in (labels if labels is not None else had).items() if a in want}
+            if want != have or want_labels != had:
+                saved["_emails"] = {"before": have, "after": want, "labels_before": had, "labels_after": want_labels}
+                self._set_addresses(c, want, want_labels)
         edit = ContactEdit(user_id=self.user.id, contact_id=c.id, before_json=json.dumps(saved))
         self.db.add(edit)
         for k, v in new.items():
@@ -896,6 +957,10 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         return edit
 
     MAX_ADDRESSES = 10
+
+    @staticmethod
+    def _split_addresses(raw) -> list:
+        return [p.strip() for p in re.split(r"[\n,;]+", raw or "") if p.strip()]
 
     def _address_list(self, c) -> list:
         """The contact's addresses, the primary first."""
@@ -927,16 +992,21 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if owner is not None and owner != c.id:
             raise HTTPException(409, "That address already belongs to another contact")
 
-    def _set_addresses(self, c, addrs: list) -> None:
+    def _set_addresses(self, c, addrs: list, labels: dict | None = None) -> None:
+        """Make these the contact's addresses (first = main). `labels` ({address: label}) when given decides every
+        row's label; otherwise labels stay as they are."""
         cur = self.contact_emails(c.id)
         for e in self.db.scalars(select(ContactEmail).where(
                 ContactEmail.user_id == self.user.id, ContactEmail.contact_id == c.id)):
             if e.email not in addrs:
                 self.db.delete(e)
+            elif labels is not None:
+                e.label = labels.get(e.email, "")
         self.db.flush()
         for a in addrs:
             if a not in cur:
-                self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=a))
+                self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=a,
+                                         label=(labels or {}).get(a, "")))
         c.email = addrs[0] if addrs else ""
         self.db.flush()
 
@@ -962,22 +1032,35 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                        commit: bool = True) -> Contact:
         """A contact the user typed in (the Mac's "+ New contact"). The address is optional; one already
         tied to a contact of this user (also a hidden one) is refused. Undo is discard_contact."""
-        fields = contacts_mod.clean_fields(form)
+        try:
+            fields = contacts_mod.clean_fields(form, strict=capped)   # typed by hand: refused, never cut quietly
+        except contacts_mod.FieldTooLong as err:
+            raise HTTPException(422, str(err)) from None
         cf = self._clean_cf(form)
         try:
             if "tags" in fields:
                 fields["tags"] = self.fit_tags(fields["tags"], strict=True)
         except ValueError as err:
             raise HTTPException(422, str(err)) from None
-        addr = (email or "").strip().lower()[:320]
-        if addr and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", addr):
-            raise HTTPException(422, "That does not look like an email address")
+        # The Mac's new contact can hold several addresses, each with a label (`emails` lines, first = main).
+        typed = [a for a in self._split_addresses(form.get("emails")) if a]
+        if (email or "").strip():
+            typed.insert(0, email)
+        typed = list(dict.fromkeys(a.strip().lower()[:320] for a in typed))
+        if len(typed) > self.MAX_ADDRESSES:
+            raise HTTPException(422, "At most %d addresses per contact" % self.MAX_ADDRESSES)
+        labels = self._clean_labels(form.get("email_labels"))
+        for a in typed:
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a):
+                raise HTTPException(422, "That does not look like an email address")
+        addr = typed[0] if typed else ""
         if not (fields.get("name") or fields.get("org_name") or addr):
             raise HTTPException(422, "Give the contact a name, a company or an address")
-        if addr and self.db.scalar(select(ContactEmail.id).where(
-                ContactEmail.user_id == self.user.id,
-                ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr))):
-            raise HTTPException(409, "That address already belongs to a contact")
+        for a in typed:
+            if self.db.scalar(select(ContactEmail.id).where(
+                    ContactEmail.user_id == self.user.id,
+                    ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", a))):
+                raise HTTPException(409, "That address already belongs to a contact")
         now = utcnow()
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         if capped and (self.db.scalar(select(func.count(Contact.id)).where(
@@ -990,8 +1073,8 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
             c.kind = contacts_mod.guess_kind(c.name)
         self.db.add(c)
         self.db.flush()
-        if addr:
-            self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=addr))
+        for a in typed:
+            self.db.add(ContactEmail(user_id=self.user.id, contact_id=c.id, email=a, label=labels.get(a, "")))
         if cf:
             self.apply_field_values(c, cf)
         self._link_org(c)
@@ -1048,7 +1131,7 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         if cf:
             self.revert_field_values(c.id, cf.get("before", {}))
         if em:
-            self._set_addresses(c, em["before"])
+            self._set_addresses(c, em["before"], em.get("labels_before"))
         self._link_org(c)
         e.undone = True
         c.updated_at = utcnow()
@@ -1062,11 +1145,31 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         self.db.commit()
         return c
 
+    def _merge_must_fit(self, keep, other) -> None:
+        """Nothing is cut quietly: when the union of phone numbers, links or notes would not fit on one contact the
+        merge is refused (409, nothing changed) and says which one."""
+        if keep.phone and other.phone:
+            have = [x.strip() for x in keep.phone.split(",") if x.strip()]
+            for x in (y.strip() for y in other.phone.split(",")):
+                if x and x not in have:
+                    have.append(x)
+            if len(", ".join(have)) > contacts_mod.LIMITS["phone"]:
+                raise HTTPException(409, "Their phone numbers together are longer than %d characters, so they were not merged. "
+                                         "Shorten one list first." % contacts_mod.LIMITS["phone"])
+        kept, _bad, extra = contacts_mod.split_links(f"{keep.links}\n{other.links}")
+        if extra:
+            raise HTTPException(409, "Together they would have more than 10 links, so they were not merged. Take some out first.")
+        if other.notes and other.notes not in (keep.notes or "") and len("\n\n---\n".join(
+                x for x in (keep.notes, other.notes) if x)) > contacts_mod.LIMITS["notes"]:
+            raise HTTPException(409, "Their notes together are longer than %d characters, so they were not merged. "
+                                     "Shorten one first." % contacts_mod.LIMITS["notes"])
+
     def merge_contacts(self, keep_id: int, other_id: int, now=None) -> ContactMerge:
         now = now or utcnow()
         if keep_id == other_id:
             raise HTTPException(404, "Not found")
         keep, other = self.contact(keep_id), self.contact(other_id)
+        self._merge_must_fit(keep, other)
         before = contacts_mod.snapshot(keep)
         before.update({"email": keep.email, "msg_in": keep.msg_in, "msg_out": keep.msg_out,
                        "first_contact": keep.first_contact.isoformat() if keep.first_contact else None,
@@ -1361,7 +1464,11 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
 
     def set_project_archived(self, project_id: int, archived: bool) -> ProjectEdit:
         p = self.project(project_id)
-        e = self._record_project(p, {"archived"})
+        # Back on the board puts the card at the BOTTOM of its stage (the Mac: store.py unarchive, build_app.py:6292);
+        # the rank is journalled with the edit, so Undo puts it back where it was.
+        e = self._record_project(p, {"archived", "rank"} if not archived else {"archived"})
+        if not archived:
+            p.rank = self._end_rank(p.stage, p.board_id)
         p.archived, p.updated_at = archived, utcnow()
         self.db.commit()
         return e
@@ -1481,7 +1588,17 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                                      .order_by(ProjectThread.id)))
         have = {i for i in self.db.scalars(select(Message.id).where(
             Message.user_id == self.user.id, Message.id.in_([l.message_id for l in links] or [0])))}
-        return {l.project_id: l.message_id for l in links if l.message_id in have}
+        out = {l.project_id: l.message_id for l in links if l.message_id in have}
+        # The Mac's oppMailId: the mail the card was made from, else the last mail you sent that contact.
+        need = [p for p in self.db.scalars(select(Project).where(
+            Project.user_id == self.user.id, Project.deleted.is_(False), Project.contact_id.is_not(None)))
+            if p.id not in out]
+        if need:
+            last = self.last_sent_to_contacts()
+            for p in need:
+                if p.contact_id in last:
+                    out[p.id] = last[p.contact_id].id
+        return out
 
     def later_reminders(self) -> list:
         """[(Reminder, Message)] for conversations put off with Later (headers only; gone messages skipped)."""

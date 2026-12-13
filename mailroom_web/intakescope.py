@@ -124,12 +124,12 @@ class IntakeMixin:
         if not rows:
             return None
         if e.email:
-            addr = e.email.lower()
+            # the Mac's matching (crm_lookup.normalise): +tag and Gmail dots do not make a different address
+            addr = contacts_mod.normalise_address(e.email)
             ids = {x.contact_id for x in self.db.scalars(select(ContactEmail).where(
-                ContactEmail.user_id == self.user.id,
-                ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr)))}
+                ContactEmail.user_id == self.user.id)) if contacts_mod.normalise_address(x.email) == addr}
             for c in rows:
-                if c.id in ids or (c.email or "").lower() == addr:
+                if c.id in ids or contacts_mod.normalise_address(c.email) == addr:
                     return c
         pk = intake_mod.phone_key(e.phone)
         if pk:
@@ -162,10 +162,9 @@ class IntakeMixin:
         """Why this contact looks like the same person, in the order _find_dup checks: same email, phone, name.
         Worked out on read from what is stored, so nothing new is kept."""
         if e.email:
-            addr = e.email.lower()
-            if (d.email or "").lower() == addr or self.db.scalar(select(ContactEmail.id).where(
-                    ContactEmail.user_id == self.user.id, ContactEmail.contact_id == d.id,
-                    ContactEmail.email_bidx == crypto.bidx(self.db, self.user.id, "contact_emails.email", addr))):
+            addr = contacts_mod.normalise_address(e.email)
+            if contacts_mod.normalise_address(d.email) == addr or any(
+                    contacts_mod.normalise_address(a) == addr for a in self.contact_emails(d.id)):
                 return "same email"
         pk = intake_mod.phone_key(e.phone)
         if pk and intake_mod.phone_key(d.phone) == pk:
@@ -182,7 +181,7 @@ class IntakeMixin:
             out.append({"id": e.id, "name": e.name, "email": e.email, "phone": e.phone, "company": e.company,
                         "role": e.role, "note": e.note, "catch_up_on": e.catch_up_on, "when": e.created_at.isoformat(),
                         "welcome": e.welcome,
-                        "dup": {"id": d.id, "name": d.name or "", "email": d.email or "", "company": d.org_name or "",
+                        "dup": {"id": d.id, "name": d.name or "", "email": d.email or "", "company": d.org_name or "", "phone": d.phone or "",
                                 "why": self._dup_why(e, d)} if d else None})
         return out
 

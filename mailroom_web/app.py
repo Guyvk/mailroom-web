@@ -829,6 +829,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if scope.user.is_demo:                    # same checks, then nowhere to go
                 return JSONResponse({"ok": True, "demo": True, "to": ctx["to"], "cc": ctx["cc"],
                                      "from": ctx["mailbox"].username, "subject": ctx["subject"], "seconds": 0})
+            preflight_send(scope, message_id)
             row = scope.queue_reply(message_id, body, cc)
         except sender.ReplyError as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
@@ -1074,12 +1075,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                            phone: str | None = Form(None), links: str | None = Form(None),
                            location: str | None = Form(None), tags: str | None = Form(None),
                            notes: str | None = Form(None), follow_up: str | None = Form(None),
-                           confirmed: str | None = Form(None), emails: str | None = Form(None), cf=Depends(cf_form),
+                           confirmed: str | None = Form(None), emails: str | None = Form(None),
+                           email_labels: str | None = Form(None), cf=Depends(cf_form),
                            blank=Depends(blank_fields("follow_up", "emails")), scope=Depends(scope_for)):
         """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
-                                      follow_up=follow_up, confirmed=confirmed, emails=emails).items() if v is not None}
+                                      follow_up=follow_up, confirmed=confirmed, emails=emails,
+                                      email_labels=email_labels).items() if v is not None}
         for k in blank:
             form[k] = ""
         form.update(cf)
@@ -1092,11 +1095,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           job_title: str = Form(""), phone: str = Form(""), links: str = Form(""),
                           location: str = Form(""), tags: str = Form(""), notes: str = Form(""),
                           follow_up: str = Form(""), confirmed: str | None = Form(None), email: str = Form(""),
+                          emails: str = Form(""), email_labels: str = Form(""),
                           cf=Depends(cf_form), scope=Depends(scope_for)):
         """The Mac's "+ New contact": saved only when the form is sent; undo takes it back (hand-made only)."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
-                                      follow_up=follow_up, confirmed=confirmed).items() if v is not None}
+                                      follow_up=follow_up, confirmed=confirmed, emails=emails,
+                                      email_labels=email_labels).items() if v is not None}
         form.update(cf)
         c = scope.create_contact(form, email)
         return JSONResponse({"id": c.id, "undo": f"/m/api/contacts/{c.id}/discard"})
@@ -1656,7 +1661,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       undone=_undone_run(request, scope),
                       rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
                       handled=scope.handled_rows(), never=scope.sender_rule_rows(),
-                      archived=scope.archived_projects(), tags=scope.contact_tags(),
+                      archived=scope.archived_projects(), contact_names=scope.project_contact_names(), tags=scope.contact_tags(),
                       mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=scope.welcome_state(),
                       sent_rows=[o for o in scope.outbox_journal(50) if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)],
                       welcome_names=scope.welcome_names(scope.outbox_journal()),
@@ -2231,6 +2236,25 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/mailboxes?saved=1" if mailbox_id else "/?connected=1",
                                 status_code=303)
 
+    def preflight_send(scope, message_id):
+        """The Mac's `preflight` (serve.py:766): everything that can be known before the undo window is checked
+        before it, so a wrong or missing password shows at once, not 30 s after Send. Raises ReplyError."""
+        mb = scope.reply_context(message_id)["mailbox"]
+        if mb.auth_type == "microsoft":
+            return
+        try:
+            pw = scope.saved_password(mb.id)
+        except Exception:
+            pw = ""
+        if not pw:
+            raise sender.ReplyError("The saved password for this mailbox cannot be read. Open Mailboxes and "
+                                    "enter it again; nothing was sent.")
+        ok, message = connection_tester(dict(label=mb.label, imap_host=mb.imap_host, imap_port=mb.imap_port,
+                                             username=mb.username, smtp_host=mb.smtp_host,
+                                             smtp_port=mb.smtp_port, password=pw))
+        if not ok:
+            raise sender.ReplyError(providers.plain_error(message) + " Nothing was sent; fix it under Mailboxes.")
+
     def vet_login(data, password):
         """Test the login before anything is saved: ('ok'|'outgoing'|'fail', plain message).
         'outgoing' = incoming mail works, only sending does not."""
@@ -2670,6 +2694,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 scope.check_reply(message_id, body, cc)       # same checks, then nowhere to go
                 return render(request, "demo_reply.html", user=scope.user,
                               ctx=scope.reply_context(message_id))
+            preflight_send(scope, message_id)
             row = scope.queue_reply(message_id, body, cc)
         except sender.ReplyError as e:
             return reply_page(request, scope, message_id, body=body, cc=cc,
