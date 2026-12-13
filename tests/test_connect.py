@@ -65,7 +65,7 @@ def test_microsoft_shows_sign_in_instead_of_a_password_box(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/microsoft").text
     assert "Sign in with Microsoft" in page and 'name="password"' not in page
-    assert "Test connection" in page
+    assert "Test connection" not in page
 
 
 def test_microsoft_hosts_are_refused_on_save(site):
