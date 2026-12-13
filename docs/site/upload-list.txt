@@ -24,6 +24,7 @@ for/creatives/index.html
 for/founders/index.html
 for/pr/index.html
 how-mailroom-uses-ai/index.html
+img/add-phone.webp
 img/crm-contact-desktop.webp
 img/crm-contact-phone.webp
 img/crm-list-desktop.webp
