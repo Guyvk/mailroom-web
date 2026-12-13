@@ -8,10 +8,11 @@
 What it does: starts its own copy of the app in this process (sqlite in a temp directory, console-free
 MemoryMailer, nothing leaves 127.0.0.1) and takes real screens of it with Chromium:
 
-  digest-*        the Today page of the demo (/demo -> "Start the demo" -> /m/today): three made-up mailboxes
+  digest-*        /m/today of the fixtures tenant: the whole app with its tabs (Digest, CRM, Pipeline)
   crm-list-*      /m/crm?sort=name         \\
   crm-contact-*   /m/crm?sort=name&open=1   > the made-up fixtures tenant of tests/visual/ (example.* addresses)
   pipeline-*      /m/pipeline              /
+  add-phone       /m/add: the Add contact page that the phone home-screen icon opens
   form-phone      /hi/<token>: the "Let's stay in contact" guest form, switched on for that tenant with a made-up name
   people-*        /m/crm after two made-up guests filled in that form: "New people", one of them flagged as
                   possibly already in the CRM (an example.* address of a fixtures contact)
@@ -20,14 +21,13 @@ Give names to take only those pictures (the others are left byte for byte as the
     venv/bin/python docs/site/shots.py people
 
 `-desktop` is 1280 px wide (taken at 1280x800, scale 2, shrunk to 1280), `-phone` is 780 px wide (390x844, scale 2).
-Light colour scheme. The server clock is frozen at 19 Nov 2026 like tests/visual/compare.py so ages read the same.
+Light colour scheme. The server and browser clocks are frozen at 19 Nov 2026 like tests/visual/compare.py so ages read the same.
 Only made-up data is ever on screen: after you run it, LOOK at every picture before you commit it.
 Chromium: the one under /opt/pw-browsers/ (override with MAILROOM_CHROMIUM=/path/to/chrome)."""
 import glob
 import io
 import os
 import pathlib
-import re
 import socket
 import sys
 import tempfile
@@ -84,6 +84,7 @@ def save(png_bytes, name, width):
 def settle(page):
     page.wait_for_load_state("load")
     page.evaluate("() => { const t=document.getElementById('toasts'); if(t) t.innerHTML=''; }")
+    page.evaluate("() => document.querySelectorAll('.feedback-fab').forEach(e => e.style.display = 'none')")   # the floating Feedback button covers the picture
     page.wait_for_timeout(400)
     page.evaluate("() => Promise.all(document.getAnimations().map(a => a.finished))")
 
@@ -115,18 +116,19 @@ def main(only=()):
         for kind, view, width in (("desktop", DESKTOP, 1280), ("phone", PHONE, 780)):
             touch = kind == "phone"
             if want("digest"):
-                # 1. the demo's Digest
+                # 1. the Digest of the fixtures tenant, so the tabs of the whole app (CRM, Pipeline) show
                 ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=touch, color_scheme="light")
+                ctx.clock.install(time=compare.CLOCK)   # the browser's day = the server's frozen day
                 page = ctx.new_page()
-                page.goto(web.url + "/demo")
-                page.get_by_role("button", name="Start the demo").click()
-                page.wait_for_url(re.compile(r"/m/today"), timeout=15000)
+                web.sign_in(page)
+                page.goto(web.url + "/m/today")
                 page.wait_for_selector(".msg", timeout=15000)
                 grab(page, f"digest-{kind}", width)
                 ctx.close()
             if want("crm-list", "crm-contact", "pipeline"):
                 # 2. the fixtures tenant: CRM list, one open contact, Pipeline
                 ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=touch, color_scheme="light")
+                ctx.clock.install(time=compare.CLOCK)   # the browser's day = the server's frozen day
                 page = ctx.new_page()
                 web.sign_in(page)
                 for name, path, wait in (("crm-list", "/m/crm?sort=name", None),
@@ -139,9 +141,19 @@ def main(only=()):
                         page.wait_for_selector(wait, timeout=15000)
                     grab(page, f"{name}-{kind}", width)
                 ctx.close()
+        if want("add"):
+            # 3a. the Add contact page (the phone home-screen icon), phone size
+            ctx = browser.new_context(viewport=PHONE, device_scale_factor=2, has_touch=True, color_scheme="light")
+            ctx.clock.install(time=compare.CLOCK)   # the browser's day = the server's frozen day
+            page = ctx.new_page()
+            web.sign_in(page)
+            page.goto(web.url + "/m/add")
+            grab(page, "add-phone", 780)
+            ctx.close()
         if want("form-phone"):
             # 3. the guest form, phone size
             ctx = browser.new_context(viewport=PHONE, device_scale_factor=2, has_touch=True, color_scheme="light")
+            ctx.clock.install(time=compare.CLOCK)   # the browser's day = the server's frozen day
             page = ctx.new_page()
             page.goto(form_url)
             grab(page, "form-phone", 780)
@@ -152,7 +164,7 @@ def main(only=()):
                              note="We met after the gig. Let's talk about the autumn tour.", when="when-week"),
                         dict(name="Ana Lopes", email="ana.lopes@studio-norte.example", company="Studio Norte", role="",
                              note="New phone number, call me.", when="when-none")):
-                ctx = browser.new_context(viewport=PHONE, color_scheme="light")
+                ctx = browser.new_context(viewport=PHONE, color_scheme="light")   # real clock: the form's bot check times the fill-in
                 page = ctx.new_page()
                 page.goto(form_url)
                 for field in ("name", "email", "company", "role", "note"):
@@ -163,10 +175,11 @@ def main(only=()):
                 ctx.close()
             for kind, view, width in (("desktop", DESKTOP, 1280), ("phone", PHONE, 780)):
                 ctx = browser.new_context(viewport=view, device_scale_factor=2, has_touch=kind == "phone", color_scheme="light")
+                ctx.clock.install(time=compare.CLOCK)   # the browser's day = the server's frozen day
                 page = ctx.new_page()
                 web.sign_in(page)
                 page.goto(web.url + "/m/crm?sort=name")
-                page.wait_for_selector("#people:not([hidden])", timeout=15000)
+                page.wait_for_selector("#people .npcard", state="attached", timeout=15000)
                 grab(page, f"people-{kind}", width)
                 ctx.close()
         browser.close()
