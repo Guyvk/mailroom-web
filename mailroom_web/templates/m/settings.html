@@ -173,7 +173,7 @@
     <div class="cf"><label for="intake_link">Your private link. Anyone who has it can send you their details.</label>
     <input id="intake_link" type="text" readonly value="{{ intake.link }}"></div>
     <p><a class="btn" href="{{ intake.link }}" target="_blank" rel="noopener">Open on my phone</a></p>
-    <p class="hint show">On your phone, open <a href="/m/add">Add contact</a> and put it on your home screen: one tap to hand your phone over or type someone in.</p>
+    <p class="hint show">On your phone, open <a href="/m/add">Add contact</a> and put it on your home screen: one tap opens the same form, for you to type someone in.</p>
     <div role="img" aria-label="QR code for your private link">{{ intake_qr|safe }}</div>
     <p class="hint show">{{ intake.waiting }} waiting for you in your <a href="/m/crm">CRM</a>.</p>
     <form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button> <span class="hint show">The old link and its QR code stop working.</span></form>
@@ -186,16 +186,22 @@
       <select id="welcome_enabled" name="welcome_enabled"><option value="no" {% if not welcome.enabled %}selected{% endif %}>Off</option><option value="yes" {% if welcome.enabled %}selected{% endif %}>On</option></select></div>
       <div class="cf"><label for="welcome_mailbox">Send it from</label>
       <select id="welcome_mailbox" name="mailbox_id"><option value="">Pick a mailbox</option>{% for m in welcome.mailboxes %}<option value="{{ m.id }}" {% if welcome.mailbox_id == m.id %}selected{% endif %}>{{ m.label }} ({{ m.username }}){% if not m.can_send %} - cannot send{% endif %}</option>{% endfor %}</select></div>
+      {% if welcome_error %}<p class="error" role="alert">{{ welcome_error }}</p>{% endif %}
+      {% if welcome_note %}<p class="hint show" role="status">{{ welcome_note }}</p>{% endif %}
       {% if welcome.problem %}<p class="error" role="status">{{ welcome.problem }}</p>{% endif %}
       <div class="cf"><label for="welcome_subject">Subject</label><input id="welcome_subject" name="subject" maxlength="{{ welcome.subject_max }}" value="{{ welcome.subject }}"></div>
-      <div class="cf"><label for="welcome_body">Message. Type {first_name} where their first name goes, and add your own links.</label>
+      <div class="cf"><label for="welcome_body">Message. Type {first_name} where their first name goes, or {name} for the whole name.</label>
       <textarea id="welcome_body" name="body" rows="8" maxlength="{{ welcome.body_max }}">{{ welcome.body }}</textarea></div>
-      <p><button class="btn" type="submit">Save</button></p>
+      <p class="hint show">Your links, under the message. Each one goes out as a real link. An address starts with https:// (or mailto:).</p>
+      {% for l in welcome.links %}<div class="cf"><label class="sr" for="wl_label_{{ loop.index }}">Link label</label><input id="wl_label_{{ loop.index }}" name="link_label" maxlength="40" placeholder="Label" value="{{ l.label }}"> <label class="sr" for="wl_url_{{ loop.index }}">Link address</label><input id="wl_url_{{ loop.index }}" name="link_url" maxlength="500" placeholder="https://" value="{{ l.url }}"></div>{% endfor %}
+      {% for _ in range(3) %}<div class="cf"><label class="sr" for="wl_new_label_{{ loop.index }}">New link label</label><input id="wl_new_label_{{ loop.index }}" name="link_label" maxlength="40" placeholder="Label (for example LinkedIn)"> <label class="sr" for="wl_new_url_{{ loop.index }}">New link address</label><input id="wl_new_url_{{ loop.index }}" name="link_url" maxlength="500" placeholder="https://"></div>{% endfor %}
+      <p><button class="btn" type="submit">Save</button> <button class="btn" type="submit" formaction="/settings/welcome/test">Send me a test</button></p>
+      <p class="hint show">A test goes only to the address of the mailbox it is sent from, and is not saved.</p>
     </form>
     {% if welcome.subject or welcome.body %}
     <p class="hint show">Preview, for a guest called Alex:</p>
     <div class="srow"><span class="ssub"><b>{{ welcome.preview_subject }}</b></span></div>
-    <pre class="hint show">{{ welcome.preview_body }}</pre>
+    <pre class="hint show">{{ welcome.preview_html|safe }}</pre>
     {% endif %}
     <p class="hint show">{{ welcome.welcomed }} {{ 'person' if welcome.welcomed == 1 else 'people' }} welcomed so far. Only a fingerprint of each address is kept, so nobody is welcomed twice.</p>
   {% elif sid == 'ai' %}
@@ -280,7 +286,7 @@
     <div id="sentList">
     {% for o in sent_rows %}{% set unfiled = o.status == 'sent' and o.filed is sameas false %}<div class="srow" data-sent-id="{{ o.id }}">
       {% if o.status == 'failed' %}<span class="tag red">Not sent</span>{% elif o.status == 'uncertain' %}<span class="tag red">Not sure</span>{% elif unfiled %}<span class="tag later">Not in Sent</span>{% endif %}
-      <span class="ssub">{% if o.kind == 'welcome' %}Welcome mail to {{ welcome_names.get(o.entry_id) or 'a new contact' }}{% else %}Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}{% endif %}</span>
+      <span class="ssub">{% if o.kind == 'welcome' and not o.entry_id %}Test welcome mail to yourself{% elif o.kind == 'welcome' %}Welcome mail to {{ welcome_names.get(o.entry_id) or 'a new contact' }}{% else %}Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}{% endif %}</span>
       <span class="swhen" data-iso="{{ o.created_at.isoformat() }}">{{ o.created_at|day }}</span>
       <button class="sdrop" type="button" data-sent-away="{{ o.id }}" title="Put this line away" aria-label="Put this line away">&times;</button>
       {% if o.status == 'failed' %}<p class="swhy">It did not go. The mail server refused it.</p>{% elif o.status == 'uncertain' %}<p class="swhy">Mailroom could not tell whether it went. It was not tried again. Check your Sent folder before you write it again.</p>{% elif unfiled %}<p class="swhy">It went (the recipient has it), but no copy could be filed in your Sent folder, so it will not appear in your mail app.</p>{% endif %}
