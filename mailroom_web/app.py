@@ -35,6 +35,7 @@ from .tenant import MailboxLimitReached, TenantScope
 log = logging.getLogger("mailroom_web.app")
 HERE = Path(__file__).parent
 CSRF_COOKIE = "mr_csrf"
+WAITLIST_PATH = "/waitlist/invite"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
 
@@ -146,6 +147,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return
         if request.url.path == payments.WEBHOOK_PATH:
             return          # the one exception: a server calls it; the HMAC signature is its authentication
+        if request.method == "POST" and request.url.path == WAITLIST_PATH:
+            # site/join.php calls this from its server (no cookie). It can only mail a beta invite to an
+            # address that has none yet, under a daily cap: nothing to steal, so no token. Tiny body only.
+            declared = request.headers.get("content-length", "")
+            if not (declared.isascii() and declared.isdecimal()) or int(declared) > beta.WAITLIST_MAX_BODY:
+                raise HTTPException(413, "That is too large.")
+            return
         if request.headers.get("content-type", "").startswith("multipart/"):
             # An upload is a small screenshot, or an import file (5 MB): refuse a bigger one before it
             # is read at all.
@@ -167,7 +175,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/join", "/auth/", "/privacy", "/terms",
                      "/subprocessors", "/dpa", "/security", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
-                     "/feedback", "/checkin", "/hi")
+                     "/feedback", "/checkin", "/hi", "/waitlist")
 
     def paywall(request: Request, db=Depends(get_db)):
         if not settings.payment_required:
@@ -2051,6 +2059,30 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         admin.log_action(db, "admin_beta_invite", user.id)
         log.info("beta invite sent")
         return RedirectResponse("/admin?invited=1", status_code=303)
+
+    @app.post(WAITLIST_PATH)
+    async def waitlist_invite(email: str = Form(""), now_uses: str = Form("", alias="now"), db=Depends(get_db)):
+        """A waitlist signup on the site: send that address its own beta invite at once.
+        Same answer whatever happens, so the door says nothing about who has an account."""
+        same = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+        address = auth.clean_email(email)
+        if not address or isinstance(mailer, ConsoleMailer):
+            return same
+        reason = beta.waitlist_should_invite(db, settings, address, utcnow())
+        if reason:
+            log.info("waitlist invite skipped reason=%s", reason)
+            return same
+        code = payments.new_invite_codes(db, 1, email=address)[0]      # only this address can use it
+        subject, body = beta.waitlist_mail(settings, code, now_uses[:200])
+        try:
+            await run_in_threadpool(mailer.send, address, subject, body,
+                                    headers={"Reply-To": settings.support_email})
+        except Exception as e:
+            payments.discard_invite_code(db, code)        # nobody got it, so it must not stay valid
+            log.warning("waitlist invite failed error_type=%s", type(e).__name__)
+            return JSONResponse({"ok": False}, status_code=503, headers={"Cache-Control": "no-store"})
+        log.info("waitlist invite sent")
+        return same
 
     @app.get("/admin/feedback/{feedback_id}/screenshot")
     def admin_feedback_shot(feedback_id: int, user=Depends(current_user), db=Depends(get_db)):

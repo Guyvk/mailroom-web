@@ -65,6 +65,9 @@ class Settings:
     carbon_views: tuple = ()               # CARBON_VIEWS (default "today,crm,pipeline" when the env var is absent; "" turns all off): finished /m/ views that replace the old pages (today, contacts, projects, settings)
     signup_mode: str = "invite"            # SIGNUP_MODE: "invite" (a new address needs an invite code) or "open"
     waitlist_url: str = "https://mailroom.studio/#join"   # WAITLIST_URL: where "invite-only" sends people
+    # Waitlist signups on the site get a beta invite at once (POST /waitlist/invite from site/join.php).
+    waitlist_auto_invite: bool = True      # WAITLIST_AUTO_INVITE=0 turns it off
+    waitlist_invites_per_day: int = 50     # WAITLIST_INVITES_PER_DAY: flood guard for the public door
     demo_enabled: bool = True              # "Try the demo": throw-away accounts with made-up mail
     demo_max: int = 200                    # at most this many demo accounts at once
     payment_currency: str = "EUR"
@@ -143,6 +146,8 @@ def load_settings(env=None) -> Settings:
         carbon_views=tuple(v for v in (x.strip().lower() for x in env.get("CARBON_VIEWS", "today,crm,pipeline").split(",")) if v),
         signup_mode="open" if env.get("SIGNUP_MODE", "").strip().lower() == "open" else "invite",
         waitlist_url=env.get("WAITLIST_URL", "").strip() or Settings.waitlist_url,
+        waitlist_auto_invite=env.get("WAITLIST_AUTO_INVITE", "1").strip().lower() not in ("0", "false", "no", "off"),
+        waitlist_invites_per_day=int(env.get("WAITLIST_INVITES_PER_DAY", "50") or 50),
         demo_enabled=env.get("DEMO_ENABLED", "1").strip() != "0",
         demo_max=int(env.get("DEMO_MAX", "200") or 200),
         operator_email=env.get("OPERATOR_EMAIL", "").strip(),

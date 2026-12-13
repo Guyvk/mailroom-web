@@ -254,3 +254,55 @@ def test_feedback_is_in_the_export_zip():
     s.post(c, "/feedback", {"text": "EXPORT-ME", "screen": "/"})
     z = zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content))
     assert "EXPORT-ME" in z.read("feedback.csv").decode()
+
+
+# --- waitlist signups get their beta invite at once (site/join.php -> POST /waitlist/invite) ---------
+def test_waitlist_signup_gets_a_working_invite_with_no_cookie_or_csrf():
+    s = site_()
+    r = s.client().post("/waitlist/invite", data={"email": "New@Example.com", "now": "a spreadsheet"})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    [m] = s.mailer.outbox
+    assert m["to"] == "new@example.com" and "/join?code=" in m["body"] and "Congratulations" in m["body"]
+    assert "spreadsheet" in m["body"] and "Contacts > Import" in m["body"]
+    code = re.search(r"invite code: (\S+)", m["body"]).group(1)
+    with s.factory() as db:
+        u = User(email="new@example.com")
+        db.add(u)
+        db.commit()
+        assert payments.redeem(db, u, code) is True
+
+
+def test_waitlist_invite_once_per_address_and_never_to_an_account():
+    s = site_()
+    c = s.client()
+    c.post("/waitlist/invite", data={"email": "a@example.com"})
+    r = c.post("/waitlist/invite", data={"email": "a@example.com"})
+    assert r.json() == {"ok": True} and len(s.mailer.outbox) == 1        # same answer, no second mail
+    s.login("member@example.com")
+    s.mailer.outbox.clear()
+    assert c.post("/waitlist/invite", data={"email": "member@example.com"}).json() == {"ok": True}
+    assert c.post("/waitlist/invite", data={"email": "nonsense"}).json() == {"ok": True}
+    assert s.mailer.outbox == []
+
+
+def test_waitlist_invites_have_a_daily_cap_and_an_off_switch():
+    s = Site(admin_emails=("boss@example.com",), support_email="support@example.com", waitlist_invites_per_day=2)
+    c = s.client()
+    for i in range(4):
+        c.post("/waitlist/invite", data={"email": f"p{i}@example.com"})
+    assert len(s.mailer.outbox) == 2
+    off = Site(support_email="support@example.com", waitlist_auto_invite=False)
+    off.client().post("/waitlist/invite", data={"email": "q@example.com"})
+    assert off.mailer.outbox == []
+
+
+def test_waitlist_failed_mail_leaves_no_live_code_and_big_bodies_are_refused():
+    s = site_()
+
+    def boom(*a, **k):
+        raise OSError("smtp down")
+    s.mailer.send = boom
+    assert s.client().post("/waitlist/invite", data={"email": "f@example.com"}).status_code == 503
+    with s.factory() as db:
+        assert db.scalar(select(func.count()).select_from(InviteCode)) == 0
+    assert s.client().post("/waitlist/invite", data={"email": "x@example.com", "now": "y" * 5000}).status_code == 413
