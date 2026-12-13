@@ -484,6 +484,8 @@ class ContactEmail(Base):
         ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
     email: Mapped[str] = mapped_column(SealedText)
     email_bidx: Mapped[str | None] = mapped_column(BlindIndex(64), nullable=True)   # slice 67: one address per contact, looked up by this
+    # The Mac's free-text tag per address ("personal", "business", anything typed); "" = none. Sealed (invariant 30).
+    label: Mapped[str] = mapped_column(SealedText, default="", server_default="")
 
 
 class ContactEdit(Base):
@@ -869,7 +871,7 @@ def _register_encryption():
     reg(Feedback, text=("text",), binary=("shot",))
     reg(Contact, text=("name", "email", "org_name", "job_title", "phone", "links", "location", "tags", "notes",
                        "follow_up", "imported_from"), blind={"email": "email_bidx"})
-    reg(ContactEmail, text=("email",), blind={"email": "email_bidx"})
+    reg(ContactEmail, text=("email", "label"), blind={"email": "email_bidx"})
     reg(ContactEdit, text=("before_json",))
     reg(ContactMerge, text=("kept_before_json", "moved_emails_json"))
     reg(Project, text=("title", "org_name", "notes", "next_step", "discipline"))

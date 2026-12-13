@@ -130,7 +130,7 @@ def test_browser_open_reply_link_undo_and_stranded_send(tmp_path):
             page.get_by_label(re.compile("^Username")).fill(ME)
             page.get_by_label("Password").fill("app-pass-for-tests")
             page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
-            page.get_by_role("button", name="Connect").click()
+            page.get_by_role("button", name="Connect", exact=True).click()
             page.wait_for_url("**/?connected=1")
             live.fill_mailbox()
             live.work()

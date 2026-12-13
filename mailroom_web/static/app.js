@@ -14,6 +14,22 @@
     });
   });
 
+  // Mailbox form: "Test connection" tries what is typed, saved or not (the Mac's testCredentials). Nothing is saved.
+  var testBtn = document.getElementById("mailbox-test");
+  if (testBtn) testBtn.addEventListener("click", function () {
+    var f = document.getElementById("mailbox-form"), out = document.getElementById("mailbox-test-result");
+    out.className = ""; out.textContent = "Connecting...";
+    fetch(testBtn.dataset.url, {method: "POST", body: new URLSearchParams(new FormData(f)),
+                                headers: {"Content-Type": "application/x-www-form-urlencoded"}, credentials: "same-origin"})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        out.className = j.ok ? "ok" : "error";
+        out.textContent = (j.message || (j.ok ? "Connected." : "Refused.")) +
+          (j.ok ? " Tested as typed. Press Save to keep it." : " Tested as typed; nothing was saved.");
+      })
+      .catch(function () { out.className = "error"; out.textContent = "The test did not run. Try again."; });
+  });
+
   // Sheets (Later, More, Wrong pile, the bar's More): one open at a time,
   // Escape closes and gives the focus back to the opener.
   var sheets = Array.prototype.slice.call(document.querySelectorAll("details.sheet"));

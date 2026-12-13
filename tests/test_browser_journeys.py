@@ -275,7 +275,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     page.get_by_label("Password").fill("app-pass-for-tests")
     page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
     w.snap("mailbox-form")
-    page.get_by_role("button", name="Connect").click()
+    page.get_by_role("button", name="Connect", exact=True).click()
     # --- Today ---
     page.wait_for_url("**/?connected=1")
     page.get_by_text("Reading your mail").wait_for()

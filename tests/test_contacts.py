@@ -108,10 +108,13 @@ def test_edit_with_undo_and_safe_links(site):
     c.get("/contacts")
     with site.factory() as db:
         cid = db.scalar(select(Contact.id))
-    r = site.post(c, f"/contacts/{cid}/edit", {
+    form = {
         "name": "Patricia Doe", "kind": "person", "org_name": "Acme", "job_title": "CEO", "phone": "123",
         "links": "https://acme.com\njavascript:alert(1)\nftp://x", "tags": "a, A, b", "notes": "Met in May",
-        "follow_up": "Call", "location": "Lisbon"})
+        "follow_up": "Call", "location": "Lisbon"}
+    assert site.post(c, f"/contacts/{cid}/edit", form).status_code == 422     # unsafe lines are refused by name, never kept
+    form["links"] = "https://acme.com"
+    r = site.post(c, f"/contacts/{cid}/edit", form)
     assert r.status_code == 303 and "edit=" in r.headers["location"]
     page = c.get(r.headers["location"]).text
     assert "Patricia Doe" in page and "Met in May" in page and "Undo" in page
@@ -270,3 +273,63 @@ def test_review_fixes_hidden_org_order_of_undo_and_export(site):
     site.post(c, f"/contacts/{pat}/hide", {})
     book = json.loads(zipfile.ZipFile(io.BytesIO(c.get("/data/export.zip").content)).read("address_book.json"))
     assert any(b["email"] == "pat@x.org" and b["hidden"] for b in book)
+
+
+# --- parity 13 Dec: nothing typed is cut or dropped without a word -------------------------------------------
+
+def test_www_links_are_kept_and_other_lines_are_refused_by_name_not_dropped(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    d = c.get("/m/api/contacts").json()
+    cid, tok = d["contacts"][0]["id"], site.csrf(c)
+    r = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "links": "www.pat.example/work\nhttps://x.org/a"})
+    assert r.status_code == 200 and r.json()["contact"]["links"] == ["https://www.pat.example/work", "https://x.org/a"]
+    bad = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "links": "pat dot example\nhttps://x.org/a"})
+    assert bad.status_code == 422 and "pat dot example" in bad.json()["detail"] and "nothing was saved" in bad.json()["detail"]
+    many = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "links": "\n".join("https://x.org/%d" % i for i in range(12))})
+    assert many.status_code == 422 and "at most 10" in many.json()["detail"]
+
+
+def test_too_long_text_is_refused_with_the_field_named_not_cut(site):
+    c = site.login("owner@example.com")
+    seed(site)
+    cid, tok = c.get("/m/api/contacts").json()["contacts"][0]["id"], site.csrf(c)
+    r = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "phone": "+31 6 " + "1" * 120})
+    assert r.status_code == 422 and "Phone is too long" in r.json()["detail"]
+    r = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "notes": "x" * 10001})
+    assert r.status_code == 422 and "Notes is too long" in r.json()["detail"]
+    ok = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "notes": "y" * 10000})
+    assert ok.status_code == 200 and len(ok.json()["contact"]["notes"]) == 10000
+    row = [x for x in c.get("/m/api/contacts").json()["contacts"] if x["id"] == cid][0]
+    assert len(row["notes"]) == 10000                          # search sees the whole note
+
+
+def test_a_merge_that_would_cut_phone_numbers_is_refused(site):
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    a = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Ann One", "phone": ", ".join("+31 6 1234 56%02d" % i for i in range(5))}).json()["id"]
+    b = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Ann Two", "phone": ", ".join("+31 6 9999 99%02d" % i for i in range(5))}).json()["id"]
+    r = c.post(f"/m/api/contacts/{a}/merge", data={"csrf_token": tok, "other_id": str(b)})
+    assert r.status_code == 409 and "phone numbers together" in r.json()["detail"]
+    assert len(c.get(f"/m/api/contacts/{a}").json()["phone"].split(",")) == 5 and c.get(f"/m/api/contacts/{b}").status_code == 200
+
+
+def test_address_matching_ignores_plus_tags_and_gmail_dots_like_the_mac():
+    from mailroom_web import contacts as cm
+    n = cm.normalise_address
+    assert n("Guy+crm@X.com") == "guy@x.com"
+    assert n("j.smith@gmail.com") == n("jsmith+news@gmail.com") == "jsmith@gmail.com"
+    assert n("a.jansen@firm.nl") != n("ajansen@firm.nl")           # dots only fold at Gmail
+    assert n("+tag@x.com") == "+tag@x.com" and n("Pat <Pat+x@Y.org>") == "pat@y.org"
+
+
+def test_a_plus_tagged_or_dotted_sender_is_found_as_the_contact(site):
+    u, mb = make_mailbox(site)
+    msg(site, u, mb, "inbox", "jan.smith@gmail.com", "Jan Smith", 5, "Quote")
+    msg(site, u, mb, "sent", "jan.smith@gmail.com", "Jan Smith", 4, "Re: Quote")
+    c = site.login("owner@example.com")
+    cid = c.get("/m/api/contacts").json()["contacts"][0]["id"]
+    with site.factory() as db:
+        ids = scope(site, db).contact_ids_by_email()
+    assert ids.get("jansmith+news@gmail.com") == cid and ids.get("JAN.SMITH@gmail.com") == cid
+    assert ids.get("other@gmail.com") is None and "jan.smith@gmail.com" in ids
