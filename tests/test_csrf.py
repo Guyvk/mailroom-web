@@ -38,6 +38,13 @@ def test_every_post_route_requires_csrf(site):
             # so a made-up token is a plain 404 (never a CSRF 403, never an entry).
             assert resp.status_code == 404, path
             continue
+        if path == "/waitlist/invite":
+            # site/join.php calls it server to server. It can only mail one beta invite to an address
+            # with no account and no invite yet; a@example.com has an account, so nothing is sent.
+            sent = len(site.mailer.outbox)
+            assert resp.status_code == 200 and resp.json() == {"ok": True}, path
+            assert len(site.mailer.outbox) == sent, path
+            continue
         assert resp.status_code == 403, path
     # and nothing changed
     assert len(site.client().get("/").headers) > 0
