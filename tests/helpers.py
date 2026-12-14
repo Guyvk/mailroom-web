@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from mailroom_web.models import Mailbox, User
 from mailroom_web.tenant import TenantScope
@@ -39,3 +39,16 @@ def the(db, model, **eq):
 def first_id(db, model, **eq):
     r = first(db, model, **eq)
     return r.id if r else None
+
+
+def wrote_to(site, u, mb, addr, uid=900000):
+    """You have written to this address before (Needs you is the Mac's: mail from people you have written to)."""
+    import json as _json
+    from datetime import timedelta as _td
+    from mailroom_web.models import Message, utcnow
+    with site.factory() as db:
+        n = db.scalar(select(func.count()).select_from(Message)) or 0
+        db.add(Message(user_id=u, mailbox_id=mb, direction="sent", uid=uid + n, thread_id=f"sent-{uid + n}",
+                       from_addr="me@example.com", to_json=_json.dumps([{"name": "", "email": addr}]),
+                       subject="Earlier", date=utcnow() - _td(days=3000)))
+        db.commit()

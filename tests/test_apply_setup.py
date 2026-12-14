@@ -15,6 +15,20 @@ def scope(site, db, email="owner@example.com"):
     return TenantScope(db, db.scalar(select(User).where(User.email == email)), site.settings, site.box)
 
 
+def old_login(site, email):
+    """An account made before the Music and Product starter piles existed (a new account is seeded with them)."""
+    c = site.login(email)
+    with site.factory() as db:
+        s = scope(site, db, email)
+        for cat in s.categories():
+            if cat.key in ("music", "product"):
+                for r in s.category_rules().get(cat.id, []):
+                    db.delete(r)
+                db.delete(cat)
+        db.commit()
+    return c
+
+
 def go(site, email, apply, data=None):
     return setupfile.run(site.factory, site.settings, email, data or json.loads(FILE.read_text()), apply)
 
@@ -27,7 +41,7 @@ def test_file_has_no_addresses_and_the_agreed_content():
 
 
 def test_dry_run_saves_nothing_then_apply_then_undo(site):
-    site.login("owner@example.com")
+    old_login(site, "owner@example.com")
     with site.factory() as db:
         before = [(c.name, c.color, c.position) for c in scope(site, db).categories()]
     plan = go(site, "owner@example.com", False)
@@ -63,7 +77,7 @@ def test_dry_run_saves_nothing_then_apply_then_undo(site):
 
 
 def test_existing_tag_and_unrelated_things_are_left_alone(site):
-    site.login("owner@example.com")
+    old_login(site, "owner@example.com")
     with site.factory() as db:
         s = scope(site, db)
         s.create_tag("music", "#111111")
@@ -78,8 +92,8 @@ def test_existing_tag_and_unrelated_things_are_left_alone(site):
 
 
 def test_one_account_only_and_bad_input(site):
-    site.login("owner@example.com")
-    site.login("other@example.com")
+    old_login(site, "owner@example.com")
+    old_login(site, "other@example.com")
     go(site, "owner@example.com", True)
     with site.factory() as db:
         assert "Music industry" not in [c.name for c in scope(site, db, "other@example.com").categories()]
@@ -93,7 +107,7 @@ def test_one_account_only_and_bad_input(site):
 
 def test_second_identical_apply_records_no_run_and_plan_shows_rules_and_order(site):
     import pytest
-    site.login("owner@example.com")
+    old_login(site, "owner@example.com")
     f = {"categories": [{"name": "People", "color": "#94a3b8", "kind": "normal", "note": "",
                          "rules": [{"field": "subject_contains", "value": "hello"}]}], "tags": []}
     plan = go(site, "owner@example.com", False, f)
@@ -114,7 +128,7 @@ def test_second_identical_apply_records_no_run_and_plan_shows_rules_and_order(si
 
 def test_failure_midway_is_recorded_and_undoable_and_limits_refused_up_front(site):
     import pytest
-    site.login("owner@example.com")
+    old_login(site, "owner@example.com")
     bad = {"categories": [
         {"name": "A1", "color": "#111111", "kind": "normal", "note": "", "rules": []},
         {"name": "A2", "color": "#111111", "kind": "normal", "note": "",
@@ -141,7 +155,7 @@ def test_failure_midway_is_recorded_and_undoable_and_limits_refused_up_front(sit
 
 
 def test_undo_keeps_order_the_user_changed_afterwards(site):
-    site.login("owner@example.com")
+    old_login(site, "owner@example.com")
     out = go(site, "owner@example.com", True)
     with site.factory() as db:
         s = scope(site, db)

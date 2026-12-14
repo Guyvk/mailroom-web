@@ -82,7 +82,7 @@ def test_settings_people_rows_have_open_mail_and_done_and_say_how_late(site):
 def test_due_cards_are_the_macs_contact_and_opportunity_cards_not_mail(site):
     c = site.login("owner@example.com")
     u, mb = make_mailbox(site)
-    mid = add(site, u, mb, "ann@x.org", 2, "Re: plan")
+    mid = add(site, u, mb, "ann@x.org", 2, "Re: plan", known=False)
     cid = site.post(c, "/m/api/contacts/new", {"name": "Ann", "email": "ann@x.org", "follow_up": "2020-01-02"}).json()["id"]
     pid = site.post(c, "/m/api/projects", {"title": "Catalogue", "contact_id": str(cid), "next_step": "Send the quote", "due": "2020-01-03"}).json()
     items = {i["key"]: i for i in c.get("/m/api/due").json()["items"]}

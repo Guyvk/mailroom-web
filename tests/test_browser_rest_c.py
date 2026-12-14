@@ -26,6 +26,7 @@ def _sign_in(page, live):
 
 def _seed(live):
     u, mb = make_mailbox(live, email=ME, username=ME)
+    msg(live, u, mb, "sent", "tom@becker-bau.example", "Tom Becker", 200, "Earlier mail of yours")   # Needs you = people you wrote to
     msg(live, u, mb, "inbox", "tom@becker-bau.example", "Tom Becker", 2, "Photos for Thursday")
     msg(live, u, mb, "inbox", "news@letters.example", "News", 0, "This week in paper", bulk=True)
     return u, mb

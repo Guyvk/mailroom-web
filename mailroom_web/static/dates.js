@@ -51,6 +51,8 @@
     var p = parts(new Date(), zone());
     return p.y + "-" + ("0" + p.m).slice(-2) + "-" + ("0" + p.d).slice(-2);
   }
+  /* The hour (0-23) now, in the same zone: a reminder comes back at 07:00, so today is still pickable before that. */
+  function nowHour() { return parseInt(parts(new Date(), zone()).hh, 10); }
   function on(text) { return /^(today|tomorrow|yesterday)( |$)/.test(text) ? text : "on " + text; }
-  window.MrDates = { fmt: fmt, on: on, todayIso: todayIso };
+  window.MrDates = { fmt: fmt, on: on, todayIso: todayIso, nowHour: nowHour };
 })();

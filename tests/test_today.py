@@ -12,7 +12,19 @@ from .helpers import make_mailbox
 _n = [0]
 
 
-def add(site, u, mb, addr, days, subject="s", bulk=False, to="me@example.com"):
+_known = set()
+
+
+def add(site, u, mb, addr, days, subject="s", bulk=False, to="me@example.com", known=True):
+    # Needs you is the Mac's: mail from an address you have written to before. Each sender gets one older mail of yours.
+    if known and not bulk and (id(site), addr) not in _known:
+        _known.add((id(site), addr))
+        _n[0] += 1
+        with site.factory() as db:
+            db.add(Message(user_id=u, mailbox_id=mb, direction="sent", uid=_n[0], thread_id=f"t{_n[0]}",
+                           from_addr="me@example.com", from_name="", to_json=json.dumps([{"name": "", "email": addr}]),
+                           subject="hello", date=utcnow() - timedelta(days=200)))
+            db.commit()
     _n[0] += 1
     with site.factory() as db:
         m = Message(user_id=u, mailbox_id=mb, direction="inbox", uid=_n[0],
@@ -95,7 +107,7 @@ def test_summary_line_and_piles(site):
     u, mb = make_mailbox(site)
     for i in range(3):
         add(site, u, mb, f"n{i}@list.org", 1, "News", bulk=True)
-    add(site, u, mb, "bank@x.org", 1, "Your invoice", to="other@example.com")
+    add(site, u, mb, "bank@x.org", 1, "Your invoice", to="other@example.com", known=False)
     t = build(site)
     assert t["summary"] == "3 newsletters, 1 about money"
     assert set(classify.PILES) == {"people", "money", "security", "events", "newsletters", "other"}

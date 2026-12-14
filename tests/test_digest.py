@@ -12,10 +12,17 @@ from .helpers import make_mailbox
 
 ME = "me@example.com"
 _uid = [0]
+import collections
+_seeded = collections.defaultdict(set)
 
 
 def add(site, uid_user, mb, direction, addr, when, subject="s", thread=None, bulk=False,
-        to=None, unread=False, cc=None, headers=False):
+        to=None, unread=False, cc=None, headers=False, known=True):
+    # Needs you is the Mac's: mail from an address you have written to before. `known` (the default) gives each
+    # inbox sender one older mail of yours to them; known=False is a stranger.
+    if direction == "inbox" and known and addr != ME and f"seed-{addr}" not in _seeded[site]:
+        _seeded[site].add(f"seed-{addr}")
+        add(site, uid_user, mb, "sent", addr, d(90), subject="hello", known=False)
     _uid[0] += 1
     with site.factory() as db:
         db.add(Message(
@@ -49,25 +56,34 @@ def test_waiting_when_last_message_is_from_a_person_to_you(site):
     assert r["waiting"][0].waiting == "waiting 2 days" and r["recent"] == []
 
 
-def test_never_written_to_still_counts(site):
+def test_a_stranger_is_not_in_needs_you(site):
     u, mb = make_mailbox(site)
-    add(site, u, mb, "inbox", "stranger@z.org", d(1))
-    assert waiting_addrs(run(site)) == ["stranger@z.org"]
+    add(site, u, mb, "inbox", "stranger@z.org", d(1), known=False)
+    r = run(site)
+    assert waiting_addrs(r) == [] and [x.from_addr for x in r["recent"]] == ["stranger@z.org"]
 
 
-def test_cc_counts_but_not_being_addressed_does_not(site):
+def test_role_address_needs_two_sends(site):
+    u, mb = make_mailbox(site)
+    add(site, u, mb, "sent", "info@shop.org", d(40), known=False)
+    add(site, u, mb, "inbox", "info@shop.org", d(1), known=False)
+    assert waiting_addrs(run(site)) == []
+    add(site, u, mb, "sent", "info@shop.org", d(30), known=False)
+    assert waiting_addrs(run(site)) == ["info@shop.org"]
+
+
+def test_to_and_cc_do_not_matter_only_who_wrote(site):
     u, mb = make_mailbox(site)
     add(site, u, mb, "inbox", "pat@x.org", d(2), to="other@x.org", cc=[ME])
     add(site, u, mb, "inbox", "lee@x.org", d(2), to="other@x.org")
-    assert waiting_addrs(run(site)) == ["pat@x.org"]
+    assert sorted(waiting_addrs(run(site))) == ["lee@x.org", "pat@x.org"]
 
 
-def test_clears_when_a_later_sent_message_is_in_the_thread(site):
+def test_writing_back_does_not_end_it_only_handled_does(site):
     u, mb = make_mailbox(site)
     add(site, u, mb, "inbox", "pat@x.org", d(3), thread="thr")
-    add(site, u, mb, "sent", "colleague@x.org", d(2), thread="thr")     # any app, any recipient
-    r = run(site)
-    assert r["waiting"] == [] and len(r["recent"]) == 1
+    add(site, u, mb, "sent", "colleague@x.org", d(2), thread="thr")
+    assert waiting_addrs(run(site)) == ["pat@x.org"]
 
 
 def test_a_sent_message_before_does_not_clear_it(site):
@@ -75,25 +91,6 @@ def test_a_sent_message_before_does_not_clear_it(site):
     add(site, u, mb, "sent", "pat@x.org", d(5), thread="thr")
     add(site, u, mb, "inbox", "pat@x.org", d(2), thread="thr")
     assert waiting_addrs(run(site)) == ["pat@x.org"]
-
-
-def test_reply_sent_from_another_mailbox_clears_it(site):
-    u, mb1 = make_mailbox(site, username="one@example.com", label="One")
-    _, mb2 = make_mailbox(site, username="two@example.com", label="Two")
-    add(site, u, mb1, "inbox", "pat@x.org", d(3), thread="thr", to="one@example.com")
-    assert waiting_addrs(run(site)) == ["pat@x.org"]
-    add(site, u, mb2, "sent", "pat@x.org", d(1), thread="thr")
-    assert run(site)["waiting"] == []
-
-
-def test_subject_and_people_fallback_when_headers_are_missing(site):
-    u, mb = make_mailbox(site)
-    add(site, u, mb, "inbox", "pat@x.org", d(3), subject="Quote")
-    add(site, u, mb, "sent", "pat@x.org", d(2), subject="Re: Quote")    # no threading headers
-    assert run(site)["waiting"] == []
-    add(site, u, mb, "inbox", "zed@x.org", d(3), subject="Lunch")
-    add(site, u, mb, "sent", "other@x.org", d(2), subject="Re: Lunch")   # nobody in common
-    assert waiting_addrs(run(site)) == ["zed@x.org"]
 
 
 def test_waiting_spans_mailboxes_and_shows_which(site):
@@ -144,7 +141,8 @@ def test_recent_is_newest_first_and_buckets_by_rules(site):
     add(site, u, mb, "inbox", "id@b.org", d(2), subject="New login attempt on your account", bulk=True)
     r = run(site)
     assert r["waiting"] == []
-    assert [x.bucket for x in r["recent"]] == ["newsletters"] * 3
+    # security, money and events are matched before list mail (the Mac's order)
+    assert sorted(x.bucket for x in r["recent"]) == ["money", "newsletters", "security"]
     assert [x.subject for x in r["recent"]][0] == "Lunch?"
 
 
@@ -165,8 +163,9 @@ def test_needs_no_reply_is_remembered_and_can_be_undone(site):
     page = c.get(r.headers["location"]).text
     assert "needing no reply" in page and "Undo" in page
     assert waiting_addrs(run(site)) == ["lee@x.org"]
-    add(site, u, mb, "inbox", "pat@x.org", d(1), subject="again", thread="a")   # still silent
-    assert waiting_addrs(run(site)) == ["lee@x.org"]
+    add(site, u, mb, "inbox", "pat@x.org", d(1), subject="again", thread="a")   # a LATER reply is new again (the Mac)
+    assert sorted(waiting_addrs(run(site))) == ["lee@x.org", "pat@x.org"]
+    undo_first = None
     undo = re.search(r'action="(/rules/conversation/\d+/undo)"', page).group(1)
     assert site.post(c, undo).status_code == 303
     assert sorted(waiting_addrs(run(site))) == ["lee@x.org", "pat@x.org"]
@@ -230,7 +229,7 @@ def test_digest_page_shows_waiting_with_days(site):
 
 
 def test_two_senders_with_headerless_replies_stay_separate(site):
-    u, mb = make_mailbox(site)                    # no Sent mail at all
+    u, mb = make_mailbox(site)
     add(site, u, mb, "inbox", "ann@a.org", d(3), subject="Re: invoice")
     add(site, u, mb, "inbox", "bob@b.org", d(2), subject="Re: invoice")
     assert sorted(waiting_addrs(run(site))) == ["ann@a.org", "bob@b.org"]

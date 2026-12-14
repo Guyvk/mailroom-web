@@ -182,8 +182,8 @@ def test_the_payload_holds_only_the_allowed_fields_and_is_redacted():
 
 def test_a_private_looking_message_is_never_sent():
     site, c, u, mb, ai = setup()
-    a = add(site, u, mb, 1, preview="Your verification code is 482913, do not share it")
-    b = add(site, u, mb, 2, subject="Your password reset")
+    a = add(site, u, mb, 1, preview="Your one-time pin is 482913, do not share it")
+    b = add(site, u, mb, 2, subject="The wifi password for the office")
     cc = add(site, u, mb, 3, preview="Card 4111 1111 1111 1111 was charged")
     out = run(site, ai)
     assert ai.calls == [] and out["asked"] == 0 and out["skipped"] == 3

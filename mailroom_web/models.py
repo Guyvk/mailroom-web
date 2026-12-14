@@ -205,6 +205,11 @@ class ConversationRule(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True)
     thread_key: Mapped[str] = mapped_column(String(998))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Handled covers the messages that were stored when it was pressed (id <= through_id), like the Mac's per-message
+    # HANDLED set: a later reply in the same conversation shows up as new. NULL = a mark made before this column
+    # existed: it covers what was fetched up to created_at.
+    through_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    outbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # set when a sent reply made it (Undo send removes it)
 
 
 class SenderRule(Base):
