@@ -26,6 +26,7 @@ def _sign_in(page, live):
 
 def _seed(live):
     u, mb = make_mailbox(live, email=ME, username=ME)
+    msg(live, u, mb, "sent", "tom@becker-bau.example", "Tom Becker", 200, "Earlier mail of yours")   # Needs you = people you wrote to
     msg(live, u, mb, "inbox", "tom@becker-bau.example", "Tom Becker", 2, "Photos for Thursday")
     msg(live, u, mb, "inbox", "news@letters.example", "News", 0, "This week in paper", bulk=True)
     return u, mb
@@ -86,7 +87,7 @@ def test_fetch_new_mail_updates_the_page_without_a_reload(chromium, live):  # no
         page.get_by_label(re.compile("^Username")).fill(ME)
         page.get_by_label("Password").fill("app-pass-for-tests")
         page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
-        page.get_by_role("button", name="Connect").click()
+        page.get_by_role("button", name="Connect", exact=True).click()
         live.work()
         page.goto(live.url + "/m/today")
         page.wait_for_selector(".bucket")

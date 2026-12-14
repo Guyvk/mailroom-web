@@ -72,6 +72,9 @@ def board_json(scope, now, board_id=None, opp_id=None):
                             for p in live + archived if p["discipline"]},    # the Mac rule: an unknown word keeps a hashed colour
             "projects": live, "archived": archived, "contacts": contacts, "tag_list": scope.tags_json(),
             "reminders": {"contacts": [c["id"] for c in contacts if c["follow_up"] and not c["hidden"]],
+                          "last_sent": {str(cid): {"id": m.id, "date": (m.date or m.fetched_at).isoformat()}
+                                        for cid, m in scope.last_sent_to_contacts().items()
+                                        if cid in {c["id"] for c in contacts if c["follow_up"]}},
                           "mails": later}}
 
 

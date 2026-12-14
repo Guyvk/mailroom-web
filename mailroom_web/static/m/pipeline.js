@@ -16,6 +16,7 @@
   var DRAG = null;
   var OPP = null, detail = null, EDIT = false, PENDING = false;
   var CARD = null;                                // contact card shown in the panel, beside the board (id)
+  var CEDIT = false, CDATA = null;                // that card is being edited here (the Mac edits it in the same panel)
   var FAILED = {};                                // panel fields whose save failed (kept, not lost)
   var modalActions = [];
   var SEED = null, PICK = {}, DUP = {}, DIALOG = false, ARCH = false;
@@ -276,12 +277,14 @@
       : '<button type="button" class="btn" disabled title="No mail on record">Open mail</button>';
   }
   function remContactCard(c) {
+    var sent = ((D.reminders || {}).last_sent || {})[c.id];
     return '<div class="pcard rem" draggable="true" data-rem-contact="' + c.id + '">' +
       '<div class="pwho"><a href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="Open this contact">' + esc(contactLabel(c)) + "</a>" + whenTag(c.follow_up) + "</div>" +
       (c.follow_up && !dueDate(c.follow_up) ? '<div class="pnext">' + esc(c.follow_up) + "</div>" : "") +
       (c.company ? '<div class="pnext">' + esc(c.company) + "</div>" : "") +
       '<div class="pact"><button type="button" class="btn" data-act="promote-contact" data-id="' + c.id + '" title="Write down what this is about and the next step. The date moves onto the opportunity.">Make it an opportunity</button>' +
-      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" data-contact="' + c.id + '" title="The contact card, beside the board">Contact</a></div></div>';
+      '<span class="sp"></span>' + (sent ? '<a class="btn" href="/messages/' + sent.id + '" title="Open the last mail you sent them \u2014 ' + esc(fmtDay(sent.date)) + '">Open mail</a>'
+        : '<button type="button" class="btn" disabled title="Nothing in the archive was ever sent to this address">Open mail</button>') + "</div></div>";
   }
   function remMailCard(r) {
     var c = r.contact_id ? C[r.contact_id] : null;
@@ -596,14 +599,15 @@
       if (d.board_id && String(d.board_id) !== BOARD) { BOARD = String(d.board_id); return load().then(function () { return d; }); }
       return d;
     }).then(function (d) {
-      OPP = id; CARD = null; detail = d; EDIT = false; PENDING = false; FAILED = {};
+      OPP = id; CARD = null; CEDIT = false; detail = d; EDIT = false; PENDING = false; FAILED = {};
       drawOpp();
       openDrawer();
     }).catch(function (err) { toast("bad", "Not found", "That opportunity is not on your board."); });
   }
   function closeOpp(force) {
-    var go = function () { OPP = null; CARD = null; detail = null; EDIT = false; PENDING = false; FAILED = {}; SAVING = {}; closeDrawer(); };
+    var go = function () { OPP = null; CARD = null; CEDIT = false; detail = null; EDIT = false; PENDING = false; FAILED = {}; SAVING = {}; closeDrawer(); };
     if (force) { go(); return Promise.resolve(); }
+    if (CARD && CEDIT) return saveCard(true).then(function (ok) { if (ok) go(); });   // closing saves, like the Mac
     flushActive();
     return settle().then(function () {              // a save still in flight is waited for before anything is closed
       if (Object.keys(FAILED).length) {
@@ -628,13 +632,58 @@
     return getJson("/m/api/contacts/" + cid).then(function (c) {
       flushActive();
       return settle().then(function () {
-        CARD = c.id; EDIT = false; PENDING = false;
+        CARD = c.id; EDIT = false; PENDING = false; CEDIT = false; CDATA = c;
         drawCard(c);
         openDrawer();
       });
     }).catch(function () { toast("bad", "Not found", "That contact is not in your CRM."); });
   }
+  /* The contact card beside the board is editable in place (the Mac edits it in the same panel). The common fields
+     are here; addresses, tags and custom fields stay in the CRM ("More in Contacts"). Only what you touched is sent. */
+  var CFIELDS = [["name", "Name", 320], ["job_title", "Job title", 200], ["org_name", "Company", 320], ["location", "Location", 200],
+    ["phone", "Phone", 100], ["follow_up", "Reminder", 2000]];
+  function cstored(c, k) { return k === "org_name" ? c.company : (c[k] || ""); }
+  function cardEditor(c) {
+    var h = '<div class="fsec">Contact</div><div class="opp" id="card-' + c.id + '">';
+    CFIELDS.forEach(function (f) {
+      h += '<label class="ol">' + f[1] + '</label><input data-cfield="' + f[0] + '" maxlength="' + f[2] + '" value="' + esc(cstored(c, f[0])) + '" autocomplete="off">';
+    });
+    h += '<label class="ol">Links</label><textarea data-cfield="links" rows="2">' + esc((c.links || []).join("\n")) + "</textarea>";
+    h += '<label class="ol">Notes</label><textarea data-cfield="notes" maxlength="10000">' + esc(c.notes || "") + "</textarea>";
+    h += '<div class="oact"><button type="button" class="btn primary" data-act="card-save">Save</button><button type="button" class="btn" data-act="card-cancel">Cancel</button>' +
+      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Addresses, tags and more fields are changed in the CRM">More in Contacts</a></div></div>';
+    return h;
+  }
+  function cardChanges() {
+    var out = {};
+    Array.prototype.forEach.call(document.querySelectorAll("#dBody [data-cfield]"), function (f) {
+      var k = f.getAttribute("data-cfield"), was = k === "links" ? (CDATA.links || []).join("\n") : cstored(CDATA, k);
+      if (f.value.replace(/\r\n/g, "\n").trim() !== String(was || "").trim()) out[k] = f.value;
+    });
+    return out;
+  }
+  function saveCard(quiet) {
+    var changes = cardChanges(), id = CARD;
+    if (!Object.keys(changes).length) { CEDIT = false; if (!quiet) drawCard(CDATA); return Promise.resolve(true); }
+    return post("/m/api/contacts/" + id + "/edit", changes).then(function (r) {
+      CEDIT = false; CDATA = r.contact;
+      toast("ok", "Saved", contactLabel(r.contact) + " saved.", [["Undo", function () {
+        post(r.undo).then(function () { return refresh(); }).then(function () { if (CARD === id) return openContactCard(id); }).catch(function (e) { failed(e); });
+      }]]);
+      if (CARD === id) drawCard(r.contact);
+      return refresh().then(function () { return true; });
+    }).catch(function (err) {
+      toast("bad", "Not saved", (err.detail ? err.detail + " " : "") + "Your text is still in the boxes. Try again.");
+      return false;                                   // the panel and what was typed stay
+    });
+  }
   function drawCard(c) {
+    if (CEDIT) {
+      $("dTitle").textContent = contactLabel(c);
+      $("dBody").innerHTML = cardEditor(c);
+      $("dEdit").hidden = true; $("dFoot").hidden = true;
+      return;
+    }
     var rows = [];
     if (c.company) rows.push(row("Organisation", esc(c.company)));
     if (c.job_title) rows.push(row("Title", esc(c.job_title)));
@@ -660,10 +709,10 @@
       (rows.length ? "" : '<div class="vempty">Nothing written on this contact yet.</div>') +
       (opps ? '<div class="fsec">Opportunities</div>' + opps : "") +
       (msgs ? '<div class="fsec">Conversations</div>' + msgs : "") +
-      '<div class="oact"><span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Change the address, notes, tags in the CRM">Edit in Contacts</a></div></div>';
+      '<div class="oact"><button type="button" class="btn" data-act="card-edit" title="Change this contact here">Edit</button><span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Addresses, tags and more fields are changed in the CRM">More in Contacts</a></div></div>';
     $("dEdit").hidden = true; $("dFoot").hidden = true;
   }
-  function backToOpp() { CARD = null; $("dBack").removeAttribute("data-back"); drawOpp(); }
+  function backToOpp() { CARD = null; CEDIT = false; $("dBack").removeAttribute("data-back"); drawOpp(); }
   function row(label, value, cls) { return '<div class="vrow' + (cls ? " " + cls : "") + '"><dt>' + label + "</dt><dd>" + value + "</dd></div>"; }
   function convLines(o) {
     return (o.conversations || []).map(function (m) {
@@ -855,9 +904,14 @@
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (DOWN_OUTSIDE && outsidePanel(t) && !t.closest(".pcard[data-opp], a[data-contact]")) {
-      DOWN_OUTSIDE = false;
-      closeOpp();                                     // flushes the field being typed in, waits for saves, asks only if one failed
-      return;
+      /* The Mac (build_app.py:9910-9925): the press does its own work first, and only a press that left the same
+         thing open closes the panel. A first click away from the panel is never swallowed. */
+      var was = { opp: OPP, card: CARD };
+      setTimeout(function () {
+        if (!$("panel").classList.contains("on") || $("modal").classList.contains("on")) return;
+        if (OPP !== was.opp || CARD !== was.card) return;
+        closeOpp();                                   // flushes the field being typed in, waits for saves, asks only if one failed
+      }, 0);
     }
     DOWN_OUTSIDE = false;
     var nc = t.closest && t.closest("[data-ncon], [data-ncoff]");
@@ -911,6 +965,9 @@
       else if (act === "reopen") moveOpp(id, liveFirst(), "");
       else if (act === "promote-contact") promoteContact(id);
       else if (act === "promote-mail") promoteMail(id);
+      else if (act === "card-edit") { CEDIT = true; drawCard(CDATA); var f1 = document.querySelector("[data-cfield=name]"); if (f1) f1.focus(); }
+      else if (act === "card-save") saveCard();
+      else if (act === "card-cancel") { CEDIT = false; drawCard(CDATA); }
       else if (act === "archive") archive(true);
       else if (act === "unarchive") archive(false);
       return;

@@ -28,6 +28,9 @@ def fill(site, email="owner@example.com"):
                        from_addr="secret.person@leak.example", from_name="Secret Person Name",
                        to_json=json.dumps([{"name": "", "email": "secret-mailbox-login@leak.example"}]),
                        subject="SECRET-SUBJECT-ZZ", preview="PREVIEW-ZZ", date=utcnow() - timedelta(days=6)))
+        db.commit()
+        from .helpers import wrote_to
+        wrote_to(site, u, mb, "secret.person@leak.example")        # Needs you = people you have written to
         db.add(Outbox(user_id=u, mailbox_id=mb, status="failed", send_after=utcnow(), error_class="SendRefused"))
         db.commit()
     return u, mb
@@ -74,7 +77,7 @@ def test_oldest_waiting_has_no_30_day_cap_and_third_week_is_none_before_it_start
     with site.factory() as db:
         mbx = db.get(Mailbox, mb)
         mbx.last_error = None
-        m = db.scalars(select(Message)).one()
+        m = db.scalars(select(Message).where(Message.direction == "inbox")).one()
         m.date = utcnow() - timedelta(days=45)
         db.commit()
     admin.measure(site.app.state.session_factory, site.settings, site.box, [u], utcnow())   # the worker's part (slice 67)

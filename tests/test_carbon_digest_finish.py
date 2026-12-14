@@ -72,13 +72,12 @@ def test_m_ai_draft_is_refused_for_the_demo():
     assert site.post(c, f"/m/api/messages/{mid}/ai-draft").status_code == 403
 
 
-def test_mac_only_buckets_are_left_out_and_not_classified_stays(site):
+def test_a_new_account_gets_the_macs_music_and_product_piles_and_not_classified_stays(site):
     c = site.login("owner@example.com")
     u, mb = make_mailbox(site)
     add(site, u, mb, "a@x.org", 3, "ALPHA")
     ids = [b["id"] for b in c.get("/m/api/digest").json()["buckets"]]
-    assert ids == ["needsyou", "money", "security", "events", "people", "newsletters", "other"]
-    assert not {"music", "product"} & set(ids)
+    assert ids == ["needsyou", "money", "security", "events", "music", "product", "people", "newsletters", "other"]
     names = {b["id"]: b["name"] for b in c.get("/m/api/digest").json()["buckets"]}
     assert names["other"] == "Not classified"
 

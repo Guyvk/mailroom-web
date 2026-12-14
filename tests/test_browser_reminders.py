@@ -27,6 +27,7 @@ def _overflow(page):
 
 def test_reminders_on_a_phone(chromium, live):  # noqa: F811
     u, mb = make_mailbox(live, email=ME, username=ME)
+    msg(live, u, mb, "sent", "ana@studio-norte.example", "Ana Lopes", 200, "Earlier")     # Needs you = people you wrote to
     msg(live, u, mb, "inbox", "ana@studio-norte.example", "Ana Lopes", 2, "Quote for the catalogue")
     msg(live, u, mb, "sent", "tom@becker-bau.example", "Tom Becker", 3, "Re: Parking")
     ctx = chromium.new_context(**SIZES["phone"])
@@ -50,7 +51,7 @@ def test_reminders_on_a_phone(chromium, live):  # noqa: F811
         assert modal.locator(".rmcal .rmday").count() >= 28
         assert modal.locator(".rmcal .rmday:disabled").count() >= 1           # today and the days gone by
         assert modal.locator(".rmdow span").first.inner_text().lower() == "mon"
-        assert modal.locator(".rmsum").inner_text() == "Pick a day. It comes back that morning."
+        assert modal.locator(".rmsum").inner_text() == "Pick a day. It comes back that morning, at 07:00."
         assert _overflow(page) <= 0
         page.screenshot(path="/tmp/rm-sheet.png")
 

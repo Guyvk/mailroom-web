@@ -172,6 +172,7 @@
         first = false;
         renderCrm();
         announcePeople();
+        checkDuplicates();
         if (open) openContact(open);
         /* "+ CRM" on a Digest row: a new contact with the sender's name and address filled in. Nothing is saved until Save. */
         var newEmail = (p.get("newemail") || "").slice(0, 254), newName = (p.get("newname") || "").slice(0, 200);
@@ -180,21 +181,27 @@
           if (detail && detail.id === null) {
             detail.name = newName; draft = {};
             if (newName) draft.name = newName;
-            if (newEmail) draft.email = newEmail;
+            if (newEmail) { draft.emails = newEmail; ADDR = [{ a: newEmail, t: "" }]; ADDR_KEY = String(detail.id); }
             drawContact();
           }
         }
         return;
       }
       renderCrm();
+      announcePeople();          // people who arrived while the page was open get their toast too (the Mac's pullIntake)
+      checkDuplicates();
     }).catch(function () { $("crmLede").textContent = "Could not load. Reload the page."; });
   }
   /* ---- New people (slice 58): entries from Let's stay in contact. Nothing is added without a press. ---- */
-  var announced = false;
+  var announcedIds = {}, DUP_LATER = {};
   function plainDate(iso) { return iso ? iso : "no day chosen"; }
   function renderPeople() {
     var box = $("people"), list = (D && D.people) || [];
     var tn = document.querySelector("#tabs .tn");
+    if (!tn && list.length) {                        // the server draws the badge only when the page opened with someone waiting
+      var tab = document.querySelector('#tabs a[href="/m/crm"], #tabs a[href="/contacts"]');
+      if (tab) { tab.appendChild(document.createTextNode(" ")); tn = document.createElement("b"); tn.className = "tn"; tn.title = "New people waiting for you"; tab.appendChild(tn); }
+    }
     if (tn) { tn.textContent = list.length + " new"; tn.hidden = !list.length; }
     if (!box) return;
     box.hidden = !list.length;
@@ -228,9 +235,9 @@
     cancelled: " The welcome mail was cancelled." };
   function announcePeople() {
     /* The Mac: one toast per person, "NAME added themselves"; a possible duplicate or a failed welcome is a warning. */
-    var list = (D && D.people) || [];
-    if (announced || !list.length) return;
-    announced = true;
+    var list = ((D && D.people) || []).filter(function (p) { return !announcedIds[p.id]; });
+    list.forEach(function (p) { announcedIds[p.id] = true; });
+    if (!list.length) return;
     if (list.length > 3) {
       toast("ok", plural(list.length, "new person", "new people"), "They sent their details through Let's stay in contact.",
         [["Open", function () { var b = $("people"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }]], 12000);
@@ -248,6 +255,30 @@
           if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
         }]], 30000);
     });
+  }
+  /* "Already in your CRM?" (the Mac's checkDuplicates): a possible duplicate from the phone is a decision, asked in the
+     middle of the screen when the page opens, one at a time, both people side by side. Later puts that one off until
+     the page opens again. */
+  function checkDuplicates() {
+    if ($("modal").classList.contains("on")) return;
+    var p = ((D && D.people) || []).filter(function (x) { return x.dup && !DUP_LATER[x.id]; })[0];
+    if (!p) return;
+    var d = p.dup;
+    var line = function (x) { return [x.email, x.phone, x.company].filter(Boolean).map(esc).join(" \u00b7 ") || "no details"; };
+    askModal("Already in your CRM?",
+      "<p><b>" + esc(p.name || p.email || "Someone") + "</b> filled in the form on your phone" + (p.when ? " on " + esc(fmtDay(p.when.slice(0, 10))) : "") +
+      '.<br><span class="dupline">' + line(p) + "</span></p>" +
+      "<p>They look like <b>" + esc(d.name || d.company || d.email || "someone") + "</b>, who is in the CRM already \u2014 <b>" + esc(d.why || "same person") +
+      '</b>.<br><span class="dupline">' + line(d) + "</span></p>" +
+      '<p class="hint">Merging keeps ' + esc(d.name || d.company || d.email || "them") + " and folds the new entry into them. You can undo it for 30 seconds.</p>",
+      [{ label: "Merge into them", cls: "primary", fn: function () { personAct("merge", p.id); } },
+       { label: "Not the same person", fn: function () { personAct("not-same", p.id); } },
+       { label: "Open both", fn: function () {
+         DUP_LATER[p.id] = true;
+         var b = document.querySelector('[data-person="' + p.id + '"]'); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+         guardedOpen(d.id);
+       } },
+       { label: "Later", safe: true, fn: function () { DUP_LATER[p.id] = true; setTimeout(checkDuplicates, 50); } }]);
   }
   function personAct(act, id) {
     post("/m/api/people/" + id + "/" + act).then(function (r) {
@@ -689,7 +720,8 @@
     else if (c.company) rows.push(row("Company", esc(c.company)));
     if (c.location) rows.push(row("Location", esc(c.location)));
     if (c.emails.length) rows.push(row("Email", c.emails.map(function (e) {
-      return '<div><a href="mailto:' + esc(e) + '">' + esc(e) + "</a></div>";
+      var lab = (c.email_labels || {})[e];
+      return '<div><a href="mailto:' + esc(e) + '">' + esc(e) + "</a>" + (lab ? ' <span class="vtag">' + esc(lab) + "</span>" : "") + "</div>";
     }).join(""), "multi"));
     if (c.phone) rows.push(row("Phone", c.phone.split(",").map(function (p) { p = p.trim(); return p ? '<div><a href="tel:' + esc(p.replace(/[^\d+]/g, "")) + '">' + esc(p) + "</a></div>" : ""; }).join(""), "multi"));
     if (c.links.length) rows.push(row("Links", c.links.map(function (v) {
@@ -779,6 +811,64 @@
     drawContact();
     var n = $("f_tags_new"); if (n) n.focus();
   }
+  /* ---- addresses: a row per address with a free-text label (personal / business / anything), the primary first
+     (the Mac's addressField, commitAddresses, makePrimary, removeAddress). The rows are the state while the card is open. ---- */
+  var ADDR = [], ADDR_KEY = null;
+  function lowerTrim(v) { return String(v == null ? "" : v).trim().toLowerCase(); }
+  function initAddr(c) {
+    var lab = c.email_labels || {};
+    ADDR = (c.emails || []).map(function (a) { return { a: a, t: lab[a] || "" }; });
+    if (!ADDR.length) ADDR = [{ a: "", t: "" }];
+    ADDR_KEY = String(c.id);
+  }
+  function addrDom() {
+    return Array.prototype.map.call(document.querySelectorAll("#addrList .arow"), function (r) {
+      return { a: r.querySelector(".aaddr").value.trim(), t: r.querySelector(".atag").value.trim() };
+    });
+  }
+  /* Blanks and repeats are dropped on the way to the draft, not while typing; a row holding two addresses becomes two. */
+  function addrCommit(rows) {
+    var seen = {}, kept = [];
+    rows.forEach(function (r) {
+      String(r.a).split(/[,;]+/).forEach(function (x) {
+        var k = lowerTrim(x);
+        if (!k || seen[k]) return;
+        seen[k] = 1; kept.push({ a: k, t: r.t });
+      });
+    });
+    var labels = {};
+    kept.forEach(function (r) { if (r.t) labels[r.a] = r.t.replace(/\s+/g, " ").slice(0, 40); });
+    var emails = kept.map(function (r) { return r.a; }).join("\n");
+    if (emails === (detail.emails || []).join("\n")) delete draft.emails; else draft.emails = emails;
+    var was = detail.email_labels || {}, same = Object.keys(labels).length === Object.keys(was).length &&
+      Object.keys(labels).every(function (k) { return was[k] === labels[k]; });
+    if (same) delete draft.email_labels; else draft.email_labels = JSON.stringify(labels);
+    var box = $("f_addresses");
+    if (box) box.classList.toggle("changed", draft.emails !== undefined || draft.email_labels !== undefined);
+    updateDrawerState();
+  }
+  function addressesChanged() { ADDR = addrDom(); addrCommit(ADDR); }
+  function addrAdd() { ADDR = addrDom().concat([{ a: "", t: "" }]); addrCommit(ADDR); drawContact(); var b = document.querySelectorAll("#addrList .aaddr"); if (b.length) b[b.length - 1].focus(); }
+  function addrDrop(i) { ADDR = addrDom(); if (ADDR.length < 2) return; ADDR.splice(i, 1); addrCommit(ADDR); drawContact(); }
+  function addrPrimary(i) { ADDR = addrDom(); if (i <= 0 || i >= ADDR.length) return; ADDR.unshift(ADDR.splice(i, 1)[0]); addrCommit(ADDR); drawContact(); }
+  function addressField(c, isNew) {
+    if (ADDR_KEY !== String(c.id)) initAddr(c);
+    var rows = ADDR, only = rows.length === 1, changed = draft.emails !== undefined || draft.email_labels !== undefined;
+    var seen = { personal: "personal", business: "business" };
+    ((c.label_suggest) || []).concat(rows.map(function (r) { return r.t; })).forEach(function (t) { if (t) seen[String(t).toLowerCase()] = seen[String(t).toLowerCase()] || t; });
+    var sugg = Object.keys(seen).map(function (k) { return seen[k]; }).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+    var hint = rows[0].a ? "The primary is the address a reply goes to. Tag them anything you like \u2014 what you type here is suggested on every other contact."
+      : (isNew ? "Optional, but then give it a name." : "Empty. Type one if you know it.");
+    return '<div class="f' + (changed ? " changed" : "") + '" id="f_addresses"><label>Addresses</label><div id="addrList">' + rows.map(function (r, i) {
+      return '<div class="arow"><input class="aaddr" type="email" value="' + esc(r.a) + '" placeholder="name@example.com" maxlength="320" autocomplete="off" spellcheck="false">' +
+        '<input class="atag" list="tagsuggest" value="' + esc(r.t) + '" placeholder="tag" maxlength="40">' +
+        '<button type="button" class="amini' + (i === 0 ? " on" : "") + '" data-act="addr-primary" data-i="' + i + '"' + (i === 0 ? " disabled" : "") +
+        ' title="' + (i === 0 ? "This is the primary address" : "Use this one first instead") + '">primary</button>' +
+        '<button type="button" class="amini drop" data-act="addr-drop" data-i="' + i + '"' + (only ? " disabled" : "") +
+        ' title="' + (only ? "The last row stays; clear it instead" : "Remove this address") + '">&times;</button></div>';
+    }).join("") + '</div><datalist id="tagsuggest">' + sugg.map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + "</datalist>" +
+      '<button type="button" class="btn aadd" data-act="addr-add">+ Add an address</button><div class="hint">' + hint + "</div></div>";
+  }
   function editFields(c) {
     var kind = draft.kind !== undefined ? draft.kind : c.kind;
     var isNew = c.id === null;
@@ -792,10 +882,7 @@
         return '<option value="' + k + '"' + (k === kind ? " selected" : "") + ">" + (k === "unknown" ? "not sure yet" : k) + "</option>";
       }).join("") + "</select></div></div>";
     h += '<div class="fsec">How to reach them</div>';
-    if (isNew) h += field("email", "Email", "", "Optional. One address; more arrive with your mail.", null, 'type="email" maxlength="320" autocomplete="off"');
-    else h += field("emails", "Email addresses", (c.emails || []).join("\n"),
-      "One address per line. The first one is the main address. Add, correct or remove lines, then Save (you can undo it).",
-      "textarea", 'rows="3" maxlength="3300" autocomplete="off" spellcheck="false"');
+    h += addressField(c, isNew);
     h += field("phone", "Phone", c.phone, "Comma separated. Reformatted when you leave the box.", null, 'maxlength="100"');
     h += field("links", "Links", c.links.join("\n"), "One web address per line. A web address typed in Notes moves here when you save.", "textarea");
     h += '<div class="fsec">Filing</div>';
@@ -818,6 +905,7 @@
     if (!c) return;
     var isNew = c.id === null;
     $("dTitle").textContent = isNew ? "New contact" : contactLabel(c);
+    if (mode !== "edit") ADDR_KEY = null;
     var html = mode === "edit" ? editFields(c) : viewFields(c);
     if (mode !== "edit") {
       if (!c.hidden) html += oppsBlock(c);
@@ -847,8 +935,8 @@
     $("dRevert").textContent = n ? "Discard changes" : (detail && detail.id === null ? "Start over" : "Revert to stored");
     $("dState").textContent = editing ? (n ? n + " unsaved " + (n === 1 ? "change" : "changes") : "no changes yet") : "";
   }
-  function enterEdit() { mode = "edit"; draft = {}; drawContact(); var f = $("f_name"); if (f) f.focus(); }
-  function revertContact() { draft = {}; drawContact(); }
+  function enterEdit() { mode = "edit"; draft = {}; ADDR_KEY = null; drawContact(); var f = $("f_name"); if (f) f.focus(); }
+  function revertContact() { draft = {}; ADDR_KEY = null; drawContact(); }
 
   function formValue(key) { var e = $("f_" + key); return e ? e.value : ""; }
   function stored(key) {
@@ -858,7 +946,6 @@
     if (key === "tags") return (c.tags || []).join(", ");
     if (key.indexOf("cf_") === 0) { var f = (c.cf || []).filter(function (x) { return "cf_" + x.id === key; })[0]; return f ? f.value : ""; }
     if (key === "confirmed") return c.confirmed ? "1" : "0";
-    if (key === "email") return "";
     if (key === "emails") return (c.emails || []).join("\n");
     return c[key] || "";
   }
@@ -944,7 +1031,7 @@
   function newContact() {
     closeNewMenu();
     var go = function () {
-      CUR = null; detail = blankContact(); mode = "edit"; draft = {};
+      CUR = null; detail = blankContact(); mode = "edit"; draft = {}; ADDR_KEY = null;
       drawContact(); openDrawer(); renderCrm();
       var f = $("f_name"); if (f) f.focus();
     };
@@ -1030,7 +1117,8 @@
       ({ "bulk-confirm": function () { bulkConfirm(true); }, "bulk-unconfirm": function () { bulkConfirm(false); },
         "new-contact": newContact, "toggle-confirmed": toggleConfirmed, "bulk-tag": bulkTag, "bulk-merge": bulkMerge, unmerge: function () { unmerge(a); }, "bulk-hide": bulkHide, "bulk-restore": bulkRestore,
         "bulk-clear": clearPick, "hide-one": hideOne, "show-one": showOne,
-        "add-tag": addTag, "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
+        "add-tag": addTag, "addr-add": addrAdd, "addr-primary": function () { addrPrimary(parseInt(a.getAttribute("data-i"), 10)); },
+        "addr-drop": function () { addrDrop(parseInt(a.getAttribute("data-i"), 10)); }, "clear-reminder": function () { setReminder(""); } }[act] || function () {})();
       return;
     }
     if (t.closest("#newBtn")) {
@@ -1069,6 +1157,7 @@
   });
   document.addEventListener("input", function (e) {
     if (e.target.id === "q") renderCrm();
+    else if (e.target.closest && e.target.closest("#addrList")) addressesChanged();
     else if (e.target.matches && e.target.matches("[data-field]")) onField(e);
   });
   document.addEventListener("keydown", function (e) {

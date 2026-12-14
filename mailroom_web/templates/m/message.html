@@ -1,6 +1,7 @@
 {% extends "m/base.html" %}
 {% block title %}{{ msg.subject or "(no subject)" }} - Mailroom{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/m/message.css">{% endblock %}
+{% block scripts %}<script src="/static/m/messageopp.js"></script>{% endblock %}
 {% block content %}
 <section class="view on mview" id="view-message">
   <p class="mback"><a href="/m/today">&larr; Digest</a></p>
@@ -26,7 +27,7 @@
   {% endif %}
   <div class="macts">
     {% if can_reply %}<a class="btn primary" href="/m/today?open={{ msg.id }}">Reply</a>{% endif %}
-    {% if not user.is_demo %}<form method="post" action="/messages/{{ msg.id }}/track" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn">+ Opp</button></form>{% endif %}
+    {% if not user.is_demo %}<button type="button" class="btn" id="oppBtn" data-mid="{{ msg.id }}" title="Make an opp of this: a piece of work that might happen, on the Pipeline board">+ Opp</button> <span class="maddr" id="oppSay" role="status"></span>{% endif %}
     <a class="btn" href="/m/today">Back to the Digest</a>
   </div>
 </section>

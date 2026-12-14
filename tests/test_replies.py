@@ -340,3 +340,26 @@ def test_no_content_in_logs_on_send_path(site, caplog, capsys):
         assert needle not in blob, needle
     for row in outbox(site):
         assert "TOPSECRET" not in repr(row.error_class) and "x.org" not in (row.error_class or "")
+
+
+# --- parity 13 Dec: a wrong password shows at once, not after the undo window --------------------------------
+
+def test_a_failing_login_is_refused_before_the_undo_window_starts(site):
+    c, _, mid = seed(site)
+    site.test_result = (False, "Incoming mail: the server rejected the login")
+    r = send(site, c, mid)
+    assert r.status_code == 400 and "did not accept that username and password" in r.text
+    assert "Nothing was sent" in r.text
+    assert outbox(site) == []                                  # nothing queued, so nothing waits 30 s to fail
+    site.test_result = (True, "Incoming and outgoing mail both work.")
+    assert send(site, c, mid).status_code == 303
+    assert len(outbox(site)) == 1
+    assert site.tested and site.tested[-1]["username"] == "me@example.com"
+
+
+def test_the_digest_send_checks_the_login_too(site):
+    c, _, mid = seed(site)
+    site.test_result = (False, "Incoming mail: the server rejected the login")
+    r = site.post(c, f"/m/api/messages/{mid}/reply/send", dict(body="hi", confirm="yes", cc=[]))
+    assert r.status_code == 400 and r.json()["ok"] is False and "username and password" in r.json()["error"]
+    assert outbox(site) == []

@@ -28,6 +28,7 @@ class Row:
     key: str = ""          # conversation key (waiting rows)
     pile: str = ""         # one of classify.PILES (filled in by today.py)
     reminder_id: int = 0
+    done: bool = False      # Handled (kept so a search can find it; never counted)
     preview: str = ""      # the stored preview (at most 200 characters)
     bulk: bool = False     # list mail (declared by the sender)
     mailbox_id: int = 0
@@ -73,14 +74,14 @@ def build_digest(scope, now: datetime, keep_keys=frozenset()):
     waiting_rows, waiting_ids = [], set()
     for w in conversations.waiting_on_you(
             scope.messages("inbox") + sent, own, now,
-            rules_conv=scope.conversation_rule_keys(),
+            rules_conv=scope.handled_marks(),
             rules_sender=scope.sender_rule_addresses(),
-            max_age_days=waiting_days, keep_keys=keep_keys, vip=vip):
+            max_age_days=waiting_days, keep_keys=keep_keys, vip=vip, correspondents=scope.correspondents()):
         if only_boxes and w.message.mailbox_id not in only_boxes:
             continue
         waiting_ids.add(w.message.id)
         row = _row(w.message, labels, "waiting",
-                   "last message is from a person and you have not answered")
+                   "you have written to this address before")
         row.days, row.waiting = w.days, conversations.waiting_text(w.days)
         row.key = w.key
         waiting_rows.append(row)
@@ -107,6 +108,6 @@ def oldest_waiting_days(scope, now):
     own |= {m.from_addr.lower() for m in sent if m.from_addr}
     waiting = conversations.waiting_on_you(
         scope.messages("inbox") + sent, own, now,
-        rules_conv=scope.conversation_rule_keys(), rules_sender=scope.sender_rule_addresses(),
-        max_age_days=None)
+        rules_conv=scope.handled_marks(), rules_sender=scope.sender_rule_addresses(),
+        max_age_days=None, correspondents=scope.correspondents())
     return max((w.days for w in waiting), default=None)

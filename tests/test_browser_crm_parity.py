@@ -105,3 +105,36 @@ def test_phone_filter_shows_recent_self_added_with_a_day_tag_and_whole_reminder_
         assert not errors
     finally:
         ctx.close()
+
+
+def test_addresses_have_labels_primary_remove_and_add_rows(chromium, live):  # noqa: F811
+    ctx = chromium.new_context(**SIZES["desktop"])
+    page = ctx.new_page()
+    page.set_default_timeout(10_000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        _sign_in(page, live)
+        _post(ctx, live, "/m/api/contacts/new", name="Sara Kim", email="sara@kim.example")
+        page.goto(live.url + "/m/crm")
+        page.locator("[data-row]").first.click()
+        page.locator("#panel.on").wait_for()
+        page.locator("#dEdit").click()
+        page.locator("#addrList .arow").first.wait_for()
+        page.locator('[data-act="addr-add"]').click()
+        rows = page.locator("#addrList .arow")
+        assert rows.count() == 2
+        rows.nth(1).locator(".aaddr").fill("sara@work.example")
+        rows.nth(1).locator(".atag").fill("business")
+        rows.nth(0).locator(".atag").fill("personal")
+        rows.nth(1).locator('[data-act="addr-primary"]').click()
+        assert page.locator("#addrList .aaddr").first.input_value() == "sara@work.example"
+        assert page.locator("#addrList .atag").first.input_value() == "business"       # the label follows its address
+        page.locator("#dSave").click()
+        page.locator("#f_name").wait_for(state="detached")
+        text = page.inner_text("#panel")
+        assert "sara@work.example" in text and "business" in text and "personal" in text
+        assert text.index("sara@work.example") < text.index("sara@kim.example")
+        assert not errors
+    finally:
+        ctx.close()

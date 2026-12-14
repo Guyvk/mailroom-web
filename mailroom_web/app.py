@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -90,6 +90,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ai_limiter = ai_mod.RateLimiter()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.add_extension(words_mod.WordsExtension)
+    templates.env.template_class = release_mod.StampedTemplate      # CSS/JS links carry ?v=<release>
 
     @pass_context
     def _w(context, text):
@@ -682,8 +683,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             m = _re.match(r"\s*(\d{4}-\d{2}-\d{2})", c.follow_up or "")
             return m.group(1) if m else ""
         due_contacts = sorted([c for c in scope.follow_up_contacts() if _day(c) and _day(c) <= local],
-                              key=lambda c: (_day(c), c.id))[:10]
-        due_projects = scope.next_steps_due(now)[:10]
+                              key=lambda c: (_day(c), c.id))
+        due_projects = scope.next_steps_due(now.astimezone(zi))   # the local day, as the Mac; no limit on the number of cards (the Mac, BA 4646-4653)
         sent = scope.last_sent_to_contacts() if due_contacts or due_projects else {}
         for c in due_contacts:
             m = sent.get(c.id)
@@ -837,6 +838,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if scope.user.is_demo:                    # same checks, then nowhere to go
                 return JSONResponse({"ok": True, "demo": True, "to": ctx["to"], "cc": ctx["cc"],
                                      "from": ctx["mailbox"].username, "subject": ctx["subject"], "seconds": 0})
+            preflight_send(scope, message_id)
             row = scope.queue_reply(message_id, body, cc)
         except sender.ReplyError as e:
             return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
@@ -1037,6 +1039,48 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"opp_id": 0, "opp_title": "", "contact_id": cid or 0, "title": title,
                              "sender": msg.from_name or msg.from_addr or "", "date": ""})
 
+    # Events: Add to calendar and "This is not an invitation" (the Mac's /mail/calendar, /mail/calendar/skip). The rules read
+    # the stored subject and 200-character preview; the user checks every field; the answer is a .ics the browser saves
+    # (the Mac's "Save a file instead"). Nothing is written to a mailbox or a calendar, nothing goes to a third party.
+    @app.post("/m/api/messages/{message_id}/calendar")
+    def m_api_calendar(message_id: int, title: str = Form(None), date: str = Form(None), start: str = Form(None),
+                       end: str = Form(None), location: str = Form(None), notes: str = Form(None),
+                       scope=Depends(scope_for)):
+        from . import calendar_event
+        msg = scope.message(message_id)
+        fields = calendar_event.extract({"subject": msg.subject, "snippet": msg.preview, "from_name": msg.from_name,
+                                         "from_addr": msg.from_addr, "message_id": f"{msg.id}",
+                                         "date": msg.date.isoformat() if msg.date else ""})
+        given = {"title": title, "date": date, "start": start, "end": end, "location": location, "notes": notes}
+        if any(v is not None for v in given.values()):
+            for k, v in given.items():
+                if v is not None:
+                    fields[k] = v[:4000]
+            try:
+                ics = calendar_event.build_ics(fields)
+            except ValueError as e:
+                return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        else:
+            try:
+                ics = calendar_event.build_ics(fields) if fields.get("date") else None
+            except ValueError:
+                ics = None
+        name = re.sub(r"[^A-Za-z0-9]+", "-", fields.get("title") or "event").strip("-").lower()
+        return JSONResponse({"ok": True, "fields": fields, "ics": ics, "filename": (name or "event")[:60] + ".ics"})
+
+    @app.post("/m/api/calendar/skip")
+    def m_api_calendar_skip(kind: str = Form(""), match: str = Form(""), clear: str = Form(""), scope=Depends(scope_for)):
+        key = f"{'from' if kind == 'sender' else kind}:{match.strip().lower() if kind != 'message' else match.strip()}"
+        if kind not in ("sender", "domain", "message") or not match.strip() or len(key) > 300:
+            raise HTTPException(400, "Say which sender, domain or message.")
+        if kind == "message":
+            scope.message(int(match) if match.strip().isdigit() else 0)                       # someone else's message is a 404
+        skips = [x for x in scope.prefs()["calendar_skips"] if x != key]
+        if clear != "yes":
+            skips.append(key)
+        scope.set_prefs({"calendar_skips": skips})
+        return JSONResponse({"ok": True, "skips": skips})
+
     @app.post("/m/api/messages/{message_id}/track")
     def m_api_track(message_id: int, scope=Depends(scope_for)):
         p = scope.track_message(message_id)
@@ -1082,12 +1126,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                            phone: str | None = Form(None), links: str | None = Form(None),
                            location: str | None = Form(None), tags: str | None = Form(None),
                            notes: str | None = Form(None), follow_up: str | None = Form(None),
-                           confirmed: str | None = Form(None), emails: str | None = Form(None), cf=Depends(cf_form),
+                           confirmed: str | None = Form(None), emails: str | None = Form(None),
+                           email_labels: str | None = Form(None), cf=Depends(cf_form),
                            blank=Depends(blank_fields("follow_up", "emails")), scope=Depends(scope_for)):
         """Only the fields sent change (the Mac saves what you touched). Undo restores the old values."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
-                                      follow_up=follow_up, confirmed=confirmed, emails=emails).items() if v is not None}
+                                      follow_up=follow_up, confirmed=confirmed, emails=emails,
+                                      email_labels=email_labels).items() if v is not None}
         for k in blank:
             form[k] = ""
         form.update(cf)
@@ -1100,11 +1146,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           job_title: str = Form(""), phone: str = Form(""), links: str = Form(""),
                           location: str = Form(""), tags: str = Form(""), notes: str = Form(""),
                           follow_up: str = Form(""), confirmed: str | None = Form(None), email: str = Form(""),
+                          emails: str = Form(""), email_labels: str = Form(""),
                           cf=Depends(cf_form), scope=Depends(scope_for)):
         """The Mac's "+ New contact": saved only when the form is sent; undo takes it back (hand-made only)."""
         form = {k: v for k, v in dict(name=name, kind=kind, org_name=org_name, job_title=job_title, phone=phone,
                                       links=links, location=location, tags=tags, notes=notes,
-                                      follow_up=follow_up, confirmed=confirmed).items() if v is not None}
+                                      follow_up=follow_up, confirmed=confirmed, emails=emails,
+                                      email_labels=email_labels).items() if v is not None}
         form.update(cf)
         c = scope.create_contact(form, email)
         return JSONResponse({"id": c.id, "undo": f"/m/api/contacts/{c.id}/discard"})
@@ -1687,7 +1735,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       undone=_undone_run(request, scope),
                       rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
                       handled=scope.handled_rows(), never=scope.sender_rule_rows(),
-                      archived=scope.archived_projects(), tags=scope.contact_tags(),
+                      archived=scope.archived_projects(), contact_names=scope.project_contact_names(), tags=scope.contact_tags(),
                       mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=welcome_form or scope.welcome_state(),
                       sent_rows=[o for o in scope.outbox_journal(50) if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)],
                       welcome_names=scope.welcome_names(scope.outbox_journal()),
@@ -2308,6 +2356,25 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/mailboxes?saved=1" if mailbox_id else "/?connected=1",
                                 status_code=303)
 
+    def preflight_send(scope, message_id):
+        """The Mac's `preflight` (serve.py:766): everything that can be known before the undo window is checked
+        before it, so a wrong or missing password shows at once, not 30 s after Send. Raises ReplyError."""
+        mb = scope.reply_context(message_id)["mailbox"]
+        if mb.auth_type == "microsoft":
+            return
+        try:
+            pw = scope.saved_password(mb.id)
+        except Exception:
+            pw = ""
+        if not pw:
+            raise sender.ReplyError("The saved password for this mailbox cannot be read. Open Mailboxes and "
+                                    "enter it again; nothing was sent.")
+        ok, message = connection_tester(dict(label=mb.label, imap_host=mb.imap_host, imap_port=mb.imap_port,
+                                             username=mb.username, smtp_host=mb.smtp_host,
+                                             smtp_port=mb.smtp_port, password=pw))
+        if not ok:
+            raise sender.ReplyError(providers.plain_error(message) + " Nothing was sent; fix it under Mailboxes.")
+
     def vet_login(data, password):
         """Test the login before anything is saved: ('ok'|'outgoing'|'fail', plain message).
         'outgoing' = incoming mail works, only sending does not."""
@@ -2747,6 +2814,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 scope.check_reply(message_id, body, cc)       # same checks, then nowhere to go
                 return render(request, "demo_reply.html", user=scope.user,
                               ctx=scope.reply_context(message_id))
+            preflight_send(scope, message_id)
             row = scope.queue_reply(message_id, body, cc)
         except sender.ReplyError as e:
             return reply_page(request, scope, message_id, body=body, cc=cc,

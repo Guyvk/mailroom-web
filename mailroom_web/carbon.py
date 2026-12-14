@@ -35,11 +35,12 @@ def digest_json(scope, data, boxes):
                 "contact_id": cids.get((r.from_addr or "").lower()),
                 "date": r.date.isoformat() if r.date else "",
                 "day": _stamp(r.date)[0], "time": _stamp(r.date)[1],
-                "bulk": bool(getattr(r, "bulk", False))}
+                "bulk": bool(getattr(r, "bulk", False)), "done": bool(getattr(r, "done", False))}
 
     def newest(rows):
         return sorted(rows, key=lambda x: x["date"], reverse=True)       # the Mac lists newest first
 
+    marks = scope.handled_marks()
     need_rows = [(r, False) for r in data["waiting"]] + [(r, True) for r in data["back"]]
     need = [row(r, back, True) for r, back in need_rows]
     # A thread folds on the Mac: bring the other stored messages of each waiting conversation along.
@@ -48,10 +49,12 @@ def digest_json(scope, data, boxes):
     for r, back in need_rows:
         key = keys.get(r.message_id)
         for m in pool:
-            if m.direction == "inbox" and m.id not in have and keys.get(m.id) == key and key:
+            if m.direction == "inbox" and m.id not in have and keys.get(m.id) == key and key \
+                    and not conversations.handled(marks, key, m):
                 have.add(m.id)
                 need.append(row(digest._row(m, labels, "people", ""), back, True))
-    need = newest(need)
+    handled_rows = data.get("handled_rows", [])
+    need = newest(need + [row(r) for r in handled_rows if r.pile == "needsyou"])
     cats = scope.categories()
     first = next(c for c in cats if c.kind == "needs_you")
     buckets = [{"id": "needsyou", "name": first.name, "color": first.color, "note": first.note,
@@ -61,21 +64,21 @@ def digest_json(scope, data, boxes):
         if c.kind == "needs_you":
             continue
         b = cat_mod.bid(c)
-        items = newest([row(r, back=bool(getattr(r, "reminder_id", 0))) for r in data.get("pile_rows", {}).get(b, []) if r.message_id not in have])
+        items = newest([row(r, back=bool(getattr(r, "reminder_id", 0))) for r in data.get("pile_rows", {}).get(b, []) if r.message_id not in have] + [row(r) for r in handled_rows if r.pile == b])
         if c.hidden:
-            hidden += len(items)
+            hidden += len([i for i in items if not i["done"]])
             continue
         buckets.append({"id": b, "name": c.name, "short": c.name.split(" & ")[0], "color": c.color,
                         "note": c.note, "items": items, "kind": c.kind})
     every = [r for b in buckets for r in b["items"]]
     return {"demo": bool(scope.user.is_demo), "mailboxes": len(boxes), "later": data["later"], "later_items": newest([row(r) for r in data.get("later_rows", [])]), "summary": data["summary"],
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
-            "buckets": buckets, "hidden_count": hidden,
+            "buckets": buckets, "hidden_count": hidden, "calendar_skips": scope.prefs()["calendar_skips"],
             "checking": len([b for b in boxes if b.sync_requested]),     # a count only: mailboxes the worker has yet to read
 
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
                          for p in data.get("next_due", [])],
             "problems": [{"id": b.id, "label": b.label, "error": b.last_error} for b in boxes if b.last_error],
-            "waiting": [b for b in need if not b["back"]],
-            "back": [b for b in need if b["back"]],
+            "waiting": [b for b in need if not b["back"] and not b["done"]],
+            "back": [b for b in need if b["back"] and not b["done"]],
             "piles": [{"key": b["id"], "name": b["name"], "count": len(b["items"])} for b in buckets[1:]]}

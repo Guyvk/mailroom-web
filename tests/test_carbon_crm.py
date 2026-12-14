@@ -394,3 +394,56 @@ def test_card_lists_who_was_merged_in_and_offers_undo_only_inside_the_30_seconds
     from pathlib import Path
     js = (Path(__file__).resolve().parents[1] / "mailroom_web/static/m/crm.js").read_text()
     assert "Merged into this card" in js and "Undo this merge?" in js and "/m/api/contacts/merges/" in js
+
+
+# --- parity 13 Dec: a label per address (the Mac's email_tags), several addresses on a new contact ---------------
+
+def test_addresses_carry_a_label_edit_undo_and_new_contact_keeps_several(site):
+    import json
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    r = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Kim Vos", "emails": "kim@x.org\nkim@work.org",
+                                            "email_labels": json.dumps({"kim@work.org": "Business"})})
+    assert r.status_code == 200
+    cid = r.json()["id"]
+    d = c.get(f"/m/api/contacts/{cid}").json()
+    assert d["emails"] == ["kim@x.org", "kim@work.org"] and d["email_labels"] == {"kim@work.org": "Business"}
+    assert "personal" in [t.lower() for t in d["label_suggest"]] and "Business" in d["label_suggest"]
+    # an address that had no label reads as "no label" (storage only, nothing invented)
+    assert "kim@x.org" not in d["email_labels"]
+    # label only
+    e = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "email_labels": json.dumps({"kim@x.org": "personal", "kim@work.org": "Business"})}).json()
+    assert e["contact"]["email_labels"] == {"kim@x.org": "personal", "kim@work.org": "Business"}
+    # make the second one primary, drop nothing: the label follows its address
+    e2 = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "emails": "kim@work.org\nkim@x.org"}).json()
+    assert e2["contact"]["emails"] == ["kim@work.org", "kim@x.org"] and e2["contact"]["email_labels"]["kim@work.org"] == "Business"
+    # removing a row removes its label; undo brings both back
+    e3 = c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "emails": "kim@x.org"}).json()
+    assert e3["contact"]["email_labels"] == {"kim@x.org": "personal"}
+    assert c.post(e3["undo"], data={"csrf_token": tok}).status_code == 200
+    back = c.get(f"/m/api/contacts/{cid}").json()
+    assert back["emails"] == ["kim@work.org", "kim@x.org"] and back["email_labels"]["kim@work.org"] == "Business"
+    # nonsense labels are refused, never half-saved
+    assert c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "email_labels": "[1,2"}).status_code == 422
+    # someone else's address still cannot be taken
+    c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Lee Fox", "email": "lee@y.org"})
+    assert c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Dup", "emails": "new@y.org\nlee@y.org"}).status_code in (403, 409)
+
+
+def test_labels_are_sealed_and_existing_addresses_keep_their_values(site):
+    from sqlalchemy import text
+    c = site.login("owner@example.com")
+    tok = site.csrf(c)
+    r = c.post("/m/api/contacts/new", data={"csrf_token": tok, "name": "Sam Roe", "email": "sam@x.org"})
+    cid = r.json()["id"]
+    c.post(f"/m/api/contacts/{cid}/edit", data={"csrf_token": tok, "email_labels": '{"sam@x.org": "Secret label"}'})
+    with site.factory() as db:
+        raw = db.execute(text("select label from contact_emails")).scalars().all()
+    assert raw and all("Secret label" not in (v or "") for v in raw)
+    assert c.get(f"/m/api/contacts/{cid}").json()["emails"] == ["sam@x.org"]
+
+
+def test_crm_js_has_an_address_row_editor_with_labels():
+    js = open("mailroom_web/static/m/crm.js").read()
+    for needle in ('class="aaddr"', 'class="atag"', 'data-act="addr-primary"', 'data-act="addr-drop"', "+ Add an address", "email_labels"):
+        assert needle in js

@@ -252,7 +252,7 @@ def test_real_connect_refuses_private_hosts():
     imap_client.check_host("localhost", allow_private=True)
 
 
-def test_synced_mail_gives_waiting_list_and_sent_reply_clears_it(site):
+def test_synced_mail_gives_needs_you_from_the_sent_history(site):
     from mailroom_web import digest
     from mailroom_web.models import User
     from mailroom_web.tenant import TenantScope
@@ -261,5 +261,6 @@ def test_synced_mail_gives_waiting_list_and_sent_reply_clears_it(site):
     with site.factory() as db:
         user = db.scalar(select(User))
         r = digest.build_digest(TenantScope(db, user, site.settings, site.box), NOW)
-    # Pat was answered from Sent (threaded by In-Reply-To); Lee was not.
-    assert [x.from_addr for x in r["waiting"]] == ["lee@y.org"]
+    # Needs you is the Mac's: Pat is someone you have written to (the Sent copy), and writing back does not end it;
+    # Lee is a stranger, so Lee is in a pile, not in Needs you.
+    assert [x.from_addr for x in r["waiting"]] == ["pat@x.org"]

@@ -101,7 +101,7 @@ def test_handled_and_remind_me_work_on_every_row_not_only_needs_you(site):
     news = add(site, u, mb, "news@x.org", 3, "Weekly", bulk=True)
     other = add(site, u, mb, "other@x.org", 3, "Offers", bulk=True)
     tok = site.csrf(c)
-    ids = lambda: [r["id"] for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"]]
+    ids = lambda: [r["id"] for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"] if not r["done"]]
     assert news in ids() and other in ids()
     assert c.post(f"/m/api/messages/{news}/done", data={"csrf_token": tok}).status_code == 200
     r = c.post(f"/m/api/messages/{other}/later", data={"csrf_token": tok, "choice": "tomorrow"})

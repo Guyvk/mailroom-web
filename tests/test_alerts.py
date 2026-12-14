@@ -262,6 +262,11 @@ def test_weekly_mail_lists_open_problems_and_holds_no_content(env):
                        from_addr="friend@example.org", from_name="Friend Name",
                        to_json=_j.dumps([{"name": "", "email": "mailbox-user@example.com"}]),
                        subject="Top secret subject", date=MONDAY_0800_LISBON - timedelta(days=9)))
+        # Needs you = people you have written to (the Mac's rule, PR #130): an earlier mail to the friend
+        db.add(Message(user_id=uid, mailbox_id=mb, direction="sent", uid=2, thread_id="old",
+                       from_addr="mailbox-user@example.com", from_name="",
+                       to_json=_j.dumps([{"name": "", "email": "friend@example.org"}]),
+                       subject="Earlier", date=MONDAY_0800_LISBON - timedelta(days=40)))
         db.commit()
     run(site.settings, m, only={"disk"}, usage=lambda p: 93)
     n = len(m.outbox)

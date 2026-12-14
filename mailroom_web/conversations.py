@@ -63,6 +63,20 @@ def thread_keys(messages, own=frozenset()):
     return key
 
 
+def handled(marks, key, m):
+    """True when Handled covers message `m` of conversation `key`. `marks` is {key: (through_id, created_at)} (the
+    Mac's per-message HANDLED set: a message that arrived after the press is new); a plain set of keys covers the
+    whole conversation (callers that only hold the keys)."""
+    if key not in marks:
+        return False
+    if not isinstance(marks, dict):
+        return True
+    through, created = marks[key]
+    if through is not None:
+        return m.id <= through
+    return m.fetched_at is None or created is None or m.fetched_at <= created
+
+
 @dataclass
 class Waiting:
     message: object
@@ -72,17 +86,36 @@ class Waiting:
 
 
 def waiting_on_you(messages, own, now, rules_conv=frozenset(), rules_sender=frozenset(),
-                   max_age_days=None, keep_keys=frozenset(), vip=frozenset()):
-    """messages: inbox + sent rows of one user. own: lowercase own addresses."""
+                   max_age_days=None, keep_keys=frozenset(), vip=frozenset(), correspondents=None):
+    """messages: inbox + sent rows of one user. own: lowercase own addresses.
+    With `correspondents` ({address: sends}, the Mac's definition of Needs you) a conversation needs you when it holds
+    a message that is not list mail, from an address you have written to before (role addresses need two sends), that
+    Handled does not cover; writing back does not end it, Handled does."""
     keys = thread_keys(messages, own)
     groups = {}
     for m in messages:
         groups.setdefault(keys[m.id], []).append(m)
     out = []
     for key, msgs in groups.items():
-        if key in rules_conv:
+        if correspondents is not None:
+            cand = [m for m in msgs if m.direction == "inbox" and not m.bulk and not handled(rules_conv, key, m)
+                    and (m.from_addr or "").lower() not in own
+                    and classify.is_correspondent((m.from_addr or "").lower(), correspondents.get((m.from_addr or "").lower(), 0))]
+            if not cand:
+                continue
+            last = max(cand, key=lambda m: (_when(m), m.id))
+            addr = last.from_addr.lower()
+            if addr in rules_sender:
+                continue
+            when = _when(last)
+            days = max(0, (now - when).days)
+            if max_age_days is not None and days > max_age_days and key not in keep_keys and addr not in vip:
+                continue
+            out.append(Waiting(last, key, when, days))
             continue
         last = max(msgs, key=lambda m: (_when(m), m.id))
+        if handled(rules_conv, key, last):
+            continue
         # A later message of yours in Sent (any direction=sent row) ends it.
         if last.direction != "inbox":
             continue

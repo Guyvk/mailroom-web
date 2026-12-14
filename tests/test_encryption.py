@@ -227,6 +227,10 @@ def test_oldest_waiting_is_measured_by_the_users_own_job(site):
     site.add_mailbox(c, username=ME)
     s = FakeServer()
     s.add("INBOX", 1, make_raw("Pat <pat@x.org>", ME, "Hello", "Body", d(3), "m1@x.org"), d(3))
+    with site.factory() as db:
+        from mailroom_web.models import Mailbox
+        from .helpers import wrote_to
+        wrote_to(site, db.scalar(select(User)).id, db.scalar(select(Mailbox)).id, "pat@x.org")   # Needs you = people you wrote to
     worker.sweep(strict(site), site.settings, site.box, s.connect, now=NOW, force=True)
     with site.factory() as db:
         u = db.scalar(select(User))
