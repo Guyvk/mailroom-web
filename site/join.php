@@ -9,6 +9,7 @@ const RATE      = STORE_DIR . '/rate.json';
 const MAX_PER_IP_HOUR = 30;
 const MAX_LINES = 20000;
 const NOTIFY_TO = 'hello@mailroom.studio';
+const APP_INVITE = 'https://app.mailroom.studio/waitlist/invite';   // the app mails a beta invite at once
 
 $wantsJson = stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
 
@@ -95,6 +96,34 @@ flock($fh, LOCK_UN);
 fclose($fh);
 @chmod(STORE, 0600);
 
+// Beta invite: the app makes a code for this address only and mails the welcome + invite.
+// A failed call never fails the signup; the notice below says what happened.
+function app_invite(string $email, string $uses): string {
+    $data = http_build_query(['email' => $email, 'now' => $uses]);
+    if (function_exists('curl_init')) {
+        $ch = curl_init(APP_INVITE);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $data, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json']]);
+        $out = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+    } else {
+        $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 15, 'ignore_errors' => true,
+            'header' => "Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
+            'content' => $data]]);
+        $out = @file_get_contents(APP_INVITE, false, $ctx);
+        $code = 0;
+        foreach (($http_response_header ?? []) as $h) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) { $code = (int)$m[1]; }
+        }
+    }
+    $ok = $code === 200 && is_string($out) && (json_decode($out, true)['ok'] ?? false) === true;
+    return $ok ? 'sent by the app (none if this address already had an account or invite)'
+               : "FAILED (HTTP $code): send it by hand in /admin";
+}
+$invite = app_invite($email, clean('now', 200));
+
 // Tell Guy. A failed notice never fails the signup.
 $who  = clean('name', 100);
 $body = "New Mailroom waitlist signup\n\n"
@@ -102,6 +131,7 @@ $body = "New Mailroom waitlist signup\n\n"
       . "Name: " . ($who !== '' ? $who : '-') . "\n"
       . "Mailboxes: " . (clean('boxes', 20) ?: '-') . "\n"
       . "Uses now: " . (clean('now', 200) ?: '-') . "\n\n"
+      . "Beta invite: " . $invite . "\n"
       . "Total on the list: " . max(1, $lines) . "\n";
 @mail(NOTIFY_TO, 'Waitlist: ' . $email, $body,
       "From: Mailroom <" . NOTIFY_TO . ">\r\nReply-To: $email\r\nContent-Type: text/plain; charset=utf-8",

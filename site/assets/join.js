@@ -3,7 +3,7 @@
   if(!f||!m)return;
   f.noValidate=true;
   var q=/[?&]joined=([01])/.exec(location.search);
-  if(q){m.className=q[1]==='1'?'ok':'bad';m.textContent=q[1]==='1'?'You are on the list. I will write when your place is ready.':'That did not work. Check the address and the box, and try again.'}
+  if(q){m.className=q[1]==='1'?'ok':'bad';m.textContent=q[1]==='1'?'You are in! Your beta invite is on its way: check your inbox.':'That did not work. Check the address and the box, and try again.'}
   if(!window.fetch||!window.FormData)return;
   f.addEventListener('submit',function(e){
     e.preventDefault();
@@ -14,7 +14,7 @@
     fetch(f.action,{method:'POST',body:new FormData(f),headers:{'Accept':'application/json'}})
       .then(function(r){return r.json().catch(function(){return{ok:false}})})
       .then(function(d){
-        if(d&&d.ok){m.className='ok';m.textContent=d.already?'You were already on the list. See you soon.':'You are on the list. I will write when your place is ready.';f.reset()}
+        if(d&&d.ok){m.className='ok';m.textContent=d.already?'You were already on the list. See you soon.':'You are in! Your beta invite is on its way: check your inbox.';f.reset()}
         else{m.className='bad';m.textContent=(d&&d.error)||'That did not work. Try again in a minute.'}
       })
       .catch(function(){m.className='bad';m.textContent='No connection. Try again in a minute.'})

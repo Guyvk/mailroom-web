@@ -94,6 +94,54 @@ def invite_mail(settings, code: str):
     return subject, body
 
 
+WAITLIST_MAX_BODY = 4096
+
+
+def waitlist_mail(settings, code: str, uses_now: str = ""):
+    """The one mail a waitlist signup gets: welcome, the invite, and how to start."""
+    subject = "Welcome to Mailroom: your beta invite"
+    now = (uses_now or "").lower()
+    sheet = any(w in now for w in ("sheet", "excel", "numbers", "csv", "crm", "hubspot", "pipedrive", "notion",
+                                   "airtable", "planilha", "spreadsheet"))
+    tip = ("You keep things in a spreadsheet now? Bring it along: Contacts > Import takes .xlsx and .csv "
+           "files, guesses which column is which (you can change it) and can be undone for 30 days.\n\n"
+           if sheet else
+           "Got a spreadsheet or a CRM export? Contacts > Import takes .xlsx and .csv files and can be "
+           "undone for 30 days.\n\n")
+    body = ("Hello,\n\nCongratulations, you are in! Thanks for joining the Mailroom list. You do not have to "
+            "wait: here is your own invite to the beta. Mailroom is a follow-up desk that shows, across your "
+            "mailboxes, who you still owe a reply to.\n\n"
+            "How to start:\n"
+            f"1. Open {settings.base_url}/join?code={code}\n"
+            "2. Type this email address and press Email me a link.\n"
+            "3. Tap the link in the mail we send you.\n"
+            "4. Connect your mailboxes. Today then shows who is waiting on you.\n\n"
+            + tip +
+            f"Your invite code: {code}\n(Only needed if the link does not fill it in. It works once and only "
+            "for this address; you can also just log in with this address.)\n\n"
+            "There is a Feedback button on every screen and we read every note. After a week and after three "
+            "weeks we will ask you one short question about how it goes. Or just reply to this mail.\n\n"
+            "Welcome aboard,\nGuy\nMailroom\n")
+    return subject, body
+
+
+def waitlist_should_invite(db, settings, email: str, now) -> str:
+    """'' when this address may get an invite now, else the reason it may not (never shown to the caller)."""
+    if not settings.waitlist_auto_invite:
+        return "off"
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        return "has_account"
+    from .security import hash_token
+    if db.scalar(select(InviteCode.id).where(InviteCode.invited_email_hash == hash_token(email))) is not None:
+        return "already_invited"
+    from sqlalchemy import func
+    today = db.scalar(select(func.count()).select_from(InviteCode).where(
+        InviteCode.invited_email_hash.isnot(None), InviteCode.created_at >= now - timedelta(days=1)))
+    if today >= settings.waitlist_invites_per_day:
+        return "daily_cap"
+    return ""
+
+
 def send_checkins(session_factory, settings, mailer, now) -> int:
     """Run on every sweep. Returns the number of mails sent."""
     if isinstance(mailer, ConsoleMailer):

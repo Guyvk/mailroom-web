@@ -89,7 +89,7 @@ def cta_row(note=True):
 
 def cta_box():
     lead = ("<b>Mailroom is open.</b> EUR 50 plus VAT, once, with a 14-day refund." if SALES_OPEN
-            else "<b>Mailroom is not open yet.</b> Join the waitlist and I will write once, when your place is ready.")
+            else "<b>Mailroom is not open yet.</b> Join the waitlist and your beta invite comes by email right away.")
     return f'<div class="cta-box"><p>{lead}</p>\n{cta_primary()} <a class="btn ghost" href="{APP}/demo">Try the demo</a>\n<p class="note" style="margin:10px 0 0">The demo is open now, with made-up mail.</p></div>'
 
 
@@ -106,7 +106,7 @@ def questions(sales_open):
         get_in = ("Press Buy, log in with a link sent to your email, pay once, connect a mailbox and open your Digest. "
                   "Try the demo first if you want to see it with made-up mail.")
     else:
-        when = ("Not yet. Mailroom is in an invite-only beta. Join the waitlist, and you get one email with an invite code when your place is ready. "
+        when = ("Now, as a beta tester. Mailroom is in an invite-only beta. Join the waitlist, and you get one email with your own invite code right away. "
                 "Sales open after the beta. There is no date to promise.")
         get_in = ("In four steps: join the waitlist, get an invite code by email, try Mailroom with your own mailboxes, then buy it once. "
                   "The demo is open to anyone now.")
@@ -438,7 +438,7 @@ def steps():
                  ("Open your Digest.", "Start with a starter pack if you like.")]
     else:
         items = [("Join the waitlist.", "Leave your address below."),
-                 ("Get an invite code.", "It comes by email when your place is ready."),
+                 ("Get an invite code.", "It comes by email right away."),
                  ("Try it.", "Connect your own mailboxes and look around."),
                  ("Buy it once.", "EUR 50 plus VAT, with a 14-day refund.")]
     return '<ol class="steps">' + "".join(f"<li><b>{a}</b> {b}</li>" for a, b in items) + "</ol>"
@@ -462,7 +462,7 @@ def join_section():
 <div>
 <span class="label">Waitlist</span>
 <h2>Join the waitlist</h2>
-<p class="sub">Mailroom is in an invite-only beta. Leave your address and I will write once, when your place is ready. This is how it goes:</p>
+<p class="sub">Mailroom is in an invite-only beta. Leave your address and your invite comes by email right away. This is how it goes:</p>
 {steps()}
 </div>
 <div>
@@ -672,7 +672,7 @@ def pricing():
               else '<p>Mailroom is in an invite-only beta. Today it goes like this:</p>' + steps() +
               '<p>The demo is open to anyone, with made-up mail and no sign-up.</p>')
     form = ("" if SALES_OPEN else f'''<h2 id="join">Join the waitlist</h2>
-<p>Leave your address and I will write once, when your place is ready.</p>
+<p>Leave your address and your invite comes by email right away.</p>
 {waitlist_form()}''')
     body = head(title, desc, "/pricing/", jsonld=[app_ld(BASE + "/pricing/"), faqld(items), crumb_ld(crumbs)]) + f'''<div class="wrap narrow prose">
 {crumbs_html(crumbs)}
