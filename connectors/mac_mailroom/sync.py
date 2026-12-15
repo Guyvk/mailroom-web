@@ -63,6 +63,15 @@ def snapshot(path, into):
         part = Path(str(src) + suffix)
         if part.is_file():
             shutil.copyfile(part, str(dst) + suffix)
+    # The Mac database is in write-ahead mode, and the SQLite in macOS's own Python cannot open such a
+    # file read-only once its -wal and -shm are gone (they go when the Mac app closes its last
+    # connection): "unable to open database file". So take the COPY out of that mode; the original is
+    # never opened.
+    conn = sqlite3.connect(str(dst))
+    try:
+        conn.execute("PRAGMA journal_mode = DELETE")
+    finally:
+        conn.close()
     return dst
 
 
