@@ -107,7 +107,7 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     if welcome:
         subject = "Welcome to Mailroom: your sign-in link"
         lead = ("Thank you for buying Mailroom. Your account is unlocked. Open this link to "
-                "sign in and connect your first mailbox; your first Today screen is ready "
+                "sign in and connect your first mailbox; your first Digest is ready "
                 "a minute later:")
     code_text = ""
     if pin:

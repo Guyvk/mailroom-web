@@ -100,7 +100,7 @@ def test_empty_today_says_done(site):
         db.execute(update(Mailbox).values(months_read=12))
         db.commit()
     page = c.get("/").text
-    assert "You are done" in page and "Today" in page
+    assert "You are done" in page and "Digest" in page
 
 
 def test_summary_line_and_piles(site):

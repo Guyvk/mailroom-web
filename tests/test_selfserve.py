@@ -34,7 +34,7 @@ def test_the_whole_path_from_checkout_to_today():
     r = site.add_mailbox(c)
     assert r.status_code == 303 and r.headers["location"].startswith("/?connected")
     page = c.get(r.headers["location"])
-    assert page.status_code == 200 and "Today" in page.text
+    assert page.status_code == 200 and "Digest" in page.text
     # the same order delivered again sends no second mail
     post(site, payload("checkout_completed_paid.json"))
     assert len(welcome_mails(site)) == 1

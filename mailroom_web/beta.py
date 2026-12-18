@@ -113,7 +113,7 @@ def waitlist_mail(settings, code: str, link: str, uses_now: str = ""):
             "mailboxes, who you still owe a reply to.\n\n"
             "How to start:\n"
             f"1. Open this link and you are in: {link}\n"
-            "2. Connect your mailboxes. Today then shows who is waiting on you.\n\n"
+            "2. Connect your mailboxes. The Digest then shows who is waiting on you.\n\n"
             f"The link works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address "
             f"at {settings.base_url}/login: your place is saved for it.\n\n"
             + tip +

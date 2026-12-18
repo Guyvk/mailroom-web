@@ -295,7 +295,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     if size == "desktop":                               # keys kept on a real keyboard
         page.keyboard.press("Tab")
         assert page.evaluate("() => document.activeElement.className") == "skip"
-        page.get_by_role("heading", name="Today").click()      # keys do not fire while a link has the focus
+        page.get_by_role("heading", name="Digest").click()      # keys do not fire while a link has the focus
         page.keyboard.press("j")
         assert page.locator("[data-row].current").count() == 1
         page.keyboard.press("l")
@@ -366,7 +366,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     assert live.transport.sent == []
 
     # --- reply again and let it go ---
-    page.get_by_role("link", name="Back to Today").click()
+    page.get_by_role("link", name="Back to the Digest").click()
     rows.filter(has_text="Quote for the spring catalogue").get_by_role("link", name="Reply").click()
     page.get_by_label("Your reply").fill("Hello Ana,\n\nThe quote is attached to my next mail.\n\nBest")
     page.get_by_role("button", name="Review").click()
@@ -468,7 +468,7 @@ def test_demo_journey(chromium, live, size, tmp_path):
     assert _count(live, Outbox) == 0 and live.mailer.outbox == []
     w.go("/mailboxes")                                  # sealed off, but the bar and the banner stay
     page.get_by_role("heading", name="Not allowed").wait_for()
-    assert page.locator(".tabs .tab", has_text="Today").is_visible() and page.get_by_role("note").is_visible()
+    assert page.locator(".tabs .tab", has_text="Digest").is_visible() and page.get_by_role("note").is_visible()
     w.snap("demo-not-allowed")
     w.close()
 

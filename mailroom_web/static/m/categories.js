@@ -133,8 +133,8 @@
     }
     if (c.kind !== "needs_you") {
       var hid = el("input"); hid.type = "checkbox"; hid.checked = c.hidden; hid.id = "cat-hide-" + c.id;
-      hid.addEventListener("change", function () { change("/m/api/categories/" + c.id, { hidden: hid.checked ? "yes" : "no" }, hid.checked ? "Hidden from Today." : "Shown on Today."); });
-      var hl = el("label", "cathide", " Hide on Today"); hl.setAttribute("for", hid.id); hl.insertBefore(hid, hl.firstChild);
+      hid.addEventListener("change", function () { change("/m/api/categories/" + c.id, { hidden: hid.checked ? "yes" : "no" }, hid.checked ? "Hidden from the Digest." : "Shown on the Digest."); });
+      var hl = el("label", "cathide", " Hide on the Digest"); hl.setAttribute("for", hid.id); hl.insertBefore(hid, hl.firstChild);
       tools.appendChild(hl);
     }
     if (c.kind === "normal") {

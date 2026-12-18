@@ -99,7 +99,7 @@
       <p><button class="btn primary" type="submit">Add board</button></p>
     </form>
   {% elif sid == 'tags' %}
-    <p>Your own tags for contacts (the Mac calls them disciplines). They filter Contacts and the Pipeline, colour the line on a project card, and can sort mail on Today ("sender has contact tag"). Rename, merge or delete a tag and every contact follows; everything here can be undone.</p>
+    <p>Your own tags for contacts (the Mac calls them disciplines). They filter Contacts and the Pipeline, colour the line on a project card, and can sort mail on the Digest ("sender has contact tag"). Rename, merge or delete a tag and every contact follows; everything here can be undone.</p>
     <div id="tagroot" data-tag-editor><noscript><p class="hint show">Turn on JavaScript to edit tags.</p></noscript></div>
   {% elif sid == 'fields' %}
     <p>Up to 10 extra fields for your contacts: text, a date, a web link, a phone number or one of your own choices. They show on the contact card when you press Edit, and can be a column in Contacts. Everything here can be undone.</p>
@@ -306,7 +306,7 @@
     {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m|mbproblem }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
     {% if not mailboxes|selectattr('last_error')|list %}<p class="hint show">Nothing is wrong right now.</p>{% endif %}
   {% elif sid == 'categories' %}
-    <p>Categories sort your mail on Today. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>
+    <p>Buckets sort your mail on the Digest. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>
     <div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit categories.</p></noscript></div>
   {% elif sid == 'corrections' %}
     <p>Senders you moved to another category. Press &times; to put a sender back where your rules would have put it.</p>

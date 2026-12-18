@@ -14,7 +14,7 @@
 </section>
 {% endif %}
 {% endmacro %}
-{% block title %}Today - Mailroom{% endblock %}
+{% block title %}Digest - Mailroom{% endblock %}
 {% block head %}{% if boxes and reading and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
 {% include "_start_card.html" %}
@@ -37,7 +37,7 @@
 {{ next_steps(next_due) }}
 {% else %}
 {% set unread_n = (waiting|selectattr('unread')|list|length) + (back|selectattr('unread')|list|length) %}
-<h1 class="lede"><span class="sr">Today: </span>{% if waiting %}<b>{{ waiting|length }} {{ 'person is' if waiting|length == 1 else 'people are' }} waiting on you.</b> <span class="lede-rest">{{ unread_n }} unread in what you are showing.</span>{% elif history_pending %}<b>Getting started.</b>{% else %}<b>All clear.</b>{% endif %}</h1>
+<h1 class="lede"><span class="sr">Digest: </span>{% if waiting %}<b>{{ waiting|length }} {{ 'person is' if waiting|length == 1 else 'people are' }} waiting on you.</b> <span class="lede-rest">{{ unread_n }} unread in what you are showing.</span>{% elif history_pending %}<b>Getting started.</b>{% else %}<b>All clear.</b>{% endif %}</h1>
 <p class="sub today-sub">{% if waiting %}Longest wait first. Reply, mark it done, or bring it back later.{% elif history_pending %}Your mail is still being read.{% else %}Nobody is waiting on you. The rest is below.{% endif %}</p>
 {{ undo_bar(note) }}
 {% if not (history_pending and not counts.values()|sum) %}<nav class="piles" aria-label="Piles">

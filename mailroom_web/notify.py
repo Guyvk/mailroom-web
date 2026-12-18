@@ -88,7 +88,7 @@ def _check_one(session_factory, settings, mailer, now, mailbox_id, sent):
                     f'For the last hour Mailroom has not been able to read your '
                     f'mailbox "{mb.label}".{problem}'
                     f"Open {settings.base_url}/mailboxes to fix it. "
-                    "Until then, your Today screen may be out of date.\n"):
+                    "Until then, your Digest may be out of date.\n"):
                 mb.failure_mail_sent = True
                 sent["failed"] += 1
         last_ok = mb.last_sync_at or mb.created_at

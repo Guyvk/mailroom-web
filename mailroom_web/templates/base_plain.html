@@ -17,7 +17,7 @@
   <a class="brand" href="/">The <span>Mailroom</span></a>
   {% if user %}
   <nav class="tabs" aria-label="Main">
-    <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Today</a>
+    <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Digest</a>
     {% if not user.is_demo %}
     <a class="tab" href="/contacts"{% if path.startswith('/contacts') %} aria-current="page"{% endif %}>Contacts{% if nav_counts %} <b class="tc">{{ nav_counts.contacts }}</b>{% endif %}</a>
     <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects{% if nav_counts %} <b class="tc">{{ nav_counts.projects }}</b>{% endif %}</a>
