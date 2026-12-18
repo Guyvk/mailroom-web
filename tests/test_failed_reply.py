@@ -217,6 +217,38 @@ def test_uncertain_and_sent_and_cancelled_are_wiped_at_once_and_nothing_is_unhan
     assert outbox(site)[2].status == "cancelled" and outbox(site)[2].body_text == ""
 
 
+def test_a_retry_that_may_have_gone_out_is_never_offered_again(site):
+    c, mid, tr = fail_one(site)
+    first = outbox(site)[0].id
+    send(site, c, mid, body=WORDS, cc=[])
+    tr2 = FakeTransport(); tr2.send_error = SendUncertain("OSError")
+    run_worker(site, tr2, later=200)
+    a, b = outbox(site)
+    assert b.status == "uncertain" and a.status == "failed" and a.body_text == "" and b.body_text == ""
+    assert digest(site, c)["failed_replies"] == [] and c.get(f"/outbox/{first}/retry").status_code == 404
+
+
+def test_a_retry_interrupted_by_a_crash_is_never_offered_again(site):
+    c, mid, tr = fail_one(site)
+    send(site, c, mid, body=WORDS, cc=[])
+    with site.factory() as db:                                       # the worker died in the middle of the hand-off
+        row = db.get(Outbox, outbox(site)[1].id)
+        row.status, row.started_at = "sending", utcnow() - sender.STUCK_AFTER
+        db.commit()
+    tr2 = FakeTransport(); run_worker(site, tr2, later=200)
+    a, b = outbox(site)
+    assert b.status == "uncertain" and tr2.sent == [] and a.body_text == ""
+    assert digest(site, c)["failed_replies"] == []
+
+
+def test_after_a_restore_from_backup_old_words_are_not_offered_for_sending(site):
+    c, mid, tr = fail_one(site)
+    assert len(digest(site, c)["failed_replies"]) == 1
+    sender.settle_restored(site.settings.database_url)
+    assert outbox(site)[0].status == "failed" and outbox(site)[0].body_text == ""
+    assert digest(site, c)["failed_replies"] == []
+
+
 def test_a_failed_welcome_mail_is_still_wiped(site):
     c, mbid, mid = seed(site)
     with site.factory() as db:

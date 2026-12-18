@@ -359,6 +359,8 @@ def settle_restored(database_url) -> int:
                 _mark_entry(db, uid, eid, "uncertain")
             res = db.execute(update(Outbox).where(Outbox.status.in_(("queued", "sending"))).values(
                 **_wipe({"status": "uncertain", "error_class": "RestoredFromBackup"})))
+            # The kept words of a refused reply go too: they may have been sent or deleted after the backup.
+            db.execute(update(Outbox).where(Outbox.kind == "reply", Outbox.status == "failed").values(**_wipe({})))
             db.commit()
             return res.rowcount or 0
     finally:
@@ -368,7 +370,7 @@ def settle_restored(database_url) -> int:
 def _finish(session_factory, outbox_id, expect, **values):
     """Guarded final transition; content is wiped in the same statement, with ONE exception (owner decision
     18 Dec 2026): a reply that the mail server definitely refused (`failed`) keeps its body, recipients and
-    subject, sealed as before, until it is retried and sent, deleted, or FAILED_KEEP_DAYS pass. Uncertain,
+    subject, sealed as before, until a retry is sent (or may have gone out), it is deleted, or FAILED_KEEP_DAYS pass. Uncertain,
     sent, cancelled and welcome rows are wiped at once."""
     with session_factory() as db:
         row = db.execute(select(Outbox.user_id, Outbox.kind, Outbox.entry_id, Outbox.message_ref).where(
@@ -383,7 +385,8 @@ def _finish(session_factory, outbox_id, expect, **values):
         if res.rowcount == 1 and row is not None and row.kind == "reply" and row.message_ref is not None:
             if keep:                      # one saved text per conversation: the newest failure holds it
                 wipe_failed_text(db, row.user_id, row.message_ref, except_id=outbox_id)
-            elif values.get("status") == "sent":      # the retry went out: the saved text has done its job
+            elif values.get("status") in ("sent", "uncertain"):
+                # The retry went out, or may have gone out: never offer the same words for sending again.
                 wipe_failed_text(db, row.user_id, row.message_ref)
         db.commit()
         return res.rowcount == 1

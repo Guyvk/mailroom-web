@@ -60,7 +60,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    the journal keeps status, times, ids, counts, a body hash and length, and
    error class names. **The one exception (owner decision of 18 December 2026):** a `reply` row the mail server
    definitely refused (`failed`; never `uncertain`, `welcome`, `sent` or `cancelled`) keeps its body, recipients and
-   subject, sealed with the user's data key like every outbox column, until the retry has been sent, the person presses
+   subject, sealed with the user's data key like every outbox column, until the retry has been sent (or ended `uncertain`: it may have gone out), the person presses
    Delete, or 7 days after the failure (`sender.purge_failed`, the worker, by age). It also takes that reply's own Handled
    mark off the conversation (only that mark, only if unchanged) and shows a warning on the Digest from the stored row,
    with Try again (opens the normal reply box with the words filled in, then Review, `confirm=yes`, undo window and a NEW
