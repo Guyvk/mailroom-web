@@ -509,6 +509,37 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           error="This link has expired or was already used. Ask for a new one.")
         return signed_in(db, user, next)
 
+    INVITE_GONE = ("This invite link has expired or was already used. Log in with the address it was sent to: "
+                   "your invite is saved for it.")
+
+    @app.get("/auth/welcome")
+    def welcome_page(request: Request, token: str = "", user=Depends(current_user), db=Depends(get_db)):
+        """The one-click link of an invite mail. This GET spends nothing (mail scanners prefetch links): the page
+        posts itself (static/welcome.js). Someone signed in as another address is asked first, never switched."""
+        member = user if user is not None and not user.is_demo else None
+        if member is not None and member.email == auth.invite_link_email(db, token):
+            return RedirectResponse("/", status_code=303)
+        if not auth.invite_link_live(db, token):
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+        return render(request, "welcome.html", token=token, signed_in_as=member.email if member else "")
+
+    @app.post("/auth/welcome")
+    def welcome_submit(request: Request, token: str = Form(""), db=Depends(get_db)):
+        try:
+            user = auth.consume_invite_link(db, token, allow_new=ending.load(settings) is None,
+                                            exempt=settings.admin_emails,
+                                            invite_required=settings.signup_mode == "invite",
+                                            ttl_minutes=settings.magic_link_minutes)
+        except auth.InviteRequired as need:          # the invite itself was spent elsewhere
+            return render(request, "invite_only.html", ticket=need.ticket, next="",
+                          waitlist_url=settings.waitlist_url)
+        except auth.SignupClosed:
+            return render(request, "welcome.html", status=400, token="",
+                          error="Mailroom is closing and no longer accepts new accounts.")
+        if user is None:
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+        return signed_in(db, user, "")
+
     invite_ip = intake_mod.Limiter()
 
     @app.post("/auth/invite")
@@ -2096,7 +2127,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if isinstance(mailer, ConsoleMailer):          # the dev mailer would print the address and the code
             raise HTTPException(503, "Mail is not set up on this server (MAIL_BACKEND), so no invitation was sent.")
         code = payments.new_invite_codes(db, 1, email=address)[0]    # only this address can use it
-        subject, body = beta.invite_mail(settings, code)
+        subject, body = beta.invite_mail(settings, code, auth.new_invite_link(db, settings, address, code))
         try:
             await run_in_threadpool(mailer.send, address, subject, body,
                                     headers={"Reply-To": settings.support_email})
@@ -2121,7 +2152,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             log.info("waitlist invite skipped reason=%s", reason)
             return same
         code = payments.new_invite_codes(db, 1, email=address)[0]      # only this address can use it
-        subject, body = beta.waitlist_mail(settings, code, now_uses[:200])
+        subject, body = beta.waitlist_mail(settings, code, auth.new_invite_link(db, settings, address, code), now_uses[:200])
         try:
             await run_in_threadpool(mailer.send, address, subject, body,
                                     headers={"Reply-To": settings.support_email})

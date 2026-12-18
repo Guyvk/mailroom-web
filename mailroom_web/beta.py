@@ -15,6 +15,7 @@ from datetime import timedelta
 from sqlalchemy import select, update
 
 from .mailer import ConsoleMailer
+from .auth import INVITE_LINK_DAYS
 from .models import InviteCode, User
 from .security import derive_key
 
@@ -81,15 +82,14 @@ def optout_url(settings, user_id) -> str:
             f"&t={optout_token(settings.secret_key, user_id)}")
 
 
-def invite_mail(settings, code: str):
+def invite_mail(settings, code: str, link: str):
     subject = "You are invited to the Mailroom beta"
     body = (f"Hello,\n\nYou are invited to try Mailroom, a follow-up desk that shows who you owe a "
-            f"reply to across your mailboxes.\n\n1. Open {settings.base_url}/join?code={code}\n"
-            "2. Type this email address and press Email me a link.\n"
-            "3. Tap the link in the mail we send you.\n\n"
-            "You can also just log in with this address: the invite is saved for it.\n"
-            f"Your invite code: {code}\n(Only needed if the link does not fill it in.)\n\n"
-            "The code works once and only for this address. There is a Feedback button on every screen; "
+            f"reply to across your mailboxes.\n\nOpen this link and you are in:\n{link}\n\n"
+            f"It works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address at "
+            f"{settings.base_url}/login: the invite is saved for it.\n"
+            f"Your invite code: {code}\n(Only needed if Mailroom asks for it. It works once and only for this "
+            "address.)\n\nThere is a Feedback button on every screen; "
             "we read every note.\n")
     return subject, body
 
@@ -97,7 +97,7 @@ def invite_mail(settings, code: str):
 WAITLIST_MAX_BODY = 4096
 
 
-def waitlist_mail(settings, code: str, uses_now: str = ""):
+def waitlist_mail(settings, code: str, link: str, uses_now: str = ""):
     """The one mail a waitlist signup gets: welcome, the invite, and how to start."""
     subject = "Welcome to Mailroom: your beta invite"
     now = (uses_now or "").lower()
@@ -112,13 +112,13 @@ def waitlist_mail(settings, code: str, uses_now: str = ""):
             "wait: here is your own invite to the beta. Mailroom is a follow-up desk that shows, across your "
             "mailboxes, who you still owe a reply to.\n\n"
             "How to start:\n"
-            f"1. Open {settings.base_url}/join?code={code}\n"
-            "2. Type this email address and press Email me a link.\n"
-            "3. Tap the link in the mail we send you.\n"
-            "4. Connect your mailboxes. Today then shows who is waiting on you.\n\n"
+            f"1. Open this link and you are in: {link}\n"
+            "2. Connect your mailboxes. Today then shows who is waiting on you.\n\n"
+            f"The link works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address "
+            f"at {settings.base_url}/login: the invite is saved for it.\n\n"
             + tip +
-            f"Your invite code: {code}\n(Only needed if the link does not fill it in. It works once and only "
-            "for this address; you can also just log in with this address.)\n\n"
+            f"Your invite code: {code}\n(Only needed if Mailroom asks for it. It works once and only "
+            "for this address.)\n\n"
             "There is a Feedback button on every screen and we read every note. After a week and after three "
             "weeks we will ask you one short question about how it goes. Or just reply to this mail.\n\n"
             "Welcome aboard,\nGuy\nMailroom\n")

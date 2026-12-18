@@ -143,12 +143,13 @@ def test_addressed_invite_is_used_on_the_ticket_page_without_typing():
     assert claim(site, c, t, "").status_code == 303 and users(site) == 1
 
 
-def test_admin_beta_invite_stores_the_address_hashed_and_mail_links_to_join():
+def test_admin_beta_invite_stores_the_address_hashed_and_mail_has_the_one_click_link():
     site = invite_site()
     code = "abc123"
     from mailroom_web import beta
-    _s, body = beta.invite_mail(site.settings, code)
-    assert f"/join?code={code}" in body and "log in with this address" in body and code in body
+    link = "http://testserver/auth/welcome?token=t0k"
+    _s, body = beta.invite_mail(site.settings, code, link)
+    assert link in body and "log in with this address" in body and code in body
     assert "phone" not in body.lower()
     with site.factory() as db:
         c = payments.new_invite_codes(db, 1, email=" Z@Example.com ")[0]
