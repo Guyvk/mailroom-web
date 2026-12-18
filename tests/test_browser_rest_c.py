@@ -78,7 +78,7 @@ def test_fetch_new_mail_updates_the_page_without_a_reload(chromium, live):  # no
     page.set_default_timeout(15_000)
     try:
         _sign_in(page, live)
-        page.goto(live.url + "/mailboxes/new")
+        page.goto(live.url + "/mailboxes/new?other=1")
         page.get_by_label("Your email address").fill(ME)
         page.get_by_role("button", name="Continue").click()
         page.get_by_label(re.compile("^Incoming server")).wait_for()

@@ -266,6 +266,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     # --- connect a mailbox (fake IMAP) ---
     page.wait_for_url("**/mailboxes/new")
     w.snap("connect")
+    page.goto(live.url + "/mailboxes/new?other=1")        # simple start a2: the form for the sign-in address opens first
     page.get_by_label("Your email address").fill(ME)
     page.get_by_role("button", name="Continue").click()
     page.get_by_label(re.compile("^Incoming server")).wait_for()
