@@ -19,6 +19,8 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Optional account password (invariant 7): a salted scrypt hash, never the password. NULL = none set.
+    password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # Morning mail (slice 9): weekdays at this local time, in this timezone.
     morning_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     morning_time: Mapped[str] = mapped_column(String(5), default="08:00", server_default="08:00")

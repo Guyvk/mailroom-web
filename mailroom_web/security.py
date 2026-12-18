@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import os
 import secrets
+import threading
+import unicodedata
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
@@ -63,3 +65,36 @@ def csrf_ok(secret_key: str, csrf_cookie: str | None, submitted: str | None) -> 
     if not csrf_cookie or not submitted:
         return False
     return hmac.compare_digest(csrf_token_for(secret_key, csrf_cookie), submitted)
+
+
+# Account passwords (invariant 7). scrypt needs 32 MB per check, so only two run at once: a burst of
+# log-in tries waits instead of filling the server's memory.
+_SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1}
+_scrypt_slots = threading.BoundedSemaphore(2)
+
+
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    raw = unicodedata.normalize("NFKC", password).encode("utf-8", "surrogatepass")
+    with _scrypt_slots:
+        return hashlib.scrypt(raw, salt=salt, n=n, r=r, p=p, dklen=32, maxmem=64 * 1024 * 1024)
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    n, r, p = _SCRYPT["n"], _SCRYPT["r"], _SCRYPT["p"]
+    return f"scrypt${n}${r}${p}${salt.hex()}${_scrypt(password, salt, n, r, p).hex()}"
+
+
+# Checked when there is no account or no password, so both answers take the same time.
+_NO_PASSWORD = f"scrypt${_SCRYPT['n']}${_SCRYPT['r']}${_SCRYPT['p']}${'00' * 16}${'00' * 32}"
+
+
+def password_ok(password: str, stored: str | None) -> bool:
+    try:
+        kind, n, r, p, salt, want = (stored or _NO_PASSWORD).split("$")
+        if kind != "scrypt":
+            return False
+        good = hmac.compare_digest(_scrypt(password, bytes.fromhex(salt), int(n), int(r), int(p)), bytes.fromhex(want))
+    except ValueError:
+        return False
+    return good and bool(stored)

@@ -138,6 +138,7 @@ def _add_morning_columns(engine):
     """Databases made before slice 9: add the user's morning-mail settings."""
     from sqlalchemy import inspect, text
     cols = {
+        "password_hash": "VARCHAR(200)",
         "morning_enabled": "BOOLEAN DEFAULT TRUE",
         "morning_time": "VARCHAR(5) DEFAULT '08:00'",
         "timezone": "VARCHAR(64) DEFAULT 'UTC'",
