@@ -27,7 +27,7 @@ def test_the_three_step_story_with_one_mail():
     assert r.status_code == 200 and "Create my account" in r.text and users(site) == 0
     code = new_code(site)
     r = claim(site, c, ticket_of(r), code)
-    assert r.status_code == 303 and r.headers["location"] == "/start?first=1"
+    assert r.status_code == 303 and r.headers["location"] == "/mailboxes/new"
     assert "mr_session" in r.headers.get("set-cookie", "")
     assert users(site) == 1 and len(site.mailer.outbox) == 1
     with site.factory() as db:

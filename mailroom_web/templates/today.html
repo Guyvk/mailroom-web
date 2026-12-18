@@ -17,6 +17,7 @@
 {% block title %}Today - Mailroom{% endblock %}
 {% block head %}{% if boxes and reading and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
+{% include "_start_card.html" %}
 {% if not boxes %}
 <div class="card narrow">
   <h1>Add your first mailbox</h1>
@@ -39,7 +40,7 @@
 <div class="card" role="status"><p>Connected. Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. <a href="/mailboxes">Fix it under Mailboxes</a>.</p></div>
 {% endif %}
 {% if reading %}
-<div class="card"{% if not synced %} role="status"{% endif %}><p><strong>Reading your mail</strong>{% if not synced %}: starting now. Mailroom reads your newest mail first, usually within a minute.{% endif %}</p>
+<div class="card"{% if not synced %} role="status"{% endif %}><p>{% if connected and not replies_off %}<strong>Connected.</strong> {% endif %}<strong>Reading your mail</strong>{% if not synced %}: starting now. Mailroom reads your newest mail first, usually within a minute.{% endif %}</p>
   {% if synced %}<ul class="links">{% for b in reading %}<li>{{ b.label }}: {{ b.months_read }} of {{ months_target }} months read</li>{% endfor %}</ul>{% endif %}
   {% if not synced %}<p class="hint">This page refreshes by itself.</p>{% endif %}</div>
 {% endif %}

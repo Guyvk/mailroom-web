@@ -181,6 +181,7 @@
      change that sent you here, mailboxes that could not be read. Nothing here is about mail content except what is already on the page. */
   function startToasts(d) {
     if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/today");
+    if (d.connected && !d.replies_off) toast("ok", "Connected", "Connected. Reading your mail, this can take a minute.");
     if (d.replies_off) {
       toast("warn", "Connected", "Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. Fix it under Settings, Mailboxes.");
     }

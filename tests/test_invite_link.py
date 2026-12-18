@@ -35,7 +35,7 @@ def test_one_click_makes_the_account_and_signs_in_without_a_second_mail():
     assert page.status_code == 200 and 'id="welcome-auto"' in page.text and "/static/welcome.js" in page.text
     assert emails(site) == []                                  # opening it spends nothing (mail scanners)
     r = site.post(c, "/auth/welcome", {"token": t})
-    assert r.status_code == 303 and r.headers["location"] == "/start?first=1"
+    assert r.status_code == 303 and r.headers["location"] == "/mailboxes/new"
     assert emails(site) == ["new@example.com"] and len(site.mailer.outbox) == 1
     assert c.get("/mailboxes").status_code == 200              # really signed in
     with site.factory() as db:

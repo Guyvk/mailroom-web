@@ -699,3 +699,11 @@ details.sec[open] > summary::after { content: "\2212"; }
 .quick-open { margin: 0 0 var(--s2); }
 .quick-open .button { display: block; text-align: center; }
 details.more { margin: var(--s3) 0; }
+
+/* Getting started (a1) */
+.start-card { margin-bottom: var(--s4); }
+.start-steps { padding-left: var(--s5); }
+.start-steps li { margin-bottom: var(--s3); }
+.start-steps .actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.start-steps .actions form { margin: 0; }
+.start-steps li.done b { color: var(--muted); }

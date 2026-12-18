@@ -17,6 +17,9 @@ def _check(d):
         assert 1 <= len(c["subject_contains"]) <= 40
         for w in c["subject_contains"]:
             cat_mod.clean_rule("subject_contains", w)
+    for c in d.get("smart", []):               # a category made of one built-in detector (no word list)
+        cat_mod.clean_name(c["name"]), cat_mod.clean_color(c["color"]), cat_mod.clean_note(c["note"])
+        cat_mod.clean_rule("smart", c["smart"])
     for t in d["tags"]:
         tag_mod.clean_tag_name(t)
     for b in d["boards"]:

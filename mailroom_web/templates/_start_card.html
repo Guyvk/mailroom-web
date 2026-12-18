@@ -1,0 +1,27 @@
+{# The Getting started card (a1): one card on the first Digest. Skip any step, or close the whole list. #}
+{% if start_steps %}
+<section class="card start-card" aria-labelledby="start-h">
+  <h2 id="start-h">Getting started</h2>
+  <ol class="start-steps">
+  {% for s in start_steps %}{% if s.open or s.done %}
+    <li class="{{ 'done' if s.done else '' }}">
+      <div class="start-line"><b>{{ s.title }}</b>{% if s.done %} <span class="ok">Done</span>{% endif %}</div>
+      {% if not s.done %}
+      <p class="hint">{{ s.text }}</p>
+      <div class="actions">
+      {% if s.id == 'morning' %}
+        <form method="post" action="/getting-started/morning"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ start_back or '/m/today' }}"><input type="hidden" name="answer" value="yes"><button class="btn primary" type="submit">Yes, send it</button></form>
+        <form method="post" action="/getting-started/morning"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ start_back or '/m/today' }}"><input type="hidden" name="answer" value="no"><button class="btn" type="submit">No thanks</button></form>
+      {% else %}
+        <a class="button btn primary" href="{{ s.href }}">{{ s.cta }}</a>
+      {% endif %}
+        <form method="post" action="/getting-started/skip"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ start_back or '/m/today' }}"><input type="hidden" name="step" value="{{ s.id }}"><button class="btn" type="submit">Skip</button></form>
+      </div>
+      {% endif %}
+    </li>
+  {% endif %}{% endfor %}
+  </ol>
+  <form method="post" action="/getting-started/close"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ start_back or '/m/today' }}"><button class="btn" type="submit">Close this list</button>
+    <span class="hint">You can open it again from Settings or Help.</span></form>
+</section>
+{% endif %}

@@ -23,7 +23,8 @@ NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 def make_settings(**kw):
     base = dict(secret_key=SECRET, database_url="sqlite://",
                 base_url="http://testserver", allow_private_hosts=True,
-                signup_mode="open", kek_file="", allow_dev_kek=True)
+                signup_mode="open", kek_file="", allow_dev_kek=True,
+                domain_lookup=False)         # a5: tests never reach the network; a test that wants it passes a fake transport
     base.update(kw)
     if (not base["database_url"].startswith("sqlite") or base["base_url"].startswith("https://")) and "kek_file" not in kw:
         # ALLOW_DEV_KEK is refused for Postgres and https (slice 67): a throwaway key file, the same for the whole run
@@ -49,7 +50,7 @@ def _pg_kek():
 class Site:
     """An app plus helpers for acting as several users."""
 
-    def __init__(self, ms=None, ai=None, own_ai_http=None, google_http=None, **settings_kw):
+    def __init__(self, ms=None, ai=None, own_ai_http=None, google_http=None, lookup_http=None, **settings_kw):
         self.settings = make_settings(**settings_kw)
         self.mailer = MemoryMailer()
         self.tested = []
@@ -65,7 +66,7 @@ class Site:
             return self.imap.connect(params)
 
         self.app = create_app(self.settings, mailer=self.mailer, connection_tester=tester,
-                              imap_connect=imap_connect, ms_client=ms, ai_client=ai, own_ai_http=own_ai_http, google_login_http=google_http)
+                              imap_connect=imap_connect, ms_client=ms, ai_client=ai, own_ai_http=own_ai_http, google_login_http=google_http, lookup_http=lookup_http)
         self.factory = self.app.state.session_factory
         self.box = SecretBox(SECRET)
 

@@ -216,7 +216,7 @@ def test_settings_are_per_user(site):
     site.post(a, "/settings", {"morning_enabled": "no", "morning_time": "06:00", "timezone": "Asia/Tokyo"})
     with site.factory() as db:
         ub = db.scalar(select(User).where(User.email == "b@example.com"))
-        assert (ub.morning_time, ub.timezone, ub.morning_enabled) == ("08:00", "UTC", True)
+        assert (ub.morning_time, ub.timezone, ub.morning_enabled) == ("08:00", "UTC", False)   # a14: a new account says yes first
 
 
 # --- deep links ---------------------------------------------------------------

@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -67,7 +67,7 @@ def ai_text_limits(settings: Settings) -> dict:
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
                ai_client=None, google_client=None, dav_transport=None, own_ai_http=None,
-               google_login_http=None) -> FastAPI:
+               google_login_http=None, lookup_http=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -429,7 +429,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         target = auth.safe_next(next_path)
         if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
             fresh = (utcnow() - user.created_at).total_seconds() < 900
-            target = "/start?first=1" if fresh and not user.is_demo else "/mailboxes/new"          # first sign-in: connect a mailbox, then Today
+            if fresh and not user.is_demo:             # a1: first sign-in goes straight to Connect; starter sets are offered later
+                TenantScope(db, user, settings, secretbox).start_begin()
+            target = "/mailboxes/new"                  # connect a mailbox, then the Digest
         if not target:                         # the user's own start tab, at sign-in only
             start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
             target = {"crm": "/m/crm" if "crm" in settings.carbon_views else "/contacts",
@@ -662,11 +664,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "today.html", user=user, boxes=boxes,
                       contact_ids={} if user.is_demo else scope.contact_ids_by_email(),
                       note=_note(request, scope), piles=scope.bucket_names(), **data,
+                      start_steps=scope.start_card() if not user.is_demo else None,
                       synced=any(b.last_sync_at for b in boxes),
                       reading=[b for b in boxes if not b.last_error
                                and b.months_read < settings.history_months],
                       history_pending=any(b.months_read < settings.history_months for b in boxes),
                       replies_off=request.query_params.get("replies") == "off",
+                      connected=request.query_params.get("connected") == "1",
                       problems=[b for b in boxes if b.last_error])
 
     # --- carbon copy of the Mac page (slices 38-41), behind /m/ until a view is whole ---
@@ -688,7 +692,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
-        return render(request, "m/today.html", user=user, view="today")
+        return render(request, "m/today.html", user=user, view="today",
+                      start_steps=scope.start_card() if not user.is_demo else None)
 
     @app.get("/m/api/digest")
     def m_api_digest(request: Request, scope=Depends(scope_for)):
@@ -704,6 +709,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     note = dict(note, action="/m/api" + note["action"])
         out["note"] = note
         out["replies_off"] = request.query_params.get("replies") == "off"
+        out["connected"] = request.query_params.get("connected") == "1"      # a16: the page right after Connect says it worked
         # Mailboxes still on their first sync: the Digest says "Reading your mail" and polls.
         out["first_sync"] = [{"label": b.label, "months_read": b.months_read}
                              for b in boxes if not b.last_sync_at and not b.last_error]
@@ -1546,24 +1552,35 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         # Only while you have no mailbox yet, and not when you asked for another address (?other=1).
         if (request.query_params.get("other") != "1" and not scope.user.is_demo and not scope.mailboxes()
                 and "@" in (scope.user.email or "")):
-            p = _provider_for(scope.user.email)
+            p, servers = _provider_for(scope.user.email)
             if p is not None:
-                return provider_form(request, scope, p, scope.user.email)
+                return provider_form(request, scope, p, scope.user.email, servers)
         return render(request, "connect.html", user=scope.user,
                       providers=providers.PROVIDERS.values(), note=providers.APP_PASSWORD_NOTE)
 
     def _provider_for(email):
-        """The provider form for an address, or None when it is Microsoft and Microsoft sign-in is not set up
-        (then the person picks from the list as before)."""
+        """(provider, servers) for an address. (None, None) when it is Microsoft and Microsoft sign-in is not set up
+        (then the person picks from the list as before). A work address (own domain) is looked up once (a5): only
+        the domain is sent, a short timeout, and any failure gives today's form."""
         p = providers.PROVIDERS[providers.detect(email)]
+        servers = None
+        if p.key == "other" and settings.domain_lookup and "@" in email:
+            found = domainlookup.lookup(email.rsplit("@", 1)[-1], lookup_http)
+            if found is not None and found.provider != "other":
+                p = providers.PROVIDERS.get(found.provider, p)
+            elif found is not None:
+                servers = found
         if p.microsoft and ms is None:
-            return None
-        return p
+            return (None, None) if providers.detect(email) == "microsoft" else (providers.PROVIDERS["other"], None)
+        return p, servers
 
-    def provider_form(request, scope, p, email=""):
+    def provider_form(request, scope, p, email="", servers=None):
         form = dict(imap_host=p.imap_host, imap_port=p.imap_port, smtp_host=p.smtp_host,
                     smtp_port=p.smtp_port, username=email if "@" in email else "",
                     label="")
+        if servers is not None:                 # a5: the servers the provider publishes
+            form.update(imap_host=servers.imap_host, imap_port=servers.imap_port,
+                        smtp_host=servers.smtp_host, smtp_port=servers.smtp_port)
         return render(request, "mailbox_form.html", user=scope.user, box=None, form=form,
                       provider=p, note=providers.APP_PASSWORD_NOTE)
 
@@ -1571,7 +1588,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/mailboxes/new")
     def mailbox_new_email(request: Request, email: str = Form(""), scope=Depends(scope_for)):
         email = email.strip()[:320]
-        return provider_form(request, scope, providers.PROVIDERS[providers.detect(email)], email)
+        if providers.detect(email) == "microsoft" or "@" not in email:
+            return provider_form(request, scope, providers.PROVIDERS[providers.detect(email)], email)
+        p, servers = _provider_for(email)
+        return provider_form(request, scope, p or providers.PROVIDERS["microsoft"], email, servers)
 
     @app.get("/mailboxes/new/{provider}")
     def mailbox_new_for(request: Request, provider: str, scope=Depends(scope_for)):
@@ -1777,6 +1797,44 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         res = scope.pack_undo(run_id)
         return RedirectResponse("/start?undone=1" + ("&kept=" + ",".join(sorted(set(res["kept"]))) if res["kept"] else ""),
                                 status_code=303)
+
+    # --- Getting started (a1, a14): a short list, skippable at every step, always reachable again ---
+    START_BACK = {"/getting-started", "/m/today", "/"}
+
+    def _start_back(f):
+        b = str(f.get("back", ""))[:40]
+        return b if b in START_BACK else "/getting-started"
+
+    @app.get("/getting-started")
+    def getting_started(request: Request, scope=Depends(scope_for)):
+        st = scope.start_state()
+        return render(request, "getting_started.html", user=scope.user, steps=scope.start_steps(),
+                      closed=bool(st and st["closed"]), asked=bool(st and st["new"]))
+
+    @app.post("/getting-started/skip")
+    async def getting_started_skip(request: Request, scope=Depends(scope_for)):
+        f = await request.form()
+        try:
+            scope.start_skip(str(f.get("step", ""))[:20])
+        except ValueError:
+            raise HTTPException(400, "Unknown step")
+        return RedirectResponse(_start_back(f), status_code=303)
+
+    @app.post("/getting-started/close")
+    async def getting_started_close(request: Request, scope=Depends(scope_for)):
+        f = await request.form()
+        scope.start_close()
+        return RedirectResponse(_start_back(f) if _start_back(f) != "/getting-started" else "/", status_code=303)
+
+    @app.post("/getting-started/morning")
+    async def getting_started_morning(request: Request, scope=Depends(scope_for)):
+        f = await request.form()
+        guess = unquote(request.cookies.get("mr_tz", ""))
+        try:
+            scope.start_morning(str(f.get("answer", ""))[:3], guess if datefmt.known_zone(guess) else "")
+        except ValueError:
+            raise HTTPException(400, "Answer yes or no")
+        return RedirectResponse(_start_back(f), status_code=303)
 
     @app.get("/settings")
     def settings_page(request: Request, scope=Depends(scope_for)):

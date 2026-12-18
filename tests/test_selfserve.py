@@ -48,7 +48,7 @@ def test_first_sign_in_without_a_next_goes_to_connect_and_later_ones_to_today():
     token = re.search(r"token=([\w-]+)", site.mailer.outbox[-1]["body"]).group(1)
     c2 = site.client()
     r = site.post(c2, "/auth/verify", {"token": token})
-    assert r.headers["location"] == "/start?first=1"          # slice 47: pick a starter (or skip) first
+    assert r.headers["location"] == "/mailboxes/new"          # simple start a1: straight to Connect
     site.add_mailbox(c2)
     c3 = site.client()
     site.post(c3, "/login", {"email": "new@example.com"})
