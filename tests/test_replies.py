@@ -199,7 +199,8 @@ def test_smtp_failure_is_recorded_and_not_retried(site):
     tr = FakeTransport(); tr.send_error = SendRefused("auth")
     run_worker(site, tr)
     row = outbox(site)[0]
-    assert row.status == "failed" and row.body_text == "" and tr.copies == []
+    # owner decision 18 Dec 2026: a refused reply keeps its words (sealed, 7 days); see tests/test_failed_reply.py
+    assert row.status == "failed" and row.body_text == "Sounds good" and row.in_reply_to == "" and tr.copies == []
     tr.send_error = None
     run_worker(site, tr, later=200)
     assert tr.sent == []
