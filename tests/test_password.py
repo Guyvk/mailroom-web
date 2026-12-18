@@ -134,3 +134,13 @@ def test_a_failed_notice_does_not_undo_the_change(site):
     site.mailer.send = broken
     assert "password=set" in save(site, c).headers["location"]
     assert stored(site)
+
+
+def test_google_contacts_has_its_own_switch_on_a_server():
+    """Setting the Google client for log-in must not show the (unverified) Contacts import."""
+    from mailroom_web.config import load_settings
+    env = {"MAILROOM_SECRET_KEY": "test-secret-key-0123456789abcdef", "DATABASE_URL": "sqlite://", "ALLOW_DEV_KEK": "1",
+           "GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "made-up", "GOOGLE_LOGIN": "1"}
+    s = load_settings(env)
+    assert s.google_configured and s.google_login and not s.google_contacts
+    assert load_settings({**env, "GOOGLE_CONTACTS": "1"}).google_contacts

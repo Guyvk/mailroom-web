@@ -83,7 +83,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     from . import ai as ai_mod, sync
     ai = ai_client or (ai_mod.AnthropicClient(settings) if settings.ai_configured else None)
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
-    google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
+    google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured and settings.google_contacts else None)
     glogin = googlelogin.GoogleLogin(settings, google_login_http) if settings.google_configured and settings.google_login else None
     imap_connect = imap_connect or sync.real_connect(settings)
     ai_available_global = ai is not None
