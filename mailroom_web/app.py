@@ -2196,6 +2196,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not text or len(text) > beta.FEEDBACK_MAX_CHARS:
             return again(f"Write what happened, up to {beta.FEEDBACK_MAX_CHARS} characters.")
         data, kind = b"", ""
+        if shot is not None and shot.filename and attach != "yes":     # never taken without the tick, and never dropped in silence
+            return again("You chose a picture but did not tick the box. Tick it to send the picture, or send the note without it.")
         if shot is not None and shot.filename and attach == "yes":     # slice 67: only with the tick
             data = await shot.read(beta.SCREENSHOT_MAX + 1)
             kind = beta.screenshot_type(data)
@@ -2380,6 +2382,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if not tokens.email or not tokens.refresh_token:
                 raise msauth.MsAuthError("Microsoft did not share the address or a lasting "
                                          "sign-in. Try again.")
+            if mailbox_id is None and scope.has_mailbox(msauth.IMAP_HOST, tokens.email):
+                return ms_error(request, scope, ALREADY_CONNECTED)
             scope.save_microsoft_mailbox(tokens.email, tokens.refresh_token, mailbox_id)
         except MailboxLimitReached:
             return ms_error(request, scope, f"You can connect up to {settings.mailbox_limit} "
@@ -2411,6 +2415,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                              smtp_port=mb.smtp_port, password=pw))
         if not ok:
             raise sender.ReplyError(providers.plain_error(message) + " Nothing was sent; fix it under Mailboxes.")
+
+    ALREADY_CONNECTED = "This mailbox is already connected. Open Mailboxes to change or remove it."
+    _LOGIN_TROUBLE = ("The server did not accept", "Enter the mailbox password", "The saved password cannot be read",
+                      "This mailbox is already connected", "You can connect up to")
+
+    def server_trouble(errors):
+        """True when an error is about the server details, so the form opens Advanced. A refused login, a missing
+        password or a full account is fixed in the two boxes on top: Advanced stays closed for those."""
+        return any(not e.startswith(_LOGIN_TROUBLE) for e in errors or [])
 
     def vet_login(data, password):
         """Test the login before anything is saved: ('ok'|'outgoing'|'fail', plain message).
@@ -2457,6 +2470,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           + (": pick it on the Add a mailbox page." if ms is not None
                              else ", which is not set up yet.")
                           + " A password box does not work for them.")
+        if not errors and scope.has_mailbox(data["imap_host"], data["username"]):
+            errors.append(ALREADY_CONNECTED)                   # a second copy would list every message twice
         replies_off = False
         if not errors:
             state, message = vet_login(data, password)
@@ -2466,6 +2481,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 data["smtp_host"], replies_off = "", True      # reading works, replies stay off
         if not errors:
             try:
+                if scope.has_mailbox(data["imap_host"], data["username"]):   # a double press while the login was tested
+                    return RedirectResponse("/?connected=1", status_code=303)
                 scope.create_mailbox(password=password, **data)
                 return RedirectResponse("/?connected=1" + ("&replies=off" if replies_off else ""),
                                         status_code=303)
@@ -2473,7 +2490,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 errors.append(f"You can connect up to {settings.mailbox_limit} mailboxes. "
                               "Remove one to add another.")
         return render(request, "mailbox_form.html", user=scope.user, box=None,
-                      form=data, errors=errors, status=400,
+                      form=data, errors=errors, status=400, advanced_open=server_trouble(errors),
                       provider=providers.PROVIDERS.get(provider), note=providers.APP_PASSWORD_NOTE)
 
     @app.get("/mailboxes/{mailbox_id}/edit")
@@ -2493,7 +2510,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         box = scope.mailbox(mailbox_id)
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
         if errors:
-            return render(request, "mailbox_form.html", user=scope.user, box=box,
+            return render(request, "mailbox_form.html", user=scope.user, box=box, advanced_open=True,
                           form=data, errors=errors, status=400, note=providers.APP_PASSWORD_NOTE)
         replies_off = False
         changed = bool(password) or (box.imap_host, box.imap_port, box.username, box.smtp_host,
@@ -2512,7 +2529,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             state, message = vet_login(data, check_pw)
             if state == "fail":
                 return render(request, "mailbox_form.html", user=scope.user, box=box,
-                              form=data, errors=[message], status=400,
+                              form=data, errors=[message], status=400, advanced_open=server_trouble([message]),
                               note=providers.APP_PASSWORD_NOTE)
             if state == "outgoing":
                 replies_off = True

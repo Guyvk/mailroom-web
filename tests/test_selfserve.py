@@ -147,7 +147,7 @@ def test_limits_have_plain_messages_at_the_limit():
     site = Site(mailbox_limit=1)
     c = site.login("a@example.com")
     assert site.add_mailbox(c).status_code == 303
-    r = site.add_mailbox(c, label="Two")
+    r = site.add_mailbox(c, label="Two", username="two@example.com")
     assert r.status_code == 400 and "up to 1 mailboxes" in r.text
 
 

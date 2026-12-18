@@ -14,6 +14,18 @@
     });
   });
 
+  // Mailbox form: the login is tested before anything is saved, which takes a few seconds. Say so, and take one press only.
+  var boxForm = document.getElementById("mailbox-form"), saveBtn = document.getElementById("mailbox-save");
+  if (boxForm && saveBtn) boxForm.addEventListener("submit", function (e) {
+    if (boxForm.dataset.sending === "1") { e.preventDefault(); return; }
+    boxForm.dataset.sending = "1";
+    saveBtn.textContent = saveBtn.dataset.busy || saveBtn.textContent;
+    saveBtn.setAttribute("aria-busy", "true");
+  });
+  window.addEventListener("pageshow", function () {        // back from the browser's page cache: the form works again
+    if (boxForm && saveBtn && boxForm.dataset.sending === "1") window.location.reload();
+  });
+
   // Mailbox form: "Test connection" tries what is typed, saved or not (the Mac's testCredentials). Nothing is saved.
   var testBtn = document.getElementById("mailbox-test");
   if (testBtn) testBtn.addEventListener("click", function () {
@@ -25,7 +37,7 @@
       .then(function (j) {
         out.className = j.ok ? "ok" : "error";
         out.textContent = (j.message || (j.ok ? "Connected." : "Refused.")) +
-          (j.ok ? " Tested as typed. Press Save to keep it." : " Tested as typed; nothing was saved.");
+          (j.ok ? " Tested as typed. Press " + ((document.getElementById("mailbox-save") || {}).textContent || "Save") + " to keep it." : " Tested as typed; nothing was saved.");
       })
       .catch(function () { out.className = "error"; out.textContent = "The test did not run. Try again."; });
   });

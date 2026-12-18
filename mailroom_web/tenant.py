@@ -63,6 +63,12 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         return list(self.db.scalars(
             select(Mailbox).where(Mailbox.user_id == self.user.id).order_by(Mailbox.id)))
 
+    def has_mailbox(self, imap_host: str, username: str) -> bool:
+        """True when this user already connected that login on that server (compared without case)."""
+        host, name = (imap_host or "").strip().lower(), (username or "").strip().lower()
+        return any(mb.imap_host.strip().lower() == host and mb.username.strip().lower() == name
+                   for mb in self.mailboxes())
+
     def mailbox(self, mailbox_id: int) -> Mailbox:
         mb = self.db.scalar(select(Mailbox).where(
             Mailbox.id == mailbox_id, Mailbox.user_id == self.user.id))
