@@ -107,6 +107,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return rw.lit(text) if rw is not None else text
 
     templates.env.globals["L"] = _l
+    templates.env.filters["mbproblem"] = lambda m: providers.plain_sync_error(m.last_error, m.imap_host)   # b3
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
     templates.env.filters["correction_label"] = lambda key: (
         "this one message" if (key or "").startswith("#") else

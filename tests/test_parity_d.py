@@ -81,7 +81,7 @@ def test_warnings_section_lists_a_mailbox_that_cannot_be_read(site):
         db.get(Mailbox, mb).last_error = "Login failed."
         db.commit()
     body = c.get("/settings").text.split('id="scb-warnings"')[1].split('id="sc-')[0]
-    assert "could not be read" in body and "Login failed." in body and "Nothing is wrong right now." not in body
+    assert "could not be read" in body and "Login failed." not in body and "check the details" in body and "Nothing is wrong right now." not in body
 
 
 def test_handled_section_counts_and_can_show_everything_again(site):

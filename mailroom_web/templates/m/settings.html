@@ -299,7 +299,7 @@
     <p class="hint show" id="sentNone"{% if sent_rows %} hidden{% endif %}>Nothing has gone out in the last 7 days.</p>
   {% elif sid == 'warnings' %}
     <p>Everything the page knows is wrong, whether or not it is showing. A warning stays here until the thing it is about is fixed.</p>
-    {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m.last_error }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
+    {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m|mbproblem }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
     {% if not mailboxes|selectattr('last_error')|list %}<p class="hint show">Nothing is wrong right now.</p>{% endif %}
   {% elif sid == 'categories' %}
     <p>Categories sort your mail on Today. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>

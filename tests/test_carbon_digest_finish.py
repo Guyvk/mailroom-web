@@ -4,6 +4,7 @@ import re
 
 from sqlalchemy import select
 
+from mailroom_web import providers
 from mailroom_web.models import Outbox, User
 
 from .conftest import Site
@@ -108,7 +109,8 @@ def test_digest_json_carries_next_steps_due_and_mailbox_problems(site):
     pid = int(site.post(c, "/projects", {"title": "Offer"}).headers["location"].rsplit("/", 1)[1])
     site.post(c, f"/projects/{pid}/edit", {"title": "Offer", "next_step": "Call back", "due": "2020-01-01"})
     d = c.get("/m/api/digest").json()
-    assert d["problems"] == [{"id": mb, "label": d["problems"][0]["label"], "error": "The server refused the login."}]
+    assert d["problems"] == [{"id": mb, "label": d["problems"][0]["label"], "error": providers.plain_sync_error("The server refused the login.", "imap.example.com")}]
+    assert d["problems"][0]["error"].endswith("enter the password again.") and "refused the login" not in d["problems"][0]["error"]
     assert [(p["title"], p["next_step"], p["due"]) for p in d["next_due"]] == [("Offer", "Call back", "2020-01-01")]
     other = site.login("other@example.com")
     o = other.get("/m/api/digest").json()

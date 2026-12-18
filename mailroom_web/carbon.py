@@ -1,6 +1,6 @@
 """JSON behind the carbon-copy views (/m/). Reads through TenantScope only; no content is logged."""
 
-from . import categories as cat_mod, conversations, digest
+from . import categories as cat_mod, conversations, digest, providers
 
 # Buckets are the user's own categories (slice 43). The starter set carries the Mac page's names, colours and notes;
 # the ids of the starter ones stay the app's old pile ids (money, people, ...), custom ones are c<id>.
@@ -78,7 +78,7 @@ def digest_json(scope, data, boxes):
 
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
                          for p in data.get("next_due", [])],
-            "problems": [{"id": b.id, "label": b.label, "error": b.last_error} for b in boxes if b.last_error],
+            "problems": [{"id": b.id, "label": b.label, "error": providers.plain_sync_error(b.last_error, b.imap_host)} for b in boxes if b.last_error],
             "waiting": [b for b in need if not b["back"] and not b["done"]],
             "back": [b for b in need if b["back"] and not b["done"]],
             "piles": [{"key": b["id"], "name": b["name"], "count": len(b["items"])} for b in buckets[1:]]}

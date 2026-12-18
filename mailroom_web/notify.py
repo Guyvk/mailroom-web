@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
+from . import providers
 from .mailer import ConsoleMailer
 from .models import Mailbox, User
 
@@ -81,7 +82,7 @@ def _check_one(session_factory, settings, mailer, now, mailbox_id, sent):
                 sent["recovered"] += 1
         elif (mb.failing_since is not None and not mb.failure_mail_sent
                 and now - mb.failing_since >= stale_after):
-            problem = f"\nWhat it said: {mb.last_error}\n" if mb.last_error else ""
+            problem = f"\n{providers.plain_sync_error(mb.last_error, mb.imap_host)}\n" if mb.last_error else ""
             if _due_try(session_factory, mb.id, "failed", now) and _send(
                     mailer, user.email, "Mailroom cannot read your mailbox",
                     f'For the last hour Mailroom has not been able to read your '
