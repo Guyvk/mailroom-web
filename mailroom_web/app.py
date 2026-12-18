@@ -189,9 +189,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise Locked()
 
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
-    # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
-    # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    # (which goes nowhere), and use the CRM and the Pipeline on its own made-up people and projects.
+    # Everything else is refused: no mailboxes, settings, import, export, delete, AI, contact form or admin.
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/",
+                    "/m/crm", "/m/api/contacts", "/m/api/people/", "/m/pipeline", "/m/api/pipeline", "/m/api/projects", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/security", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
 
@@ -323,7 +324,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others
-        if user is not None and not user.is_demo and not ctx.get("is_error"):
+        if user is not None and not ctx.get("is_error"):
             try:                                    # numbers on the tabs; a failure only hides them
                 with session_factory() as ndb:
                     nscope = TenantScope(ndb, user, settings, secretbox)
@@ -523,6 +524,37 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, "verify.html", status=400, token="",
                           error="This link has expired or was already used. Ask for a new one.")
         return signed_in(db, user, next)
+
+    INVITE_GONE = ("This invite link has expired or was already used. Log in with the address it was sent to: "
+                   "your invite is saved for it.")
+
+    @app.get("/auth/welcome")
+    def welcome_page(request: Request, token: str = "", user=Depends(current_user), db=Depends(get_db)):
+        """The one-click link of an invite mail. This GET spends nothing (mail scanners prefetch links): the page
+        posts itself (static/welcome.js). Someone signed in as another address is asked first, never switched."""
+        member = user if user is not None and not user.is_demo else None
+        if member is not None and member.email == auth.invite_link_email(db, token):
+            return RedirectResponse("/", status_code=303)
+        if not auth.invite_link_live(db, token):
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+        return render(request, "welcome.html", token=token, signed_in_as=member.email if member else "")
+
+    @app.post("/auth/welcome")
+    def welcome_submit(request: Request, token: str = Form(""), db=Depends(get_db)):
+        try:
+            user = auth.consume_invite_link(db, token, allow_new=ending.load(settings) is None,
+                                            exempt=settings.admin_emails,
+                                            invite_required=settings.signup_mode == "invite",
+                                            ttl_minutes=settings.magic_link_minutes)
+        except auth.InviteRequired as need:          # the invite itself was spent elsewhere
+            return render(request, "invite_only.html", ticket=need.ticket, next="",
+                          waitlist_url=settings.waitlist_url)
+        except auth.SignupClosed:
+            return render(request, "welcome.html", status=400, token="",
+                          error="Mailroom is closing and no longer accepts new accounts.")
+        if user is None:
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+        return signed_in(db, user, "")
 
     invite_ip = intake_mod.Limiter()
 
@@ -2134,7 +2166,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if isinstance(mailer, ConsoleMailer):          # the dev mailer would print the address and the code
             raise HTTPException(503, "Mail is not set up on this server (MAIL_BACKEND), so no invitation was sent.")
         code = payments.new_invite_codes(db, 1, email=address)[0]    # only this address can use it
-        subject, body = beta.invite_mail(settings, code)
+        subject, body = beta.invite_mail(settings, code, auth.new_invite_link(db, settings, address, code))
         try:
             await run_in_threadpool(mailer.send, address, subject, body,
                                     headers={"Reply-To": settings.support_email})
@@ -2159,7 +2191,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             log.info("waitlist invite skipped reason=%s", reason)
             return same
         code = payments.new_invite_codes(db, 1, email=address)[0]      # only this address can use it
-        subject, body = beta.waitlist_mail(settings, code, now_uses[:200])
+        subject, body = beta.waitlist_mail(settings, code, auth.new_invite_link(db, settings, address, code), now_uses[:200])
         try:
             await run_in_threadpool(mailer.send, address, subject, body,
                                     headers={"Reply-To": settings.support_email})
@@ -2381,6 +2413,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if not tokens.email or not tokens.refresh_token:
                 raise msauth.MsAuthError("Microsoft did not share the address or a lasting "
                                          "sign-in. Try again.")
+            if mailbox_id is None and scope.has_mailbox(msauth.IMAP_HOST, tokens.email):
+                return ms_error(request, scope, ALREADY_CONNECTED)
             scope.save_microsoft_mailbox(tokens.email, tokens.refresh_token, mailbox_id)
         except MailboxLimitReached:
             return ms_error(request, scope, f"You can connect up to {settings.mailbox_limit} "
@@ -2413,6 +2447,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not ok:
             raise sender.ReplyError(providers.plain_error(message) + " Nothing was sent; fix it under Mailboxes.")
 
+    ALREADY_CONNECTED = "This mailbox is already connected. Open Mailboxes to change or remove it."
+    _LOGIN_TROUBLE = ("The server did not accept", "Enter the mailbox password", "The saved password cannot be read",
+                      "This mailbox is already connected", "You can connect up to")
+
+    def server_trouble(errors):
+        """True when an error is about the server details, so the form opens Advanced. A refused login, a missing
+        password or a full account is fixed in the two boxes on top: Advanced stays closed for those."""
+        return any(not e.startswith(_LOGIN_TROUBLE) for e in errors or [])
+
     def vet_login(data, password):
         """Test the login before anything is saved: ('ok'|'outgoing'|'fail', plain message).
         'outgoing' = incoming mail works, only sending does not."""
@@ -2421,7 +2464,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return "ok", ""
         if (message or "").startswith("Incoming mail works, but"):
             return "outgoing", providers.plain_error(message)
-        return "fail", providers.plain_error(message)
+        return "fail", providers.plain_error(message, data.get("imap_host", ""))
 
     @app.post("/mailboxes/test")
     def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
@@ -2440,7 +2483,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not password:
             return JSONResponse({"ok": False, "message": "Enter the password to test."})
         ok, message = connection_tester(dict(data, password=password))
-        return JSONResponse({"ok": ok, "message": message if ok else providers.plain_error(message)})
+        return JSONResponse({"ok": ok, "message": message if ok else providers.plain_error(message, data["imap_host"])})
 
     @app.post("/mailboxes")
     def mailbox_create(request: Request, label: str = Form(""), imap_host: str = Form(""),
@@ -2458,6 +2501,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           + (": pick it on the Add a mailbox page." if ms is not None
                              else ", which is not set up yet.")
                           + " A password box does not work for them.")
+        if not errors and scope.has_mailbox(data["imap_host"], data["username"]):
+            errors.append(ALREADY_CONNECTED)                   # a second copy would list every message twice
         replies_off = False
         if not errors:
             state, message = vet_login(data, password)
@@ -2467,6 +2512,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 data["smtp_host"], replies_off = "", True      # reading works, replies stay off
         if not errors:
             try:
+                if scope.has_mailbox(data["imap_host"], data["username"]):   # a double press while the login was tested
+                    return RedirectResponse("/?connected=1", status_code=303)
                 scope.create_mailbox(password=password, **data)
                 return RedirectResponse("/?connected=1" + ("&replies=off" if replies_off else ""),
                                         status_code=303)
@@ -2474,7 +2521,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 errors.append(f"You can connect up to {settings.mailbox_limit} mailboxes. "
                               "Remove one to add another.")
         return render(request, "mailbox_form.html", user=scope.user, box=None,
-                      form=data, errors=errors, status=400,
+                      form=data, errors=errors, status=400, advanced_open=server_trouble(errors),
                       provider=providers.PROVIDERS.get(provider), note=providers.APP_PASSWORD_NOTE)
 
     @app.get("/mailboxes/{mailbox_id}/edit")
@@ -2494,7 +2541,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         box = scope.mailbox(mailbox_id)
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
         if errors:
-            return render(request, "mailbox_form.html", user=scope.user, box=box,
+            return render(request, "mailbox_form.html", user=scope.user, box=box, advanced_open=True,
                           form=data, errors=errors, status=400, note=providers.APP_PASSWORD_NOTE)
         replies_off = False
         changed = bool(password) or (box.imap_host, box.imap_port, box.username, box.smtp_host,
@@ -2513,7 +2560,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             state, message = vet_login(data, check_pw)
             if state == "fail":
                 return render(request, "mailbox_form.html", user=scope.user, box=box,
-                              form=data, errors=[message], status=400,
+                              form=data, errors=[message], status=400, advanced_open=server_trouble([message]),
                               note=providers.APP_PASSWORD_NOTE)
             if state == "outgoing":
                 replies_off = True
@@ -2756,7 +2803,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             error = (str(e) if isinstance(e, imap_client.ImapError)
                      else "Could not read this message right now. Try again in a moment.")
         msg = scope.message(message_id)
-        card = scope.contact_ids_by_email().get((msg.from_addr or "").lower()) if not scope.user.is_demo else None
+        card = scope.contact_ids_by_email().get((msg.from_addr or "").lower())
         def people(raw):
             try:
                 return [(p.get("name") or "", p.get("email") or "") for p in json.loads(raw or "[]") if p.get("email")]

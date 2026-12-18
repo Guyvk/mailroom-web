@@ -63,6 +63,12 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
         return list(self.db.scalars(
             select(Mailbox).where(Mailbox.user_id == self.user.id).order_by(Mailbox.id)))
 
+    def has_mailbox(self, imap_host: str, username: str) -> bool:
+        """True when this user already connected that login on that server (compared without case)."""
+        host, name = (imap_host or "").strip().lower(), (username or "").strip().lower()
+        return any(mb.imap_host.strip().lower() == host and mb.username.strip().lower() == name
+                   for mb in self.mailboxes())
+
     def mailbox(self, mailbox_id: int) -> Mailbox:
         mb = self.db.scalar(select(Mailbox).where(
             Mailbox.id == mailbox_id, Mailbox.user_id == self.user.id))
@@ -1442,10 +1448,15 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 return names[tags_mod.norm(t)]
         return ""
 
+    DEMO_PROJECTS = 50            # anyone can open a demo, so its board cannot grow without end
+
     def create_project(self, form: dict, contact_id=None, board_id=None, commit=True) -> Project:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
             raise HTTPException(400, "A project needs a title.")
+        if self.user.is_demo and (self.db.scalar(select(func.count(Project.id)).where(
+                Project.user_id == self.user.id)) or 0) >= self.DEMO_PROJECTS:
+            raise HTTPException(429, "That is enough new projects for the demo.")
         self._prune_projects()
         now = utcnow()
         bdef = self.board_def(board_id)

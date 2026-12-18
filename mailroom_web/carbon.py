@@ -22,7 +22,7 @@ def digest_json(scope, data, boxes):
     own = {m.username.lower() for m in boxes if "@" in m.username}
     own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
     keys = conversations.thread_keys(pool, own) if pool else {}
-    cids = scope.contact_ids_by_email() if boxes and not scope.user.is_demo else {}
+    cids = scope.contact_ids_by_email() if boxes else {}
 
     def row(r, back=False, needs=False):
         name = r.from_name or r.from_addr

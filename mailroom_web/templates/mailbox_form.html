@@ -52,7 +52,7 @@
     <label for="password">{{ 'App password' if provider and provider.key != 'other' else 'Password' }}</label>
     <input id="password" name="password" type="password" autocomplete="new-password"
            placeholder="{{ 'Set (' ~ box.password_len ~ ' characters). Leave empty to keep it.' if box else '' }}">
-    {% if simple %}<details class="advanced"{% if errors %} open{% endif %}><summary>Advanced</summary>{% endif %}
+    {% if simple %}<details class="advanced"{% if advanced_open %} open{% endif %}><summary>Advanced</summary>{% endif %}
     <label for="label">Name (optional)</label>
     <input id="label" name="label" value="{{ form.label or '' }}" maxlength="100" placeholder="Work, Personal...">
     <div class="two">
@@ -74,7 +74,7 @@
     <p class="hint">The outgoing server is used only to send replies you write and confirm. Uses the same username and password.</p>
     {% if simple %}</details>{% endif %}
     <div class="actions">
-      <button class="primary" type="submit">{{ 'Save changes' if box else 'Connect' }}</button>
+      <button class="primary" type="submit" id="mailbox-save" data-busy="{{ 'Saving...' if box else 'Connecting...' }}">{{ 'Save changes' if box else 'Connect' }}</button>
       <button type="button" id="mailbox-test" data-url="/mailboxes/test">Test connection</button>
       <a href="/mailboxes">Cancel</a>
     </div>
