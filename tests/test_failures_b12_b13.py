@@ -212,9 +212,7 @@ def test_a_look_scans_nothing_and_the_worker_scan_gives_what_a_look_used_to(site
 
 
 def _with(site, c):
-    plain = site.client(scan=False)
-    plain.cookies.update(c.cookies)
-    return plain
+    return site.plain(c)
 
 
 def test_the_worker_pass_scans_after_a_sync_and_never_for_the_demo_or_someone_elses_account(site):

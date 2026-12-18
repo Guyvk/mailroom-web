@@ -45,9 +45,7 @@ def build(total=5000, seed=7):
     for _ in range(12):                                      # a sync reads a bounded batch; repeat until everything is in
         worker.sweep(site.factory, site.settings, site.box, site.imap.connect, force=True, now=now)
     print(f"built {total} messages in {time.perf_counter() - t:.1f}s")
-    plain = site.client(scan=False) if "scan" in site.client.__code__.co_varnames else site.client()
-    plain.cookies.update(c.cookies)          # a look that scans nothing: the app's own behaviour, not the test stand-in
-    return site, plain
+    return site, site.plain(c)               # a look that scans nothing: the app's own behaviour, not the test stand-in
 
 
 def median_ms(fn, runs=5):

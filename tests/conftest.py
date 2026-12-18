@@ -89,6 +89,12 @@ class Site:
         c.site = self
         return c
 
+    def plain(self, client):
+        """The same signed-in browser without the stand-in for the worker's contact scan (a look scans nothing)."""
+        c = self.client(scan=False)
+        c.cookies.update(client.cookies)
+        return c
+
     def worker_scan(self):
         """What the worker does after a sync (worker.scan_contacts), for every user that has a mailbox."""
         from sqlalchemy import select as _select

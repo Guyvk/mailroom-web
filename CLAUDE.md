@@ -402,6 +402,17 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   looked up once (`domainlookup.py`, rule 10's spirit): only the domain goes to two fixed hosts, no redirects, 2 s, never a host the
   domain controls, no private names, any failure gives today's form; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
   tests never use the network.
+- **Failures and speed (18 Dec 2026, points b2-b5, b12-b14).** A refused Settings save (a 400/409 from a `/settings/*` POST made
+  by a plain form, not by a page script or `/m/api`) shows Settings again with the message on top and what was typed (never
+  a password or key) back in the boxes; a mistyped "delete" does the same on Your data. A mailbox problem is always shown through
+  `providers.plain_sync_error` (never the server's words) with a next step. The Digest has a small status call
+  (`/m/api/digest/status`: counts and a stamp only) for the waiting; its rows carry the "filed here because" reason
+  (`TenantScope.filed_for`, same wording as `filed_here`); a read-only request loads each kind of mail once
+  (`TenantScope.reuse_lists`). Contacts are scanned from stored mail by the worker for the user's own job after a sync
+  (`worker.scan_contacts`, `sync_contacts` through that user's own scope), not on a look. Static scripts and styles whose
+  address carries `?v=<release>` may be kept by the browser; a user with their own words (rule 31) gets a private copy
+  that is never kept (`&w=1` in its address); pages and API answers carry no such header. Tests: `tests/test_failures_b*.py`;
+  `tests/bench_b12_b13.py` measures (not collected).
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.
 - Dates are timezone-aware UTC (`UTCDateTime` type refuses naive values).
 - Tests inject a fake IMAP (`tests/fakeimap.py`), a memory mailer and a stub
