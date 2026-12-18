@@ -65,9 +65,10 @@ def test_link_page_signs_in_by_itself_and_dead_link_says_so(chromium, live):  # 
     p2.get_by_text("expired or was already used").wait_for()
     assert p2.get_by_role("button", name="Email me a new one").is_visible()
     _no_side_scroll(p2)
-    page.get_by_label("Or type the code from the mail").fill("000000")   # the code died with the link
+    code = re.search(r"\n\n(\d{6})\n\n", live.mailer.outbox[-1]["body"]).group(1)
+    page.get_by_label("Or type the code from the mail").fill(code)   # the browser that asked still gets in
     page.get_by_role("button", name="Sign in with the code").click()
-    page.get_by_text("expired or was already used").wait_for()
+    page.wait_for_url(lambda u: "/auth/code" not in u and "/login" not in u)
     assert not bad, bad
     other.close()
     ctx.close()

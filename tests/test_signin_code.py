@@ -219,13 +219,17 @@ def test_answers_are_the_same_for_known_and_unknown_addresses(site):
 def test_code_is_stored_hashed_and_never_logged(site, caplog):
     caplog.set_level(logging.DEBUG)
     c, code, token, _ = ask(site, "secret.person@example.com")
+    cookie = c.cookies.get("mr_code")
+    with site.factory() as db:
+        row = db.execute(select(LoginToken)).scalars().first()
+        assert code not in (row.code_hash or "") and len(row.code_hash) == 64
+        assert cookie and row.browser_hash and row.browser_hash != cookie and row.token_hash != token
     code_post(site, c, wrong(code), email="secret.person@example.com")
-    code_post(site, c, code, email="secret.person@example.com")
+    assert code_post(site, c, code, email="secret.person@example.com").status_code == 303
     assert code not in caplog.text and "secret.person" not in caplog.text and token not in caplog.text
     with site.factory() as db:
         row = db.execute(select(LoginToken)).scalars().first()
-        assert code not in (row.code_hash or "") and len(row.code_hash) == 64 and row.browser_hash != c.cookies.get("mr_code")
-        assert row.token_hash != token
+        assert row.code_hash is None                                  # spent: nothing left to match
 
 
 def test_codes_are_random_digits_from_a_crypto_source(monkeypatch):
