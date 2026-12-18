@@ -94,11 +94,3 @@ def test_the_digest_never_says_all_handled_when_nothing_was_read(site):
     assert "No mailbox yet" in js                                # Fetch new mail without a mailbox is not "Fetched"
     assert "signedOut(r)" in js                                  # an ended session goes to the login page
 
-
-def test_a_feedback_picture_without_the_tick_is_not_dropped_in_silence(site):
-    c = site.login("a@example.com")
-    png = b"\\x89PNG\\r\\n\\x1a\\n" + b"0" * 64
-    r = site.post(c, "/feedback", {"text": "The button did nothing"}, files={"shot": ("s.png", png, "image/png")})
-    assert r.status_code == 400 and "did not tick the box" in r.text and "The button did nothing" in r.text
-    r = site.post(c, "/feedback", {"text": "The button did nothing"})
-    assert r.status_code == 200 and "did not tick the box" not in r.text

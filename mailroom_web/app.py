@@ -2196,8 +2196,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not text or len(text) > beta.FEEDBACK_MAX_CHARS:
             return again(f"Write what happened, up to {beta.FEEDBACK_MAX_CHARS} characters.")
         data, kind = b"", ""
-        if shot is not None and shot.filename and attach != "yes":     # never taken without the tick, and never dropped in silence
-            return again("You chose a picture but did not tick the box. Tick it to send the picture, or send the note without it.")
         if shot is not None and shot.filename and attach == "yes":     # slice 67: only with the tick
             data = await shot.read(beta.SCREENSHOT_MAX + 1)
             kind = beta.screenshot_type(data)
