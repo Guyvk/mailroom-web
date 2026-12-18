@@ -7,8 +7,8 @@
 <p class="lede">Pipeline</p>
 <p class="sub">The card on the right is open. <a href="/projects">Back to the board</a></p>
 </div>
-<aside class="dock" aria-label="Project card">
-<p><a href="/projects">Back to Projects</a></p>
+<aside class="dock" aria-label="Opportunity card">
+<p><a href="/projects">Back to the Pipeline</a></p>
 <h1>{{ p.title }}</h1>
 {{ undo_bar(note) }}
 <p class="hint">{% for k, l in stages %}{% if k == p.stage %}{{ l }}{% endif %}{% endfor %}{% if p.outcome %}: {{ outcome_names.get(p.outcome, '') }}{% endif %}{% if p.archived %} &middot; Archived{% endif %}
@@ -37,7 +37,7 @@
     <div class="age label">{{ c.count }} message{{ '' if c.count == 1 else 's' }}</div></li>
 {% endfor %}
 </ul>
-{% else %}<p class="empty">No conversation linked. Open a message and press Track as project.</p>{% endif %}
+{% else %}<p class="empty">No conversation linked. Open a message and press Track as opportunity.</p>{% endif %}
 
 <h2>Details</h2>
 <form method="post" action="/projects/{{ p.id }}/edit">
@@ -68,7 +68,7 @@
 </form>
 <form method="post" action="/projects/{{ p.id }}/delete">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button type="submit">Delete this project</button>
+  <button type="submit">Delete this opportunity</button>
 </form>
 </aside>
 </div>

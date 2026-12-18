@@ -334,7 +334,7 @@ class Provider:
 
     def draft(self, subject, text) -> str:
         if not self.model:
-            raise AiError("Pick a model under Settings > AI first.", "bad_model")
+            raise AiError("Pick a model under Settings > AI drafts first.", "bad_model")
         out = self._call("POST", self._chat_path, self._chat_payload(f"Subject: {subject}\n\n{text}"),
                          "write a draft")
         try:
@@ -349,7 +349,7 @@ class Provider:
     def sort(self, system, user) -> str:
         """Slice 62: the raw answer text for one sorting question; the caller validates it strictly."""
         if not self.model:
-            raise AiError("Pick a model under Settings > AI first.", "bad_model")
+            raise AiError("Pick a model under Settings > AI drafts first.", "bad_model")
         out = self._call("POST", self._chat_path, self._chat_payload(user, system, 40), "answer")
         try:
             return self._chat_text(out).strip()

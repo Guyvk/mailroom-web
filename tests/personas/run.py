@@ -181,7 +181,7 @@ def task_category(rec, p, lab):
     sender = next(e for n, e, r in p["people"])
     rec.section("categories")
     rec.type(rec.page.locator("#cat-new-name"), name)
-    rec.click(rec.page.get_by_role("button", name="Add category"))
+    rec.click(rec.page.get_by_role("button", name="Add bucket"))
     rec.page.wait_for_timeout(700)
     cid = rec.page.evaluate("n => { const e = [...document.querySelectorAll('input[id^=cat-name-]')].find(x => x.value === n); return e ? e.id.replace('cat-name-', '') : '' }", name)
     rec.need(cid, "the new category did not appear")
@@ -346,7 +346,7 @@ def signin(rec, lab):
     pg = rec.page
     pg.goto(lab.url + "/login")
     pg.get_by_label("Your email address").fill(lab.email)
-    pg.get_by_role("button", name="Email me a sign-in link").click()
+    pg.get_by_role("button", name="Email me a log-in link").click()
     pg.get_by_role("heading", name="Check your email").wait_for()
     pg.goto(lab.login_link())
     pg.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself

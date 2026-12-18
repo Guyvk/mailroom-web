@@ -38,7 +38,7 @@ def _signed_in(chromium, live):  # noqa: F811
     page.on("pageerror", lambda e: bad.append(str(e)))
     page.goto(live.url + "/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)

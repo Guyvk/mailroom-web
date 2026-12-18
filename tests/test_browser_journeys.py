@@ -255,7 +255,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     assert page.url.endswith("/login")
     w.snap("sign-in")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     w.snap("check-your-email")
     link = re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0)
@@ -295,7 +295,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     if size == "desktop":                               # keys kept on a real keyboard
         page.keyboard.press("Tab")
         assert page.evaluate("() => document.activeElement.className") == "skip"
-        page.get_by_role("heading", name="Today").click()      # keys do not fire while a link has the focus
+        page.get_by_role("heading", name="Digest").click()      # keys do not fire while a link has the focus
         page.keyboard.press("j")
         assert page.locator("[data-row].current").count() == 1
         page.keyboard.press("l")
@@ -366,7 +366,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     assert live.transport.sent == []
 
     # --- reply again and let it go ---
-    page.get_by_role("link", name="Back to Today").click()
+    page.get_by_role("link", name="Back to the Digest").click()
     rows.filter(has_text="Quote for the spring catalogue").get_by_role("link", name="Reply").click()
     page.get_by_label("Your reply").fill("Hello Ana,\n\nThe quote is attached to my next mail.\n\nBest")
     page.get_by_role("button", name="Review").click()
@@ -381,7 +381,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     # --- piles ---
     w.go("/piles/newsletters")
     page.get_by_text("This week in paper and print").wait_for()
-    page.locator("summary", has_text="Wrong pile?").click()
+    page.locator("summary", has_text="Wrong bucket?").click()
     w.snap("pile-wrong-pile")
 
     # --- More, settings, help, legal, admin ---
@@ -468,7 +468,7 @@ def test_demo_journey(chromium, live, size, tmp_path):
     assert _count(live, Outbox) == 0 and live.mailer.outbox == []
     w.go("/mailboxes")                                  # sealed off, but the bar and the banner stay
     page.get_by_role("heading", name="Not allowed").wait_for()
-    assert page.locator(".tabs .tab", has_text="Today").is_visible() and page.get_by_role("note").is_visible()
+    assert page.locator(".tabs .tab", has_text="Digest").is_visible() and page.get_by_role("note").is_visible()
     w.snap("demo-not-allowed")
     w.close()
 
@@ -509,7 +509,7 @@ def test_contacts_journey(chromium, live, size, tmp_path):
     worker.scan_contacts(live.factory, live.settings, live.box, {u})          # b13: the worker scans after a sync
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
@@ -547,14 +547,14 @@ def test_projects_journey(chromium, live, size, tmp_path):
     make_mailbox(live, email=ME, username=ME)
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
     w.go("/projects")
     w.snap("projects-empty")
     for title in ("Website for Ana", "Catalogue for Tom"):
-        page.locator("summary:visible", has_text=re.compile("Add a project|New opportunity")).click()
+        page.locator("summary:visible", has_text=re.compile("Add an opportunity|New opportunity")).click()
         page.wait_for_timeout(450)
         page.get_by_label("What is it?").fill(title)
         page.get_by_role("button", name="Add", exact=True).click()
@@ -594,7 +594,7 @@ def test_import_journey(chromium, live, size, tmp_path):
                         "Tom Becker,tom@becker-bau.example,,Becker Bau\n,,,Nobody BV\n", encoding="utf-8")
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself

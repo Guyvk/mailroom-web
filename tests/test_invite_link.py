@@ -80,7 +80,7 @@ def test_signed_in_as_someone_else_is_asked_first():
     t = invited(site)
     c = site.login("boss@example.com")
     page = c.get(f"/auth/welcome?token={t}").text
-    assert "signed in as boss@example.com" in page and "welcome-auto" not in page and "welcome.js" not in page
+    assert "logged in as boss@example.com" in page and "welcome-auto" not in page and "welcome.js" not in page
     assert site.post(c, "/auth/welcome", {"token": t}).status_code == 303
     assert emails(site) == ["boss@example.com", "new@example.com"]
 

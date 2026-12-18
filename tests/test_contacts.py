@@ -95,7 +95,7 @@ def test_card_shows_waiting_conversations_and_latest(site):
     with site.factory() as db:
         cid = db.scalar(select(Contact.id))
     page = c.get(f"/contacts/{cid}").text
-    assert "Waiting on you" in page and "Please answer" in page and f"/messages/{waiting}" in page
+    assert "Needs you" in page and "Please answer" in page and f"/messages/{waiting}" in page
     assert "Older" in page and "waiting 2 days" in page
     # sender links to the card from the message view and from Today
     assert f'/contacts/{cid}"' in c.get(f"/messages/{waiting}").text

@@ -14,7 +14,7 @@ pytestmark = pytest.mark.browser
 def _sign_in(page, live):
     page.goto(live.url + "/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     link = re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0)
     page.goto(link)
@@ -33,8 +33,8 @@ def test_empty_user_can_add_a_mailbox_and_log_out(chromium, live, size):  # noqa
         add = page.get_by_role("link", name="Add a mailbox")
         add.wait_for()
         assert add.get_attribute("href") == "/mailboxes/new"
-        assert page.get_by_role("button", name="New category").count() == 0
-        assert page.get_by_text("+ New category").count() == 0
+        assert page.get_by_role("button", name="New bucket").count() == 0
+        assert page.get_by_text("+ New bucket").count() == 0
         overflow = page.evaluate("() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth")
         assert overflow <= 0, f"sideways scroll at {size}"
 

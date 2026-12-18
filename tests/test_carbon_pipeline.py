@@ -378,7 +378,7 @@ def test_pipeline_js_new_contact_face_and_digest_dialog():
                    'q.get("message")', "/opp-seed"):
         assert needle in js, needle
     dj = (ROOT / "mailroom_web/static/m/digest.js").read_text()
-    assert "Not in the CRM yet" in dj and "/opp-seed" in dj and "Press + CRM on the message first, then Track." in dj
+    assert "Not in the CRM yet" in dj and "/opp-seed" in dj and "Press + CRM on the message first, then + Opp." in dj
 
 
 # --- simple start b11: touch screens are told about Move to..., and the help sentence is true -------------

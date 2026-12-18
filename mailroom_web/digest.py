@@ -94,7 +94,7 @@ def build_digest(scope, now: datetime, keep_keys=frozenset()):
         bucket, reason = classify.classify(m.from_addr, m.subject, m.preview, m.bulk)
         recent_rows.append(_row(m, labels, bucket, reason))
     for r in waiting_rows:
-        r.bucket_label = "Waiting on you"
+        r.bucket_label = "Needs you"
     return {"waiting": waiting_rows, "recent": recent_rows}
 
 

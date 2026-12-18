@@ -135,7 +135,7 @@ def test_checkins_go_out_on_day_7_and_day_21_once_each_with_one_question_and_opt
     assert _run(s) == 1 and _run(s) == 0                      # never repeated
     [m] = s.mailer.outbox
     assert m["to"] == "b@example.com" and "after a week" in m["subject"] and "/checkin/stop" in m["body"]
-    assert m["body"].split("No more of these")[0].count("?") == 1
+    assert m["body"].split("Stop these check-in mails")[0].count("?") == 1
     now = utcnow() + timedelta(days=14)
     assert _run(s, now) == 1 and _run(s, now) == 0
     assert "three weeks" in s.mailer.outbox[-1]["subject"]
@@ -263,7 +263,7 @@ def test_waitlist_signup_gets_a_working_invite_with_no_cookie_or_csrf():
     assert r.status_code == 200 and r.json() == {"ok": True}
     [m] = s.mailer.outbox
     assert m["to"] == "new@example.com" and "/auth/welcome?token=" in m["body"] and "Congratulations" in m["body"]
-    assert "spreadsheet" in m["body"] and "Contacts > Import" in m["body"]
+    assert "spreadsheet" in m["body"] and "In the CRM, + New contact > Import from a file or account" in m["body"]
     code = re.search(r"start key: (\S+)", m["body"]).group(1)
     with s.factory() as db:
         u = User(email="new@example.com")

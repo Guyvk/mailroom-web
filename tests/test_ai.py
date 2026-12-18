@@ -57,7 +57,7 @@ def user_row(site):
 
 def test_off_until_the_user_switches_it_on(site=None):
     site, c, mid, ai = setup(turn_on=False)
-    assert "Write a first draft" not in c.get(f"/messages/{mid}/reply").text
+    assert "Draft a reply" not in c.get(f"/messages/{mid}/reply").text
     r = draft(site, c, mid)
     assert "switched off" in r.text and ai.calls == [] and user_row(site).ai_count == 0
 
@@ -70,7 +70,7 @@ def test_not_available_without_a_configured_service():
 
 def test_draft_fills_the_box_is_redacted_and_never_sent():
     site, c, mid, ai = setup()
-    assert "Write a first draft with AI" in c.get(f"/messages/{mid}/reply").text
+    assert "Draft a reply" in c.get(f"/messages/{mid}/reply").text
     r = draft(site, c, mid)
     assert r.status_code == 200
     assert "Thanks, I will send it Friday." in r.text and "written by an AI" in r.text

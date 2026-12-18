@@ -145,7 +145,7 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
                 return page(request, scope, "import_map.html", status=400, d=d, token=token, sheets=sheets,
                             sheet=i, headers=s["headers"], sample=s["rows"][:3], n_rows=len(s["rows"]),
                             guess=mapping, preset=s.get("preset", ""), fields=importer.PROJECT_FIELDS,
-                            labels=importer.FIELD_LABELS, error="Choose which column holds the project title.")
+                            labels=importer.FIELD_LABELS, error="Choose which column holds the opportunity title.")
         else:
             records = importer.contact_records(table, mapping)
             if not ({"email", "name", "first_name", "last_name"} & set(mapping)):

@@ -112,7 +112,7 @@ def compose(settings, user, items):
         lines.append(f"...and {n - len(shown)} more.")
     unsub = unsubscribe_url(settings, user.id)
     lines += ["", f"See everything: {settings.base_url}/", "",
-              "You get this mail on weekdays when someone is waiting on you.",
+              "You get this mail on the days you picked, when someone is waiting on you.",
               f"Stop it with one click: {unsub}", "-- Mailroom"]
     subject = (f"{n} {'person is' if n == 1 else 'people are'} waiting on you")
     return subject, "\n".join(lines) + "\n", {"List-Unsubscribe": f"<{unsub}>"}

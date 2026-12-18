@@ -32,7 +32,7 @@
       </details>
       <details class="sheet"><summary class="button act" aria-label="More for {{ r.from_name or r.from_addr }}">More</summary>
         <div class="panel">
-        {% if not user.is_demo %}<form method="post" action="/messages/{{ r.message_id }}/track"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Track as project</button></form>{% endif %}
+        {% if not user.is_demo %}<form method="post" action="/messages/{{ r.message_id }}/track"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Track as opportunity</button></form>{% endif %}
         <form method="post" action="/messages/{{ r.message_id }}/never-reply"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Never needs a reply from this sender</button></form>
         <button type="button" class="ghost" data-close hidden>Close</button>
         </div>
@@ -49,7 +49,7 @@
   <li class="row msg{% if r.unread %} unread{% endif %}">
     {{ msg_head(r) }}
     <div class="acts one">
-      <details class="sheet"><summary class="button act" aria-label="Wrong pile? {{ r.from_name or r.from_addr }}">Wrong pile?</summary>
+      <details class="sheet"><summary class="button act" aria-label="Wrong bucket? {{ r.from_name or r.from_addr }}">Wrong bucket?</summary>
         <div class="panel">
         <form method="post" action="/messages/{{ r.message_id }}/pile" class="later">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

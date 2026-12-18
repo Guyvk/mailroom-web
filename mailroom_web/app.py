@@ -450,12 +450,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             ip, now = request.client.host if request.client else "?", utcnow()
             if not (password_tries.allow(("ip", ip), 30, now) and password_tries.allow(("email", hash_token(clean)), 10, now)):
                 return render(request, page, status=429, next=auth.safe_next(next), email=clean, password_mode=True,
-                              error="Too many tries. Wait a few minutes, or ask for a sign-in link.")
+                              error="Too many tries. Wait a few minutes, or ask for a log-in link.")
             user = auth.login_with_password(db, clean, password)
             if user is None:                               # one answer for unknown, no password set and wrong
                 return render(request, page, status=400, next=auth.safe_next(next), email=clean, password_mode=True,
                               error="That email address and password do not match. If you never set a password, "
-                                    "ask for a sign-in link instead.")
+                                    "ask for a log-in link instead.")
             return signed_in(db, user, next)
         browser = new_token()                    # the code works only in the browser that asked
         try:
@@ -467,7 +467,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             log.error("sign-in mail failed error_type=%s smtp_code=%s detail=%s",
                       type(e).__name__, getattr(e, "smtp_code", None), detail)
             return render(request, page, status=503, next=auth.safe_next(next), email=clean, **extra,
-                          error="We could not send the sign-in email just now. "
+                          error="We could not send the log-in email just now. "
                                 "Please try again in a few minutes.")
         # The same page whether or not the address is known (it shows the address the visitor typed,
         # and the limit message is the same for every address).
@@ -589,7 +589,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return r
         ip = request.client.host if request.client else "?"
         if not code_ip.allow(ip, 30, utcnow()):
-            return again("Too many tries. Wait a few minutes, then ask for a new sign-in link.", 429, live=False)
+            return again("Too many tries. Wait a few minutes, then ask for a new log-in link.", 429, live=False)
         try:
             user, why = auth.consume_code(db, settings, request.cookies.get(CODE_COOKIE, ""), code,
                                           allow_new=ending.load(settings) is None, exempt=settings.admin_emails,
@@ -607,8 +607,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if why == "code":
                 return again("That code did not work. Check it and try again.")
             if why == "tries":
-                return again("Too many wrong codes. Ask for a new sign-in link.", live=False)
-            return again("This code has expired or was already used. Ask for a new sign-in link.", live=False)
+                return again("Too many wrong codes. Ask for a new log-in link.", live=False)
+            return again("This code has expired or was already used. Ask for a new log-in link.", live=False)
         resp = signed_in(db, user, next)
         resp.delete_cookie(CODE_COOKIE, path="/auth")
         return resp
@@ -636,7 +636,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return signed_in(db, user, next)
 
     INVITE_GONE = ("This link has expired or was already used. Your place is saved for the address "
-                   "it was sent to: ask for a sign-in link and you are in.")
+                   "it was sent to: ask for a log-in link and you are in.")
 
     @app.get("/auth/welcome")
     def welcome_page(request: Request, token: str = "", user=Depends(current_user), db=Depends(get_db)):
@@ -687,12 +687,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if why == "code":
                 return again("That start key did not work. Check it and try again, or ask for a new one.")
             if why == "tries":
-                return again("Too many wrong tries. Ask for a new sign-in link.", live=False)
+                return again("Too many wrong tries. Ask for a new log-in link.", live=False)
             if why == "closed":
                 return render(request, "verify.html", status=400, token="",
                               error="Mailroom is closing and no longer accepts new accounts.")
             return render(request, "verify.html", status=400, token="",
-                          error="This page has expired. Ask for a new sign-in link.")
+                          error="This page has expired. Ask for a new log-in link.")
         return signed_in(db, user, next)
 
     # --- the try-it demo ---------------------------------------------------

@@ -244,7 +244,7 @@ def test_weekly_mail_all_fine_then_only_once_that_day(env):
     assert alerts.send_weekly(site.factory, site.settings, site.box, m, MONDAY_0800_LISBON + timedelta(hours=1)) is False
     (mail,) = m.outbox
     assert mail["subject"] == "Mailroom weekly: all fine" and "All fine" in mail["body"]
-    assert "First Today screen within 10 minutes" in mail["body"]
+    assert "First Digest within 10 minutes" in mail["body"]
     # next Monday again
     assert alerts.send_weekly(site.factory, site.settings, site.box, m, MONDAY_0800_LISBON + timedelta(days=7)) is True
 

@@ -4,7 +4,7 @@
 <h1 class="lede">Check before importing</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if d.kind == 'projects' %}
-<p class="sub">From {{ d.source_label }}: <b>{{ counts.new }}</b> projects to add{% if counts.skip %}, {{ counts.skip }} skipped ({% for r, n in reasons.items() %}{{ n }}: {{ r }}{% if not loop.last %}; {% endif %}{% endfor %}){% endif %}. People are matched by email; someone not in your contacts yet is added.</p>
+<p class="sub">From {{ d.source_label }}: <b>{{ counts.new }}</b> opportunities to add{% if counts.skip %}, {{ counts.skip }} skipped ({% for r, n in reasons.items() %}{{ n }}: {{ r }}{% if not loop.last %}; {% endif %}{% endfor %}){% endif %}. People are matched by email; someone not in your contacts yet is added.</p>
 {% else %}
 <p class="sub">From {{ d.source_label }}: <b>{{ counts.new }}</b> new{% if counts.match %}, <b>{{ counts.match }}</b> match someone you have (by email): their empty fields are filled{% endif %}{% if counts.maybe %}, <b>{{ counts.maybe }}</b> might be the same person (same name, no shared email): you decide{% endif %}{% if counts.skip %}, <b>{{ counts.skip }}</b> skipped ({% for r, n in reasons.items() %}{{ n }}: {{ r }}{% if not loop.last %}; {% endif %}{% endfor %}){% endif %}.</p>
 {% endif %}

@@ -114,7 +114,7 @@ def test_linked_from_the_help_index_settings_and_the_draft_button():
     assert 'href="/help/ai"' in c.get("/settings").text.split('id="scb-ai"', 1)[1].split('id="sc-apps"', 1)[0]
     site, c, mid, _ai = setup()
     reply = c.get(f"/messages/{mid}/reply").text
-    hint = reply.split("Write a first draft with AI", 1)[1]
+    hint = reply.split("Draft a reply", 1)[1]
     assert 'href="/help/ai"' in hint.split("</form>", 1)[0]
     js = (ROOT / "mailroom_web/static/m/digest.js").read_text()
     assert 'aihelp.href = "/help/ai"' in js and "Anthropic API" not in js

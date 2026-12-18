@@ -145,7 +145,7 @@ def test_every_signed_in_page_has_the_mac_top_bar_and_none_the_old_one(site):
         bar = _bar(html)
         assert "Digest" in bar and "Settings" in bar and "Today" not in bar and "Projects<" not in bar, path
         assert 'id="mmore"' in html and 'href="/mailboxes"' in html and "/feedback?from=" in html, path
-        assert "Track as project" not in html and "Wrong pile" not in html, path
+        assert "Track as project" not in html and "Track as opportunity" not in html and "Wrong pile" not in html, path
     # signed-out pages and the legal pages keep their plain frame
     anon = site.client()
     assert 'id="mmore"' not in anon.get("/login").text and 'id="mmore"' not in c.get("/privacy").text

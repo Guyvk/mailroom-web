@@ -5,7 +5,7 @@
   <h1>Your data</h1>
   <p>Your mail stays in your own mailbox. Mailroom keeps only the headers of each message and a short preview, plus your own settings. You can take all of it with you, or delete all of it.</p>
   <h2>Download</h2>
-  <p>One zip with your contacts (vCard, CSV and JSON, with notes and tags), your projects (CSV and JSON), reminders, corrections, "needs no reply" rules and the conversation list (headers only, CSV and JSON).</p>
+  <p>One zip with your contacts (vCard, CSV and JSON, with notes and tags), your opportunities (CSV and JSON), reminders, corrections, "needs no reply" rules and the conversation list (headers only, CSV and JSON).</p>
   <p><a class="button primary" href="/data/export.zip">Download my data</a></p>
   <form method="post" action="/data/monthly">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -14,12 +14,12 @@
       <option value="no" {% if not user.export_monthly %}selected{% endif %}>Off</option>
       <option value="yes" {% if user.export_monthly %}selected{% endif %}>Email me a download link every month</option>
     </select>
-    <p class="hint">The mail holds only a link. It works for 7 days and only after you sign in.</p>
+    <p class="hint">The mail holds only a link. It works for 7 days and only after you log in.</p>
     <div class="actions"><button type="submit">Save</button></div>
   </form>
   <hr>
   <h2>What Mailroom changed in your mailboxes</h2>
-  <p>Mailroom never marks, moves or deletes anything. The only changes are replies you sent and the copy filed in Sent. <a href="/data/changes">See the list</a>.</p>
+  <p>Mailroom never marks, moves or deletes anything. The only changes are replies you sent, the copy filed in Sent, and the welcome mail of your form if you switched it on. <a href="/data/changes">See the list</a>.</p>
   <hr>
   <h2>Mailroom staff access</h2>
   {% set staff = access_log|selectattr("staff")|list %}

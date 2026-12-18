@@ -43,7 +43,7 @@
       <a href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>
       {% endif %}
       <button type="button" class="mlink" id="theme-toggle">Switch light or dark</button>
-      <p class="macct">{% if user.is_demo %}Demo account{% else %}Signed in as {{ user.email }}{% endif %}</p>
+      <p class="macct">{% if user.is_demo %}Demo account{% else %}Logged in as {{ user.email }}{% endif %}</p>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="mlink">{{ 'Leave the demo' if user.is_demo else 'Log out' }}</button>
@@ -53,7 +53,7 @@
   </details>
   {% endif %}
 </header>
-{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and projects. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
+{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
 <main id="main"{% if legacy %} class="legacy has-bar"{% endif %}>
 {% block content %}{% endblock %}
 </main>

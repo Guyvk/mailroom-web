@@ -33,7 +33,7 @@ def send_monthly(session_factory, settings, mailer, now) -> int:
                     mailer.send(user.email, "Your monthly Mailroom data export",
                                 "Your export is ready: contacts, reminders, rules and your "
                                 "conversation list.\n\n"
-                                f"Download it (you will be asked to sign in): {url}\n\n"
+                                f"Download it (you will be asked to log in): {url}\n\n"
                                 "The link works for 7 days. Switch this mail off under Your data.\n")
                     sent += 1
                 user.export_last = month

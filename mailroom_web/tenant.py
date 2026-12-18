@@ -451,7 +451,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         if (msg.from_addr or "").lower() in ctx["pile_rules"]:
             why = "you moved mail from this sender here"
         elif b != cb:
-            why = "one of your own category rules puts it here"
+            why = "one of your own bucket rules puts it here"
         return {"bucket": ctx["names"].get(b, b), "reason": why}
 
     def filed_here(self, msg, now) -> dict | None:
@@ -827,7 +827,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             raise ai_mod.AiError("AI drafts are switched off. Turn them on under Settings.")
         if own is not None:
             if own.model not in json.loads(own.models_json or "[]"):
-                raise ai_mod.AiError("Pick a model under Settings > AI first.", "bad_model")
+                raise ai_mod.AiError("Pick a model under Settings > AI drafts first.", "bad_model")
             self._ai_throttle("draft", ai_mod.OWN_DRAFTS_PER_MINUTE, 60)
             client = self._own_provider(own, own_http)
         else:
@@ -1251,7 +1251,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
                 or utcnow() - p.created_at > timedelta(minutes=5)
                 or self.db.scalar(select(ProjectThread.id).where(ProjectThread.user_id == self.user.id,
                                                                  ProjectThread.project_id == p.id))):
-            raise HTTPException(409, "This project can no longer be taken back")
+            raise HTTPException(409, "This opportunity can no longer be taken back")
         self.db.execute(delete(ProjectEdit).where(ProjectEdit.user_id == self.user.id, ProjectEdit.project_id == p.id))
         self.db.execute(delete(Project).where(Project.id == p.id, Project.user_id == self.user.id))
 
@@ -1579,10 +1579,10 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
     def create_project(self, form: dict, contact_id=None, board_id=None, commit=True) -> Project:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
-            raise HTTPException(400, "A project needs a title.")
+            raise HTTPException(400, "An opportunity needs a title.")
         if self.user.is_demo and (self.db.scalar(select(func.count(Project.id)).where(
                 Project.user_id == self.user.id)) or 0) >= self.DEMO_PROJECTS:
-            raise HTTPException(429, "That is enough new projects for the demo.")
+            raise HTTPException(429, "That is enough new opportunities for the demo.")
         self._prune_projects()
         now = utcnow()
         bdef = self.board_def(board_id)
@@ -1600,7 +1600,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         p = self.project(project_id)
         vals = projects_mod.clean(form)
         if "title" in vals and not vals["title"]:
-            raise HTTPException(400, "A project needs a title.")
+            raise HTTPException(400, "An opportunity needs a title.")
         changed = {k for k, v in vals.items() if getattr(p, k) != v}
         if contact_id != "keep" and p.contact_id != self._valid_contact_id(contact_id):
             changed.add("contact_id")
@@ -1730,7 +1730,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         """"Track as project": title from the subject, contact from the sender, conversation linked."""
         from . import conversations
         msg = self.message(message_id)
-        title = conversations._PREFIX_RE.sub("", msg.subject or "").strip() or "New project"
+        title = conversations._PREFIX_RE.sub("", msg.subject or "").strip() or "New opportunity"
         addr = (msg.from_addr or "").lower()
         if msg.direction == "sent":
             addr = ""

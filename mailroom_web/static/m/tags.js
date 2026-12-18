@@ -128,7 +128,7 @@
     var missing = MAC_FIVE.filter(function (n) { return !have[n]; });
     if (!missing.length || D.tags.length + missing.length > meta.max_tags) return null;
     var box = el("div", "catnewrow macoffer");
-    var b = el("button", "btn", "Add the Mac\u2019s five disciplines");
+    var b = el("button", "btn", "Add five starter disciplines");
     b.type = "button"; b.id = "tag-mac-five";
     b.title = "Adds " + missing.join(", ") + " to your list. Your own tags stay exactly as they are.";
     b.addEventListener("click", function () {
@@ -172,9 +172,9 @@
     var col = el("input"); col.type = "checkbox"; col.checked = f.column; col.id = "fld-col-" + f.id;
     col.addEventListener("change", function () {
       change(fieldStatus, "/m/api/contact-fields/" + f.id, { column: col.checked ? "yes" : "no" },
-        col.checked ? "Shown as a column in Contacts." : "No longer a column in Contacts.");
+        col.checked ? "Shown as a column in the CRM." : "No longer a column in the CRM.");
     });
-    var cl = el("label", "cathide", " Column in Contacts"); cl.setAttribute("for", col.id); cl.insertBefore(col, cl.firstChild);
+    var cl = el("label", "cathide", " Column in the CRM"); cl.setAttribute("for", col.id); cl.insertBefore(col, cl.firstChild);
     tools.appendChild(cl);
     var del = el("button", "fixb", "Delete"); del.type = "button";
     del.setAttribute("aria-label", "Delete " + f.label);

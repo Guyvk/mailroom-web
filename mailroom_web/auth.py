@@ -103,11 +103,11 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     link = f"{settings.base_url}/auth/verify?token={token}"
     if safe_next(next_path):
         link += "&next=" + quote(safe_next(next_path), safe="")
-    subject, lead = "Your Mailroom sign-in link", "Open this link to sign in to Mailroom:"
+    subject, lead = "Your Mailroom log-in link", "Open this link to log in to Mailroom:"
     if welcome:
-        subject = "Welcome to Mailroom: your sign-in link"
+        subject = "Welcome to Mailroom: your log-in link"
         lead = ("Thank you for buying Mailroom. Your account is unlocked. Open this link to "
-                "sign in and connect your first mailbox; your first Today screen is ready "
+                "log in and connect your first mailbox; your first Digest is ready "
                 "a minute later:")
     code_text = ""
     if pin:
@@ -554,4 +554,4 @@ def password_notice(settings: Settings, mailer: Mailer, email: str, removed: boo
                 f"A password was just {what} your Mailroom account, and your other devices were logged out.\n\n"
                 "If this was you, there is nothing to do.\n\n"
                 f"If it was not you: log in with an email link at {settings.base_url}/login and set a new "
-                "password under Settings, Logging in. That logs everyone else out.\n")
+                "password under Settings > Logging in. That logs everyone else out.\n")

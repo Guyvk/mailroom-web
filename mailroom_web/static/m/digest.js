@@ -193,7 +193,7 @@
     if (window.history && history.replaceState && window.location.search) history.replaceState(null, "", "/m/today");
     if (d.connected && !d.replies_off) toast("ok", "Connected", "Connected. Reading your mail, this can take a minute.");
     if (d.replies_off) {
-      toast("warn", "Connected", "Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. Fix it under Settings, Mailboxes.");
+      toast("warn", "Connected", "Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. Fix it under Settings > Mailboxes.");
     }
     if (d.note) {
       toast("ok", "Done", d.note.text, [["Undo", function () {
@@ -216,7 +216,7 @@
   function healthItems() {
     var bad = (D && D.problems) || [], out = [];
     if (bad.length) out.push({ label: bad.length + " of " + (D.accounts || bad.length) + (D.accounts === 1 ? " account" : " accounts") + " did not fetch",
-      lines: bad.map(function (b) { return b.label + " — " + b.error; }).concat(["Fix it under Settings, Mailboxes."]) });
+      lines: bad.map(function (b) { return b.label + " — " + b.error; }).concat(["Fix it under Settings > Mailboxes."]) });
     return out;
   }
   function renderHealth() {
@@ -359,8 +359,8 @@
       box.appendChild(p);
     });
     var plus = el("span", "pill add");
-    var pb = btn("lbl", "+", "New category", function () { newCategory(); });
-    pb.setAttribute("aria-label", "New category");
+    var pb = btn("lbl", "+", "New bucket", function () { newCategory(); });
+    pb.setAttribute("aria-label", "New bucket");
     plus.appendChild(pb);
     box.appendChild(plus);
   }
@@ -381,9 +381,9 @@
     var old = document.getElementById("catform");
     if (old) { old.parentNode.removeChild(old); if (!after) return; }
     var f = el("form", "fix on catnew"); f.id = "catform";
-    f.appendChild(el("div", "fl", "A new category. It sorts mail by the rules you add in Settings \u2192 Categories."));
+    f.appendChild(el("div", "fl", "A new bucket. It sorts mail by the rules you add in Settings > Buckets."));
     var inp = el("input", "catname"); inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Name, for example Clients";
-    inp.setAttribute("aria-label", "Category name");
+    inp.setAttribute("aria-label", "Bucket name");
     f.appendChild(inp);
     var color = SWATCHES[Math.floor(Math.random() * SWATCHES.length)];
     var sw = el("div", "fb");
@@ -397,7 +397,7 @@
     mark();
     f.appendChild(sw);
     var err = el("div", "fl caterr"); err.setAttribute("role", "alert"); f.appendChild(err);
-    var go = el("button", "act", "Add category"); go.type = "submit";
+    var go = el("button", "act", "Add bucket"); go.type = "submit";
     var no = btn("act", "Cancel", "", function () { if (f.parentNode) f.parentNode.removeChild(f); });
     var row = el("div", "fs"); row.appendChild(go); row.appendChild(no); f.appendChild(row);
     f.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { ev.stopPropagation(); no.click(); } });
@@ -413,7 +413,7 @@
           go.disabled = false;
           if (!x.ok) { err.textContent = x.error || "That did not work. Your text is still here."; return; }
           if (f.parentNode) f.parentNode.removeChild(f);
-          toast("ok", "Category added", "\u201c" + name + "\u201d is empty until you add rules in Settings \u2192 Categories, or move a sender into it.",
+          toast("ok", "Bucket added", "\u201c" + name + "\u201d is empty until you add rules in Settings > Buckets, or move a sender into it.",
             [["Undo", function () { post(x.undo).then(load).catch(failed); }]]);
           if (after) after(x.id);
           load();
@@ -485,7 +485,7 @@
     skipRow.appendChild(skip); skipRow.appendChild(document.createTextNode(" This is not an invitation (stop offering Calendar for mail from " + (r.email || "this sender") + ")"));
     box.appendChild(skipRow);
     askModal("Add to calendar", box, [
-      { label: "Save .ics file", cls: "primary", fn: function () {
+      { label: "Save calendar file", cls: "primary", fn: function () {
         if (skip.checked) { calSkip(r); return; }
         var data = {}; Object.keys(inputs).forEach(function (k) { data[k] = inputs[k].value; });
         postJ("/m/api/messages/" + r.id + "/calendar", data).then(function (d) {
@@ -513,7 +513,7 @@
        for this message (nothing is made until Add is pressed there). */
     getJson("/m/api/messages/" + row.id + "/opp-seed").then(function (s) {
       if (s.opp_id) { window.location.href = "/m/pipeline?opp=" + s.opp_id; return; }
-      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || row.from || "This sender") + "\nPress + CRM on the message first, then Track."); return; }
+      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || row.from || "This sender") + "\nPress + CRM on the message first, then + Opp."); return; }
       window.location.href = "/m/pipeline?message=" + encodeURIComponent(row.id);
     }).catch(failed);
   }
@@ -662,7 +662,7 @@
       x.appendChild(d); x.appendChild(el("span", "nm", b.short || b.name));
       fb.appendChild(x);
     });
-    var nb = btn("", "", "New category, then move this there", function () {
+    var nb = btn("", "", "New bucket, then move this there", function () {
       var picked = f.querySelector("input[name=" + name + "]:checked");
       var reach = picked ? picked.value : "message";
       newCategory(function (id) { moveTo(r, { id: "c" + id }, reach); });
@@ -1008,7 +1008,7 @@
         ["Send now", function () { sendNow(r, x); }]], null,
         { ms: (secs + 6) * 1000, countdown: secs,
           countdownText: function (n) { return "From " + x.from + "\n" + x.subject + "\nGoes in " + n + (n === 1 ? " second." : " seconds."); },
-          countdownDone: "It goes out now. Settings, Sent shows what happened." });
+          countdownDone: "It goes out now. Settings > Sent shows what happened." });
     }).catch(function () {
       settle();
       failAttempt(attempt, "Could not reach Mailroom.");
@@ -1018,7 +1018,7 @@
   }
   function undoSend(r, x, body, ccs) {
     postJ(x.undo).then(function (u) {
-      if (!u.ok) { toast("bad", "Too late", "It has already gone out. Settings, Sent shows it."); return; }
+      if (!u.ok) { toast("bad", "Too late", "It has already gone out. Settings > Sent shows it."); return; }
       delete doneIds[r.id]; RESTORE[r.id] = { body: body, cc: ccs };
       load().then(function () { reopen(r.id); });
       toast("ok", "Not sent", "Pulled back. Your reply is in the box again.");
@@ -1026,7 +1026,7 @@
   }
   function sendNow(r, x) {
     postJ(x.send_now).then(function (u) {
-      if (!u.ok) { toast("warn", "Not sent now", "It was already on its way. Settings, Sent shows what happened."); return; }
+      if (!u.ok) { toast("warn", "Not sent now", "It was already on its way. Settings > Sent shows what happened."); return; }
       toast("ok", "Sending", "It is being handed to your mail server now.");
     }).catch(failed);
   }
@@ -1076,10 +1076,10 @@
       function () { remindSheet(r); }));
     acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
     if (r.bucket === "events" && !calSkipped(r) && !D.demo) {
-      acts.appendChild(btn("act cal", "Calendar", "Put this in your calendar: you check the date, then save a .ics file",
+      acts.appendChild(btn("act cal", "Calendar", "Put this in your calendar: you check the date, then save a calendar file",
         function () { calendarOpen(r); }));
     }
-    acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, and teach the classifier",
+    acts.appendChild(btn("act rebucket", "Wrong bucket?", "Move this to another bucket, so Mailroom learns where this sender belongs",
       function () { fixMenu(r, fixHost); }));
     acts.appendChild(btn("act tick", "Handled", "Done: it leaves your digest. Your mailbox is not changed.",
       function () { markDone([r.id], r.id); }));

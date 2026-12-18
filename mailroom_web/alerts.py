@@ -448,7 +448,7 @@ def send_weekly(session_factory, settings, secretbox, mailer, now, al=None) -> b
              f"- People with an account: {counts['users']}; mailboxes: {counts['mailboxes']} ({counts['mailboxes_failing']} failing)",
              f"- Opened on 3 or more days in their third week: {counts['third_week_3plus_days']} of {counts['third_week_users']}",
              f"- Oldest waiting item over 7 days old: {counts['waiting_over_7_days']} of {counts['waiting_users']}",
-             f"- First Today screen within 10 minutes of signing up: {counts['first_today_within_10_min']} of {counts['first_today_users']}"]
+             f"- First Digest within 10 minutes of signing up: {counts['first_today_within_10_min']} of {counts['first_today_users']}"]
     if al._send("Mailroom weekly: " + ("all fine" if not problems else f"{len(problems)} open"), "\n".join(lines)):
         al.state["weekly"] = now.astimezone(ZoneInfo(WEEKLY_ZONE)).strftime("%Y-%m-%d")
         al.dirty = True
