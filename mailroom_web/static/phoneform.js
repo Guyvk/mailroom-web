@@ -39,12 +39,23 @@ const flag = iso => String.fromCodePoint(...[...iso].map(c => 0x1F1E6 + c.charCo
 const $ = id => document.getElementById(id);
 const form = $('f'), err = $('err'), add = $('add'), cc = $('cc'), phone = $('phone');
 
-/* The region of the browser's language ("en-GB" gives GB), only when it is in the list; else no country is chosen. */
+/* Where the device is, read from its time zone: the browser's language says little (English browsers say US or GB
+   everywhere, and a wrong country stores a wrong number). Only then the region of the language, never US or GB from
+   the language alone; else no country is chosen. */
+const ZONES = {'Europe/Amsterdam':'NL','Europe/Lisbon':'PT','Atlantic/Madeira':'PT','Atlantic/Azores':'PT','Europe/London':'GB',
+  'Europe/Berlin':'DE','Europe/Brussels':'BE','Europe/Paris':'FR','Europe/Madrid':'ES','Atlantic/Canary':'ES','Europe/Rome':'IT',
+  'Europe/Dublin':'IE','Europe/Vienna':'AT','Europe/Zurich':'CH','Europe/Copenhagen':'DK','Europe/Stockholm':'SE','Europe/Oslo':'NO',
+  'Europe/Helsinki':'FI','Europe/Warsaw':'PL','America/New_York':'US','America/Detroit':'US','America/Chicago':'US','America/Denver':'US',
+  'America/Phoenix':'US','America/Los_Angeles':'US','America/Anchorage':'US','Pacific/Honolulu':'US'};
 function browserRegion(){
+  let zone = '';
+  try { zone = ZONES[Intl.DateTimeFormat().resolvedOptions().timeZone] || ''; } catch(e) { zone = ''; }
+  if(zone && COUNTRIES.some(c => c[0] === zone)) return zone;
   const langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
   for(const l of langs){
     const m = /^[A-Za-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(l || '');
-    if(m && COUNTRIES.some(c => c[0] === m[1].toUpperCase())) return m[1].toUpperCase();
+    const iso = m ? m[1].toUpperCase() : '';
+    if(iso && iso !== 'US' && iso !== 'GB' && COUNTRIES.some(c => c[0] === iso)) return iso;
   }
   return '';
 }
