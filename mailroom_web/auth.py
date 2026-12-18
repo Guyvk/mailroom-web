@@ -4,7 +4,9 @@ Links are random, stored only as a hash, valid for 15 minutes and usable
 once. Sessions are rows too, so logging out really ends them.
 """
 
+import hmac
 import re
+import secrets
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -14,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from .config import Settings
 from .mailer import Mailer
 from .models import InviteCode, InviteTicket, LoginToken, Payment, Session, User, utcnow
-from .security import hash_password, hash_token, new_token, password_ok
+from .security import derive_key, hash_password, hash_token, new_token, password_ok
 
 EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
 
@@ -51,9 +53,32 @@ def clean_email(value):
     return value
 
 
+# --- the 6-digit code that travels with the link (simple start a8) ---------------------------------
+CODE_MINUTES = 10          # a code works for 10 minutes (the link itself lives longer)
+CODE_TRIES = 5             # tries per code
+CODE_TRIES_PER_ADDRESS = 15   # wrong+right tries over all codes of one address in the request window
+CODE_RE = re.compile(r"^[0-9]{6}$")
+
+
+def new_code() -> str:
+    """Six digits from the operating system's random source."""
+    return f"{secrets.randbelow(10 ** 6):06d}"
+
+
+def _code_mac(settings: Settings, token_hash: str, code: str) -> str:
+    """Keyed hash of a code, bound to its own link row, so a leaked table gives no codes without the key."""
+    return hmac.new(derive_key(settings.secret_key, "signin-code"), f"{token_hash}:{code}".encode(),
+                    "sha256").hexdigest()
+
+
+def clean_code(value) -> str:
+    """What was typed, without spaces or dashes ("123 456" is fine). Anything else stays and simply fails."""
+    return re.sub(r"[\s\-]", "", (value or "")[:40])
+
+
 def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
                  next_path: str = "", welcome: bool = False,
-                 invite_code: str = "") -> bool:
+                 invite_code: str = "", browser: str = "") -> bool:
     """Create and send a sign-in link. Returns False if rate limited.
 
     The caller shows the same page either way, so the form cannot be used
@@ -67,9 +92,13 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
         return False
     token = new_token()
     code = (invite_code or "").strip()
+    # A sign-in code only goes out for a request that came from a browser we can bind it to.
+    pin = new_code() if browser else ""
     db.add(LoginToken(email=email, token_hash=hash_token(token), created_at=now,
                       expires_at=now + timedelta(minutes=settings.magic_link_minutes),
-                      invite_hash=hash_token(code) if code and len(code) <= 100 else None))
+                      invite_hash=hash_token(code) if code and len(code) <= 100 else None,
+                      code_hash=_code_mac(settings, hash_token(token), pin) if pin else None,
+                      browser_hash=hash_token(browser) if pin else None, code_tries=0))
     db.commit()
     link = f"{settings.base_url}/auth/verify?token={token}"
     if safe_next(next_path):
@@ -80,9 +109,14 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
         lead = ("Thank you for buying Mailroom. Your account is unlocked. Open this link to "
                 "sign in and connect your first mailbox; your first Today screen is ready "
                 "a minute later:")
+    code_text = ""
+    if pin:
+        code_text = (f"On another device? Type this code on the page where you asked:\n\n{pin}\n\n"
+                     f"The code works for {CODE_MINUTES} minutes, only in the browser where you asked, "
+                     "and once. Never tell it to anyone.\n\n")
     mailer.send(email, subject,
-                f"{lead}\n\n{link}\n\n"
-                f"It works once and expires in {link_life(settings.magic_link_minutes)}. "
+                f"{lead}\n\n{link}\n\n{code_text}"
+                f"The link works once and expires in {link_life(settings.magic_link_minutes)}. "
                 "If you did not ask for it, ignore this message.\n")
     return True
 
@@ -164,6 +198,90 @@ def consume_invite_link(db, token: str, now=None, **rules):
     return _consume(db, _INVITE_PREFIX + token, now, **rules)
 
 
+def link_email(db, token: str):
+    """The address a sign-in link was mailed to (live or not), or None for a link we never made.
+    Only someone holding the link can ask, and they got it in that mail."""
+    if not token or ":" in token or len(token) > 200:
+        return None
+    return db.scalar(select(LoginToken.email).where(LoginToken.token_hash == hash_token(token)))
+
+
+def link_live(db, token: str, now=None) -> bool:
+    """A sign-in link that is unused and not expired. Reads only: a GET never spends a link.
+    It says nothing about the address (a link exists for known and unknown addresses alike)."""
+    if not token or ":" in token or len(token) > 200:
+        return False
+    return db.scalar(select(LoginToken.id).where(
+        LoginToken.token_hash == hash_token(token), LoginToken.used_at.is_(None),
+        LoginToken.expires_at > (now or utcnow()))) is not None
+
+
+def consume_code(db, settings: Settings, browser: str, typed: str, now=None, allow_new: bool = True,
+                 exempt=(), invite_required: bool = False, ttl_minutes: int = 15):
+    """Spend a sign-in code typed in the browser that asked. Returns (User or None, why).
+
+    `why` is "" on success, else "gone" (no live code for this browser: expired, used, or never made),
+    "tries" (the 5 tries or the address's limit are used up) or "code" (a wrong code). The answers do not
+    depend on whether the address has an account (a row exists for every address that asked).
+    A try is counted and committed BEFORE the code is compared, so parallel requests cannot get more than 5
+    guesses. Spending the code also spends its link. A link opened in ANOTHER browser (your phone, or a mail
+    scanner) leaves the code alive here; a link opened in this browser ends it (`drop_codes`). A spent code has
+    no hash left, so it can never work again.
+    """
+    now = now or utcnow()
+    if not browser or len(browser) > 200:
+        return None, "gone"
+    bh = hash_token(browser)
+    row = db.execute(select(LoginToken.id, LoginToken.email, LoginToken.token_hash, LoginToken.code_hash,
+                            LoginToken.invite_hash).where(
+        LoginToken.browser_hash == bh, LoginToken.code_hash.is_not(None),
+        LoginToken.expires_at > now, LoginToken.created_at > now - timedelta(minutes=CODE_MINUTES))
+        .order_by(LoginToken.id.desc()).limit(1)).first()
+    if row is None:
+        return None, "gone"
+    rid, email, token_hash, code_hash, invite_hash = row
+    window = now - timedelta(minutes=settings.magic_link_window_minutes)
+    used = db.scalar(select(func.coalesce(func.sum(LoginToken.code_tries), 0)).where(
+        LoginToken.email == email, LoginToken.created_at >= window)) or 0
+    if used >= CODE_TRIES_PER_ADDRESS:
+        return None, "tries"
+    took = db.execute(update(LoginToken).where(
+        LoginToken.id == rid, LoginToken.code_hash.is_not(None), LoginToken.code_tries < CODE_TRIES)
+        .values(code_tries=LoginToken.code_tries + 1))
+    db.commit()
+    if took.rowcount != 1:
+        return None, "tries"
+    typed = clean_code(typed)
+    good = hmac.compare_digest(_code_mac(settings, token_hash, typed if CODE_RE.match(typed) else "000000"),
+                               code_hash) and bool(CODE_RE.match(typed))
+    if not good:
+        return None, "code"
+    if not _spend_code(db, rid, now):
+        db.rollback()
+        return None, "gone"
+    user = admit(db, email, invite_hash, now, allow_new, exempt, invite_required,
+                 ttl_minutes=ttl_minutes, code_row=rid)
+    return (user, "") if user is not None else (None, "gone")
+
+
+def _spend_code(db, row_id: int, now) -> bool:
+    """One guarded UPDATE decides who gets the code; its link is spent with it. The caller commits."""
+    res = db.execute(update(LoginToken).where(
+        LoginToken.id == row_id, LoginToken.code_hash.is_not(None), LoginToken.expires_at > now,
+        LoginToken.created_at > now - timedelta(minutes=CODE_MINUTES)).values(code_hash=None))
+    if res.rowcount != 1:
+        return False
+    db.execute(update(LoginToken).where(LoginToken.id == row_id, LoginToken.used_at.is_(None)).values(used_at=now))
+    return True
+
+
+def drop_codes(db, browser: str) -> None:
+    """The link was opened in the browser that asked: its code is no longer needed there."""
+    if browser and len(browser) <= 200:
+        db.execute(update(LoginToken).where(LoginToken.browser_hash == hash_token(browser)).values(code_hash=None))
+        db.commit()
+
+
 def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
                  invite_required: bool = False, ttl_minutes: int = 15):
     """Spend a sign-in link. Returns the User, or None if unknown, used or expired."""
@@ -191,7 +309,7 @@ def _consume(db, token: str, now=None, allow_new: bool = True, exempt=(),
 
 
 def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_required: bool = False,
-          ttl_minutes: int = 15, link_hash=None):
+          ttl_minutes: int = 15, link_hash=None, code_row=None):
     """The one decision on who may have an account, shared by the magic link and Google sign-in.
 
     An existing address (as stored, already cleaned) logs in. A new one is made only if the service
@@ -199,7 +317,8 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
     same transaction (admins and buyers need none); an invite that was mailed to exactly this address is used
     without typing. Returns the User, or None if two sign-ins for
     one new address raced. Raises SignupClosed, or InviteRequired carrying a one-time ticket for the code
-    form (the address is proven by the caller; nothing else is saved; `link_hash` keeps the spent link spent).
+    form (the address is proven by the caller; nothing else is saved; `link_hash` keeps the spent link spent,
+    `code_row` the spent code).
     """
     user = db.scalar(select(User).where(User.email == email))
     if user is None and not allow_new and email.lower() not in exempt:
@@ -221,6 +340,9 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
                 db.rollback()
                 # The address is proven (the link was just spent): keep the link spent and hand out a
                 # short-lived ticket so the person can type a code on the next page.
+                if code_row is not None and not _spend_code(db, code_row, now):
+                    db.rollback()
+                    return None
                 if link_hash is not None:
                     again = db.execute(update(LoginToken).where(
                         LoginToken.token_hash == link_hash, LoginToken.used_at.is_(None),
@@ -370,6 +492,12 @@ PASSWORD_ERRORS = {
     "current": "That is not your current password. Forgot it? Log out, log in with an email link, "
                "and set a new one here within 30 minutes.",
     "tries": "Too many tries. Please wait a few minutes.",
+}
+
+# What the Settings card says after a save (fixed text; the query value only picks one).
+PASSWORD_DONE = {
+    "set": "Password set. You can use it the next time you log in.",
+    "removed": "Password removed. You log in with an email link.",
 }
 
 

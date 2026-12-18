@@ -5,7 +5,7 @@
   {% if error %}
   <h1>Link not valid</h1>
   <p class="error">{{ error }}</p>
-  <p><a class="button primary" href="/login">Log in</a></p>
+  {% set resend_word = 'sign-in link' %}{% include "_resend.html" %}
   {% else %}
   <h1>Welcome to Mailroom</h1>
   {% if signed_in_as %}<p>You are signed in as {{ signed_in_as }}. This invite is for another address. Continue to sign in with the invited address instead.</p>{% endif %}

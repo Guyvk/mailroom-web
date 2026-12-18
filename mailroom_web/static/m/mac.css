@@ -1954,3 +1954,6 @@ body.boardwide.docked .board{padding-right:min(480px,92vw)}
 .boardtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .boardtabs[hidden]{display:none}
 .boardtabs .btab[aria-pressed="true"]{font-weight:600;border-color:var(--accent,#2563eb)}
+.pwrow{display:flex;gap:8px;align-items:stretch}
+.pwrow input{flex:1;min-width:0}
+.rnote.ok{display:block;color:var(--accent,#1a6b3a)}

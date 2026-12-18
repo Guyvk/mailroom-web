@@ -86,7 +86,10 @@ def test_same_answer_for_new_and_known_address_and_no_enumeration(site):
     r1 = site.post(c, "/login", {"email": "known@example.com"})
     r2 = site.post(c, "/login", {"email": "nobody@example.com"})
     assert r1.status_code == r2.status_code == 200
-    assert r1.text == r2.text
+    # The page shows the address typed (a11); apart from that it is the same for known and unknown.
+    assert "known@example.com" in r1.text and "nobody@example.com" in r2.text
+    norm = lambda r, a: re.sub(r'value="[0-9a-f]{64}"', "", r.text.replace(a, "ADDR"))
+    assert norm(r1, "known@example.com") == norm(r2, "nobody@example.com")
 
 
 def test_invalid_email_rejected_and_nothing_sent(site):

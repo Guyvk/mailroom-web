@@ -86,8 +86,9 @@ def test_login_answer_is_the_same_for_known_and_unknown_addresses():
     a = site.post(c, "/login", {"email": "old@example.com"})
     b = site.post(c, "/login", {"email": "stranger@example.com"})
     assert a.status_code == b.status_code == 200
-    strip = lambda t: re.sub(r'name="csrf_token" value="[^"]*"', "", t)
-    assert strip(a.text) == strip(b.text)
+    # The page shows the address typed (a11); everything else is the same.
+    strip = lambda t, addr: re.sub(r'name="csrf_token" value="[^"]*"', "", t).replace(addr, "ADDR")
+    assert strip(a.text, "old@example.com") == strip(b.text, "stranger@example.com")
 
 
 def test_login_page_is_email_only_with_a_new_here_button():

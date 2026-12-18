@@ -21,10 +21,20 @@
   var want = load(), hash = (location.hash || "").replace("#", "").replace(/^(sec|sc)-/, ""), pre = document.getElementById("view-settings").getAttribute("data-open");
   want.forEach(function (id) { setOpen(id, true); });
   if (hash && $("sc-" + hash)) setOpen(hash, true);
-  if (pre && $("sc-" + pre)) setOpen(pre, true);
+  if (pre && $("sc-" + pre)) {
+    setOpen(pre, true);
+    var pc = $("sc-" + pre), hd = document.querySelector("header");   /* a save lands on its own section, not the top */
+    window.scrollTo(0, Math.max(0, pc.getBoundingClientRect().top + window.scrollY - ((hd ? hd.offsetHeight : 0) + 12)));
+  }
 
   document.addEventListener("click", function (e) {
     var t = e.target;
+    var sh = t.closest("[data-show]");
+    if (sh) {
+      var box = $(sh.getAttribute("data-show")), on = box.type === "password";
+      box.type = on ? "text" : "password"; sh.textContent = on ? "Hide" : "Show"; sh.setAttribute("aria-pressed", on ? "true" : "false");
+      return;
+    }
     var f = t.closest("[data-flip]");
     if (f) { var id = f.getAttribute("data-flip"); setOpen(id, !$("sc-" + id).classList.contains("expanded")); remember(); return; }
     var g = t.closest("[data-go]");
