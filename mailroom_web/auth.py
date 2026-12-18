@@ -390,6 +390,12 @@ PASSWORD_ERRORS = {
     "tries": "Too many tries. Please wait a few minutes.",
 }
 
+# What the Settings card says after a save (fixed text; the query value only picks one).
+PASSWORD_DONE = {
+    "set": "Password set. You can use it the next time you log in.",
+    "removed": "Password removed. You log in with an email link.",
+}
+
 
 def login_with_password(db, email: str, password: str):
     """The User, or None. An unknown address, no password set and a wrong password look and cost the same."""

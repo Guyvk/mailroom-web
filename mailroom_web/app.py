@@ -1803,6 +1803,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
                       default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
+                      password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
                       open_section="login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
                           "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
@@ -1818,7 +1819,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       access_log=scope.access_log(), saved=request.query_params.get("saved") == "1")
 
     @app.post("/settings/password")
-    def password_save(request: Request, current: str = Form(""), new: str = Form(""), again: str = Form(""),
+    def password_save(request: Request, current: str = Form(""), new: str = Form(""), again: str | None = Form(None),
                       remove: str = Form(""), scope=Depends(scope_for), db=Depends(get_db)):
         """Set, change or remove the optional account password. Errors travel as fixed codes."""
         token = request.cookies.get(auth.SESSION_COOKIE)
@@ -1829,14 +1830,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if remove == "yes":
                 auth.remove_password(db, scope.user, current, token)
             else:
-                auth.set_password(db, scope.user, new, again, current, token)
+                auth.set_password(db, scope.user, new, new if again is None else again, current, token)
         except auth.PasswordRefused as e:
             return RedirectResponse("/settings?password=" + e.code, status_code=303)
         try:
             auth.password_notice(settings, mailer, email, removed=remove == "yes")
         except Exception as e:                 # the change stands; only the notice failed
             log.error("password notice failed error_type=%s", type(e).__name__)
-        return RedirectResponse("/settings?saved=1&password=" + ("removed" if remove == "yes" else "set"), status_code=303)
+        return RedirectResponse("/settings?password=" + ("removed" if remove == "yes" else "set"), status_code=303)
 
     @app.post("/settings/support")
     def support_switch(on: str = Form(""), scope=Depends(scope_for)):
