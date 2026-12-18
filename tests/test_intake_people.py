@@ -367,14 +367,11 @@ def test_a_duplicate_pointing_at_someone_elses_contact_is_never_shown(site):
     assert act(site, ca, e.id, "merge").status_code == 409
 
 
-def test_demo_has_one_made_up_new_person_to_add(site):
+def test_demo_accounts_get_403(site):
     from .test_demo import start_demo
     c = start_demo(site)
-    waiting = people(c)
-    assert len(waiting) == 1 and waiting[0]["email"].endswith(".example")
-    r = site.post(c, f"/m/api/people/{waiting[0]['id']}/add")
-    assert r.status_code == 200 and people(c) == []
-    assert site.post(c, r.json()["undo"]).status_code == 200 and len(people(c)) == 1
+    for what in ("add", "merge", "not-same", "dismiss", "undo-dismiss", "undo-add"):
+        assert site.post(c, f"/m/api/people/1/{what}").status_code == 403
 
 
 def test_actions_need_csrf(site):

@@ -164,25 +164,12 @@ def test_reminders_column_holds_follow_ups_and_put_off_mail_and_a_message_links(
     assert len(conv) == 1 and conv[0]["count"] == 2 and "Quote" in conv[0]["subject"]
 
 
-def test_demo_may_use_the_pipeline(site):
+def test_demo_gets_403_on_pipeline_routes(site):
     c = start_demo(site)
-    assert c.get("/m/pipeline").status_code == 200
-    card = next(p for p in board(c)["projects"] if p["stage"] == "open")
-    tok = site.csrf(c)
-    r = c.post(f"/m/api/projects/{card['id']}/move", data={"csrf_token": tok, "stage": "active"})
-    assert r.status_code == 200 and r.json()["project"]["stage"] == "active"
-    assert c.post(r.json()["undo"], data={"csrf_token": tok}).status_code == 200
-    assert c.get(f"/m/api/projects/{card['id']}").json()["stage"] == "open"
-
-
-def test_the_demo_board_cannot_grow_without_end(site, monkeypatch):
-    from mailroom_web.tenant import TenantScope
-    c = start_demo(site)
-    d = board(c)
-    monkeypatch.setattr(TenantScope, "DEMO_PROJECTS", len(d["projects"]) + 1)
-    form = {"csrf_token": site.csrf(c), "title": "x", "contact_id": str(d["contacts"][0]["id"])}
-    assert c.post("/m/api/projects", data=form).status_code == 200
-    assert c.post("/m/api/projects", data=form).status_code == 429
+    for url in ("/m/pipeline", "/m/api/pipeline", "/m/api/projects/1"):
+        assert c.get(url).status_code == 403, url
+    for url in ("/m/api/projects", "/m/api/projects/1/edit", "/m/api/projects/1/move", "/m/api/projects/1/archive"):
+        assert c.post(url, data={"csrf_token": site.csrf(c)}).status_code == 403, url
 
 
 def test_nothing_in_the_pipeline_json_holds_mail_text_or_secrets(site):

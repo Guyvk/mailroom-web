@@ -1,7 +1,7 @@
 """The try-it demo (slice 21).
 
 A visitor presses "Try the demo" and gets their own throw-away account with
-three made-up mailboxes, made-up conversations, contacts (CRM) and projects (Pipeline). Everything here is invented
+three made-up mailboxes and made-up conversations. Everything here is invented
 (example.* addresses, no real people or companies). A demo account:
 
 - has no password and no sign-in link; the visitor holds only a session;
@@ -19,8 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 
-from . import conversations, projects as pj, tags as tg
-from .models import (Board, BoardEdit, BoardOutcome, BoardStage, IntakeEntry, UserPref, Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, Contact, ContactEdit, ContactEmail, ContactMerge, Project, ProjectEdit, ProjectThread, ConversationRule, Mailbox, Message, Outbox, PileRule, Reminder,
+from .models import (Tag, TagEdit, ContactField, ContactFieldValue, Category, CategoryEdit, CategoryRule, Contact, ContactEdit, ContactEmail, ContactMerge, Project, ProjectEdit, ProjectThread, ConversationRule, Mailbox, Message, Outbox, PileRule, Reminder,
                      SenderRule, Session, User, UserDay)
 
 DEMO_DOMAIN = "demo.invalid"
@@ -86,52 +85,6 @@ _C = [
      None, False, False),
 ]
 
-# Tags (disciplines) with their colours.
-TAGS = [("Design", "#38bdf8"), ("Consulting", "#a78bfa"), ("Workshop", "#f59e0b"), ("Print", "#34d399")]
-
-# key: name, address, company, what they do, place, phone, tags, confirmed, follow-up in days (None = no reminder), notes.
-# Phone numbers come from the ranges Ofcom keeps free for fiction.
-PEOPLE = {
-    "marta": ("Marta Keller", "marta@brightpath.example", "Brightpath", "Marketing lead", "Berlin", "+44 20 7946 0101",
-              "Design, Print", True, 2, "Met at the spring fair. Likes short mails and clear prices."),
-    "tom": ("Tom Vermeer", "tom@vermeer-bikes.example", "Vermeer Bikes", "Owner", "Utrecht", "+44 20 7946 0102",
-            "Design", True, None, "Made the logo for the shop last year."),
-    "priya": ("Priya Nair", "priya@northwind.example", "Northwind", "Head of learning", "London", "+44 20 7946 0103",
-              "Workshop", True, 5, "Books two workshops a year. Mornings work best."),
-    "jonas": ("Jonas Albrecht", "jonas@harbourlogistics.example", "Harbour Logistics", "Operations director", "Hamburg",
-              "+44 20 7946 0104", "Consulting", True, 1, "Wants a 30 day notice period in the contract."),
-    "elena": ("Elena Rossi", "elena@rossi-partners.example", "Rossi & Partners", "Partner", "Milan", "",
-              "Consulting", False, None, "Came through a friend. Planning something for the autumn."),
-    "sam": ("Sam", "sam@family.example", "", "", "", "", "", True, None, "Sunday lunch, usually at one."),
-    "lucia": ("Lucia Ferro", "lucia@atelier-ferro.example", "Atelier Ferro", "Photographer", "Lisbon", "+44 20 7946 0105",
-              "Design", True, None, "Good eye for product photos. Ask two weeks ahead."),
-    "owen": ("Owen Clarke", "owen@papermill.example", "Papermill", "Print production", "Leeds", "+44 20 7946 0106",
-             "Print", True, None, "Prints on recycled stock. Files as PDF, bleed 3 mm."),
-    "ingrid": ("Ingrid Solberg", "ingrid@fjordfoods.example", "Fjord Foods", "Brand manager", "Oslo", "",
-               "Design, Workshop", True, 9, "Happy with the packaging. New range next year."),
-    "mateo": ("Mateo Cruz", "mateo@cruz-coffee.example", "Cruz Coffee", "Founder", "Madrid", "", "Design", False, None, ""),
-    "hanna": ("Hanna Lindqvist", "hanna@civichall.example", "Civic Hall", "Events", "Stockholm", "", "Workshop", True, None,
-              "Runs the autumn talks."),
-    "papermill": ("Papermill", "hello@papermill.example", "Papermill", "", "Leeds", "+44 20 7946 0107", "Print", True, None,
-                  "Opening hours 8 to 16."),
-}
-
-# title, person, stage, outcome, next step, due in days (None = no date), discipline, linked conversation, notes
-PROJECTS = [
-    ("Spring brochure", "marta", "open", "", "Send the quote", 1, "Print", "q1", "Twelve pages, two rounds of changes. Start in March."),
-    ("Autumn project", "elena", "open", "", "Plan a call of 20 minutes", 4, "Consulting", "c2", ""),
-    ("New logo for the coffee bags", "mateo", "open", "", "", None, "Design", None, "Saw the work for Vermeer Bikes."),
-    ("Half-day workshop in April", "priya", "talking", "", "Send the programme", 6, "Workshop", "q3a", "16 April, in the morning."),
-    ("Talk at the autumn series", "hanna", "talking", "", "Suggest two subjects", 12, "Workshop", None, ""),
-    ("Harbour Logistics: yearly contract", "jonas", "waiting", "", "Answer on the notice period", 2, "Consulting", "c1",
-     "Everything agreed except the notice period."),
-    ("Packaging, new range", "ingrid", "active", "", "First sketches", 8, "Design", None, "Four products."),
-    ("Bike shop window", "tom", "active", "", "Send the vector files", 3, "Design", "q2", ""),
-    ("Product photos", "lucia", "closed", "won", "", None, "Design", None, "Delivered and paid."),
-    ("Trade fair stand", "ingrid", "closed", "not_now", "", None, "Design", None, "Back on the table next year."),
-]
-
-
 def _mid(key, user_id):
     return f"<{key}.{user_id}@{DEMO_DOMAIN}>"
 
@@ -169,7 +122,7 @@ def create(db, now: datetime | None = None, limit: int = 200):
         boxes.append(mb)
     db.flush()
     uid = 0
-    ids, seeded = {}, {}
+    ids = {}
     for (bi, key, direction, days, hours, (name, addr), subject, text,
          parent, bulk, unread) in _C:
         uid += 1
@@ -180,15 +133,14 @@ def create(db, now: datetime | None = None, limit: int = 200):
         ids[key] = mid
         to = [{"name": "You", "email": mine}] if direction == "inbox" else \
              [{"name": "Priya Nair", "email": "priya@northwind.example"}]
-        seeded[key] = Message(
+        db.add(Message(
             user_id=user.id, mailbox_id=mb.id, direction=direction, uid=uid,
             message_id_raw=mid, in_reply_to=ids.get(parent) if parent else None,
             references=ids.get(parent) if parent else None,
             thread_id=ids.get(parent, mid) if parent else mid,
             from_addr=addr, from_name=name,
             to_json=json.dumps(to), subject=subject, date=when,
-            preview=text[:200], unread=unread, bulk=bulk, fetched_at=when)
-        db.add(seeded[key])
+            preview=text[:200], unread=unread, bulk=bulk, fetched_at=when))
     # Needs you is the Mac's: mail from people you have written to. The demo has written to its regular correspondents.
     for who, addr in (("Marta Keller", "marta@brightpath.example"), ("Tom Vermeer", "tom@vermeer-bikes.example"),
                       ("Jonas Albrecht", "jonas@harbourlogistics.example"), ("Sam", "sam@family.example")):
@@ -199,50 +151,8 @@ def create(db, now: datetime | None = None, limit: int = 200):
             thread_id=_mid(f"old{uid}", user.id), from_addr=MAILBOXES[0][1], from_name="You",
             to_json=json.dumps([{"name": who, "email": addr}]), subject="Earlier", date=when,
             preview="", unread=False, bulk=False, fetched_at=when))
-    _seed_crm(db, user, now, seeded)
     db.commit()
     return user
-
-
-def _seed_crm(db, user, now, seeded):
-    """The made-up people, projects and one new person of this demo. `seeded` = {key: Message} of the conversations."""
-    def day(n):
-        return (now + timedelta(days=n)).date().isoformat() if n is not None else ""
-
-    for i, (name, color) in enumerate(TAGS):
-        db.add(Tag(user_id=user.id, name=name, name_key=tg.norm(name), color=color, position=i + 1))
-    made = now - timedelta(days=60)
-    people = {}
-    for key, (name, addr, org, job, place, phone, tags, confirmed, follow, notes) in PEOPLE.items():
-        c = Contact(user_id=user.id, name=name, email=addr, org_name=org, job_title=job, location=place, phone=phone,
-                    tags=tags, notes=notes, confirmed=confirmed, follow_up=day(follow), source="manual",
-                    kind="organisation" if name == org else "person", created_at=made, updated_at=made)
-        db.add(c)
-        db.flush()
-        db.add(ContactEmail(user_id=user.id, contact_id=c.id, email=addr))
-        people[key] = c.id
-    board = Board(user_id=user.id, name="Pipeline", position=0, created_at=made)
-    db.add(board)
-    db.flush()
-    for i, (key, name) in enumerate(pj.STAGES):
-        db.add(BoardStage(user_id=user.id, board_id=board.id, key=key, name=name, position=i,
-                          is_final=i == len(pj.STAGES) - 1))
-    for i, (key, name) in enumerate(pj.OUTCOMES):
-        db.add(BoardOutcome(user_id=user.id, board_id=board.id, key=key, name=name, position=i))
-    threads = conversations.thread_keys(list(seeded.values()), {a for _, a in MAILBOXES})
-    for i, (title, who, stage, outcome, step, due, discipline, mail, notes) in enumerate(PROJECTS):
-        p = Project(user_id=user.id, title=title, contact_id=people[who], org_name=PEOPLE[who][2], notes=notes,
-                    next_step=step, due=day(due), stage=stage, outcome=outcome, rank=float(i + 1), board_id=board.id,
-                    discipline=discipline, created_at=now - timedelta(days=30 - i), updated_at=now - timedelta(days=3),
-                    closed_at=now - timedelta(days=10) if stage == "closed" else None)
-        db.add(p)
-        db.flush()
-        if mail:
-            m = seeded[mail]
-            db.add(ProjectThread(user_id=user.id, project_id=p.id, thread_key=threads[m.id], message_id=m.id))
-    db.add(IntakeEntry(user_id=user.id, created_at=now - timedelta(hours=5), name="Noor Haddad",
-                       email="noor@lanternfilms.example", company="Lantern Films", role="Producer", location="Antwerp",
-                       note="We talked after the meetup. Let's plan the titles for the new film.", catch_up_on=day(10)))
 
 
 def last_reset(now: datetime) -> datetime:
@@ -257,7 +167,7 @@ def purge(db, now: datetime | None = None) -> int:
     ids = list(db.scalars(select(User.id).where(User.is_demo.is_(True),
                                                 User.created_at < last_reset(now))))
     for uid in ids:
-        for model in (IntakeEntry, UserPref, BoardEdit, BoardOutcome, BoardStage, Board, TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact,
+        for model in (TagEdit, ContactFieldValue, ContactField, Tag, CategoryEdit, CategoryRule, Category, ProjectEdit, ProjectThread, Project, ContactMerge, ContactEdit, ContactEmail, Contact,
                       UserDay, Outbox, Reminder, PileRule, ConversationRule, SenderRule,
                       Message, Mailbox, Session):
             db.execute(delete(model).where(model.user_id == uid))
