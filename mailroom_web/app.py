@@ -527,8 +527,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           error="This link has expired or was already used. Ask for a new one.")
         return signed_in(db, user, next)
 
-    INVITE_GONE = ("This invite link has expired or was already used. Log in with the address it was sent to: "
-                   "your invite is saved for it.")
+    INVITE_GONE = ("This link has expired or was already used. Log in with the address it was sent to: "
+                   "your place is saved for it.")
 
     @app.get("/auth/welcome")
     def welcome_page(request: Request, token: str = "", user=Depends(current_user), db=Depends(get_db)):
@@ -575,9 +575,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                        exempt=settings.admin_emails)
         if user is None:
             if why == "code":
-                return again("That code did not work. Check it and try again, or ask for a new one.")
+                return again("That start key did not work. Check it and try again, or ask for a new one.")
             if why == "tries":
-                return again("Too many wrong codes. Ask for a new sign-in link.", live=False)
+                return again("Too many wrong tries. Ask for a new sign-in link.", live=False)
             if why == "closed":
                 return render(request, "verify.html", status=400, token="",
                               error="Mailroom is closing and no longer accepts new accounts.")

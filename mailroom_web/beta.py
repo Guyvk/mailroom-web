@@ -83,12 +83,12 @@ def optout_url(settings, user_id) -> str:
 
 
 def invite_mail(settings, code: str, link: str):
-    subject = "You are invited to the Mailroom beta"
-    body = (f"Hello,\n\nYou are invited to try Mailroom, a follow-up desk that shows who you owe a "
+    subject = "Start the free Mailroom beta"
+    body = (f"Hello,\n\nHere is your link to try Mailroom, a follow-up desk that shows who you owe a "
             f"reply to across your mailboxes.\n\nOpen this link and you are in:\n{link}\n\n"
             f"It works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address at "
-            f"{settings.base_url}/login: the invite is saved for it.\n"
-            f"Your invite code: {code}\n(Only needed if Mailroom asks for it. It works once and only for this "
+            f"{settings.base_url}/login: your place is saved for it.\n"
+            f"Your start key: {code}\n(Only needed if Mailroom asks for it. It works once and only for this "
             "address.)\n\nThere is a Feedback button on every screen; "
             "we read every note.\n")
     return subject, body
@@ -98,8 +98,8 @@ WAITLIST_MAX_BODY = 4096
 
 
 def waitlist_mail(settings, code: str, link: str, uses_now: str = ""):
-    """The one mail a waitlist signup gets: welcome, the invite, and how to start."""
-    subject = "Welcome to Mailroom: your beta invite"
+    """The one mail a signup from the site gets: welcome, the link, and how to start."""
+    subject = "Welcome to Mailroom: start the free beta"
     now = (uses_now or "").lower()
     sheet = any(w in now for w in ("sheet", "excel", "numbers", "csv", "crm", "hubspot", "pipedrive", "notion",
                                    "airtable", "planilha", "spreadsheet"))
@@ -109,15 +109,15 @@ def waitlist_mail(settings, code: str, link: str, uses_now: str = ""):
            "Got a spreadsheet or a CRM export? Contacts > Import takes .xlsx and .csv files and can be "
            "undone for 30 days.\n\n")
     body = ("Hello,\n\nCongratulations, you are in! Thanks for joining the Mailroom list. You do not have to "
-            "wait: here is your own invite to the beta. Mailroom is a follow-up desk that shows, across your "
+            "wait: here is your own link to the free beta. Mailroom is a follow-up desk that shows, across your "
             "mailboxes, who you still owe a reply to.\n\n"
             "How to start:\n"
             f"1. Open this link and you are in: {link}\n"
             "2. Connect your mailboxes. Today then shows who is waiting on you.\n\n"
             f"The link works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address "
-            f"at {settings.base_url}/login: the invite is saved for it.\n\n"
+            f"at {settings.base_url}/login: your place is saved for it.\n\n"
             + tip +
-            f"Your invite code: {code}\n(Only needed if Mailroom asks for it. It works once and only "
+            f"Your start key: {code}\n(Only needed if Mailroom asks for it. It works once and only "
             "for this address.)\n\n"
             "There is a Feedback button on every screen and we read every note. After a week and after three "
             "weeks we will ask you one short question about how it goes. Or just reply to this mail.\n\n"

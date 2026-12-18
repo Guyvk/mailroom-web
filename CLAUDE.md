@@ -158,7 +158,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Tests: `tests/test_stack_check.py`.
 21. **Sign-up is invite-only by default.** `SIGNUP_MODE` = `invite` (default) or `open`. In `invite` mode a NEW address gets an account
     only when its sign-in link is spent with a valid unused invite code (typed at login, stored hashed on the link, spent by one guarded
-    UPDATE in the same transaction as the account); otherwise no account row is made and the page says "invite-only during the beta".
+    UPDATE in the same transaction as the account); otherwise no account row is made and the page says "Start the free beta" and asks for the start key (a13, 18 Dec: the words "invite", "invite code" and "waitlist" are gone from the app's pages and mails; the code, `/join?code=` links already mailed and the 50 a day limit are unchanged).
     Slice 68: a valid sign-in link (or Google sign-in) for a new address with no valid code does not dead-end: it makes a single-use ticket (random, stored hashed in `invite_tickets`, bound to that proven address, `magic_link_minutes`, 5 tries, never logged) and the page asks for the code (`POST /auth/invite`, no second mail); an invite mailed from `/admin` carries a hash of that address and only that address can use it (used automatically at its first sign-in); a ticket never signs in an existing account. Tests: `tests/test_confirm_invite.py`. Existing users, `ADMIN_EMAILS`, paid accounts (webhook) and the demo are never blocked; `/login` answers the same for known and
     unknown addresses. Tests: `tests/test_invite_only.py`.
 22. **The site editor is narrow.** `site/edit/` (mailroom.studio/edit, PHP, separate from the app) changes only parts build.py marked
@@ -376,6 +376,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
 
 ## Working notes
 
+- **Simple start (18 Dec 2026, `docs/SIMPLE-START-PLAN.md` on `simple-start-plan`).** After sign-in a new account goes straight to Connect
+  (`/mailboxes/new` opens the form for the address it signed in with). Its first sign-in marks it "new" in the existing prefs row
+  (`prefs.start`, `startscope.py`; no migration): the morning mail is OFF until it answers yes on the Getting started card (asked once;
+  time zone from the browser cookie while the zone is untouched), its starter set leaves Music industry out (it comes with the Music &
+  creative set), and the card (skippable at every step, `/getting-started`, linked from Settings and Help) shows what is done from real
+  state. An account without that mark (every older account) sees none of it (rule 32; `tests/test_simple_start.py`). A work address is
+  looked up once (`domainlookup.py`, rule 10's spirit): only the domain goes to two fixed hosts, no redirects, 2 s, never a host the
+  domain controls, no private names, any failure gives today's form; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
+  tests never use the network.
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.
 - Dates are timezone-aware UTC (`UTCDateTime` type refuses naive values).
 - Tests inject a fake IMAP (`tests/fakeimap.py`), a memory mailer and a stub

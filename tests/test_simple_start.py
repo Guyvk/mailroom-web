@@ -451,3 +451,77 @@ def test_a5_tests_never_use_the_network_by_default(site):
 def test_a5_the_lookup_is_named_in_the_privacy_text(site):
     t = site.client().get("/privacy").text
     assert "cloudflare-dns.com" in t and "autoconfig.thunderbird.net" in t and "only the domain" in t.lower()
+
+
+# --- a13 (app part): "Start the free beta"; the codes and the links already mailed still work ------
+
+import re as _re   # noqa: E402
+
+from mailroom_web import beta, payments   # noqa: E402
+from tests.conftest import Site   # noqa: E402
+
+BANNED = ("invite", "waitlist", "not open yet")
+
+
+def _words_free(text):
+    low = _re.sub(r"<[^>]+>", " ", text).lower()          # the words people read, not attribute names like name="invite_code"
+    return [w for w in BANNED if w in low]
+
+
+def _invite_site():
+    return Site(signup_mode="invite")
+
+
+def test_a13_pages_say_start_the_free_beta_not_invite_or_waitlist():
+    s = _invite_site()
+    c = s.client()
+    page = c.get("/join").text
+    assert "Start the free beta" in page and "Start key" in page and _words_free(page) == []
+    # a new address with no key: the page after the link, with and without a ticket
+    s.post(c, "/login", {"email": "kim.test@example.com"})
+    token = _re.search(r"token=([\w-]+)", s.mailer.outbox[-1]["body"]).group(1)
+    r = s.post(c, "/auth/verify", {"token": token})
+    assert r.status_code == 200 and "Start the free beta" in r.text and _words_free(r.text) == []
+    wrong = s.post(c, "/auth/invite", {"ticket": _re.search(r'name="ticket" value="([^"]+)"', r.text).group(1), "invite_code": "nope"})
+    assert wrong.status_code == 400 and "start key did not work" in wrong.text and _words_free(wrong.text) == []
+
+
+def test_a13_mails_use_the_new_words():
+    class S:
+        base_url = "https://mail.example"
+    for subject, body in (beta.invite_mail(S, "KEY123", "https://mail.example/auth/welcome?token=t"),
+                          beta.waitlist_mail(S, "KEY123", "https://mail.example/auth/welcome?token=t")):
+        assert "KEY123" in body and "start key" in body.lower()
+        assert _words_free(subject) == [] and _words_free(body) == [], (subject, _words_free(body))
+
+
+def test_a13_a_mailed_join_link_with_its_code_still_works_and_the_code_stays_out_of_sight():
+    s = _invite_site()
+    with s.factory() as db:
+        code = payments.new_invite_codes(db, 1)[0]
+    c = s.client()
+    page = c.get(f"/join?code={code}").text
+    assert f'type="hidden" name="invite_code" value="{code}"' in page and "Start key" not in page
+    r = s.post(c, "/login", {"email": "kim.test@example.com", "invite_code": code, "form": "join"})
+    token = _re.search(r"token=([\w-]+)", s.mailer.outbox[-1]["body"]).group(1)
+    assert s.post(c, "/auth/verify", {"token": token}).status_code == 303          # the account is made, as before
+
+
+def test_a13_a_wrong_code_on_the_join_page_shows_the_box_again():
+    s = _invite_site()
+    c = s.client()
+    r = s.post(c, "/login", {"email": "kim.test@example.com", "invite_code": "", "form": "join"})
+    assert r.status_code in (200, 400)
+    page = s.post(c, "/login", {"email": "not an address", "invite_code": "abc123", "form": "join"}).text
+    assert 'name="invite_code"' in page and 'type="hidden" name="invite_code"' not in page and "abc123" in page
+
+
+def test_a13_the_gate_and_the_limit_are_unchanged():
+    s = _invite_site()
+    c = s.client()
+    s.post(c, "/login", {"email": "kim.test@example.com"})
+    token = _re.search(r"token=([\w-]+)", s.mailer.outbox[-1]["body"]).group(1)
+    s.post(c, "/auth/verify", {"token": token})
+    with s.factory() as db:
+        assert db.scalar(select(User).where(User.email == "kim.test@example.com")) is None      # no key, no account
+    assert s.settings.waitlist_invites_per_day == 50 and s.settings.signup_mode == "invite"

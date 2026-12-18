@@ -99,7 +99,7 @@ def test_admin_sends_a_beta_invite_with_a_working_code():
     assert r.status_code == 303
     [m] = s.mailer.outbox
     assert m["to"] == "friend@example.com" and "/auth/welcome?token=" in m["body"]
-    code = re.search(r"invite code: (\S+)", m["body"]).group(1)
+    code = re.search(r"start key: (\S+)", m["body"]).group(1)
     with s.factory() as db:
         friend = User(email="friend@example.com")
         db.add(friend)
@@ -264,7 +264,7 @@ def test_waitlist_signup_gets_a_working_invite_with_no_cookie_or_csrf():
     [m] = s.mailer.outbox
     assert m["to"] == "new@example.com" and "/auth/welcome?token=" in m["body"] and "Congratulations" in m["body"]
     assert "spreadsheet" in m["body"] and "Contacts > Import" in m["body"]
-    code = re.search(r"invite code: (\S+)", m["body"]).group(1)
+    code = re.search(r"start key: (\S+)", m["body"]).group(1)
     with s.factory() as db:
         u = User(email="new@example.com")
         db.add(u)
