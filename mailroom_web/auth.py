@@ -124,12 +124,57 @@ def _spend_invite(db, user_id, email, code_hash, now) -> bool:
     return False
 
 
+INVITE_LINK_DAYS = 14
+_INVITE_PREFIX = "invite:"                 # a sign-in token never contains ":", so the two kinds cannot be swapped
+
+
+def new_invite_link(db, settings: Settings, email: str, code: str, now=None) -> str:
+    """The one-click link for an invite mail. Being able to open it proves the address, like a sign-in link.
+    It lives longer (INVITE_LINK_DAYS) because it can only CREATE the invited address's account: it never
+    signs in an account that already exists."""
+    now = now or utcnow()
+    token = new_token()
+    db.add(LoginToken(email=email, token_hash=hash_token(_INVITE_PREFIX + token), created_at=now,
+                      expires_at=now + timedelta(days=INVITE_LINK_DAYS), invite_hash=hash_token(code)))
+    db.commit()
+    return f"{settings.base_url}/auth/welcome?token={token}"
+
+
+def invite_link_email(db, token: str):
+    """The address an invite link was mailed to (used or not), or None for an unknown link."""
+    if not token or len(token) > 200:
+        return None
+    return db.scalar(select(LoginToken.email).where(LoginToken.token_hash == hash_token(_INVITE_PREFIX + token)))
+
+
+def invite_link_live(db, token: str, now=None) -> bool:
+    """Unused, not expired, and the address has no account yet. Reads only: a GET never spends a link."""
+    email = invite_link_email(db, token)
+    if email is None or db.scalar(select(User.id).where(User.email == email)) is not None:
+        return False
+    return db.scalar(select(LoginToken.id).where(
+        LoginToken.token_hash == hash_token(_INVITE_PREFIX + token), LoginToken.used_at.is_(None),
+        LoginToken.expires_at > (now or utcnow()))) is not None
+
+
+def consume_invite_link(db, token: str, now=None, **rules):
+    """Spend an invite link and make the account. Same answers as consume_link."""
+    if not invite_link_live(db, token, now):
+        return None
+    return _consume(db, _INVITE_PREFIX + token, now, **rules)
+
+
 def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
                  invite_required: bool = False, ttl_minutes: int = 15):
-    """Spend a link. Returns the User, or None if unknown, used or expired."""
-    now = now or utcnow()
-    if not token:
+    """Spend a sign-in link. Returns the User, or None if unknown, used or expired."""
+    if not token or ":" in token:          # an invite link is only spent by consume_invite_link
         return None
+    return _consume(db, token, now, allow_new, exempt, invite_required, ttl_minutes)
+
+
+def _consume(db, token: str, now=None, allow_new: bool = True, exempt=(),
+             invite_required: bool = False, ttl_minutes: int = 15):
+    now = now or utcnow()
     h = hash_token(token)
     # One atomic UPDATE decides who gets the token, so a double click or a
     # race cannot spend it twice.

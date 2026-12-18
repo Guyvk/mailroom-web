@@ -18,7 +18,7 @@ import time
 
 from sqlalchemy import select, update
 
-from .models import InviteCode, Payment, User, utcnow
+from .models import InviteCode, LoginToken, Payment, User, utcnow
 from .security import hash_token
 
 MAX_BODY = 100_000
@@ -206,8 +206,9 @@ def new_invite_codes(db, n: int, email: str = ""):
 
 
 def discard_invite_code(db, code: str):
-    """Remove a code that was never given to anyone (the mail failed)."""
+    """Remove a code, and the one-click link made for it, that was never given to anyone (the mail failed)."""
     from sqlalchemy import delete
+    db.execute(delete(LoginToken).where(LoginToken.invite_hash == hash_token(code), LoginToken.used_at.is_(None)))
     db.execute(delete(InviteCode).where(InviteCode.code_hash == hash_token(code),
                                         InviteCode.used_by_user_id.is_(None)))
     db.commit()
