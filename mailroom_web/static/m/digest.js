@@ -513,7 +513,7 @@
        for this message (nothing is made until Add is pressed there). */
     getJson("/m/api/messages/" + row.id + "/opp-seed").then(function (s) {
       if (s.opp_id) { window.location.href = "/m/pipeline?opp=" + s.opp_id; return; }
-      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || row.from || "This sender") + "\nPress + CRM on the message first, then Track."); return; }
+      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || row.from || "This sender") + "\nPress + CRM on the message first, then + Opp."); return; }
       window.location.href = "/m/pipeline?message=" + encodeURIComponent(row.id);
     }).catch(failed);
   }

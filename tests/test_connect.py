@@ -57,7 +57,7 @@ def test_each_provider_page_has_steps_and_filled_in_hosts(site, key, imap, smtp,
 def test_other_provider_leaves_hosts_empty_and_unknown_provider_is_404(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/other").text
-    assert "IMAP settings" in page and 'name="password"' in page
+    assert "the server settings (they often call them IMAP and SMTP)" in page and 'name="password"' in page
     assert c.get("/mailboxes/new/nope").status_code == 404
 
 

@@ -576,7 +576,7 @@
   function fromDigest(mid) {
     getJson("/m/api/messages/" + mid + "/opp-seed").then(function (s) {
       if (s.opp_id) return openOpp(s.opp_id);
-      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || "This sender") + "\nPress + CRM on the message first, then Track."); return; }
+      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || "This sender") + "\nPress + CRM on the message first, then + Opp."); return; }
       oppDialog({ contact_id: s.contact_id, title: s.title, message_id: mid, stage: "open" });
     }).catch(function () { toast("bad", "Not found", "That message is not in your mail."); });
   }
