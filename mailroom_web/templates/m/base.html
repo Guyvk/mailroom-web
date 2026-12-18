@@ -16,6 +16,8 @@
   <nav class="tabs" id="tabs" aria-label="Main">
     {% if user and user.is_demo %}
     <a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">Digest</a>
+    <a class="tab{% if view == 'crm' %} on{% endif %}" href="/m/crm">CRM <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b>{% if nav_counts and nav_counts.people %} <b class="tn" title="New people waiting for you">{{ nav_counts.people }} new</b>{% endif %}</a>
+    <a class="tab{% if view == 'pipeline' %} on{% endif %}" href="/m/pipeline">Pipeline{% if nav_counts and nav_counts.projects %} <b class="tc">{{ nav_counts.projects }}</b>{% endif %}</a>
     <a class="tab" href="/help">Help</a>
     {% else %}
     {% for tk, tl in nav_tabs %}
@@ -51,7 +53,7 @@
   </details>
   {% endif %}
 </header>
-{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
+{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and projects. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
 <main id="main"{% if legacy %} class="legacy has-bar"{% endif %}>
 {% block content %}{% endblock %}
 </main>
