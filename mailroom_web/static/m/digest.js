@@ -1030,7 +1030,7 @@
       waitingOff ? "Back on " + remindDateText(r.remind_date) + " \u2014 press to change it or bring it back now"
         : "Take this out of the digest until a morning you pick. It comes back in the same place.",
       function () { remindSheet(r); }));
-    acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
+    if (!D.demo) acts.appendChild(btn("act track", "+ Opp", "Make an opp of this — a piece of work that might happen — on the Pipeline board", function () { track(r); }));
     if (r.bucket === "events" && !calSkipped(r) && !D.demo) {
       acts.appendChild(btn("act cal", "Calendar", "Put this in your calendar: you check the date, then save a .ics file",
         function () { calendarOpen(r); }));

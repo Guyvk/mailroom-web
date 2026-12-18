@@ -135,11 +135,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     counts, timings and fixed labels only. It runs in a separate routine that holds the credentials, never in the builder.
     Tests: `tests/test_realcheck.py`.
 17. **The demo is sealed off.** "Try the demo" (`demo.py`, `/demo`) gives a visitor a throw-away account (`User.is_demo`)
-    with three made-up mailboxes, made-up contacts and made-up projects (example.* addresses, no real names). Demo accounts: no password or sign-in link;
+    with three made-up mailboxes (example.* addresses, no real names). Demo accounts: no password or sign-in link;
     never read by the worker, mailed, or counted on `/admin` (`locked_user_ids` always includes them); mail text comes
     from `demo.py`, never from a server; a reply goes nowhere (no outbox row); every route except Today, piles, messages,
-    reminders/rules, the CRM and Pipeline (`/m/crm`, `/m/pipeline` and their JSON routes; owner decision Guy 18 Dec 2026), Help and the
-    legal pages is refused 403 for them (`demo_guard`: no settings, import, export, tags settings or `/m/add`); at most 50 projects per demo; deleted every night by the worker
+    reminders/rules, Help and the legal pages is refused 403 for them (`demo_guard`); deleted every night by the worker
     (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
 19. **Feedback and check-ins are narrow.** The Feedback button (`/feedback`) saves a note the user wrote (text up to 2000
     characters, the screen path, a PNG/JPEG under 1 MB only when the user ticked "Attach a screenshot (Mailroom support will
@@ -171,7 +170,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     automated senders. A contact holds only what the user can see and edit (name, addresses, organisation, title, phone, https links,
     place, tags, notes, follow-up) plus dates and counts; no message text. Every query filters by `user_id` (someone else's contact is
     a 404); "Not a contact" hides it and stops auto-adding its addresses; edits and merges are undoable (merge: 30 seconds) and every
-    merge is logged; contacts are in the export and in delete-everything; demo accounts see only their own made-up contacts (invariant 17), no import or export. "Confirmed" (the Mac's tick) is only ever set by the user (never by sync or import); "+ New contact" saves nothing until Save, is tenant-scoped, refuses an address that already belongs to a contact, and its undo removes only a hand-made (or Let's-stay-in-contact) contact nothing points at; an edit's undo restores only the fields that edit touched. Tests: `tests/test_contacts.py`, `tests/test_carbon_crm.py`.
+    merge is logged; contacts are in the export and in delete-everything; demo accounts get 403. "Confirmed" (the Mac's tick) is only ever set by the user (never by sync or import); "+ New contact" saves nothing until Save, is tenant-scoped, refuses an address that already belongs to a contact, and its undo removes only a hand-made (or Let's-stay-in-contact) contact nothing points at; an edit's undo restores only the fields that edit touched. Tests: `tests/test_contacts.py`, `tests/test_carbon_crm.py`.
 
 24. **Projects are the user's own notes.** A project (`projects.py`, `TenantScope`) holds only what the user typed (title, next step and
     date, notes, stage, outcome) plus a link to a contact and to conversations by key; conversation headers are read from the stored
@@ -185,7 +184,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     use the board JSON routes, not Settings. Boards only organise cards: they never send, schedule or touch mail (`boardscope.py`
     imports no IMAP/SMTP code and logs nothing). Tests: `tests/test_boards.py`. Every change (edit, move, archive, delete) is undoable and every query filters by `user_id` (someone else's project, edit or
     contact is a 404); no project field sends, schedules or changes mail. A project's `discipline` (slice 56) is one word the user picked from their own tags (or an old tag's name that stays after the tag is removed); it only colours and filters cards, and renaming a tag renames it on the cards through the tag's undo journal. Projects are in the export and in delete-everything; demo
-    accounts see only their own made-up projects (invariant 17). Tests: `tests/test_projects.py`.
+    accounts get 403. Tests: `tests/test_projects.py`.
 
 25. **Connected apps can only sync contacts and projects.** Personal access tokens (Settings > Connected apps, `tokens.py`) are random,
     shown once, stored hashed, scope `sync` only, at most 5 per user, revocable; `tokens.authenticate` is the only system-level lookup
@@ -278,7 +277,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     hand-made contact). "Merge into them" fills only empty fields, adds the address and the note through one journalled contact edit,
     undoable for 30 seconds. "Not the same person" is undoable. Each action is one guarded UPDATE on `collected_at` (an entry is taken
     care of once, and the claim, the contact write and the entry's links to it are ONE transaction: a failure leaves the entry
-    untouched), every query filters by `user_id` (someone else's entry is a 404), a demo has one made-up entry of its own. Entries nobody collected
+    untouched), every query filters by `user_id` (someone else's entry is a 404), demo accounts get 403. Entries nobody collected
     for 90 days are deleted by the worker (`intake.purge_uncollected`: a system-level job like the other purges, a count only, no row
     read or logged). Never a dead end: Add on an entry whose address already belongs to a hidden contact (or when the user said "Not the
     same person") creates the contact without that address and keeps it in the note; when it belongs to a visible contact Add is refused

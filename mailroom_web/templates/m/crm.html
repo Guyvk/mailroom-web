@@ -1,7 +1,7 @@
 {% extends "m/base.html" %}
 {% block title %}CRM - Mailroom{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/m/xcols.css">{% endblock %}
-{% block hslot %}<label class="sr" for="q">Search</label><input type="search" id="q" class="hsearch" placeholder="Search…" aria-label="Search"><span class="newwrap"><button class="btn" id="newBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu">+ New contact</button><span class="newmenu" id="newMenu" role="menu" hidden><button type="button" role="menuitem" data-act="new-contact">Write one yourself</button>{% if not user.is_demo %}<a role="menuitem" id="importBtn" href="/contacts/import">Import from a file or account</a>{% endif %}</span></span>{% endblock %}
+{% block hslot %}<label class="sr" for="q">Search</label><input type="search" id="q" class="hsearch" placeholder="Search…" aria-label="Search"><span class="newwrap"><button class="btn" id="newBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu">+ New contact</button><span class="newmenu" id="newMenu" role="menu" hidden><button type="button" role="menuitem" data-act="new-contact">Write one yourself</button><a role="menuitem" id="importBtn" href="/contacts/import">Import from a file or account</a></span></span>{% endblock %}
 {% block content %}
 <section class="view on" id="view-crm">
   <div class="crmhead">
@@ -41,7 +41,7 @@
   <section class="people" id="people" aria-label="New people" hidden></section>
   <div class="bulk" id="bulk"></div>
   <div class="clist" id="clist"></div>
-  {% if not user.is_demo %}<p class="sub" id="crmLinks"><a href="/contacts/export.csv">Export as CSV</a> &middot; <a href="/contacts/export.vcf">Export as vCard</a></p>{% endif %}
+  <p class="sub" id="crmLinks"><a href="/contacts/export.csv">Export as CSV</a> &middot; <a href="/contacts/export.vcf">Export as vCard</a></p>
 </section>
 {% endblock %}
 {% block scripts %}<script src="/static/m/crm.js"></script>{% endblock %}

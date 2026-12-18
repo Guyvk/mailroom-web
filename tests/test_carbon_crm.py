@@ -121,14 +121,11 @@ def test_merge_is_logged_and_undoable_for_30_seconds_only(site):
     assert c.post(r.json()["undo"], data={"csrf_token": tok}).status_code == 409
 
 
-def test_demo_may_use_the_crm_but_not_import_or_export(site):
+def test_demo_gets_403_on_crm_routes(site):
     c = start_demo(site)
-    for url in ("/m/crm", "/m/api/contacts"):
-        assert c.get(url).status_code == 200, url
-    for url in ("/contacts", "/contacts/import", "/contacts/export.csv", "/contacts/export.vcf", "/m/add"):
+    for url in ("/m/crm", "/m/api/contacts", "/m/api/contacts/1"):
         assert c.get(url).status_code == 403, url
-    html = c.get("/m/crm").text
-    assert "/contacts/import" not in html and "/contacts/export" not in html      # no button that leads to a refusal
+    assert c.post("/m/api/contacts/1/hide", data={"csrf_token": site.csrf(c)}).status_code == 403
 
 
 def test_nothing_in_the_crm_json_holds_message_text(site):
@@ -291,13 +288,10 @@ def test_crm_js_asks_before_discarding_a_new_form_and_undo_only_closes_its_own_p
     assert "if (CUR === r.id) closeContact(true)" in js
 
 
-def test_demo_can_add_a_contact_and_undo_it(site):
+def test_demo_gets_403_on_new_contact(site):
     c = start_demo(site)
     t = site.csrf(c)
-    r = c.post("/m/api/contacts/new", data={"csrf_token": t, "name": "Kim"})
-    assert r.status_code == 200
-    assert c.post(r.json()["undo"], data={"csrf_token": t}).status_code == 200
-    assert "Kim" not in [x["name"] for x in c.get("/m/api/contacts").json()["contacts"]]
+    assert c.post("/m/api/contacts/new", data={"csrf_token": t, "name": "Kim"}).status_code == 403
 
 
 def test_page_has_the_mac_header_button_and_import_lives_in_its_menu(site):

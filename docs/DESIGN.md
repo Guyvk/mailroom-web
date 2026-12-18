@@ -169,7 +169,7 @@ plus the device's safe area, and has at most four places:
   (admins only), Theme, the address you are signed in as, Log out.
 - The current place is marked with `aria-current="page"`, bold ink and a bar on top.
 - Signed out there is no bar: only the brand and Theme at the top.
-- Demo: `Digest` · `CRM` · `Pipeline` · `Help` · `More` (Theme, Leave the demo), with the Demo banner
+- Demo: `Today` · `Help` · `More` (Theme, Leave the demo), with the Demo banner
   and Buy button on top of every screen.
 
 **768 px and up:** the same links sit in the top bar (Today, Mailboxes,
@@ -291,9 +291,9 @@ scrolling at 390 x 844, what is under More, and how it grows.
   "Draft" note and a row of pills to move between them.
 
 ### Demo (`/demo`)
-- **Does:** presses Start the demo, then uses the Digest, CRM and Pipeline like anyone else.
+- **Does:** presses Start the demo, then uses Today like anyone else.
 - **390:** the Demo banner (not fixed, so it does not eat the screen) with Buy
-  Mailroom; a bar of Digest, CRM, Pipeline, Help, More. A reply ends on "Your reply went nowhere".
+  Mailroom; a bar of Today, Help, More. A reply ends on "Your reply went nowhere".
 
 ### Feedback (`/feedback`)
 - **Does:** types what happened, maybe adds a picture, presses Send.

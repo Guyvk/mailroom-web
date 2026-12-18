@@ -240,8 +240,7 @@ def test_demo_cannot_track(site):
     mid = int(page.split("/messages/")[1].split("/")[0].split('"')[0])
     assert site.post(c, f"/messages/{mid}/track", {}).status_code == 403
     with site.factory() as db:
-        from mailroom_web import demo
-        assert len(db.scalars(select(Project)).all()) == len(demo.PROJECTS)       # only the made-up ones
+        assert db.scalars(select(Project)).all() == []
 
 
 # --- parity 13 Dec ---------------------------------------------------------------------------------------

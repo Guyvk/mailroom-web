@@ -172,7 +172,7 @@
     box.innerHTML = D.boards.map(function (b) {
       return '<button type="button" class="btn btab" data-board="' + b.id + '" aria-pressed="' + (b.id === D.board ? "true" : "false") + '">' + esc(b.name) +
         (b.count ? " <b>" + b.count + "</b>" : "") + "</button>";
-    }).join("") + (D.demo ? "" : '<a class="btn" href="/settings?board=1" title="Rename stages, add boards">Edit boards</a>');
+    }).join("") + '<a class="btn" href="/settings?board=1" title="Rename stages, add boards">Edit boards</a>';
   }
   function load() {
     var qs0 = new URLSearchParams(window.location.search), url = "/m/api/pipeline";
