@@ -1,4 +1,6 @@
 """Simple start (builder 'onboarding'): a2, a3, a1, a16, a15, a14, a5, a13. Invented data only."""
+import re
+
 from sqlalchemy import select
 
 from mailroom_web import providers
@@ -169,6 +171,16 @@ def test_a14_new_account_gets_no_morning_mail_until_it_says_yes(site):
     assert u.morning_enabled is False
     now = datetime(2026, 11, 17, 7, 5, tzinfo=timezone.utc)
     assert morning.state(u, now) == "wait"
+
+
+def test_a14_a_first_sign_in_that_leads_to_a_certain_page_is_new_too(site):
+    c = site.client()
+    site.post(c, "/login", {"email": "nora.test@gmail.com", "next": "/settings"})
+    token = re.search(r"token=([\w-]+)", site.mailer.outbox[-1]["body"]).group(1)
+    r = site.post(c, "/auth/verify", {"token": token, "next": "/settings"})
+    assert r.status_code == 303 and r.headers["location"] == "/settings"
+    assert user_of(site, "nora.test@gmail.com").morning_enabled is False
+    assert "Music industry" not in _names(site, "nora.test@gmail.com")
 
 
 def test_a14_yes_switches_it_on_in_the_browsers_time_zone_and_it_is_asked_once(site):

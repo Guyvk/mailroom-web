@@ -130,8 +130,8 @@ APP_PASSWORD_NOTE = (
     "at your provider at any time to cut Mailroom off.")
 
 
-SHORT_NOTE = ("An app password opens your mailbox, like your normal password. Mailroom only reads it, "
-              "keeps it encrypted, and you can delete it at your provider to cut Mailroom off.")
+SHORT_NOTE = ("An app password opens your mailbox, like your normal password. Mailroom changes nothing "
+              "in your mail, sends only the replies you confirm, keeps the password encrypted, and you can delete it at your provider to cut Mailroom off.")
 
 
 def key_for_host(host: str) -> str:

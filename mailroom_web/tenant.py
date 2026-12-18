@@ -286,6 +286,85 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         self.db.commit()
         return res.rowcount == 1
 
+
+    # --- a reply that failed to send (owner decision 18 Dec 2026) ----------------------------------------
+    def unhandle_failed_reply(self, outbox_id: int) -> bool:
+        """Take off the Handled mark that this reply put on its conversation, and only that one, and only if it
+        is still as the reply left it (a mark made by hand, or one the person pressed again over newer mail,
+        stays). The conversation is back in the Digest."""
+        row = self.outbox_item(outbox_id)
+        if row.kind != "reply" or row.status != "failed" or row.message_ref is None:
+            return False
+        rule = self.db.scalar(select(ConversationRule).where(
+            ConversationRule.user_id == self.user.id, ConversationRule.outbox_id == row.id))
+        if rule is None:
+            return False
+        keys = self.thread_keys_all()
+        made = max([m.id for m in self.messages("inbox") + self.messages("sent")
+                    if keys.get(m.id, m.thread_id or f"msg{m.id}") == rule.thread_key
+                    and m.fetched_at <= row.created_at] + [row.message_ref])
+        if rule.through_id is not None and rule.through_id != made:
+            return False                                   # the person changed it since
+        self.db.delete(rule)
+        self.db.commit()
+        return True
+
+    def failed_replies(self, now=None) -> list:
+        """The warnings on the Digest, from stored state: replies the mail server refused whose saved text is
+        still here. One per conversation (the newest), none while a new try for that message is in flight."""
+        now = now or utcnow()
+        rows = self.db.scalars(select(Outbox).where(
+            Outbox.user_id == self.user.id, Outbox.kind == "reply", Outbox.status == "failed",
+            Outbox.started_at > now - timedelta(days=sender.FAILED_KEEP_DAYS)).order_by(Outbox.id.desc())).all()
+        live = [r for r in rows if r.body_text]
+        if not live:
+            return []
+        busy = {r for r in self.db.scalars(select(Outbox.message_ref).where(
+            Outbox.user_id == self.user.id, Outbox.kind == "reply", Outbox.status.in_(("queued", "sending"))))}
+        out, seen = [], set()
+        for r in live:
+            if r.message_ref in seen or r.message_ref in busy:
+                continue
+            seen.add(r.message_ref)
+            msg = self.db.scalar(select(Message).where(Message.id == r.message_ref, Message.user_id == self.user.id)) \
+                if r.message_ref is not None else None
+            out.append({"id": r.id, "to": json.loads(r.to_json or "[]"), "subject": r.subject,
+                        "reason": sender.failure_reason(r.error_class), "when": r.started_at,
+                        "message_id": r.message_ref if msg is not None and msg.direction == "inbox" else None,
+                        "can_retry": msg is not None and msg.direction == "inbox",
+                        "keep_until": (r.started_at + timedelta(days=sender.FAILED_KEEP_DAYS)).isoformat()})
+        return out
+
+    def failed_reply(self, outbox_id: int, now=None) -> Outbox:
+        """One failed reply with its saved text; 404 for anyone else's, for one with no text left, or any other kind."""
+        now = now or utcnow()
+        row = self.outbox_item(outbox_id)
+        if (row.kind != "reply" or row.status != "failed" or not row.body_text
+                or row.started_at is None or row.started_at <= now - timedelta(days=sender.FAILED_KEEP_DAYS)):
+            raise HTTPException(404, "Not found")
+        return row
+
+    def discard_failed_reply(self, outbox_id: int) -> bool:
+        """Delete: the saved text of this conversation's failed replies goes. The journal row stays. Safe to press twice."""
+        row = self.outbox_item(outbox_id)
+        if row.kind != "reply" or row.status != "failed" or row.message_ref is None:
+            raise HTTPException(404, "Not found")
+        n = sender.wipe_failed_text(self.db, self.user.id, row.message_ref)
+        self.db.commit()
+        return n > 0
+
+    def failed_replies_json(self) -> list:
+        """For the export: the person's own unsent words, while they are still kept."""
+        out = []
+        for r in self.db.scalars(select(Outbox).where(
+                Outbox.user_id == self.user.id, Outbox.kind == "reply", Outbox.status == "failed")
+                .order_by(Outbox.id)):
+            if r.body_text:
+                out.append({"failed": r.started_at.isoformat() if r.started_at else "",
+                            "to": json.loads(r.to_json or "[]"), "cc": json.loads(r.cc_json or "[]"),
+                            "subject": r.subject, "text": r.body_text})
+        return out
+
     # --- "needs no reply" rules (remembered, undoable) ----------------------
     def conversation_rule_keys(self) -> set:
         return set(self.db.scalars(select(ConversationRule.thread_key).where(
@@ -1790,7 +1869,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
                             "outcomes": [o["name"] for o in d["outcomes"]]} for d in self.board_defs()],
                 "corrections": corrections, "rules": rules, "categories": cats, "conversations": conv,
                 "intake": self.intake_entries_json(), "welcome": self.welcome_json(),
-                "preferences": self.prefs(), "tags": self.tags_json(), "contact_fields": self.fields_json(),
+                "failed_replies": self.failed_replies_json(), "preferences": self.prefs(), "tags": self.tags_json(), "contact_fields": self.fields_json(),
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(
                                  Feedback.user_id == self.user.id).order_by(Feedback.id))]}

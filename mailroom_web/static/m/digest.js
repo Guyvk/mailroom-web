@@ -1242,9 +1242,32 @@
     });
     return s;
   }
+  /* A reply the mail server refused stays here until Try again or Delete: it is drawn from what the server holds,
+     not from a one-time message. Try again only opens the reply box with the words filled in. */
+  function failedReplies() {
+    var host = document.getElementById("failed");
+    if (!host) return;
+    host.textContent = "";
+    ((D && D.failed_replies) || []).forEach(function (f) {
+      var c = el("div", "failedreply"); c.setAttribute("role", "alert");
+      c.appendChild(el("div", "ft", "Your reply was not sent"));
+      c.appendChild(el("div", "fx", "To " + f.to.join(", ") + (f.subject ? " about \u201c" + f.subject + "\u201d" : "") + ". " + f.reason +
+        " Your words are saved until you send them or delete them, for 7 days at most."));
+      var a = el("div", "tact");
+      if (f.can_retry) { var r = el("a", "tbtn", "Try again"); r.href = "/outbox/" + f.id + "/retry"; a.appendChild(r); }
+      else a.appendChild(el("a", "tbtn", "Show my words")).href = "/outbox/" + f.id + "/retry";
+      a.appendChild(btn("tbtn", "Delete", "Delete the saved words", function (ev) {
+        ev.target.disabled = true;
+        post("/outbox/" + f.id + "/discard").then(function () { load(); }).catch(function () { ev.target.disabled = false; failed(); });
+      }));
+      c.appendChild(a);
+      host.appendChild(c);
+    });
+  }
   function render() {
     if (!D) return;                                /* a search typed before the first load finished */
     var was = openIds();
+    failedReplies();
     header(); pills(); buckets();
     syncHeaderOffset(); scheduleStuck();
     [].forEach.call(document.querySelectorAll(".thread"), function (t) {

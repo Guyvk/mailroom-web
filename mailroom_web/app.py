@@ -28,7 +28,7 @@ from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
 from . import security, datefmt, crypto, supportview
-from .security import SecretBox, csrf_ok, csrf_token_for, hash_token
+from .security import SecretBox, csrf_ok, csrf_token_for, hash_token, new_token
 from . import prefs as prefs_mod, words as words_mod
 from .tenant import MailboxLimitReached, TenantScope
 
@@ -98,6 +98,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         rw = context.get("_words")
         return Markup(rw.text(text) if rw is not None else text)
 
+    templates.env.globals["failure_reason"] = sender.failure_reason
     templates.env.globals["W"] = _w
 
     @pass_context
@@ -373,10 +374,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- auth pages --------------------------------------------------------
     @app.get("/login")
-    def login_page(request: Request, next: str = "", user=Depends(current_user)):
+    def login_page(request: Request, next: str = "", password: str = "", user=Depends(current_user)):
         if user and not user.is_demo:
             return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
-        return render(request, "login.html", next=auth.safe_next(next))
+        # One box and one button for the email link; "Use my password" shows the password box (a GET, no script).
+        return render(request, "login.html", next=auth.safe_next(next), password_mode=bool(password))
 
     @app.get("/join")
     def join_page(request: Request, next: str = "", code: str = "", user=Depends(current_user)):
@@ -397,21 +399,22 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         clean = auth.clean_email(email)
         if clean is None:
             return render(request, page, status=400, next=auth.safe_next(next),
-                          error="That does not look like an email address.", **extra)
-        if password and not link and form != "join":       # "Email me a link" wins over a filled-in password
+                          password_mode=bool(password and not link), error="That does not look like an email address.", **extra)
+        if password and not link and form != "join":       # the sign-in link button wins over a filled-in password
             ip, now = request.client.host if request.client else "?", utcnow()
             if not (password_tries.allow(("ip", ip), 30, now) and password_tries.allow(("email", hash_token(clean)), 10, now)):
-                return render(request, page, status=429, next=auth.safe_next(next), email=clean,
-                              error="Too many tries. Wait a few minutes, or use \"Email me a link\".")
+                return render(request, page, status=429, next=auth.safe_next(next), email=clean, password_mode=True,
+                              error="Too many tries. Wait a few minutes, or ask for a sign-in link.")
             user = auth.login_with_password(db, clean, password)
             if user is None:                               # one answer for unknown, no password set and wrong
-                return render(request, page, status=400, next=auth.safe_next(next), email=clean,
+                return render(request, page, status=400, next=auth.safe_next(next), email=clean, password_mode=True,
                               error="That email address and password do not match. If you never set a password, "
-                                    "use \"Email me a link\".")
+                                    "ask for a sign-in link instead.")
             return signed_in(db, user, next)
+        browser = new_token()                    # the code works only in the browser that asked
         try:
-            auth.request_link(db, settings, mailer, clean, next_path=next,
-                              invite_code=invite_code)
+            sent = auth.request_link(db, settings, mailer, clean, next_path=next,
+                                     invite_code=invite_code, browser=browser)
         except Exception as e:
             # Never a bare 500: say what happened, keep the address typed in. No address in the log.
             detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
@@ -420,17 +423,25 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, page, status=503, next=auth.safe_next(next), email=clean, **extra,
                           error="We could not send the sign-in email just now. "
                                 "Please try again in a few minutes.")
-        # Same answer whether or not the address is known, or rate limited.
-        return render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes))
+        # The same page whether or not the address is known (it shows the address the visitor typed,
+        # and the limit message is the same for every address).
+        resp = render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes),
+                      email=clean, limited=not sent, minutes=settings.magic_link_window_minutes,
+                      next=auth.safe_next(next), code_box=sent)
+        if sent:
+            resp.set_cookie(CODE_COOKIE, browser, max_age=auth.CODE_MINUTES * 60, httponly=True, samesite="lax",
+                            secure=settings.secure_cookies, path="/auth")
+        return resp
 
     def signed_in(db, user, next_path):
         """Start a session and go to the right first screen (shared by magic link and Google)."""
         session_token = auth.start_session(db, settings, user)
         target = auth.safe_next(next_path)
-        if not target and not TenantScope(db, user, settings, secretbox).mailboxes():
-            fresh = (utcnow() - user.created_at).total_seconds() < 900
-            if fresh and not user.is_demo:             # a1: first sign-in goes straight to Connect; starter sets are offered later
-                TenantScope(db, user, settings, secretbox).start_begin()
+        no_mailbox = not TenantScope(db, user, settings, secretbox).mailboxes()
+        # The first sign-in of a new account marks it as new (a1, a14, a15), also when its link leads to a certain page.
+        if no_mailbox and not user.is_demo and (utcnow() - user.created_at).total_seconds() < 900:
+            TenantScope(db, user, settings, secretbox).start_begin()
+        if not target and no_mailbox:
             target = "/mailboxes/new"                  # connect a mailbox, then the Digest
         if not target:                         # the user's own start tab, at sign-in only
             start = TenantScope(db, user, settings, secretbox).prefs()["start_tab"] if not user.is_demo else "today"
@@ -502,10 +513,59 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return resp
 
     @app.get("/auth/verify")
-    def verify_page(request: Request, token: str = "", next: str = ""):
-        # A GET never spends the link (mail scanners prefetch links); the
-        # button below is a POST.
-        return render(request, "verify.html", token=token, next=auth.safe_next(next))
+    def verify_page(request: Request, token: str = "", next: str = "", user=Depends(current_user), db=Depends(get_db)):
+        # A GET never spends the link (mail scanners prefetch links); the page posts itself
+        # (static/verify.js) and its button is a POST. Someone signed in as another address is asked first.
+        member = user if user is not None and not user.is_demo else None
+        if not auth.link_live(db, token):                 # say so at once, not after the press
+            return render(request, "verify.html", status=400, token="", next=auth.safe_next(next),
+                          email=auth.link_email(db, token) or "", error=LINK_GONE)
+        other = member is not None and member.email != auth.link_email(db, token)
+        return render(request, "verify.html", token=token, next=auth.safe_next(next),
+                      signed_in_as=member.email if other else "")
+
+    LINK_GONE = "This link has expired or was already used."
+    CODE_COOKIE = "mr_code"
+    code_ip = intake_mod.Limiter(window=timedelta(minutes=10))
+
+    @app.post("/auth/code")
+    def code_submit(request: Request, code: str = Form(""), email: str = Form(""), next: str = Form(""),
+                    db=Depends(get_db)):
+        """The 6-digit code from the sign-in mail, typed in the browser that asked for it. The browser cookie
+        picks the code; nothing in this request names an account. Same answers for every address."""
+        shown = auth.clean_email(email) or ""                     # only shown back, never used to find a code
+        def again(error, status=400, live=True):
+            r = render(request, "link_sent.html", status=status, life=auth.link_life(settings.magic_link_minutes),
+                       email=shown, limited=False, minutes=settings.magic_link_window_minutes,
+                       next=auth.safe_next(next), code_box=live, code_error=error)
+            if not live:
+                r.delete_cookie(CODE_COOKIE, path="/auth")
+            return r
+        ip = request.client.host if request.client else "?"
+        if not code_ip.allow(ip, 30, utcnow()):
+            return again("Too many tries. Wait a few minutes, then ask for a new sign-in link.", 429, live=False)
+        try:
+            user, why = auth.consume_code(db, settings, request.cookies.get(CODE_COOKIE, ""), code,
+                                          allow_new=ending.load(settings) is None, exempt=settings.admin_emails,
+                                          invite_required=settings.signup_mode == "invite",
+                                          ttl_minutes=settings.magic_link_minutes)
+        except auth.InviteRequired as need:
+            r = render(request, "invite_only.html", ticket=need.ticket, next=auth.safe_next(next),
+                       waitlist_url=settings.waitlist_url)
+            r.delete_cookie(CODE_COOKIE, path="/auth")
+            return r
+        except auth.SignupClosed:
+            return render(request, "verify.html", status=400, token="",
+                          error="Mailroom is closing and no longer accepts new accounts.")
+        if user is None:
+            if why == "code":
+                return again("That code did not work. Check it and try again.")
+            if why == "tries":
+                return again("Too many wrong codes. Ask for a new sign-in link.", live=False)
+            return again("This code has expired or was already used. Ask for a new sign-in link.", live=False)
+        resp = signed_in(db, user, next)
+        resp.delete_cookie(CODE_COOKIE, path="/auth")
+        return resp
 
     @app.post("/auth/verify")
     def verify_submit(request: Request, token: str = Form(""), next: str = Form(""),
@@ -517,6 +577,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                      ttl_minutes=settings.magic_link_minutes)
         except auth.InviteRequired as need:
             # The address is proven: ask for the code here instead of a dead end (no second mail).
+            auth.drop_codes(db, request.cookies.get(CODE_COOKIE, ""))
             return render(request, "invite_only.html", ticket=need.ticket, next=auth.safe_next(next),
                           waitlist_url=settings.waitlist_url)
         except auth.SignupClosed:
@@ -524,11 +585,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           error="Mailroom is closing and no longer accepts new accounts.")
         if user is None:
             return render(request, "verify.html", status=400, token="",
-                          error="This link has expired or was already used. Ask for a new one.")
+                          error=LINK_GONE)
+        auth.drop_codes(db, request.cookies.get(CODE_COOKIE, ""))
         return signed_in(db, user, next)
 
-    INVITE_GONE = ("This link has expired or was already used. Log in with the address it was sent to: "
-                   "your place is saved for it.")
+    INVITE_GONE = ("This link has expired or was already used. Your place is saved for the address "
+                   "it was sent to: ask for a sign-in link and you are in.")
 
     @app.get("/auth/welcome")
     def welcome_page(request: Request, token: str = "", user=Depends(current_user), db=Depends(get_db)):
@@ -538,7 +600,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if member is not None and member.email == auth.invite_link_email(db, token):
             return RedirectResponse("/", status_code=303)
         if not auth.invite_link_live(db, token):
-            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE,
+                          email=auth.invite_link_email(db, token) or "")
         return render(request, "welcome.html", token=token, signed_in_as=member.email if member else "")
 
     @app.post("/auth/welcome")
@@ -555,7 +618,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, "welcome.html", status=400, token="",
                           error="Mailroom is closing and no longer accepts new accounts.")
         if user is None:
-            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE,
+                          email=auth.invite_link_email(db, token) or "")
         return signed_in(db, user, "")
 
     invite_ip = intake_mod.Limiter()
@@ -671,6 +735,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       history_pending=any(b.months_read < settings.history_months for b in boxes),
                       replies_off=request.query_params.get("replies") == "off",
                       connected=request.query_params.get("connected") == "1",
+                      failed_replies=[] if user.is_demo else scope.failed_replies(utcnow()),
                       problems=[b for b in boxes if b.last_error])
 
     # --- carbon copy of the Mac page (slices 38-41), behind /m/ until a view is whole ---
@@ -710,6 +775,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         out["note"] = note
         out["replies_off"] = request.query_params.get("replies") == "off"
         out["connected"] = request.query_params.get("connected") == "1"      # a16: the page right after Connect says it worked
+        out["failed_replies"] = [] if scope.user.is_demo else [
+            dict(f, when=f["when"].isoformat()) for f in scope.failed_replies(utcnow())]   # a reply the mail server refused (stored state)
         # Mailboxes still on their first sync: the Digest says "Reading your mail" and polls.
         out["first_sync"] = [{"label": b.label, "months_read": b.months_read}
                              for b in boxes if not b.last_sync_at and not b.last_error]
@@ -1866,6 +1933,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
                       default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
+                      password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
                       open_section="login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
                           "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
@@ -1881,7 +1949,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       access_log=scope.access_log(), saved=request.query_params.get("saved") == "1")
 
     @app.post("/settings/password")
-    def password_save(request: Request, current: str = Form(""), new: str = Form(""), again: str = Form(""),
+    def password_save(request: Request, current: str = Form(""), new: str = Form(""), again: str | None = Form(None),
                       remove: str = Form(""), scope=Depends(scope_for), db=Depends(get_db)):
         """Set, change or remove the optional account password. Errors travel as fixed codes."""
         token = request.cookies.get(auth.SESSION_COOKIE)
@@ -1892,14 +1960,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if remove == "yes":
                 auth.remove_password(db, scope.user, current, token)
             else:
-                auth.set_password(db, scope.user, new, again, current, token)
+                auth.set_password(db, scope.user, new, new if again is None else again, current, token)
         except auth.PasswordRefused as e:
             return RedirectResponse("/settings?password=" + e.code, status_code=303)
         try:
             auth.password_notice(settings, mailer, email, removed=remove == "yes")
         except Exception as e:                 # the change stands; only the notice failed
             log.error("password notice failed error_type=%s", type(e).__name__)
-        return RedirectResponse("/settings?saved=1&password=" + ("removed" if remove == "yes" else "set"), status_code=303)
+        return RedirectResponse("/settings?password=" + ("removed" if remove == "yes" else "set"), status_code=303)
 
     @app.post("/settings/support")
     def support_switch(on: str = Form(""), scope=Depends(scope_for)):
@@ -2909,13 +2977,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/", status_code=303)
 
     def reply_page(request, scope, message_id, body="", cc=None, errors=None,
-                   status=200, review=False, ai_note=None):
+                   status=200, review=False, ai_note=None, notice=None):
         ctx = scope.reply_context(message_id)
         chosen = ctx["cc_options"] if cc is None else cc
         used, limit = scope.ai_usage(utcnow())
         return render(request, "reply_review.html" if review else "reply.html",
                       user=scope.user, ctx=ctx, undo_seconds=settings.undo_seconds, body=body, chosen=chosen,
-                      errors=errors or [], status=status, ai_note=ai_note,
+                      errors=errors or [], status=status, ai_note=ai_note, notice=notice,
                       ai_used=used, ai_limit=limit)
 
     # An AI draft only fills the reply box. It is never sent on its own: the
@@ -2984,6 +3052,28 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         row = scope.outbox_item(outbox_id)
         wait = max(0, int((row.send_after - utcnow()).total_seconds())) if row.status == "queued" else 0
         return render(request, "outbox.html", user=scope.user, row=row, wait=wait)
+
+    # A reply the mail server refused (owner decision 18 Dec 2026): its text is kept sealed for 7 days. Try again
+    # only OPENS the normal reply box with the words filled in (nothing is sent, nothing changes: pressing it
+    # twice is harmless); the usual Review, confirm=yes, undo window and a NEW outbox row follow.
+    @app.get("/outbox/{outbox_id}/retry")
+    def failed_retry(request: Request, outbox_id: int, scope=Depends(scope_for)):
+        row = scope.failed_reply(outbox_id, utcnow())
+        notice = "This reply was not sent. Your words are filled in below; read them and send again."
+        try:
+            ctx = scope.reply_context(row.message_ref) if row.message_ref is not None else None
+        except HTTPException:
+            ctx = None
+        if ctx is None or not ctx["can_send"]:        # the original is gone: the words can be copied, nothing can be sent
+            return render(request, "failed_text.html", user=scope.user, row=row, to=json.loads(row.to_json or "[]"))
+        return reply_page(request, scope, row.message_ref, body=row.body_text, notice=notice)
+
+    @app.post("/outbox/{outbox_id}/discard")
+    def failed_discard(outbox_id: int, request: Request, scope=Depends(scope_for)):
+        scope.discard_failed_reply(outbox_id)
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse({"ok": True})
+        return RedirectResponse("/", status_code=303)
 
     @app.post("/outbox/{outbox_id}/undo")
     def outbox_undo(outbox_id: int, scope=Depends(scope_for)):

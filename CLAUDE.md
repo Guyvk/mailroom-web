@@ -58,7 +58,13 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    (kind `welcome`), the same guarded hand-off and the same wipe, to exactly one address (the one typed on the intake form), no Cc.
    Outbox content (body, recipients, subject) is wiped when the row is final;
    the journal keeps status, times, ids, counts, a body hash and length, and
-   error class names. Changing any of this is the owner's call.
+   error class names. **The one exception (owner decision of 18 December 2026):** a `reply` row the mail server
+   definitely refused (`failed`; never `uncertain`, `welcome`, `sent` or `cancelled`) keeps its body, recipients and
+   subject, sealed with the user's data key like every outbox column, until the retry has been sent (or ended `uncertain`: it may have gone out), the person presses
+   Delete, or 7 days after the failure (`sender.purge_failed`, the worker, by age). It also takes that reply's own Handled
+   mark off the conversation (only that mark, only if unchanged) and shows a warning on the Digest from the stored row,
+   with Try again (opens the normal reply box with the words filled in, then Review, `confirm=yes`, undo window and a NEW
+   row; the failed row is never sent) and Delete. In the export; removed by delete-everything. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
    against the visitor's cookie (`test_every_post_route_requires_csrf`). There are three
    exceptions, all called with no cookie: the payment provider's webhook (`/webhooks/stripe`, Stripe: its HMAC signature
@@ -66,15 +72,23 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    that test asserts both answer 401 without valid credentials. The third is the public intake form
    (exactly `POST /hi/<token>`, matched by the full route pattern and no other path or method, invariant 29): a guest has no cookie, the private link token is its authentication (a made-up
    token is a plain 404, asserted by the same test), backed by a honeypot, a per-IP limit, the flood guard and a 16 KB body cap. New
-   forms include `csrf_token`. Magic links are spent by POST, never by GET (the invite link's page posts itself, invariant 7).
+   forms include `csrf_token`. Magic links are spent by POST, never by GET (the sign-in link's page and the invite link's page post themselves with a small script file, and keep their button for browsers without scripts, invariant 7). The 6-digit sign-in code (`POST /auth/code`) is an ordinary CSRF-checked POST.
 7. **Sign-in links:** random, stored hashed, single use, 4 hours (owner decision 21 Nov; at most 5 requests per address per 15 minutes).
+   **Sign-in code (simple start a8, migration 0030):** the same mail carries a 6-digit code (`secrets.randbelow`), stored only as a keyed hash
+   (HMAC from `MAILROOM_SECRET_KEY`, bound to its own link row) on `login_tokens`, compared in constant time. It works only in the browser that asked
+   (a random HttpOnly cookie `mr_code`, stored hashed), for 10 minutes, with 5 tries per code (a try is counted and committed before the compare) and
+   15 tries per address per 15 minutes, 30 per IP per 10 minutes; spending the code spends its link; the link opened in the browser that asked ends the code, opened in any other
+   browser (a phone, a mail scanner) it leaves the code alive there for its 10 minutes; a new request makes
+   a new code and the old one is unreachable. Wrong, expired, used, other-browser and unknown-address all get the same wording; the Check your
+   email page shows the typed address for every address and the limit message is the same for known and unknown ones; neither codes nor
+   addresses are logged. A sign-in link page (`/auth/verify`) says at once when the link is dead and offers a new one; a browser signed in as someone else is asked first, never switched by itself. Tests: `tests/test_signin_code.py`, `tests/test_signin_pages.py`.
    The one-click link in an invite mail (`/auth/welcome`, owner decision 18 Dec) lives 14 days: it can only create the
    invited address's account, never sign in an existing one, and asks first in a browser signed in as someone else. Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https. **Optional password (owner decision 18 Dec):** set only by a
    signed-in user under Settings, Logging in; stored as a salted scrypt hash, never logged, shown or exported; 10+ characters; tries are limited
    per address and per IP; unknown address, no password and wrong password get one answer; it never creates an account (the address was proven
    first). Changing or removing it needs the current password or a sign-in less than 30 minutes old, ends all other sessions and mails a
-   notice. The email link always keeps working. Tests: `tests/test_password.py`.
+   notice. The email link always keeps working. Settings > Logging in (top of Settings) asks for one box with Show. Tests: `tests/test_password.py`.
 8. **Mailbox failures stay local.** One mailbox failing never affects another;
    a failed sync stores nothing but its own `last_error`.
 9. **Limits:** max 6 mailboxes per user (server-side); stored mail deleted after 12 months.

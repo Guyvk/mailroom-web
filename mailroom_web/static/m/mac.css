@@ -1954,3 +1954,14 @@ body.boardwide.docked .board{padding-right:min(480px,92vw)}
 .boardtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .boardtabs[hidden]{display:none}
 .boardtabs .btab[aria-pressed="true"]{font-weight:600;border-color:var(--accent,#2563eb)}
+.pwrow{display:flex;gap:8px;align-items:stretch}
+.pwrow input{flex:1;min-width:0}
+.rnote.ok{display:block;color:var(--accent,#1a6b3a)}
+
+/* A reply that was not sent: stays on the Digest until Try again or Delete (b1) */
+.failedreply{border:1px solid rgba(255,180,171,.42);border-radius:12px;padding:12px 14px;margin:0 0 12px;background:var(--surface,transparent)}
+.failedreply .ft{font-weight:600;color:var(--error)}
+.failedreply .fx{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.failedreply .tact{margin-top:9px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.failedreply .tbtn{background:transparent;border:1px solid var(--border-strong);border-radius:8px;padding:8px 14px;min-height:40px;color:inherit;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.failedreply .tbtn:hover{border-color:var(--accent);color:var(--accent)}

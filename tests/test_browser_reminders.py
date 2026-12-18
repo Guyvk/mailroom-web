@@ -14,10 +14,10 @@ pytestmark = pytest.mark.browser
 def _sign_in(page, live):
     page.goto(live.url + "/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a link").click()
+    page.get_by_role("button", name="Email me a sign-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
-    page.get_by_role("button", name="Sign in to Mailroom").click()
+    page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
     page.wait_for_url(lambda u: "/login" not in u and "token=" not in u)
 
 

@@ -1,0 +1,9 @@
+{# One box and one button to ask for a new sign-in link. Same for every address. #}
+<form method="post" action="/login" class="resend">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="link" value="1">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <label for="resend-email">Your email address</label>
+  <input id="resend-email" name="email" type="email" autocomplete="username" value="{{ email or '' }}" required>
+  <button class="primary" type="submit">Email me a {{ resend_word or 'new one' }}</button>
+</form>

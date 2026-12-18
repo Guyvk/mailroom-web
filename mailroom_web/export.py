@@ -135,6 +135,9 @@ def make_zip(data) -> bytes:
         z.writestr("feedback.csv", _csv(
             [(r["created"], r["screen"], r["text"]) for r in data.get("feedback", [])],
             ["created", "screen", "text"]))
+        z.writestr("unsent_replies.csv", _csv(          # owner decision 18 Dec 2026: the person's own words, while kept (7 days)
+            [(r["failed"], "; ".join(r["to"]), "; ".join(r["cc"]), r["subject"], r["text"])
+             for r in data.get("failed_replies", [])], ["failed", "to", "cc", "subject", "text"]))
         conv = data["conversations"]
         z.writestr("conversations.csv", _csv(
             [(c["date"], c["direction"], c["mailbox"], c["from"], c["to"], c["cc"], c["subject"],
@@ -143,7 +146,8 @@ def make_zip(data) -> bytes:
         z.writestr("conversations.json", json.dumps(conv, indent=1, ensure_ascii=False))
         z.writestr("README.txt",
                    "Everything Mailroom keeps about you. Message text is not stored by Mailroom, "
-                   "so it is not here; your mail stays in your own mailbox.\n")
+                   "so it is not here; your mail stays in your own mailbox. The one exception is a reply of "
+                   "yours that could not be sent: your own words are kept for 7 days and are in unsent_replies.csv.\n")
     return buf.getvalue()
 
 
