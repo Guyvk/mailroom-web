@@ -25,8 +25,9 @@
   ('imports', 'Imports', import_runs|length|string),
   ('data', 'Your data', ''),
 ] %}
-<section class="view on" id="view-settings" data-open="{{ open_section }}">
+<section class="view on" id="view-settings" data-open="{{ open_section }}"{% if refused %} data-typed="{{ typed_json }}" data-typed-action="{{ typed_action }}"{% endif %}>
   <p class="lede">Settings</p>
+  {% if refused %}<p class="error" role="alert" id="settingsRefused">{{ refused }}</p>{% endif %}
   <p class="sub">Reminders and what you have handled first, then how Mailroom looks and talks to you. Your choices are saved to your account; only which cards are open is remembered by each browser.{% if saved %} <b class="ok" role="status">Saved.</b>{% endif %}</p>
   <div class="setwrap">
     <nav class="setnav" aria-label="Settings sections">

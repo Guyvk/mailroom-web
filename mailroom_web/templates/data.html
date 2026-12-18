@@ -30,10 +30,11 @@
   <h2>Disconnect and delete everything</h2>
   {% if payment_on %}<p class="hint">Deleting your account does not carry your purchase over: signing up again needs a new purchase or an invite code.</p>{% endif %}
   <p>This deletes your account, your mailboxes (the saved passwords and sign-ins), everything stored from your mail, your reminders and rules. Your real mailboxes are not touched. Backups of the deleted data are gone after {{ backup_days }} days, by {{ gone_by }}.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/data/delete">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="confirm">Type delete to confirm</label>
-    <input id="confirm" name="confirm" autocomplete="off" required>
+    <input id="confirm" name="confirm" autocomplete="off" value="{{ typed }}" required>
     <div class="actions"><button class="danger" type="submit">Delete everything</button></div>
   </form>
 </div>

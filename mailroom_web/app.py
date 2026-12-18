@@ -170,6 +170,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if not (declared.isascii() and declared.isdecimal()) or int(declared) > categories_mod.MAX_REQUEST_BYTES:
                 raise HTTPException(413, "That request is too large.")
         form = await request.form()
+        try:         # what was typed, so a refused Settings form can show it again (b2); never logged
+            request.state.typed = {}
+            for k, v in form.multi_items():
+                if isinstance(v, str):
+                    request.state.typed.setdefault(k, []).append(v[:4000])
+        except Exception:
+            request.state.typed = {}
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
             raise HTTPException(403, "Your form expired. Go back, reload the page and try again.")
@@ -349,6 +356,35 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 log.warning("error page words failed error_type=%s", type(e).__name__)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
+    # b2: a refused save in Settings shows the page again with the message on top and what was typed still there.
+    # JSON callers (X-CSRF-Token header or Accept: json: the page scripts) and every other path keep the JSON answer.
+    SETTINGS_SECTIONS = (("/settings/intake", "intake"), ("/settings/boards", "boards"), ("/settings/prefs", "rhythm"),
+                         ("/settings/tokens", "apps"), ("/settings/conflicts", "apps"), ("/settings/ai", "ai"),
+                         ("/settings/password", "login"), ("/settings/welcome", "welcome"), ("/settings", "morning"))
+    UNTYPED = re.compile(r"pass|current|secret|key|token|csrf|again|^new$", re.I)
+
+    async def _settings_refused(request, exc):
+        path = request.url.path
+        if (request.method != "POST" or exc.status_code not in (400, 409, 422) or not isinstance(exc.detail, str)
+                or not (path == "/settings" or path.startswith("/settings/"))
+                or request.headers.get("x-csrf-token") or "json" in request.headers.get("accept", "").lower()):
+            return None
+        section = next(sec for pre, sec in SETTINGS_SECTIONS if path == pre or path.startswith(pre + "/"))
+        try:
+            with session_factory() as db:
+                user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+                if user is None or user.is_demo:
+                    return None
+                scope = TenantScope(db, user, settings, secretbox)
+                crypto.store_new_key(db)
+                scope.ms, scope.ai_limiter = ms, ai_limiter
+                typed = {k: v for k, v in getattr(request.state, "typed", {}).items() if not UNTYPED.search(k)}
+                return _settings_view(request, scope, status=exc.status_code, refused=exc.detail,
+                                      refused_section=section, typed=typed, typed_action=path)
+        except Exception as e:
+            log.warning("settings refusal page failed error_type=%s", type(e).__name__)
+            return None
+
     # Starlette's own class, so an address that matches no route gets the same plain page.
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
@@ -358,6 +394,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             rw = _words_for(request)         # the plain error line in the user's own words (slice 64)
             if rw is not None:
                 exc.detail = rw.text(exc.detail)
+        refused = await _settings_refused(request, exc)
+        if refused is not None:
+            return refused
         if exc.status_code in (403, 404):
             # Whoever is signed in keeps the navigation (on a phone the bar is the only way around).
             user = None
@@ -1907,7 +1946,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def settings_page(request: Request, scope=Depends(scope_for)):
         return _settings_view(request, scope)
 
-    def _settings_view(request, scope, status=200, welcome_form=None, welcome_error="", welcome_note=""):
+    def _settings_view(request, scope, status=200, welcome_form=None, welcome_error="", welcome_note="",
+                       refused="", refused_section="", typed=None, typed_action=""):
         zones = list(morning.COMMON_ZONES)
         if scope.user.timezone not in zones:
             zones.insert(0, scope.user.timezone)
@@ -1915,6 +1955,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         intake_info = scope.intake_state()
         return render(request, "m/settings.html", status=status, user=scope.user, view="settings", zones=zones,
                       welcome_error=welcome_error, welcome_note=welcome_note,
+                      refused=refused, typed_json=json.dumps(typed or {}), typed_action=typed_action,
                       ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
                       ai_sort_used=scope.ai_sort_usage(utcnow())[0], ai_sort_unoffered=scope.ai_sort_unoffered(),
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
@@ -1935,9 +1976,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
                       password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
-                      open_section="login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
+                      open_section=refused_section or ("login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
                           "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
-                              "imports" if request.query_params.get("undone") else "")),
+                              "imports" if request.query_params.get("undone") else ""))),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
@@ -2485,8 +2526,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/data")
     def data_page(request: Request, scope=Depends(scope_for)):
+        return _data_view(request, scope)
+
+    def _data_view(request, scope, status=200, error="", typed=""):
         gone = utcnow() + timedelta(days=settings.backup_days)
-        return render(request, "data.html", user=scope.user, backup_days=settings.backup_days,
+        return render(request, "data.html", user=scope.user, status=status, error=error, typed=typed, backup_days=settings.backup_days,
                       payment_on=settings.payment_required, access_log=scope.access_log(),
                       support=scope.support_status(),
                       gone_by=gone.strftime("%d %B %Y"))
@@ -2514,7 +2558,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/data/delete")
     def data_delete(request: Request, confirm: str = Form(""), scope=Depends(scope_for)):
         if confirm.strip().lower() != "delete":
-            raise HTTPException(400, "Type the word delete to confirm.")
+            return _data_view(request, scope, status=400, error="Type the word delete to confirm.", typed=confirm[:40])
         scope.delete_everything()
         resp = render(request, "deleted.html", user=None, backup_days=settings.backup_days,
                       gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"))
