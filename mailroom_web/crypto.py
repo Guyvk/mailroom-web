@@ -407,6 +407,13 @@ def _keys_are_stored(session):
     session.info.pop("mr_new", None)
 
 
+def store_new_key(session):
+    """Commit a data key that was only just made, before the request opens a second session for the same user:
+    that one would wait for this transaction, and this request for that one, for ever (18 Dec 2026)."""
+    if session.info.get("mr_new") and not (session.new or session.dirty or session.deleted):
+        session.commit()
+
+
 @event.listens_for(Session, "after_transaction_end")
 def _end_of_transaction(session, transaction):
     """Whatever ended the outermost transaction without a commit (close, a failed flush, an error), a key made in it
