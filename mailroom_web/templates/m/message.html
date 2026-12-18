@@ -11,7 +11,7 @@
     <dd>{{ msg.from_name or msg.from_addr }}{% if msg.from_name %} <span class="maddr">&lt;{{ msg.from_addr }}&gt;</span>{% endif %}{% if msg.date %} &middot; <time datetime="{{ msg.date.isoformat() }}">{{ msg.date|ago }}, {{ msg.date|when }}</time>{% endif %}</dd>
     {% if to_people %}<dt>To</dt><dd>{% for n, e in to_people %}{% if not loop.first %}, {% endif %}{{ n or e }}{% if n %} <span class="maddr">&lt;{{ e }}&gt;</span>{% endif %}{% endfor %}</dd>{% endif %}
     {% if cc_people %}<dt>Cc</dt><dd>{% for n, e in cc_people %}{% if not loop.first %}, {% endif %}{{ n or e }}{% if n %} <span class="maddr">&lt;{{ e }}&gt;</span>{% endif %}{% endfor %}</dd>{% endif %}
-    {% if not user.is_demo and msg.direction == "inbox" %}
+    {% if msg.direction == "inbox" %}
     <dt>Contact</dt>
     <dd>{% if contact_id %}<a class="act crm" href="{{ '/m/crm?open=' ~ contact_id if 'crm' in carbon_views else '/contacts/' ~ contact_id }}" title="Open this contact card in the CRM">{{ msg.from_name or msg.from_addr }} &mdash; open the contact card</a>
       {% else %}<a class="act crm" href="/m/crm?newemail={{ msg.from_addr|urlencode }}{% if msg.from_name %}&amp;newname={{ msg.from_name|urlencode }}{% endif %}" title="Add this sender to the CRM">+ CRM</a> <span class="maddr">not in your CRM yet</span>{% endif %}</dd>
@@ -27,7 +27,7 @@
   {% endif %}
   <div class="macts">
     {% if can_reply %}<a class="btn primary" href="/m/today?open={{ msg.id }}">Reply</a>{% endif %}
-    {% if not user.is_demo %}<button type="button" class="btn" id="oppBtn" data-mid="{{ msg.id }}" title="Make an opp of this: a piece of work that might happen, on the Pipeline board">+ Opp</button> <span class="maddr" id="oppSay" role="status"></span>{% endif %}
+    <button type="button" class="btn" id="oppBtn" data-mid="{{ msg.id }}" title="Make an opp of this: a piece of work that might happen, on the Pipeline board">+ Opp</button> <span class="maddr" id="oppSay" role="status"></span>
     <a class="btn" href="/m/today">Back to the Digest</a>
   </div>
 </section>
