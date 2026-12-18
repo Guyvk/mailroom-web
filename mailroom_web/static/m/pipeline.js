@@ -316,8 +316,8 @@
       var list = D.projects.filter(function (o) { return o.stage === key && oppMatches(o, q) && oppOk(o, dq); });
       if (isFinal(key)) list.sort(function (a, b) { return String(b.closed_at || "").localeCompare(String(a.closed_at || "")); });
       cols.push(pipeColumn(key, s[1], list.length, list.map(oppCard).join("") || '<div class="pempty">' + (q || dq ? "Nothing matches."
-        : key === liveFirst() ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or drag a reminder in."
-        : isFinal(key) ? "Nothing closed yet." : "Drag a card here.") + "</div>"));
+        : key === liveFirst() ? "Nothing here yet. Press <b>+ New opportunity</b> above, <b>+ Opp</b> on a message, or " + (TOUCH ? "press Make it an opportunity on a reminder" : "drag a reminder in") + "."
+        : isFinal(key) ? "Nothing closed yet." : (TOUCH ? "Use Move to\u2026 on a card." : "Drag a card here.")) + "</div>"));
     });
     box.innerHTML = cols.join("");
     box.style.gridTemplateColumns = "repeat(" + cols.length + ",272px)";
@@ -326,8 +326,12 @@
     });
     var live = D.projects.filter(function (o) { return !isFinal(o.stage); }).length, closed = D.projects.length - live;
     $("pipeSub").textContent = cards.length + " " + (cards.length === 1 ? "reminder" : "reminders") + ", " + live + " " +
-      (live === 1 ? "opportunity"/*w*/ : "opportunities"/*w*/) + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. Drag to move, sideways or up and down.";
+      (live === 1 ? "opportunity"/*w*/ : "opportunities"/*w*/) + " live, " + closed + " closed. A card opens beside the board; that is where it is edited. " + (TOUCH ? "Use Move to\u2026 on a card to move it." : "Drag to move, sideways or up and down.");
   }
+
+  /* Touch screens cannot drag: there the hints name the Move to... box on every card (simple start b11). */
+  var TOUCH = false;
+  try { TOUCH = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch (e) { TOUCH = false; }
 
   /* The way back for archived opportunities, including ones whose contact is gone: a list, newest change first. */
   function renderArchived(box) {
