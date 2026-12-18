@@ -72,7 +72,7 @@ class Web:
     def sign_in(self, page):
         page.goto(self.url + "/login")
         page.get_by_label("Your email address").fill(EMAIL)
-        page.get_by_role("button", name="Email me a link").click()
+        page.get_by_role("button", name="Email me a sign-in link").click()
         page.wait_for_load_state("load")
         if not self.mailer.outbox:
             raise SystemExit("sign-in mail not sent; page says: " + page.inner_text("body")[:300])

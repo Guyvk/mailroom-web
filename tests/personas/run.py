@@ -346,7 +346,7 @@ def signin(rec, lab):
     pg = rec.page
     pg.goto(lab.url + "/login")
     pg.get_by_label("Your email address").fill(lab.email)
-    pg.get_by_role("button", name="Email me a link").click()
+    pg.get_by_role("button", name="Email me a sign-in link").click()
     pg.get_by_role("heading", name="Check your email").wait_for()
     pg.goto(lab.login_link())
     pg.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself

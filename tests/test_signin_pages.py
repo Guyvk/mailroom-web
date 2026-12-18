@@ -113,3 +113,42 @@ def test_address_is_not_in_the_log(site, caplog):
     caplog.set_level(logging.DEBUG)
     site.post(site.client(), "/login", {"email": "secret.person@example.com"})
     assert "secret.person" not in caplog.text
+
+
+# --- a9: one box, one main button, "Use my password" opens the password box ----
+def test_login_page_has_one_box_and_one_main_button(site):
+    c = site.client()
+    r = c.get("/login")
+    assert r.status_code == 200
+    assert "Email me a sign-in link</button>" in r.text and "Use my password" in r.text
+    assert 'type="password"' not in r.text and "only if you set one" not in r.text
+    assert r.text.count('type="submit"') == 1 or r.text.count("<button") == 1
+
+
+def test_use_my_password_opens_the_password_box_and_back(site):
+    c = site.client()
+    r = c.get("/login?password=1&next=%2Fcontacts")
+    assert 'type="password"' in r.text and ">Log in</button>" in r.text
+    assert "Email me a sign-in link instead" in r.text and "next=/contacts" in r.text
+    assert "Email me a sign-in link</button>" not in r.text
+
+
+def test_password_login_and_link_still_work_and_wrong_answers_are_the_same(site):
+    from mailroom_web import auth
+    site.login("pw@example.com")
+    with site.factory() as db:
+        u = db.scalar(select(User).where(User.email == "pw@example.com"))
+        db.execute(update(User).where(User.id == u.id).values(password_hash=__import__("mailroom_web.security", fromlist=["x"]).hash_password("correct horse battery")))
+        db.commit()
+    c = site.client()
+    assert site.post(c, "/login", {"email": "pw@example.com", "password": "correct horse battery"}).status_code == 303
+    outs = []
+    for email, pw in (("pw@example.com", "wrong password here"), ("nobody@example.com", "wrong password here"),
+                      ("known@example.com", "wrong password here")):
+        r = site.post(site.client(), "/login", {"email": email, "password": pw})
+        assert r.status_code == 400 and 'type="password"' in r.text      # stays in password mode
+        outs.append(re.sub(r'value="[^"]*"', "", r.text))
+    assert outs[0] == outs[1] == outs[2]                                  # unknown, wrong and no password: one answer
+    n = len(site.mailer.outbox)
+    r = site.post(site.client(), "/login", {"email": "pw@example.com", "link": "1"})
+    assert r.status_code == 200 and len(site.mailer.outbox) == n + 1

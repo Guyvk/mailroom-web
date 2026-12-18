@@ -373,10 +373,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- auth pages --------------------------------------------------------
     @app.get("/login")
-    def login_page(request: Request, next: str = "", user=Depends(current_user)):
+    def login_page(request: Request, next: str = "", password: str = "", user=Depends(current_user)):
         if user and not user.is_demo:
             return RedirectResponse(auth.safe_next(next) or "/", status_code=303)
-        return render(request, "login.html", next=auth.safe_next(next))
+        # One box and one button for the email link; "Use my password" shows the password box (a GET, no script).
+        return render(request, "login.html", next=auth.safe_next(next), password_mode=bool(password))
 
     @app.get("/join")
     def join_page(request: Request, next: str = "", code: str = "", user=Depends(current_user)):
@@ -397,17 +398,17 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         clean = auth.clean_email(email)
         if clean is None:
             return render(request, page, status=400, next=auth.safe_next(next),
-                          error="That does not look like an email address.", **extra)
-        if password and not link and form != "join":       # "Email me a link" wins over a filled-in password
+                          password_mode=bool(password and not link), error="That does not look like an email address.", **extra)
+        if password and not link and form != "join":       # the sign-in link button wins over a filled-in password
             ip, now = request.client.host if request.client else "?", utcnow()
             if not (password_tries.allow(("ip", ip), 30, now) and password_tries.allow(("email", hash_token(clean)), 10, now)):
-                return render(request, page, status=429, next=auth.safe_next(next), email=clean,
-                              error="Too many tries. Wait a few minutes, or use \"Email me a link\".")
+                return render(request, page, status=429, next=auth.safe_next(next), email=clean, password_mode=True,
+                              error="Too many tries. Wait a few minutes, or ask for a sign-in link.")
             user = auth.login_with_password(db, clean, password)
             if user is None:                               # one answer for unknown, no password set and wrong
-                return render(request, page, status=400, next=auth.safe_next(next), email=clean,
+                return render(request, page, status=400, next=auth.safe_next(next), email=clean, password_mode=True,
                               error="That email address and password do not match. If you never set a password, "
-                                    "use \"Email me a link\".")
+                                    "ask for a sign-in link instead.")
             return signed_in(db, user, next)
         try:
             sent = auth.request_link(db, settings, mailer, clean, next_path=next,
