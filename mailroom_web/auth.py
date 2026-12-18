@@ -185,12 +185,18 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
                         return None
                 ticket = new_ticket(db, email, now, ttl_minutes)
                 raise InviteRequired(ticket)
-        if db.info.get("mr_kek"):          # slice 67: the new account's own data key, made with the account
-            from . import crypto
-            db.flush()
-            crypto.ring_for(db, user.id)
+        _make_key(db, user)
     db.commit()
     return user
+
+
+def _make_key(db, user):
+    """Slice 67: a new account's own data key, made in the same transaction as the account. Every way to make an
+    account must call this: a page that has to make the key itself also reads it on a second connection."""
+    if db.info.get("mr_kek"):
+        from . import crypto
+        db.flush()
+        crypto.ring_for(db, user.id)
 
 
 def new_ticket(db, email: str, now, ttl_minutes: int = 15) -> str:
@@ -255,6 +261,7 @@ def redeem_ticket(db, ticket: str, code: str, now=None, allow_new: bool = True, 
     if spent.rowcount != 1:
         db.rollback()
         return None, "gone"
+    _make_key(db, user)
     db.commit()
     return user, ""
 
