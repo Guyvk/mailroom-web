@@ -85,7 +85,7 @@
             } : null);
           });
         })
-        .catch(function () { p.disabled = false; p.title = "That did not work. Try again."; });
+        .catch(function () { p.disabled = false; toast("That did not work", "Try again.", null, true); });
     }
   });
 
@@ -98,9 +98,9 @@
   }
 
   /* A small toast (the Mac's: a title, a line, an Undo), built with textContent only. */
-  function toast(title, text, undo) {
+  function toast(title, text, undo, bad) {
     var host = $("toasts"); if (!host) return;
-    var t = document.createElement("div"); t.className = "toast ok";
+    var t = document.createElement("div"); t.className = bad ? "toast bad" : "toast ok";
     var tt = document.createElement("div"); tt.className = "tt"; tt.textContent = title;
     var x = document.createElement("button"); x.type = "button"; x.className = "tclose"; x.textContent = "×"; x.setAttribute("aria-label", "Dismiss");
     tt.appendChild(x); t.appendChild(tt);

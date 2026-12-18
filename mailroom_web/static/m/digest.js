@@ -815,6 +815,11 @@
       });
       f.appendChild(cc);
     }
+    if (!info.can_send) {                      /* the reason, in view (a phone has no hover text) */
+      var nosend = el("p", "rnote bad", "This mailbox cannot send yet. Add the outgoing server.");
+      nosend.setAttribute("role", "status");
+      f.appendChild(nosend);
+    }
     f.appendChild(note);
     f.appendChild(ta);
     ta.addEventListener("keydown", function (e) {
@@ -917,7 +922,7 @@
         box.appendChild(para("Sent as the text above: each link goes in beside its words.", "hint"));
       box.appendChild(para("It goes in " + x.seconds + " seconds. Until then the notice on the left has an Undo; after that it is gone and cannot be taken back.", "hint"));
       askModal("Send this reply?", box, [
-        { label: "Send it", cls: "primary", fn: function () { doSend(r, x.body, x.cc, body, ccs); } },
+        { label: "Send it", cls: "primary", fn: function () { doSend(r, x.body, x.cc, body, ccs, sendBtn); } },
         { label: "Cancel", safe: true }]);
     }).catch(function () {
       sendBtn.disabled = false;
@@ -963,9 +968,19 @@
         [["Show the text", function () { showAttempt(a.id); }, true], ["Discard", function () { clearAttempt(a.id); }]], null, { sticky: true });
     });
   }
-  function doSend(r, cleanBody, cleanCc, typed, typedCc) {
+  var sendingNow = {};                          /* one send at a time per message: a second press does nothing */
+  function doSend(r, cleanBody, cleanCc, typed, typedCc, sendBtn) {
+    if (sendingNow[r.id]) return;
+    sendingNow[r.id] = true;
+    var label = sendBtn ? sendBtn.textContent : "";
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending..."; }
+    function settle() {
+      delete sendingNow[r.id];
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = label; }
+    }
     var attempt = noteAttempt(r, typed, typedCc);
     postJ("/m/api/messages/" + r.id + "/reply/send", { body: typed, cc: typedCc, confirm: "yes" }).then(function (x) {
+      settle();
       if (!x.ok) {
         failAttempt(attempt, x.error || "");
         toast("bad", "Not sent", (x.error || "That did not work.") + "\n\nYour reply is still in the box.",
@@ -984,6 +999,7 @@
           countdownText: function (n) { return "From " + x.from + "\n" + x.subject + "\nGoes in " + n + (n === 1 ? " second." : " seconds."); },
           countdownDone: "It goes out now. Settings, Sent shows what happened." });
     }).catch(function () {
+      settle();
       failAttempt(attempt, "Could not reach Mailroom.");
       toast("bad", "Not sent", "Could not reach Mailroom.\n\nYour reply is still in the box.",
         [["Dismiss", function () { clearAttempt(attempt); }]], null, { sticky: true });
