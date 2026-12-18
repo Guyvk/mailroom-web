@@ -151,6 +151,16 @@
     for (var i = 0; i < boxes.length; i++) if (boxes[i].value && boxes[i].value.trim()) return true;
     return !!list.querySelector(".msg.expanded .reply, .laterq, .fix, .sending");
   }
+  /* b12: while the first sync runs, ask the small status call; the whole Digest is loaded only when it changed. */
+  function watch() {
+    return fetch("/m/api/digest/status", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function (s) {
+        if (D && s.stamp === D.stamp && s.reading) { pollTimer = setTimeout(function () { pollTimer = null; watch(); }, 5000); return; }
+        return load();
+      })
+      .catch(function () { load(); });
+  }
   function load() {
     /* The old pages' undo bar (?rule= / ?later= / ?pile=) comes back from the server as a toast. */
     var qs = first ? window.location.search : "";
@@ -172,7 +182,7 @@
         }
         /* First sync still running: look again every 5 seconds until it is done. */
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-        if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; load(); }, 5000);
+        if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; watch(); }, 5000);
         else if (pendingRender) pollTimer = setTimeout(function () { pollTimer = null; if (!editing()) { pendingRender = false; render(); } else load(); }, 5000);
       })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
@@ -737,7 +747,8 @@
     ta.name = "body"; ta.rows = 4; ta.setAttribute("spellcheck", "true");
     ta.placeholder = "Write a reply, or pick an opening above.";
     ta.addEventListener("input", function () { grow(ta); });
-    var lang = function () { return REPLY_LANG[r.id] || detectLang(r, text); };
+    var twoLangs = info.switch !== false;      /* simple start b7: a newer account has English openings until it sets a second language */
+    var lang = function () { return !twoLangs ? "en" : (REPLY_LANG[r.id] || detectLang(r, text)); };
     var note = el("div", "rnote");
     var sc = el("div", "rscaf");
     SCAF.forEach(function (x) {
@@ -797,7 +808,7 @@
         var t = scaffoldText(r, id, lang()); ta.value = t; ta.setAttribute("data-scaf", t.trim()); grow(ta);
       }
     });
-    side.appendChild(flip);
+    if (twoLangs) side.appendChild(flip);
     sc.appendChild(side);
     f.appendChild(sc);
     if (info.cc && info.cc.length) {
@@ -814,6 +825,11 @@
         cc.appendChild(l);
       });
       f.appendChild(cc);
+    }
+    if (!info.can_send) {                      /* the reason, in view (a phone has no hover text) */
+      var nosend = el("p", "rnote bad", "This mailbox cannot send yet. Add the outgoing server.");
+      nosend.setAttribute("role", "status");
+      f.appendChild(nosend);
     }
     f.appendChild(note);
     f.appendChild(ta);
@@ -917,7 +933,7 @@
         box.appendChild(para("Sent as the text above: each link goes in beside its words.", "hint"));
       box.appendChild(para("It goes in " + x.seconds + " seconds. Until then the notice on the left has an Undo; after that it is gone and cannot be taken back.", "hint"));
       askModal("Send this reply?", box, [
-        { label: "Send it", cls: "primary", fn: function () { doSend(r, x.body, x.cc, body, ccs); } },
+        { label: "Send it", cls: "primary", fn: function () { doSend(r, x.body, x.cc, body, ccs, sendBtn); } },
         { label: "Cancel", safe: true }]);
     }).catch(function () {
       sendBtn.disabled = false;
@@ -963,9 +979,19 @@
         [["Show the text", function () { showAttempt(a.id); }, true], ["Discard", function () { clearAttempt(a.id); }]], null, { sticky: true });
     });
   }
-  function doSend(r, cleanBody, cleanCc, typed, typedCc) {
+  var sendingNow = {};                          /* one send at a time per message: a second press does nothing */
+  function doSend(r, cleanBody, cleanCc, typed, typedCc, sendBtn) {
+    if (sendingNow[r.id]) return;
+    sendingNow[r.id] = true;
+    var label = sendBtn ? sendBtn.textContent : "";
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending..."; }
+    function settle() {
+      delete sendingNow[r.id];
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = label; }
+    }
     var attempt = noteAttempt(r, typed, typedCc);
     postJ("/m/api/messages/" + r.id + "/reply/send", { body: typed, cc: typedCc, confirm: "yes" }).then(function (x) {
+      settle();
       if (!x.ok) {
         failAttempt(attempt, x.error || "");
         toast("bad", "Not sent", (x.error || "That did not work.") + "\n\nYour reply is still in the box.",
@@ -984,6 +1010,7 @@
           countdownText: function (n) { return "From " + x.from + "\n" + x.subject + "\nGoes in " + n + (n === 1 ? " second." : " seconds."); },
           countdownDone: "It goes out now. Settings, Sent shows what happened." });
     }).catch(function () {
+      settle();
       failAttempt(attempt, "Could not reach Mailroom.");
       toast("bad", "Not sent", "Could not reach Mailroom.\n\nYour reply is still in the box.",
         [["Dismiss", function () { clearAttempt(attempt); }]], null, { sticky: true });
@@ -1103,7 +1130,7 @@
       });
     });
     if (parts) mb.insertBefore(line, pre);
-    var f = d.filed;
+    var f = d.filed || r.filed;                /* b13: the Digest rows carry it */
     mb.appendChild(el("div", "meta", (d.email || r.email || "") + (f ? " · filed here because " + f.reason : "")));
     if (d.opp && trackBtn) {
       trackBtn.textContent = "Opp ✓"; trackBtn.classList.add("on");
@@ -1133,14 +1160,14 @@
     if (open) { try { m.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { /* old browser */ } }
     if (open && !pre.getAttribute("data-loaded")) {
       pre.textContent = "Loading…";
-      fetch("/m/api/messages/" + r.id, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      fetch("/m/api/messages/" + r.id + "?filed=row", { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (x) { if (!x.ok) throw new Error("http"); return x.json(); })
         .then(function (d) {
           pre.textContent = d.error || d.text || "No plain-text body.";
           pre.setAttribute("data-loaded", "1");
           r.signoff = d.signoff || "";
           openedExtras(mb, pre, d, trackBtn, r);
-          if (!D.demo) replyBox(r, rep, d.reply, d.text, d);
+          replyBox(r, rep, d.reply, d.text, d);
           fitOpen(m);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });
@@ -1306,7 +1333,7 @@
     else toast("warn", "Still checking", "Your mailboxes are slow to answer. The page updates by itself when they are read.");
   }
   function fetchWait(tries) {
-    fetch("/m/api/digest", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    fetch("/m/api/digest/status", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (d) {
         if (d.checking && tries < 60) { setTimeout(function () { fetchWait(tries + 1); }, 3000); return; }

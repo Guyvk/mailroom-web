@@ -115,7 +115,7 @@ def test_plus_crm_opens_a_new_contact_with_name_and_address(site):
     assert "newemail" in crm and "newname" in crm
     from .helpers import make_mailbox
     from .test_today import add
-    c = site.login("owner@example.com")
+    c = site.plain(site.login("owner@example.com"))
     u, mb = make_mailbox(site)
     mid = add(site, u, mb, "ann@x.org", 2, "Hello")
     row = [r for b in c.get("/m/api/digest").json()["buckets"] for r in b["items"] if r["id"] == mid][0]
@@ -168,7 +168,7 @@ def test_legacy_css_is_scoped_and_in_sync():
 def test_opened_message_shows_to_cc_contact_and_why_it_was_filed():
     from .conftest import Site
     site = Site(carbon_views=("today", "crm", "pipeline"))
-    c = site.login("owner@example.com")
+    c = site.plain(site.login("owner@example.com"))
     u, mb = make_mailbox(site)
     news = add(site, u, mb, "news@x.org", 3, "Weekly", bulk=True)
     ann = add(site, u, mb, "ann@x.org", 2, "Re: plan")

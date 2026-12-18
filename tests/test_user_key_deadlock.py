@@ -6,7 +6,7 @@ import time
 from sqlalchemy import delete, func, select, text
 
 from mailroom_web import db as dbmod
-from mailroom_web.models import User, UserKey
+from mailroom_web.models import User, UserKey, UserPref
 
 from .pgfixture import pg_cluster, pg_url  # noqa: F401  (fixtures)
 from .test_confirm_invite import claim, ticket_of
@@ -85,3 +85,18 @@ def test_waiting_for_a_lock_has_an_end(pg_url):
     with engine.connect() as conn:
         assert conn.execute(text("SHOW lock_timeout")).scalar() == "15s"
     engine.dispose()
+
+
+def test_a_refused_settings_save_does_not_wait_for_itself(pg_url):
+    """b2: the refusal page opens a second connection after the request; an account without a key must not block on it."""
+    site = invite_site(database_url=pg_url)
+    c = signed_up_with_a_code(site)
+    with site.factory() as db:
+        db.execute(delete(UserPref))        # sealed with the old key: an account without a key has no sealed rows
+        db.execute(delete(UserKey))
+        db.commit()
+    began = time.monotonic()
+    r = site.post(c, "/settings/boards", {"name": ""})
+    assert r.status_code in (400, 409) and 'id="settingsRefused"' in r.text
+    assert time.monotonic() - began < dbmod.LOCK_TIMEOUT_MS / 1000 / 2
+    assert keys(site) == 1

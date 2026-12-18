@@ -260,3 +260,14 @@ def test_the_website_privacy_page_has_the_same_text_as_the_app_and_the_same_numb
     assert app_text == site_text
     heads = lambda t: re.findall(r"<h[12][^>]*>(.*?)</h[12]>", t)
     assert heads(app_text) == heads(site_text) and len(heads(site_text)) == 10
+
+
+# --- simple start b9: a visitor who cannot sign in finds the support address on Help ----------------------
+def test_help_shows_the_support_address_to_visitors_only_and_nothing_when_unset():
+    from .conftest import Site
+    s = Site(support_email="help@example.org")
+    page = s.client().get("/help").text
+    assert 'mailto:help@example.org' in page and "Cannot log in?" in page
+    assert "Cannot log in?" not in s.login("someone@example.com").get("/help").text    # signed in: the form is there
+    none = Site(support_email="")                    # config falls back to its default only through the env; blank means none
+    assert "Cannot log in?" not in none.client().get("/help").text

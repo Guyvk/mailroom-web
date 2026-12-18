@@ -21,6 +21,7 @@
 </head>
 <body>
 <main>
+  {% if mode == 'owner' %}<p class="small back"><a href="/m/today">&larr; Back to Mailroom</a></p>{% endif %}
   <h1>Let's stay in touch!</h1>
   {% if intro %}<p class="small intro">{{ intro }}</p>{% endif %}
 
@@ -45,7 +46,7 @@
       <div class="tel">
         <label class="sr" for="cc">Country code</label><select id="cc" name="country" aria-label="Country code"></select>
         <input id="phone" name="phone" type="tel" autocomplete="tel-national" maxlength="40"
-               inputmode="tel" enterkeyhint="next" placeholder="06 1234 5678" value="{{ form.phone or '' }}">
+               inputmode="tel" enterkeyhint="next" placeholder="+44 7700 900123" value="{{ form.phone or '' }}">
       </div>
       <p class="saved" id="saved" aria-live="polite"></p>
     </div>
@@ -131,6 +132,7 @@
     <button class="btn" id="add" type="submit">Add</button>
     {% if mode == 'owner' %}
     <p class="small">This goes straight into your contact list. You can undo it right after.</p>
+    <p class="small" id="whyloc">Your phone may ask to share its location. That is only to note where you met this person, and you can say no.</p>
     <p class="small" id="where" hidden>📍 Where we met is noted too, from this
       phone's location.</p>
     {% if intake_link %}<p class="small"><a href="{{ intake_link }}">Your form for guests</a></p>{% endif %}

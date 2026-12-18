@@ -44,7 +44,7 @@
   {% for key, name in piles.items() %}<a class="pill" href="/piles/{{ key }}"><span class="dot pile-{{ key }}" aria-hidden="true"></span>{{ name }} <b class="n">{{ counts.get(key, 0) }}</b></a>{% endfor %}
 </nav>{% endif %}
 {% for b in problems %}
-<div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b.last_error }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
+<div class="card alert"><strong>{{ b.label }}</strong> could not sync: {{ b|mbproblem }} <a href="/mailboxes/{{ b.id }}/edit">Fix it</a></div>
 {% endfor %}
 {% if replies_off %}
 <div class="card" role="status"><p>Connected. Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works. <a href="/mailboxes">Fix it under Mailboxes</a>.</p></div>

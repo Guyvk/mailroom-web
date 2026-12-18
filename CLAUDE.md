@@ -159,7 +159,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
 19. **Feedback and check-ins are narrow.** The Feedback button (`/feedback`) saves a note the user wrote (text up to 2000
     characters, the screen path, a PNG/JPEG under 1 MB only when the user ticked "Attach a screenshot (Mailroom support will
-    see it)") per user, sealed (invariant 30), at most 10 a day, mails it once to `SUPPORT_EMAIL` with no auto-reply, and is
+    see it)"; a picture chosen without the tick is refused with the note kept in the form, rule 30) per user, sealed (invariant 30), at most 10 a day, mails it once to `SUPPORT_EMAIL` with no auto-reply, and is
     deleted with the account; a screenshot is deleted after 30 days (`beta.purge_screenshots`). Since slice 67 the admin page
     lists feedback without its text (id, user id, date, screen, has screenshot); a screenshot is served only to admins and each
     opening is written to that user's staff access log. Beta invite mails are sent only by an admin from `/admin`. Check-in mails
@@ -357,7 +357,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     access log (actor `system`); the public intake form opens the owner's key per guest request.
     `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Technical settings,
     off by default, 24 h, logged) and the staff access log (`access_log`, `accesslog.py`, fixed codes and ids only, shown
-    under Your data, "Mailroom staff access: none") are the only ways staff touch content. Not sealed (documented on
+    under Your data, "Mailroom staff access: none") are the only ways staff touch content; the other is a feedback
+    screenshot the user ticked to attach, and a picture chosen without the tick is never stored (owner decision, point b14:
+    the form comes back with "You chose a picture but did not tick the box" and the typed note still in it, nothing is saved
+    until the user presses Send again, with the tick or without the picture). Not sealed (documented on
     /security): account email, payments, dates/counts/flags, thread keys of rules/reminders/project links, board/stage and
     contact-field names, preferences, token names. Honest limit stated on /privacy and /security: the server holds the keys
     to work while the user is away. Tests: `tests/test_encryption.py`; TOMs: `docs/legal/TOMS.md`.
@@ -399,6 +402,17 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   looked up once (`domainlookup.py`, rule 10's spirit): only the domain goes to two fixed hosts, no redirects, 2 s, never a host the
   domain controls, no private names, any failure gives today's form; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
   tests never use the network.
+- **Failures and speed (18 Dec 2026, points b2-b5, b12-b14).** A refused Settings save (a 400/409 from a `/settings/*` POST made
+  by a plain form, not by a page script or `/m/api`) shows Settings again with the message on top and what was typed (never
+  a password or key) back in the boxes; a mistyped "delete" does the same on Your data. A mailbox problem is always shown through
+  `providers.plain_sync_error` (never the server's words) with a next step. The Digest has a small status call
+  (`/m/api/digest/status`: counts and a stamp only) for the waiting; its rows carry the "filed here because" reason
+  (`TenantScope.filed_for`, same wording as `filed_here`); a read-only request loads each kind of mail once
+  (`TenantScope.reuse_lists`). Contacts are scanned from stored mail by the worker for the user's own job after a sync
+  (`worker.scan_contacts`, `sync_contacts` through that user's own scope), not on a look. Static scripts and styles whose
+  address carries `?v=<release>` may be kept by the browser; a user with their own words (rule 31) gets a private copy
+  that is never kept (`&w=1` in its address); pages and API answers carry no such header. Tests: `tests/test_failures_b*.py`;
+  `tests/bench_b12_b13.py` measures (not collected).
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.
 - Dates are timezone-aware UTC (`UTCDateTime` type refuses naive values).
 - Tests inject a fake IMAP (`tests/fakeimap.py`), a memory mailer and a stub

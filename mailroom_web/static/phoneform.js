@@ -1,7 +1,7 @@
 /* Carbon copy of the script in the Mac's intake/index.html (the owner's iPhone form): same country picker, same
    "Saved as +…" line, same chips and date button, same project switch, same checks and messages. Only the backend
    call differs: it posts to this server (the guest link /hi/<token>, or /m/add for the signed-in owner) instead of
-   Supabase, and there is no phone location and no self-update check (this page is served fresh on every open). */
+   Supabase, and there is no self-update check (this page is served fresh on every open). */
 (function(){
 const FIELDS_FORM = document.getElementById('f');
 const POST_URL = FIELDS_FORM.dataset.post;
@@ -12,7 +12,8 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_AHEAD_DAYS = 1095;      // mirrors the server's three years
 
 /* [iso, name, calling code]. Netherlands first, then the places this
-   archive's mail comes from, then the rest alphabetically. */
+   archive's mail comes from, then the rest alphabetically. The picker itself starts on the browser's region
+   (b7), or on "Country" when that is unknown: never on a guess. */
 const COUNTRIES = [
   ['NL','Netherlands','31'],['PT','Portugal','351'],['GB','United Kingdom','44'],
   ['DE','Germany','49'],['BE','Belgium','32'],['FR','France','33'],['ES','Spain','34'],
@@ -38,20 +39,48 @@ const flag = iso => String.fromCodePoint(...[...iso].map(c => 0x1F1E6 + c.charCo
 const $ = id => document.getElementById(id);
 const form = $('f'), err = $('err'), add = $('add'), cc = $('cc'), phone = $('phone');
 
-cc.innerHTML = COUNTRIES.map(([iso, name, code], i) =>
-  `<option value="${iso}"${i === 0 ? ' selected' : ''}>${flag(iso)} +${code} · ${name}</option>`).join('');
+/* Where the device is, read from its time zone: the browser's language says little (English browsers say US or GB
+   everywhere, and a wrong country stores a wrong number). Only then the region of the language, never US or GB from
+   the language alone; else no country is chosen. */
+const ZONES = {'Europe/Amsterdam':'NL','Europe/Lisbon':'PT','Atlantic/Madeira':'PT','Atlantic/Azores':'PT','Europe/London':'GB',
+  'Europe/Berlin':'DE','Europe/Brussels':'BE','Europe/Paris':'FR','Europe/Madrid':'ES','Atlantic/Canary':'ES','Europe/Rome':'IT',
+  'Europe/Dublin':'IE','Europe/Vienna':'AT','Europe/Zurich':'CH','Europe/Copenhagen':'DK','Europe/Stockholm':'SE','Europe/Oslo':'NO',
+  'Europe/Helsinki':'FI','Europe/Warsaw':'PL','America/New_York':'US','America/Detroit':'US','America/Chicago':'US','America/Denver':'US',
+  'America/Phoenix':'US','America/Los_Angeles':'US','America/Anchorage':'US','Pacific/Honolulu':'US'};
+function browserRegion(){
+  let zone = '';
+  try { zone = ZONES[Intl.DateTimeFormat().resolvedOptions().timeZone] || ''; } catch(e) { zone = ''; }
+  if(zone && COUNTRIES.some(c => c[0] === zone)) return zone;
+  const langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+  for(const l of langs){
+    const m = /^[A-Za-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(l || '');
+    const iso = m ? m[1].toUpperCase() : '';
+    if(iso && iso !== 'US' && iso !== 'GB' && COUNTRIES.some(c => c[0] === iso)) return iso;
+  }
+  return '';
+}
+const START_COUNTRY = browserRegion();
+/* An example number that fits the chosen country (invented, in the ranges kept free for fiction where there are any). */
+const EXAMPLES = {NL:'06 1234 5678', PT:'912 345 678', GB:'07700 900123', DE:'01512 3456789', BE:'0470 12 34 56',
+  FR:'06 12 34 56 78', ES:'612 34 56 78', US:'(555) 010-0123', CA:'(555) 010-0123', IT:'312 345 6789', IE:'085 123 4567'};
+const NO_COUNTRY_EXAMPLE = '+44 7700 900123';
+function showExample(){ phone.placeholder = cc.value ? (EXAMPLES[cc.value] || 'Phone number') : NO_COUNTRY_EXAMPLE; }
+cc.innerHTML = '<option value="">Country</option>' + COUNTRIES.map(([iso, name, code]) =>
+  `<option value="${iso}"${iso === START_COUNTRY ? ' selected' : ''}>${flag(iso)} +${code} · ${name}</option>`).join('');
 /* Closed, the select shows only the flag and code; open, the whole name. */
 function shortLabel(){
   for(const o of cc.options){
+    if(!o.value) continue;
     const [iso, name, code] = COUNTRIES.find(c => c[0] === o.value);
     o.textContent = o.selected ? `${flag(iso)} +${code}` : `${flag(iso)} +${code} · ${name}`;
   }
 }
 cc.addEventListener('focus', () => { for(const o of cc.options){
+  if(!o.value) continue;
   const [iso, name, code] = COUNTRIES.find(c => c[0] === o.value);
   o.textContent = `${flag(iso)} +${code} · ${name}`; } });
 cc.addEventListener('blur', shortLabel);
-cc.addEventListener('change', () => { shortLabel(); showSaved(); });
+cc.addEventListener('change', () => { shortLabel(); showSaved(); showExample(); });
 shortLabel();
 
 /* The one rule: what is stored is + and digits, ready to dial.
@@ -65,6 +94,7 @@ function e164(){
   if(d.startsWith('+')) return '+' + d.slice(1).replace(/\+/g, '');
   d = d.replace(/\+/g, '');
   if(d.startsWith('00')) return '+' + d.slice(2);
+  if(!cc.value) return '';          // a national number needs its country: the submit check says so
   const [iso, , code] = COUNTRIES.find(c => c[0] === cc.value);
   if(code === '1' && d.length === 11 && d.startsWith('1')) d = d.slice(1);
   else if(!KEEPS_ZERO.has(iso)) d = d.replace(/^0+/, '');
@@ -75,6 +105,7 @@ function showSaved(){
   $('saved').innerHTML = n ? `Saved as <b>${n}</b>` : '';
 }
 phone.addEventListener('input', showSaved);
+showExample();
 
 /* When to catch up: a chip fills the date, the date can be picked
    directly, and pressing a lit chip again clears it. */
@@ -204,6 +235,9 @@ form.addEventListener('submit', async ev => {
   ev.preventDefault();
   err.classList.remove('show');
   const v = read();
+  const typed = phone.value.trim().replace(/[^\d+]/g, '');
+  if(typed.replace(/\+/g, '') && !cc.value && !typed.startsWith('+') && !typed.startsWith('00'))
+    return fail('Choose the country for this phone number, or start the number with + and the country code.', 'cc');
   if(!v.name) return fail('Please fill in your name.', 'name');
   if(!v.email && !v.phone) return fail('Please leave an email or a phone number.', 'email');
   if(v.email && !EMAIL.test(v.email)) return fail('That email address does not look right.', 'email');
@@ -271,7 +305,7 @@ function showDone(v, data){
   showProject(); showDue();
   document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed','false'));
   showPick(false);
-  cc.value = COUNTRIES[0][0]; shortLabel(); showSaved();
+  cc.value = START_COUNTRY; shortLabel(); showSaved(); showExample();
   form.hidden = true; $('done').hidden = false;
   window.scrollTo(0, 0);
 }

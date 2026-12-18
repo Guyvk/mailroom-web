@@ -79,6 +79,8 @@ def test_pipeline_from_a_message_asks_for_a_contact_then_opens_the_dialog(chromi
         known = msg(live, u, mb, "inbox", "sam@lee.example", "Sam Lee", 3, "Re: Brochure layout")
         msg(live, u, mb, "sent", "sam@lee.example", "Sam Lee", 2, "Re: Re: Brochure layout")
         stranger = msg(live, u, mb, "inbox", "who@nobody.example", "Who Else", 1, "Hello")
+        from mailroom_web import worker
+        worker.scan_contacts(live.factory, live.settings, live.box, {u})        # b13: the worker scans after a sync
         page.goto(live.url + f"/m/pipeline?message={stranger}")
         page.get_by_text("Not in the CRM yet").wait_for()
         assert "Press + CRM" in page.inner_text("#toasts")

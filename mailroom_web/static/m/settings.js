@@ -27,6 +27,25 @@
     window.scrollTo(0, Math.max(0, pc.getBoundingClientRect().top + window.scrollY - ((hd ? hd.offsetHeight : 0) + 12)));
   }
 
+  /* A refused save comes back with what was typed (names and values, never passwords): put it back. */
+  var view = $("view-settings"), typedRaw = view && view.getAttribute("data-typed");
+  if (typedRaw) {
+    try {
+      var typed = JSON.parse(typedRaw), act = view.getAttribute("data-typed-action");
+      Array.prototype.forEach.call(document.querySelectorAll("form"), function (f) {
+        if (f.getAttribute("action") !== act) return;
+        Object.keys(typed).forEach(function (name) {
+          var els = Array.prototype.filter.call(f.elements, function (x) { return x.name === name; });
+          els.forEach(function (el, i) {
+            var vals = typed[name];
+            if (el.type === "checkbox" || el.type === "radio") { el.checked = vals.indexOf(el.value) > -1; }
+            else if (el.type !== "hidden" && el.type !== "file" && el.type !== "password") { el.value = vals[Math.min(i, vals.length - 1)] === undefined ? "" : vals[i] !== undefined ? vals[i] : ""; }
+          });
+        });
+      });
+    } catch (e) { /* the page still shows the message */ }
+  }
+
   document.addEventListener("click", function (e) {
     var t = e.target;
     var sh = t.closest("[data-show]");
@@ -66,7 +85,7 @@
             } : null);
           });
         })
-        .catch(function () { p.disabled = false; p.title = "That did not work. Try again."; });
+        .catch(function () { p.disabled = false; toast("That did not work", "Try again.", null, true); });
     }
   });
 
@@ -79,9 +98,9 @@
   }
 
   /* A small toast (the Mac's: a title, a line, an Undo), built with textContent only. */
-  function toast(title, text, undo) {
+  function toast(title, text, undo, bad) {
     var host = $("toasts"); if (!host) return;
-    var t = document.createElement("div"); t.className = "toast ok";
+    var t = document.createElement("div"); t.className = bad ? "toast bad" : "toast ok";
     var tt = document.createElement("div"); tt.className = "tt"; tt.textContent = title;
     var x = document.createElement("button"); x.type = "button"; x.className = "tclose"; x.textContent = "×"; x.setAttribute("aria-label", "Dismiss");
     tt.appendChild(x); t.appendChild(tt);

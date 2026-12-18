@@ -31,13 +31,20 @@ def release() -> str:
     return _release
 
 
-def stamp(html: str) -> str:
+def stamp(html: str, own_words: bool = False) -> str:
+    """`?v=<release>` on every CSS/JS link. A page script of a user who set their own words (slice 64) is a private copy
+    that is never kept: its link says so (`&w=1`), so a browser that kept the plain copy asks again."""
     v = release()
-    return _LINK.sub(lambda m: f'{m.group(1)}?v={v}"', html)
+    def link(m):
+        extra = "&w=1" if own_words and m.group(1).startswith('src="/static/m/') else ""
+        return m.group(1) + "?v=" + v + extra + '"'
+    return _LINK.sub(link, html)
 
 
 class StampedTemplate(jinja2.Template):
     """Every rendered page links its CSS and JS with ?v=<release>."""
 
     def render(self, *args, **kwargs):
-        return stamp(super().render(*args, **kwargs))
+        ctx = args[0] if args and isinstance(args[0], dict) else kwargs
+        rw = ctx.get("_words")
+        return stamp(super().render(*args, **kwargs), bool(rw is not None and getattr(rw, "active", False)))

@@ -19,7 +19,7 @@
   <p>{% if b.auth_type == 'microsoft' %}Signed in with Microsoft. {% endif %}{{ counts[b.id] }} messages stored,
     {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% elif b.sync_requested or not b.last_attempt_at %}waiting for first sync{% else %}not synced yet{% endif %}.</p>
   {% if b.last_sync_at and b.months_read < months_target %}<p class="hint">{{ b.months_read }} of {{ months_target }} months read. Older mail is still coming in.</p>{% endif %}
-  {% if b.last_error %}<p class="error">Last problem: {{ b.last_error }}</p>
+  {% if b.last_error %}<p class="error">Last problem: {{ b|mbproblem }}</p>
   {% if b.auth_type == 'microsoft' and ms_enabled %}<form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ b.id }}"><button type="submit">Sign in with Microsoft again</button></form>{% endif %}{% endif %}
   <div class="pair">
     <a class="button" href="/mailboxes/{{ b.id }}/edit" aria-label="Edit {{ b.label }}">Edit</a>

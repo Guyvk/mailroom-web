@@ -61,3 +61,42 @@ def test_getting_started_card_on_the_first_digest_at_375px(chromium, live):  # n
         assert page.get_by_role("heading", name="Getting started").is_visible()
     finally:
         ctx.close()
+
+
+# --- the "app" builder (b6-b9, b11) at 375 px ---------------------------------------------------------
+def test_app_pages_fit_375px_and_the_phone_form_starts_without_a_wrong_country(chromium, live):  # noqa: F811
+    ctx = chromium.new_context(**PHONE, locale="en-US", timezone_id="Europe/Lisbon")
+    page = ctx.new_page()
+    page.set_default_timeout(10_000)
+    bad = []
+    page.on("pageerror", lambda e: bad.append(str(e)))
+    try:
+        _sign_in(page, live, "nora.test@gmail.com")
+        for path in ("/help", "/settings?apps=1", "/m/pipeline"):
+            page.goto(live.url + path)
+            assert page.evaluate("document.scrollingElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
+        page.goto(live.url + "/m/add")
+        assert page.get_by_role("link", name="Back to Mailroom").is_visible()
+        assert page.get_by_text("only to note where you met this person").is_visible()
+        assert page.locator("#cc").input_value() == "PT"                       # where the device is, not its English (US) language
+        assert page.locator("#phone").get_attribute("placeholder") == "912 345 678"
+        assert page.evaluate("document.scrollingElement.scrollWidth - document.documentElement.clientWidth") <= 0
+        page.locator("#cc").select_option("")
+        page.fill("#name", "Ada Test")
+        page.fill("#phone", "0612345678")
+        page.get_by_role("button", name="Add", exact=True).click()
+        assert "Choose the country" in page.locator("#err").inner_text()
+        page.get_by_role("link", name="Back to Mailroom").click()
+        page.wait_for_url(lambda u: "/m/today" in u)
+        assert not bad, bad
+    finally:
+        ctx.close()
+    for locale, zone, want in (("en-US", "UTC", ""), ("en", "Asia/Dubai", ""), ("nl-NL", "UTC", "NL")):      # unknown: no country chosen
+        ctx = chromium.new_context(**PHONE, locale=locale, timezone_id=zone)
+        p2 = ctx.new_page()
+        try:
+            _sign_in(p2, live, "nora.test@gmail.com")
+            p2.goto(live.url + "/m/add")
+            assert p2.locator("#cc").input_value() == want, (locale, zone)
+        finally:
+            ctx.close()

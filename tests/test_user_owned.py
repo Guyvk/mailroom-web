@@ -114,7 +114,15 @@ def test_everything_that_runs_without_the_user_leaves_theirs_byte_identical(tmp_
     with site2.factory() as db:
         mb_id = make_mailbox  # noqa: F841
     worker.sweep(site2.factory, site2.settings, site2.box, basic_server().connect, now=NOW, force=True)
-    unchanged("the worker's sync/classify pass")
+    # b13: the worker's pass now also scans the stored mail for contacts (it used to happen when someone looked at the
+    # CRM). It may ADD a contact for a real two-way exchange (no tags, nothing typed by the user); everything they
+    # had stays byte for byte, and no row they had is taken away.
+    after_pass = dump(create_engine(url), extra=EXTRA)
+    had = {r[0] for r in snap["contact tags"]}
+    assert all(r[1] == "" for r in after_pass["contact tags"] if r[0] not in had), "a scanned contact holds no tags"
+    kept = {**after_pass, "contact tags": [r for r in after_pass["contact tags"] if r[0] in had]}
+    assert kept == snap, "the worker's sync/classify pass"
+    snap = after_pass
     # 3. apply-defaults / setup script (dry run and apply)
     for apply in (False, True):
         import json

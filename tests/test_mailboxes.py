@@ -150,8 +150,9 @@ def test_last_error_is_shown(site):
     site.add_mailbox(c)
     with site.factory() as db:
         mb = db.scalar(select(Mailbox)); mb.last_error = "the server rejected the login"; db.commit()
-    assert "the server rejected the login" in c.get("/mailboxes").text
-    assert "the server rejected the login" in c.get("/").text
+    for url in ("/mailboxes", "/"):                 # b3: plain words and a next step, never the server's own text
+        page = c.get(url).text
+        assert "the server rejected the login" not in page and "enter the password again" in page
 
 
 def test_provider_pages_link_to_the_setup_pages(site):

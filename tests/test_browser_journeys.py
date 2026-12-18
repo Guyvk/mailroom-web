@@ -505,6 +505,8 @@ def test_contacts_journey(chromium, live, size, tmp_path):
     msg(live, u, mb, "inbox", "tom@becker-bau.example", "Tom Becker", 4, "Parking")
     msg(live, u, mb, "sent", "tom@becker-bau.example", "Tom Becker", 3, "Re: Parking")
     msg(live, u, mb, "inbox", "ana@studio-norte.example", "Ana Lopes", 1, "Second question")
+    from mailroom_web import worker
+    worker.scan_contacts(live.factory, live.settings, live.box, {u})          # b13: the worker scans after a sync
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
     page.get_by_role("button", name="Email me a sign-in link").click()

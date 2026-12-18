@@ -244,3 +244,27 @@ def test_test_mails_are_rate_limited_and_need_a_sending_mailbox(site):
           for _ in range(11)]
     assert ok[:10] == [200] * 10 and ok[10] == 400
     assert site.post(c, "/settings/welcome/test", {"mailbox_id": "", "subject": "s", "body": "b"}).status_code == 400
+
+
+# --- simple start b7: the phone country starts from the browser's region, never from a wrong one ----------
+def test_phone_form_script_starts_from_the_browsers_region_or_no_country():
+    import pathlib
+    js = (pathlib.Path(__file__).parent.parent / "mailroom_web/static/phoneform.js").read_text()
+    assert "browserRegion()" in js and "navigator.languages" in js
+    assert "<option value=\"\">Country</option>" in js                       # no country chosen when the region is unknown
+    assert "i === 0 ? ' selected'" not in js                                # Netherlands is no longer the start
+    assert "if(!cc.value) return '';" in js                                 # a national number needs its country
+    assert "Choose the country for this phone number" in js
+    assert "EXAMPLES[cc.value]" in js and "NO_COUNTRY_EXAMPLE" in js
+
+
+def test_phone_form_page_no_longer_shows_a_dutch_example(site):
+    c, link = turn_on(site)
+    page = site.client().get(link).text
+    assert "06 1234 5678" not in page and 'placeholder="+44 7700 900123"' in page
+
+
+def test_numbers_typed_with_plus_or_00_are_still_stored_as_typed(site):
+    c, link = turn_on(site)
+    assert guest(site, link, phone="+351912345678").status_code == 200
+    assert entries(site)[0].phone == "+351912345678"

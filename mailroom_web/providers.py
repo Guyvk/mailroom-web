@@ -161,6 +161,33 @@ def _login_refused(host: str) -> str:
             "offers app passwords, use one of those.")
 
 
+REENTER = " Open Mailboxes and enter the password again."
+
+
+def plain_sync_error(raw: str, host: str = "") -> str:
+    """b3: what the person sees for a mailbox the worker could not read (Digest, Settings > Warnings, the mails).
+    Same plain wording as the mailbox form (`plain_error`), never the server's own words, with a next step.
+    Pure text: no logging, nothing from `raw` is repeated except through `plain_error`'s own patterns."""
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    if "Could not reach Microsoft" in text:
+        return "Mailroom could not reach Microsoft just now. It will try again."
+    if "Sign in with Microsoft again" in text or (is_microsoft_host(host) and "the login" in text):
+        return "Microsoft asks you to sign in again. Open Mailboxes and press Sign in with Microsoft again."
+    if "saved password cannot be read" in text or "rejected the login" in text or "refused the login" in text:
+        base = ("The saved password cannot be read." if "saved password" in text
+                else plain_error(text, host).rstrip())
+        return base + REENTER
+    if text.startswith("Unexpected problem"):
+        return ("Mailroom could not read this mailbox just now. It will try again. "
+                "If it keeps failing, open Mailboxes and check the details.")
+    out = plain_error(text, host)
+    if out.startswith("That did not work"):
+        return "Mailroom could not read this mailbox. Open Mailboxes and check the details, or try again later."
+    return out + " Open Mailboxes to fix it."
+
+
 def plain_error(raw: str, host: str = "") -> str:
     """Turn a technical test-connection message into a sentence to act on.
     Never echoes server text (it can contain names or addresses). `host` is the incoming server the
@@ -178,7 +205,7 @@ def plain_error(raw: str, host: str = "") -> str:
         return f"We cannot find a server called {m.group(1)}. Check how it is spelled."
     if "private network" in text:
         return "That server address points inside a private network, which is not allowed."
-    if "rejected the login" in text:
+    if "rejected the login" in text or "refused the login" in text:
         return _login_refused(host)
     m = re.search(r"could not connect to (\S+?):(\d+)", text)
     if m:

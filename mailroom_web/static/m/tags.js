@@ -124,6 +124,7 @@
   function macOffer() {
     var have = {};
     D.tags.forEach(function (t) { have[t.name.toLowerCase()] = true; });
+    if (meta.mac_offer === false) return null;      /* simple start b7: only for accounts that use the Mac connector, or had them */
     var missing = MAC_FIVE.filter(function (n) { return !have[n]; });
     if (!missing.length || D.tags.length + missing.length > meta.max_tags) return null;
     var box = el("div", "catnewrow macoffer");

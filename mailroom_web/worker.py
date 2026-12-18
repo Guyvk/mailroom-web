@@ -36,6 +36,25 @@ def is_due(mb, settings, now) -> bool:
     return mb.last_attempt_at + timedelta(seconds=wait) <= now
 
 
+def scan_contacts(session_factory, settings, secretbox, user_ids) -> int:
+    """b13: add and refresh each user's contacts from their stored mail right after a sync, as that user's own
+    background job (their own scope), so a look at the CRM no longer scans every message. Counts only in the log."""
+    from .models import User
+    from .tenant import TenantScope
+    done = 0
+    for uid in sorted(set(user_ids)):
+        try:
+            with session_factory() as db:
+                user = db.get(User, uid)
+                if user is None or user.is_demo:
+                    continue
+                TenantScope(db, user, settings, secretbox).sync_contacts()
+                done += 1
+        except Exception as e:
+            log.warning("contact scan failed user=%s error_type=%s", uid, type(e).__name__)
+    return done
+
+
 def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
           transport=None, mailer=None, ms=None, ai=None, own_ai_http=None):
     """One pass. Returns (ok_count, failed_count)."""
@@ -67,6 +86,7 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         _ai_sort(session_factory, settings, secretbox, ids, locked, ai, own_ai_http, now)
         # the admin page's "oldest waiting" number, worked out here as each user's own job (slice 67)
         admin.measure(session_factory, settings, secretbox, synced_users, now)
+        scan_contacts(session_factory, settings, secretbox, synced_users)
     if mailer is not None:
         try:
             notify.check_health(session_factory, settings, mailer, now)

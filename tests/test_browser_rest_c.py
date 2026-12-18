@@ -120,7 +120,7 @@ def test_warning_notice_stays_until_put_away_and_comes_back_with_undo(chromium, 
         warn = page.locator(".toast.warn.hw")
         warn.wait_for()
         assert "1 of 1 account did not fetch" in warn.inner_text()
-        assert "Login failed" in warn.inner_text()
+        assert "Login failed" not in warn.inner_text() and "could not read this mailbox" in warn.inner_text()   # b3: plain words
         page.wait_for_timeout(1500)
         assert warn.count() == 1                         # no timer on it
         warn.get_by_role("button", name="Put this away").click()

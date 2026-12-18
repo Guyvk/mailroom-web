@@ -241,7 +241,11 @@ def test_feedback_screenshot_only_with_the_tick_logged_when_opened_and_gone_afte
     s2 = Site(admin_emails=("boss@example.com",))
     c = s2.login("owner@example.com")
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
-    s2.post(c, "/feedback", {"text": "no tick"}, files={"shot": ("s.png", png, "image/png")})
+    r = s2.post(c, "/feedback", {"text": "no tick"}, files={"shot": ("s.png", png, "image/png")})
+    assert r.status_code == 400 and "did not tick the box" in r.text and "no tick" in r.text      # b14: the note comes back
+    with s2.factory() as db:
+        assert db.scalars(select(Feedback)).all() == []             # the picture is never stored without the tick, nor the note
+    s2.post(c, "/feedback", {"text": "note only"})
     s2.post(c, "/feedback", {"text": "ZEBRA-FEEDBACK", "attach": "yes"}, files={"shot": ("s.png", png, "image/png")})
     with s2.factory() as db:
         a, b = db.scalars(select(Feedback).order_by(Feedback.id)).all()

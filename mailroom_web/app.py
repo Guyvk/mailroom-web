@@ -107,6 +107,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return rw.lit(text) if rw is not None else text
 
     templates.env.globals["L"] = _l
+    templates.env.filters["mbproblem"] = lambda m: providers.plain_sync_error(m.last_error, m.imap_host)   # b3
     templates.env.filters["ago"] = lambda when: timeago.ago(when, utcnow())
     templates.env.filters["correction_label"] = lambda key: (
         "this one message" if (key or "").startswith("#") else
@@ -170,6 +171,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             if not (declared.isascii() and declared.isdecimal()) or int(declared) > categories_mod.MAX_REQUEST_BYTES:
                 raise HTTPException(413, "That request is too large.")
         form = await request.form()
+        try:         # what was typed, so a refused Settings form can show it again (b2); never logged
+            request.state.typed = {}
+            for k, v in form.multi_items():
+                if isinstance(v, str):
+                    request.state.typed.setdefault(k, []).append(v[:4000])
+        except Exception:
+            request.state.typed = {}
         submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
         if not csrf_ok(settings.secret_key, request.cookies.get(CSRF_COOKIE), submitted):
             raise HTTPException(403, "Your form expired. Go back, reload the page and try again.")
@@ -241,6 +249,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         source = path.read_text(encoding="utf-8")
         rw = _words_for(request) if request.cookies.get(auth.SESSION_COOKIE) else None
         headers = {"Cache-Control": "private, no-store", "Vary": "Cookie"} if rw else {}
+        if not rw and request.query_params.get("v") and not request.query_params.get("w"):
+            # b13: the same file for everyone, and its address carries the release: the browser may keep it
+            headers = {"Cache-Control": "private, max-age=31536000, immutable"}
         return Response(rw.js(source) if rw else source, media_type="text/javascript", headers=headers)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -273,6 +284,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             response.set_cookie(CSRF_COOKIE, fresh, httponly=True, samesite="lax",
                                 secure=settings.secure_cookies, path="/")
         h = response.headers
+        if (request.url.path.startswith("/static/") and request.query_params.get("v") and response.status_code == 200
+                and request.url.path.endswith((".js", ".css")) and "cache-control" not in h):
+            h["Cache-Control"] = "private, max-age=31536000, immutable"       # b13: a static file with its release in the address
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         # Sign-in links carry a token in the URL: never leak it in a Referer.
@@ -349,6 +363,35 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 log.warning("error page words failed error_type=%s", type(e).__name__)
         return templates.TemplateResponse(request, name, ctx, status_code=status)
 
+    # b2: a refused save in Settings shows the page again with the message on top and what was typed still there.
+    # JSON callers (X-CSRF-Token header or Accept: json: the page scripts) and every other path keep the JSON answer.
+    SETTINGS_SECTIONS = (("/settings/intake", "intake"), ("/settings/boards", "boards"), ("/settings/prefs", "rhythm"),
+                         ("/settings/tokens", "apps"), ("/settings/conflicts", "apps"), ("/settings/ai", "ai"),
+                         ("/settings/password", "login"), ("/settings/welcome", "welcome"), ("/settings", "morning"))
+    UNTYPED = re.compile(r"pass|current|secret|key|token|csrf|again|^new$", re.I)
+
+    async def _settings_refused(request, exc):
+        path = request.url.path
+        if (request.method != "POST" or exc.status_code not in (400, 409, 422) or not isinstance(exc.detail, str)
+                or not (path == "/settings" or path.startswith("/settings/"))
+                or request.headers.get("x-csrf-token") or "json" in request.headers.get("accept", "").lower()):
+            return None
+        section = next(sec for pre, sec in SETTINGS_SECTIONS if path == pre or path.startswith(pre + "/"))
+        try:
+            with session_factory() as db:
+                user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+                if user is None or user.is_demo:
+                    return None
+                scope = TenantScope(db, user, settings, secretbox)
+                crypto.store_new_key(db)
+                scope.ms, scope.ai_limiter = ms, ai_limiter
+                typed = {k: v for k, v in getattr(request.state, "typed", {}).items() if not UNTYPED.search(k)}
+                return _settings_view(request, scope, status=exc.status_code, refused=exc.detail,
+                                      refused_section=section, typed=typed, typed_action=path)
+        except Exception as e:
+            log.warning("settings refusal page failed error_type=%s", type(e).__name__)
+            return None
+
     # Starlette's own class, so an address that matches no route gets the same plain page.
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request, exc):
@@ -358,6 +401,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             rw = _words_for(request)         # the plain error line in the user's own words (slice 64)
             if rw is not None:
                 exc.detail = rw.text(exc.detail)
+        refused = await _settings_refused(request, exc)
+        if refused is not None:
+            return refused
         if exc.status_code in (403, 404):
             # Whoever is signed in keeps the navigation (on a phone the bar is the only way around).
             user = None
@@ -669,6 +715,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if du is None:
             return render(request, "demo.html", status=503, user=None,
                           error="The demo is busy right now. Please try again in a few minutes.")
+        TenantScope(db, du, settings, secretbox).sync_contacts()     # b13: the worker never scans a demo, so its contacts get counts and dates here
         token = auth.start_session(db, settings, du)
         resp = RedirectResponse("/", status_code=303)
         resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
@@ -760,8 +807,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "m/today.html", user=user, view="today",
                       start_steps=scope.start_card() if not user.is_demo else None)
 
+    @app.get("/m/api/digest/status")
+    def m_api_digest_status(scope=Depends(scope_for)):
+        """b12: the small call the Digest makes while it waits (first sync, Fetch): three small values, no mail rows."""
+        return JSONResponse(scope.digest_status(), headers={"Cache-Control": "no-store"})
+
     @app.get("/m/api/digest")
     def m_api_digest(request: Request, scope=Depends(scope_for)):
+        scope.reuse_lists()                      # b12: read-only request, one loaded list per kind of mail
         boxes = scope.mailboxes()
         data = (today.build_today(scope, utcnow(), _tz_of(request, scope.user)) if boxes else
                 {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {},
@@ -829,7 +882,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           else "No mail on record for this", "show": f"/m/pipeline?opp={p.id}"})
         return JSONResponse({"today": local, "items": items})
 
-    def _opened_extras(scope, message_id):
+    def _opened_extras(scope, message_id, with_filed=True):
         """What the Mac shows inside an opened message besides its text: who it was addressed to, the sender's CRM
         block, where it is filed and why, whether it is already an opp, and the name for the sign-off. Headers and
         the user's own contact row only; read after the tenant check, never logged."""
@@ -857,7 +910,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 out["crm"] = {"id": c.id, "name": c.name or "", "company": c.org_name or "", "role": c.job_title or "",
                               "first_seen": day(c.first_contact), "last_seen": day(c.last_contact),
                               "note": (c.notes or "")[:400]}
-            out["filed"] = scope.filed_here(msg, utcnow())
+            if with_filed:               # b13: the Digest rows already carry it (`?filed=row`)
+                out["filed"] = scope.filed_here(msg, utcnow())
             p = scope.project_for_message(message_id)
             if p is not None:
                 out["opp"] = {"id": p.id, "title": p.title or ""}
@@ -870,7 +924,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return out
 
     @app.get("/m/api/messages/{message_id}")
-    def m_api_message(message_id: int, scope=Depends(scope_for)):
+    def m_api_message(message_id: int, filed: str = "", scope=Depends(scope_for)):
         scope.message(message_id)
         text, error = "", ""
         try:
@@ -887,10 +941,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             used, limit = scope.ai_usage(utcnow())
             reply = {"to": ctx["to"], "from": ctx["mailbox"].username, "cc": ctx["cc_options"],
                      "can_send": ctx["can_send"], "ai": bool(scope.user.ai_enabled and (ai is not None or scope.own_ai_active())),
-                     "ai_used": used, "ai_limit": limit}
+                     "ai_used": used, "ai_limit": limit, "switch": scope.reply_switch_on()}
         except HTTPException:
             pass                                   # a sent message has no reply box
-        return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id)})
+        return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id, with_filed=filed != "row")})
 
     @app.post("/m/api/messages/{message_id}/ai-draft")
     def m_api_ai_draft(message_id: int, scope=Depends(scope_for)):
@@ -1069,7 +1123,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"tags": scope.tags_json(), "fields": scope.fields_json(), "palette": list(tags_mod.PALETTE),
                              "types": [{"type": t, "label": tags_mod.TYPE_WORDS[t]} for t in tags_mod.TYPES],
                              "max_tags": tags_mod.MAX_TAGS, "max_fields": tags_mod.MAX_FIELDS,
-                             "max_choices": tags_mod.MAX_CHOICES})
+                             "max_choices": tags_mod.MAX_CHOICES, "mac_offer": scope.mac_tools_on()})
 
     @app.post("/m/api/tags")
     def m_api_tag_create(name: str = Form(""), color: str = Form(""), scope=Depends(scope_for)):
@@ -1152,7 +1206,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         p = scope.project_for_message(message_id)
         if p is not None:
             return JSONResponse({"opp_id": p.id, "opp_title": p.title or "", "contact_id": 0, "title": "", "sender": ""})
-        scope.sync_contacts()
         addr = (msg.from_addr or "").lower() if msg.direction != "sent" else ""
         cid = scope.contact_ids_by_email().get(addr) if addr else None
         title = conversations._PREFIX_RE.sub("", msg.subject or "").strip()
@@ -1215,7 +1268,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/m/api/contacts")
     def m_api_contacts(request: Request, scope=Depends(scope_for)):
-        scope.sync_contacts()
+        # b13: the contacts are scanned from the stored mail by the worker after each sync (worker.scan_contacts), not here
         out = carbon_crm.list_json(scope, utcnow())
         note = _contact_note(request, scope)      # the old pages' undo bar (?edit= / ?merge= / ?hidden= / ?imported=)
         if note and note["action"].startswith("/contacts/"):
@@ -1812,6 +1865,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 "waiting_days": int(wd) if wd else None,
                 "morning_days": sorted({int(x) for x in f.getlist("mday")[:7] if num(x) and int(x) <= 6}),
                 "vip": [a for a in str(f.get("vip", ""))[:6000].replace(",", "\n").split() if a][:60],
+                **({"second_language": "nl" if g("second_language") == "nl" else ""} if scope.start_lean() else {}),
                 "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox")[:20] if num(x)]
                 if len(f.getlist("needs_mailbox")) != len(scope.mailboxes()) else [],
             })
@@ -1907,7 +1961,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def settings_page(request: Request, scope=Depends(scope_for)):
         return _settings_view(request, scope)
 
-    def _settings_view(request, scope, status=200, welcome_form=None, welcome_error="", welcome_note=""):
+    def _settings_view(request, scope, status=200, welcome_form=None, welcome_error="", welcome_note="",
+                       refused="", refused_section="", typed=None, typed_action=""):
         zones = list(morning.COMMON_ZONES)
         if scope.user.timezone not in zones:
             zones.insert(0, scope.user.timezone)
@@ -1915,9 +1970,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         intake_info = scope.intake_state()
         return render(request, "m/settings.html", status=status, user=scope.user, view="settings", zones=zones,
                       welcome_error=welcome_error, welcome_note=welcome_note,
+                      refused=refused, typed_json=json.dumps(typed or {}), typed_action=typed_action,
                       ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
                       ai_sort_used=scope.ai_sort_usage(utcnow())[0], ai_sort_unoffered=scope.ai_sort_unoffered(),
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
+                      show_apps=scope.mac_tools_on() or request.query_params.get("apps") == "1" or request.query_params.get("tokens") == "full" or refused_section == "apps",
+                      show_lang=scope.start_lean(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
                       rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
@@ -1935,9 +1993,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
                       password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
-                      open_section="login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
+                      open_section=refused_section or ("login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
                           "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
-                              "imports" if request.query_params.get("undone") else "")),
+                              "imports" if request.query_params.get("undone") else ""))),
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
@@ -2370,6 +2428,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not text or len(text) > beta.FEEDBACK_MAX_CHARS:
             return again(f"Write what happened, up to {beta.FEEDBACK_MAX_CHARS} characters.")
         data, kind = b"", ""
+        if shot is not None and shot.filename and attach != "yes":     # b14: never taken without the tick, never dropped in silence
+            return again("You chose a picture but did not tick the box. Tick it to send the picture, or send the note without it.")
         if shot is not None and shot.filename and attach == "yes":     # slice 67: only with the tick
             data = await shot.read(beta.SCREENSHOT_MAX + 1)
             kind = beta.screenshot_type(data)
@@ -2485,8 +2545,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/data")
     def data_page(request: Request, scope=Depends(scope_for)):
+        return _data_view(request, scope)
+
+    def _data_view(request, scope, status=200, error="", typed=""):
         gone = utcnow() + timedelta(days=settings.backup_days)
-        return render(request, "data.html", user=scope.user, backup_days=settings.backup_days,
+        return render(request, "data.html", user=scope.user, status=status, error=error, typed=typed, backup_days=settings.backup_days,
                       payment_on=settings.payment_required, access_log=scope.access_log(),
                       support=scope.support_status(),
                       gone_by=gone.strftime("%d %B %Y"))
@@ -2514,7 +2577,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/data/delete")
     def data_delete(request: Request, confirm: str = Form(""), scope=Depends(scope_for)):
         if confirm.strip().lower() != "delete":
-            raise HTTPException(400, "Type the word delete to confirm.")
+            return _data_view(request, scope, status=400, error="Type the word delete to confirm.", typed=confirm[:40])
         scope.delete_everything()
         resp = render(request, "deleted.html", user=None, backup_days=settings.backup_days,
                       gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"))
@@ -2772,7 +2835,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if "crm" in settings.carbon_views:             # CARBON_VIEWS=crm: the carbon-copy CRM replaces this page
             qs = request.url.query
             return RedirectResponse("/m/crm" + ("?" + qs if qs else ""), status_code=303)
-        scope.sync_contacts()
         rows = scope.contacts_list(q=q[:100], kind=kind, tag=tag[:40], sort=sort)
         return render(request, "contacts.html", user=scope.user, contacts=rows, q=q[:100], kind=kind,
                       tag=tag[:40], sort=sort, tags=scope.contact_tags(),
@@ -2846,7 +2908,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return None
 
     def _contact_choices(scope):
-        scope.sync_contacts()
         return scope.contacts_list(sort="name")
 
     def _all_names(scope):

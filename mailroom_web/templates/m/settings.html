@@ -25,8 +25,10 @@
   ('imports', 'Imports', import_runs|length|string),
   ('data', 'Your data', ''),
 ] %}
-<section class="view on" id="view-settings" data-open="{{ open_section }}">
+{% if not show_apps %}{% set sections = sections|rejectattr(0, 'equalto', 'apps')|list %}{% endif %}
+<section class="view on" id="view-settings" data-open="{{ open_section }}"{% if refused %} data-typed="{{ typed_json }}" data-typed-action="{{ typed_action }}"{% endif %}>
   <p class="lede">Settings</p>
+  {% if refused %}<p class="error" role="alert" id="settingsRefused">{{ refused }}</p>{% endif %}
   <p class="sub">Reminders and what you have handled first, then how Mailroom looks and talks to you. Your choices are saved to your account; only which cards are open is remembered by each browser.{% if saved %} <b class="ok" role="status">Saved.</b>{% endif %}</p>
   <div class="setwrap">
     <nav class="setnav" aria-label="Settings sections">
@@ -130,6 +132,9 @@
       <h4>Tabs</h4>
       {% for k, label in tab_rows %}<div class="srow"><label class="sr" for="to-{{ k }}">Order of {{ label }}</label><input id="to-{{ k }}" name="order_{{ k }}" value="{{ loop.index }}" size="2" inputmode="numeric"><span class="ssub">{{ label }}</span>{% if k in ('crm', 'pipeline') %}<label><input type="checkbox" name="hide_{{ k }}" value="yes" {% if k in prefs.tab_hidden %}checked{% endif %}> Hide</label>{% endif %}</div>{% endfor %}
       <div class="cf"><label for="start_tab">Start on</label><select id="start_tab" name="start_tab">{% for k, label in tab_rows %}{% if k != 'settings' %}<option value="{{ k }}" {% if k == prefs.start_tab %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select></div>
+      {% if show_lang %}<h4>Replies</h4>
+      <div class="cf"><label for="second_language">A second language for reply openings</label><select id="second_language" name="second_language"><option value="" {% if not prefs.second_language %}selected{% endif %}>None</option><option value="nl" {% if prefs.second_language == 'nl' %}selected{% endif %}>Dutch</option></select><p class="hint show">With a second language, the reply box gets a button to switch the ready-made openings between English and that language.</p></div>
+      {% endif %}
       <h4>Rhythm</h4>
       <div class="cf"><label for="waiting_days">Count someone as waiting for up to (days)</label><input id="waiting_days" name="waiting_days" inputmode="numeric" maxlength="2" value="{{ prefs.waiting_days or '' }}" placeholder="{{ default_waiting_days }}"></div>
       <div class="cf"><span>Morning mail on</span>{% for n, d in [(0,'Mon'),(1,'Tue'),(2,'Wed'),(3,'Thu'),(4,'Fri'),(5,'Sat'),(6,'Sun')] %} <label><input type="checkbox" name="mday" value="{{ n }}" {% if n in prefs.morning_days %}checked{% endif %}> {{ d }}</label>{% endfor %}</div>
@@ -298,7 +303,7 @@
     <p class="hint show" id="sentNone"{% if sent_rows %} hidden{% endif %}>Nothing has gone out in the last 7 days.</p>
   {% elif sid == 'warnings' %}
     <p>Everything the page knows is wrong, whether or not it is showing. A warning stays here until the thing it is about is fixed.</p>
-    {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m.last_error }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
+    {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m|mbproblem }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
     {% if not mailboxes|selectattr('last_error')|list %}<p class="hint show">Nothing is wrong right now.</p>{% endif %}
   {% elif sid == 'categories' %}
     <p>Categories sort your mail on Today. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>
