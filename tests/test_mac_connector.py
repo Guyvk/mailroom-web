@@ -201,6 +201,29 @@ def test_reading_creates_no_files_next_to_the_mac_database(tmp_path, capsys):
     assert sorted(os.listdir(d)) == before and "1 contacts" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("app_is_open", [False, True])
+def test_snapshot_leaves_write_ahead_mode_and_keeps_recent_rows(tmp_path, app_is_open):
+    """Newer SQLite opens a WAL file without its side files read-only; the one in macOS's Python does not.
+    So check the copy's mode rather than rely on this machine's SQLite to fail."""
+    path = tmp_path / "m.db"
+    app = sqlite3.connect(path)
+    app.execute("PRAGMA journal_mode=WAL")
+    app.executescript(SCHEMA)
+    app.execute("INSERT INTO contacts (id, display_name, updated_at) VALUES ('c1','A','2025-01-01')")
+    app.commit()
+    if not app_is_open:
+        app.close()
+    before = digest(path)
+    into = tmp_path / "copy"
+    into.mkdir()
+    conn = sync.open_readonly(sync.snapshot(path, into))
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+    assert conn.execute("SELECT count(*) FROM contacts").fetchone()[0] == 1
+    conn.close()
+    assert digest(path) == before
+    app.close()
+
+
 def test_every_contact_batch_goes_before_any_opportunity_and_files_are_private(macdb, tmp_path, monkeypatch):
     import os
     conn = sqlite3.connect(macdb)
