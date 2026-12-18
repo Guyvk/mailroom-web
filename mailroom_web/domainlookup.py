@@ -100,6 +100,9 @@ def fetch_https(url, headers, timeout, limit=MAX_BYTES):
         return None
 
 
+real_transport = fetch_https       # the tests replace `fetch_https` by a trap; this is the one they may exercise on purpose
+
+
 def _mx_hosts(domain, http, timeout):
     url = DOH_URL + "?" + urllib.parse.urlencode({"name": domain, "type": "MX"})
     raw = http(url, {"Accept": "application/dns-json"}, timeout)

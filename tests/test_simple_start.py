@@ -423,9 +423,9 @@ def test_a5_the_real_transport_only_talks_https_to_the_two_fixed_hosts(monkeypat
     for url in ("http://cloudflare-dns.com/dns-query?name=x.example", "https://studio-vale.example/.well-known/x",
                 "https://autoconfig.studio-vale.example/mail/config-v1.1.xml", "https://cloudflare-dns.com@evil.example/x",
                 "https://cloudflare-dns.com:8443/x", "ftp://autoconfig.thunderbird.net/x"):
-        assert domainlookup.fetch_https(url, {}, 1) is None, url
+        assert domainlookup.real_transport(url, {}, 1) is None, url
     assert seen == []                                   # none of them was even attempted
-    assert domainlookup.fetch_https("https://autoconfig.thunderbird.net/v1.1/x.example", {}, 1) is None   # attempted (stubbed to fail)
+    assert domainlookup.real_transport("https://autoconfig.thunderbird.net/v1.1/x.example", {}, 1) is None   # attempted (stubbed to fail)
     assert len(seen) == 1
 
 

@@ -120,3 +120,13 @@ def d(days_ago, hour=9):
     return (NOW - timedelta(days=days_ago)).replace(hour=hour)
 
 from .pgfixture import pg_cluster, pg_url  # noqa: E402,F401  (fixtures, used when MAILROOM_TEST_PG=1)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_network_for_the_domain_lookup(monkeypatch):
+    """a5: the work-address lookup must never reach the network in a test. Any use of the real transport fails the test."""
+    from mailroom_web import domainlookup
+    seen = []
+    monkeypatch.setattr(domainlookup, "fetch_https", lambda *a, **k: seen.append(a))
+    yield
+    assert not seen, "a test reached for the network (domain lookup): pass a fake transport"
