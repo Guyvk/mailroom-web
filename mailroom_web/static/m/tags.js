@@ -128,7 +128,7 @@
     var missing = MAC_FIVE.filter(function (n) { return !have[n]; });
     if (!missing.length || D.tags.length + missing.length > meta.max_tags) return null;
     var box = el("div", "catnewrow macoffer");
-    var b = el("button", "btn", "Add the Mac\u2019s five disciplines");
+    var b = el("button", "btn", "Add five starter disciplines");
     b.type = "button"; b.id = "tag-mac-five";
     b.title = "Adds " + missing.join(", ") + " to your list. Your own tags stay exactly as they are.";
     b.addEventListener("click", function () {

@@ -731,7 +731,7 @@ def test_mac_five_disciplines_are_only_an_offer_in_settings():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     js = (root / "mailroom_web/static/m/tags.js").read_text()
-    assert 'MAC_FIVE = ["music", "pr", "pr_co", "web3", "regen"]' in js and "Add the Mac" in js
+    assert 'MAC_FIVE = ["music", "pr", "pr_co", "web3", "regen"]' in js and "Add five starter disciplines" in js
     assert "Your own tags stay exactly as they are." in js
     from mailroom_web import tags as tg
     assert tg.MAC_DISCIPLINES == ("music", "pr", "pr_co", "web3", "regen")

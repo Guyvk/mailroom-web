@@ -29,7 +29,7 @@
     <textarea id="body" name="body" rows="8" required>{{ body }}</textarea>
     <div class="actions">
       <button class="primary" type="submit" {% if not ctx.can_send %}disabled{% endif %}>Review</button>
-      {% if ai_available and user.ai_enabled %}<button type="submit" formnovalidate formaction="/messages/{{ ctx.message.id }}/reply/ai-draft">Write a first draft with AI</button>{% endif %}
+      {% if ai_available and user.ai_enabled %}<button type="submit" formnovalidate formaction="/messages/{{ ctx.message.id }}/reply/ai-draft">Draft a reply</button>{% endif %}
       <a href="/">Cancel</a>
     </div>
     {% if ai_available and user.ai_enabled %}<p class="hint">{% if ai_limit %}{{ ai_used }} of {{ ai_limit }} drafts used this month.{% else %}Using your own AI key, no monthly limit.{% endif %} Only the newest message (not the earlier ones quoted in it) is sent to the AI, with private details taken out. Anything you already typed stays; the draft is added below it. <a href="/help/ai">How Mailroom uses AI</a></p>{% endif %}

@@ -135,7 +135,7 @@ def test_checkins_go_out_on_day_7_and_day_21_once_each_with_one_question_and_opt
     assert _run(s) == 1 and _run(s) == 0                      # never repeated
     [m] = s.mailer.outbox
     assert m["to"] == "b@example.com" and "after a week" in m["subject"] and "/checkin/stop" in m["body"]
-    assert m["body"].split("No more of these")[0].count("?") == 1
+    assert m["body"].split("Stop these check-in mails")[0].count("?") == 1
     now = utcnow() + timedelta(days=14)
     assert _run(s, now) == 1 and _run(s, now) == 0
     assert "three weeks" in s.mailer.outbox[-1]["subject"]

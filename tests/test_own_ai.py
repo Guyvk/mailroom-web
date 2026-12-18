@@ -202,14 +202,14 @@ def test_still_off_until_switched_on_even_with_a_key():
     save_key(site, c)
     http.calls.clear()
     assert "switched off" in draft(site, c, mid).text and not http.drafts()
-    assert "Write a first draft" not in c.get(f"/messages/{mid}/reply").text
+    assert "Draft a reply" not in c.get(f"/messages/{mid}/reply").text
 
 
 def test_own_key_works_without_mailroom_s_key_and_has_no_cap():
     site, c, mid, http, _ = setup(mailroom=False, limit=1)
     assert "not available" in draft(site, c, mid).text
     save_key(site, c)
-    assert "Write a first draft" in c.get(f"/messages/{mid}/reply").text
+    assert "Draft a reply" in c.get(f"/messages/{mid}/reply").text
     for _ in range(3):
         assert "Thanks, I will send it Friday." in draft(site, c, mid).text
     with site.factory() as db:

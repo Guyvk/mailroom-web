@@ -84,13 +84,13 @@ def optout_url(settings, user_id) -> str:
 
 def invite_mail(settings, code: str, link: str):
     subject = "Start the free Mailroom beta"
-    body = (f"Hello,\n\nHere is your link to try Mailroom, a follow-up desk that shows who you owe a "
-            f"reply to across your mailboxes.\n\nOpen this link and you are in:\n{link}\n\n"
+    body = (f"Hello,\n\nHere is your link to try Mailroom, a page you open each morning that shows, "
+            f"across your mailboxes, who you still owe a reply to.\n\nOpen this link and you are in:\n{link}\n\n"
             f"It works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address at "
             f"{settings.base_url}/login: your place is saved for it.\n"
             f"Your start key: {code}\n(Only needed if Mailroom asks for it. It works once and only for this "
             "address.)\n\nThere is a Feedback button on every screen; "
-            "we read every note.\n")
+            "we read every note.\n\nWelcome aboard,\nGuy\nMailroom\n")
     return subject, body
 
 
@@ -109,7 +109,7 @@ def waitlist_mail(settings, code: str, link: str, uses_now: str = ""):
            "Got a spreadsheet or a CRM export? In the CRM, + New contact > Import from a file or account takes .xlsx and .csv files and can be "
            "undone for 30 days.\n\n")
     body = ("Hello,\n\nCongratulations, you are in! Thanks for joining the Mailroom list. You do not have to "
-            "wait: here is your own link to the free beta. Mailroom is a follow-up desk that shows, across your "
+            "wait: here is your own link to the free beta. Mailroom is a page you open each morning that shows, across your "
             "mailboxes, who you still owe a reply to.\n\n"
             "How to start:\n"
             f"1. Open this link and you are in: {link}\n"
@@ -168,7 +168,7 @@ def send_checkins(session_factory, settings, mailer, now) -> int:
             if not claimed or late or not email:
                 continue
             subject, text = QUESTIONS[day]
-            body = (f"{text}\n\nNo more of these: {optout_url(settings, uid)}\n")
+            body = (f"{text}\n\nStop these check-in mails: {optout_url(settings, uid)}\n")
             try:
                 mailer.send(email, subject, body, headers={"Reply-To": settings.support_email})
                 sent += 1

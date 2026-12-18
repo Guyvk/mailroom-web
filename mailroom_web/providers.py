@@ -82,7 +82,7 @@ PROVIDERS = {p.key: p for p in [
     Provider(
         "other", "Your own domain or another provider", "", 993, "", 587,
         "Usually your full email address",
-        ("Look in your provider's help pages for IMAP settings. They list the incoming "
+        ("Look in your provider's help pages for the server settings (they often call them IMAP and SMTP). They list the incoming "
          "server name and port (the port is usually 993).",
          "If your provider offers app passwords, make one called Mailroom and use it "
          "below. Otherwise use your mailbox password.",
