@@ -171,6 +171,10 @@ def plain_sync_error(raw: str, host: str = "") -> str:
     text = (raw or "").strip()
     if not text:
         return ""
+    if "Could not reach Microsoft" in text:
+        return "Mailroom could not reach Microsoft just now. It will try again."
+    if "Sign in with Microsoft again" in text or (is_microsoft_host(host) and "the login" in text):
+        return "Microsoft asks you to sign in again. Open Mailboxes and press Sign in with Microsoft again."
     if "saved password cannot be read" in text or "rejected the login" in text or "refused the login" in text:
         base = ("The saved password cannot be read." if "saved password" in text
                 else plain_error(text, host).rstrip())

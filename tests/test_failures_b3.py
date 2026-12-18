@@ -41,3 +41,14 @@ def test_digest_today_settings_and_json_show_plain_words(site, caplog):
     assert "enter the password again" in body
     assert "AUTHENTICATIONFAILED" not in caplog.text and "ann@example.org" not in caplog.text
     assert "enter the password again" in c.get("/settings").text and "enter the password again" in c.get("/").text
+
+
+def test_a_microsoft_mailbox_is_told_to_sign_in_again_not_to_type_a_password():
+    from mailroom_web.msauth import MsAuthError
+    for raw, host in ((str(MsAuthError("Microsoft says the sign-in has expired or was taken away. Sign in with Microsoft again.")), "outlook.office365.com"),
+                      ("Microsoft did not accept the sign-in. Sign in with Microsoft again.", ""),
+                      ("the server rejected the login (AUTHENTICATE failed.)", "outlook.office365.com")):
+        t = providers.plain_sync_error(raw, host)
+        assert "press Sign in with Microsoft again" in t and "password" not in t, raw
+    t = providers.plain_sync_error("Could not reach Microsoft right now. Mailroom will try again.", "outlook.office365.com")
+    assert "will try again" in t and "password" not in t

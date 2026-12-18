@@ -715,6 +715,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if du is None:
             return render(request, "demo.html", status=503, user=None,
                           error="The demo is busy right now. Please try again in a few minutes.")
+        TenantScope(db, du, settings, secretbox).sync_contacts()     # b13: the worker never scans a demo, so its contacts get counts and dates here
         token = auth.start_session(db, settings, du)
         resp = RedirectResponse("/", status_code=303)
         resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",

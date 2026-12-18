@@ -242,3 +242,13 @@ def test_key_rotation_ignores_demo_accounts(site, tmp_path):
     # rotate() reads the database by URL; check the query it uses leaves demo boxes out.
     src = pathlib.Path(rotate.__file__).read_text()
     assert "is_demo" in src
+
+
+def test_demo_contacts_have_their_dates_from_the_first_look(site):
+    """b13: nothing scans on a look and the worker skips demos, so the demo is made with counts and dates in place."""
+    c = site.client(scan=False)
+    assert site.post(c, "/demo/start").status_code == 303
+    with site.factory() as db:
+        before = db.scalar(select(func.count()).select_from(Contact))
+    got = {x["name"]: x for x in c.get("/m/api/contacts").json()["contacts"]}
+    assert len(got) == before and got["Marta Keller"]["last"] and got["Marta Keller"]["ago"]
