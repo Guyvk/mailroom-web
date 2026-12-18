@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Your reply - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow wide">
+  <h1>Your reply was not sent</h1>
+  <p>The message you were answering is no longer here, so Mailroom cannot send this again. Your words are below so you can copy them.</p>
+  <p class="to-line"><strong>To:</strong> {{ to|join(', ') }}</p>
+  {% if row.subject %}<p class="label">Subject: {{ row.subject }}</p>{% endif %}
+  <label for="saved">Your words</label>
+  <textarea id="saved" rows="8" readonly>{{ row.body_text }}</textarea>
+  <p class="hint">Mailroom keeps them for 7 days after the failure, then deletes them.</p>
+  <form method="post" action="/outbox/{{ row.id }}/discard">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="actions"><button type="submit">Delete</button> <a href="/">Back to the Digest</a></div>
+  </form>
+</div>
+{% endblock %}

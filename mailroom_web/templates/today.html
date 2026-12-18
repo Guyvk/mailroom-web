@@ -17,6 +17,16 @@
 {% block title %}Today - Mailroom{% endblock %}
 {% block head %}{% if boxes and reading and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
+{% for f in failed_replies %}
+<div class="card note failedreply" role="alert">
+  <p><strong>Your reply was not sent.</strong> To {{ f.to|join(', ') }}{% if f.subject %} about &ldquo;{{ f.subject }}&rdquo;{% endif %}. {{ f.reason }} Your words are saved until you send them or delete them, for 7 days at most.</p>
+  <form method="post" action="/outbox/{{ f.id }}/discard" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <a class="button" href="/outbox/{{ f.id }}/retry">{{ "Try again" if f.can_retry else "Show my words" }}</a>
+    <button type="submit">Delete</button>
+  </form>
+</div>
+{% endfor %}
 {% if not boxes %}
 <div class="card narrow">
   <h1>Add your first mailbox</h1>

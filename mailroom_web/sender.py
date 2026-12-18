@@ -290,10 +290,52 @@ def _class_label(exc):
     return type(exc).__name__ + (":" + detail if ok else "")
 
 
+FAILED_KEEP_DAYS = 7      # owner decision 18 Dec 2026: the text of a reply that failed to send is kept (sealed) at most this long
+
+
 def _wipe(values):
     values.update(body_text="", to_json="[]", cc_json="[]", subject="",
                   in_reply_to="", references="")
     return values
+
+
+def wipe_failed_text(db, user_id, message_ref, except_id=None):
+    """Wipe the kept text of failed replies to one message of one user (a retry went out, the person pressed
+    Delete, or a newer failure holds the text). Only rows of that user; the journal stays."""
+    q = update(Outbox).where(Outbox.user_id == user_id, Outbox.message_ref == message_ref,
+                             Outbox.kind == "reply", Outbox.status == "failed")
+    if except_id is not None:
+        q = q.where(Outbox.id != except_id)
+    return db.execute(q.values(**_wipe({}))).rowcount or 0
+
+
+def failure_reason(error_class):
+    """The reason a reply was not sent, in plain words, from the stored class label. Fixed sentences only:
+    server text is never shown (it can hold an address or a key)."""
+    e = (error_class or "")
+    if "MailboxGone" in e:
+        return "The mailbox it was to be sent from is no longer in Mailroom."
+    if "NoSmtpServer" in e:
+        return "That mailbox has no outgoing (sending) server set up."
+    if "LoginNotAnAddress" in e:
+        return "That mailbox's login is not an email address, so it cannot send."
+    if "Unreadable" in e:
+        return "Mailroom could not read the saved password for that mailbox."
+    if "Authentication" in e or "SMTPNotSupported" in e or "Connect" in e or "SSL" in e or "Timeout" in e or "OSError" in e \
+            or "gaierror" in e or "Refused" in e and "Recipients" not in e:
+        return "The mail server could not be reached or did not accept the login."
+    if "Recipients" in e or "DataError" in e or "SenderRefused" in e:
+        return "The mail server refused the message or the address."
+    return "The mail server did not accept the message."
+
+
+def purge_failed(db, now) -> int:
+    """The worker's 7-day wipe, by age: a failed reply's text goes FAILED_KEEP_DAYS after the failure (the
+    claim time, `started_at`, is the failure time to within seconds). No row is read; nothing is logged."""
+    res = db.execute(update(Outbox).where(
+        Outbox.kind == "reply", Outbox.status == "failed",
+        Outbox.started_at <= now - timedelta(days=FAILED_KEEP_DAYS)).values(**_wipe({})))
+    return res.rowcount or 0
 
 
 def _mark_entry(db, user_id, entry_id, value):
@@ -317,6 +359,8 @@ def settle_restored(database_url) -> int:
                 _mark_entry(db, uid, eid, "uncertain")
             res = db.execute(update(Outbox).where(Outbox.status.in_(("queued", "sending"))).values(
                 **_wipe({"status": "uncertain", "error_class": "RestoredFromBackup"})))
+            # The kept words of a refused reply go too: they may have been sent or deleted after the backup.
+            db.execute(update(Outbox).where(Outbox.kind == "reply", Outbox.status == "failed").values(**_wipe({})))
             db.commit()
             return res.rowcount or 0
     finally:
@@ -324,16 +368,43 @@ def settle_restored(database_url) -> int:
 
 
 def _finish(session_factory, outbox_id, expect, **values):
-    """Guarded final transition; content is wiped in the same statement."""
+    """Guarded final transition; content is wiped in the same statement, with ONE exception (owner decision
+    18 Dec 2026): a reply that the mail server definitely refused (`failed`) keeps its body, recipients and
+    subject, sealed as before, until a retry is sent (or may have gone out), it is deleted, or FAILED_KEEP_DAYS pass. Uncertain,
+    sent, cancelled and welcome rows are wiped at once."""
     with session_factory() as db:
-        row = db.execute(select(Outbox.user_id, Outbox.kind, Outbox.entry_id).where(
+        row = db.execute(select(Outbox.user_id, Outbox.kind, Outbox.entry_id, Outbox.message_ref).where(
             Outbox.id == outbox_id)).first()
+        keep = values.get("status") == "failed" and row is not None and row.kind == "reply"
+        if keep:
+            values.update(in_reply_to="", references="")          # worked out again from the original on a retry
         res = db.execute(update(Outbox).where(
-            Outbox.id == outbox_id, Outbox.status == expect).values(**_wipe(values)))
+            Outbox.id == outbox_id, Outbox.status == expect).values(**(values if keep else _wipe(values))))
         if res.rowcount == 1 and row is not None and row.kind == "welcome":
             _mark_entry(db, row.user_id, row.entry_id, values.get("status", ""))
+        if res.rowcount == 1 and row is not None and row.kind == "reply" and row.message_ref is not None:
+            if keep:                      # one saved text per conversation: the newest failure holds it
+                wipe_failed_text(db, row.user_id, row.message_ref, except_id=outbox_id)
+            elif values.get("status") in ("sent", "uncertain"):
+                # The retry went out, or may have gone out: never offer the same words for sending again.
+                wipe_failed_text(db, row.user_id, row.message_ref)
         db.commit()
         return res.rowcount == 1
+
+
+def _unhandle(session_factory, settings, secretbox, outbox_id):
+    """A reply that failed puts its conversation back in the Digest: through the user's own scope (their own
+    background job). Never raises; logs a class name only."""
+    try:
+        from .models import User
+        from .tenant import TenantScope
+        with session_factory() as db:
+            row = db.get(Outbox, outbox_id)
+            user = db.get(User, row.user_id) if row is not None else None
+            if row is not None and user is not None and not user.is_demo:
+                TenantScope(db, user, settings, secretbox).unhandle_failed_reply(outbox_id)
+    except Exception as e:
+        log.warning("unhandle failed outbox=%s error_type=%s", outbox_id, type(e).__name__)
 
 
 def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, ms=None):
@@ -381,6 +452,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
     except SendRefused as e:
         _finish(session_factory, outbox_id, "sending", status="failed",
                 error_class=_class_label(e))
+        _unhandle(session_factory, settings, secretbox, outbox_id)
         log.warning("send failed outbox=%s error_type=SendRefused", outbox_id)
         return False
     except SendUncertain as e:
@@ -391,6 +463,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
     except Exception as e:
         cls = "Unreadable password" if isinstance(e, DecryptError) else type(e).__name__
         _finish(session_factory, outbox_id, "sending", status="failed", error_class=cls[:64])
+        _unhandle(session_factory, settings, secretbox, outbox_id)
         log.warning("send failed outbox=%s error_type=%s", outbox_id, type(e).__name__)
         return False
 

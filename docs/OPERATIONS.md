@@ -165,6 +165,11 @@ After a rebuild copy it back to `/var/lib/mailroom/` as the `mailroom` user (oth
   allow going below revision 0024. Each opened account sees this in its staff access log until the downgrade.
 - **Deleting an account** removes its data key and data from the live database at once. Backups still hold both
   (the data key locked by the key file) until they age out after 30 days: there is no "shredding" of backups.
+- **A reply the mail server refused** (owner decision 18 Dec 2026): its text, recipients and subject stay in the `outbox` row, sealed
+  with the person's own data key, for at most 7 days after the failure. The worker wipes them by age on every pass
+  (`sender.purge_failed`, no row read, nothing logged), whether or not the person opens the app; Try again, a sent retry
+  and Delete wipe them sooner. A backup made in that time holds the sealed text until it ages out (up to 30 days longer).
+  Rows of kind `welcome`, status `uncertain`, `sent` or `cancelled` are still wiped at once.
 - **Nightly backup** (03:15): the whole database, encrypted with `BACKUP_PASSPHRASE`, kept 30 days
   in `/var/backups/mailroom`, followed by a restore test into a scratch database.
 - **Off-server copy**: right after each backup the new file is copied to S3-compatible EU object

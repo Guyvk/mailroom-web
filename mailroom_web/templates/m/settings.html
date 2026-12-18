@@ -285,7 +285,7 @@
     </div>
     {% endfor %}{% endif %}
   {% elif sid == 'sent' %}
-    <p>Outgoing replies, newest first, going back 7 days: what went, and what did not. One you pulled back inside its undo window is not here; you did that on purpose. A send that failed <b>is</b>. The text of a reply is not kept once it is final. The &times; puts a line away in this browser; the record of the send itself is kept.</p>
+    <p>Outgoing replies, newest first, going back 7 days: what went, and what did not. One you pulled back inside its undo window is not here; you did that on purpose. A send that failed <b>is</b>. The text of a reply is not kept once it is final, except one the mail server refused: that stays on your Digest, with Try again and Delete, for 7 days at most. The &times; puts a line away in this browser; the record of the send itself is kept.</p>
     <div id="sentList">
     {% for o in sent_rows %}{% set unfiled = o.status == 'sent' and o.filed is sameas false %}<div class="srow" data-sent-id="{{ o.id }}">
       {% if o.status == 'failed' %}<span class="tag red">Not sent</span>{% elif o.status == 'uncertain' %}<span class="tag red">Not sure</span>{% elif unfiled %}<span class="tag later">Not in Sent</span>{% endif %}

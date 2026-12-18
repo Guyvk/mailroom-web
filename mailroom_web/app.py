@@ -98,6 +98,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         rw = context.get("_words")
         return Markup(rw.text(text) if rw is not None else text)
 
+    templates.env.globals["failure_reason"] = sender.failure_reason
     templates.env.globals["W"] = _w
 
     @pass_context
@@ -729,6 +730,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                and b.months_read < settings.history_months],
                       history_pending=any(b.months_read < settings.history_months for b in boxes),
                       replies_off=request.query_params.get("replies") == "off",
+                      failed_replies=[] if user.is_demo else scope.failed_replies(utcnow()),
                       problems=[b for b in boxes if b.last_error])
 
     # --- carbon copy of the Mac page (slices 38-41), behind /m/ until a view is whole ---
@@ -766,6 +768,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                     note = dict(note, action="/m/api" + note["action"])
         out["note"] = note
         out["replies_off"] = request.query_params.get("replies") == "off"
+        out["failed_replies"] = [] if scope.user.is_demo else [
+            dict(f, when=f["when"].isoformat()) for f in scope.failed_replies(utcnow())]   # a reply the mail server refused (stored state)
         # Mailboxes still on their first sync: the Digest says "Reading your mail" and polls.
         out["first_sync"] = [{"label": b.label, "months_read": b.months_read}
                              for b in boxes if not b.last_sync_at and not b.last_error]
@@ -2899,13 +2903,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return RedirectResponse("/", status_code=303)
 
     def reply_page(request, scope, message_id, body="", cc=None, errors=None,
-                   status=200, review=False, ai_note=None):
+                   status=200, review=False, ai_note=None, notice=None):
         ctx = scope.reply_context(message_id)
         chosen = ctx["cc_options"] if cc is None else cc
         used, limit = scope.ai_usage(utcnow())
         return render(request, "reply_review.html" if review else "reply.html",
                       user=scope.user, ctx=ctx, undo_seconds=settings.undo_seconds, body=body, chosen=chosen,
-                      errors=errors or [], status=status, ai_note=ai_note,
+                      errors=errors or [], status=status, ai_note=ai_note, notice=notice,
                       ai_used=used, ai_limit=limit)
 
     # An AI draft only fills the reply box. It is never sent on its own: the
@@ -2974,6 +2978,28 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         row = scope.outbox_item(outbox_id)
         wait = max(0, int((row.send_after - utcnow()).total_seconds())) if row.status == "queued" else 0
         return render(request, "outbox.html", user=scope.user, row=row, wait=wait)
+
+    # A reply the mail server refused (owner decision 18 Dec 2026): its text is kept sealed for 7 days. Try again
+    # only OPENS the normal reply box with the words filled in (nothing is sent, nothing changes: pressing it
+    # twice is harmless); the usual Review, confirm=yes, undo window and a NEW outbox row follow.
+    @app.get("/outbox/{outbox_id}/retry")
+    def failed_retry(request: Request, outbox_id: int, scope=Depends(scope_for)):
+        row = scope.failed_reply(outbox_id, utcnow())
+        notice = "This reply was not sent. Your words are filled in below; read them and send again."
+        try:
+            ctx = scope.reply_context(row.message_ref) if row.message_ref is not None else None
+        except HTTPException:
+            ctx = None
+        if ctx is None or not ctx["can_send"]:        # the original is gone: the words can be copied, nothing can be sent
+            return render(request, "failed_text.html", user=scope.user, row=row, to=json.loads(row.to_json or "[]"))
+        return reply_page(request, scope, row.message_ref, body=row.body_text, notice=notice)
+
+    @app.post("/outbox/{outbox_id}/discard")
+    def failed_discard(outbox_id: int, request: Request, scope=Depends(scope_for)):
+        scope.discard_failed_reply(outbox_id)
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse({"ok": True})
+        return RedirectResponse("/", status_code=303)
 
     @app.post("/outbox/{outbox_id}/undo")
     def outbox_undo(outbox_id: int, scope=Depends(scope_for)):
