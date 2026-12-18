@@ -159,7 +159,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
 19. **Feedback and check-ins are narrow.** The Feedback button (`/feedback`) saves a note the user wrote (text up to 2000
     characters, the screen path, a PNG/JPEG under 1 MB only when the user ticked "Attach a screenshot (Mailroom support will
-    see it)") per user, sealed (invariant 30), at most 10 a day, mails it once to `SUPPORT_EMAIL` with no auto-reply, and is
+    see it)"; a picture chosen without the tick is refused with the note kept in the form, rule 30) per user, sealed (invariant 30), at most 10 a day, mails it once to `SUPPORT_EMAIL` with no auto-reply, and is
     deleted with the account; a screenshot is deleted after 30 days (`beta.purge_screenshots`). Since slice 67 the admin page
     lists feedback without its text (id, user id, date, screen, has screenshot); a screenshot is served only to admins and each
     opening is written to that user's staff access log. Beta invite mails are sent only by an admin from `/admin`. Check-in mails
@@ -357,7 +357,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     access log (actor `system`); the public intake form opens the owner's key per guest request.
     `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Technical settings,
     off by default, 24 h, logged) and the staff access log (`access_log`, `accesslog.py`, fixed codes and ids only, shown
-    under Your data, "Mailroom staff access: none") are the only ways staff touch content. Not sealed (documented on
+    under Your data, "Mailroom staff access: none") are the only ways staff touch content; the other is a feedback
+    screenshot the user ticked to attach, and a picture chosen without the tick is never stored (owner decision, point b14:
+    the form comes back with "You chose a picture but did not tick the box" and the typed note still in it, nothing is saved
+    until the user presses Send again, with the tick or without the picture). Not sealed (documented on
     /security): account email, payments, dates/counts/flags, thread keys of rules/reminders/project links, board/stage and
     contact-field names, preferences, token names. Honest limit stated on /privacy and /security: the server holds the keys
     to work while the user is away. Tests: `tests/test_encryption.py`; TOMs: `docs/legal/TOMS.md`.
