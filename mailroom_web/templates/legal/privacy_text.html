@@ -2,7 +2,7 @@
    Only {{ limits.NAME }} and {{ app }} may be used here; build.py fills them for the website. #}
 <!-- privacy:start -->
 <h1>Privacy</h1>
-<p>How Mailroom treats your data and the data of the people in your mail, in plain words. Last changed 13 December 2026.</p>
+<p>How Mailroom treats your data and the data of the people in your mail, in plain words. Last changed 18 December 2026.</p>
 
 <div class="callout glance">
 <h2>At a glance</h2>
@@ -22,8 +22,9 @@
 <p><strong>A simple CRM.</strong> People you have really written with (they wrote and you answered, or the other way round; never newsletters or automated mail) become contacts. You can add names, organisation, phone, links, tags, your own contact fields, notes and a follow-up date. You can import contacts from a CSV or Excel file, a vCard, a pasted list or a CardDAV account (iCloud, Fastmail, Nextcloud): files are read in memory and never stored, and a CardDAV app password is kept encrypted and used only to read. People who filled in your form arrive as "New people" and are added only when you press Add (or straight away, if you switched that on).</p>
 <p><strong>Projects and pipelines.</strong> Projects hold what you type: a title, the next step and its date, notes, a stage and an outcome, a link to a contact and to conversations. You can have several boards with your own stages, reminders and colours per discipline. Projects never send or schedule mail.</p>
 <p><strong>"Let's stay in contact".</strong> If you switch it on, you get a private link to a short form where people you meet can leave their name, email address, phone, company, role, a note and a day to catch up. For those people, you are the controller and Mailroom processes their details for you. The form keeps only what they typed (no IP address or other trace of them). If you switch on the welcome mail, one mail you wrote is sent once to the address they typed, from your own mailbox; to send it only once we keep a keyed fingerprint (hash) of the address, not the address.</p>
+<p><strong>Finding your mail provider.</strong> When you connect a mailbox with a work address (an address that is not Gmail, Outlook, iCloud, Yahoo or Fastmail), Mailroom looks up where that domain's mail is hosted so it can open the right form. Only the domain (the part after the @, never the address or your name) is sent: first to the public DNS service of Cloudflare (cloudflare-dns.com), and if that does not settle it, to the provider settings database of Mozilla Thunderbird (autoconfig.thunderbird.net). Nothing is sent to any server that domain controls, the lookup is stopped after two seconds, and if it fails you simply get the normal form. The answer for a domain is kept in memory for at most an hour, without your name or address, and nothing is logged.</p>
 <p><strong>AI, only if you switch it on.</strong> AI is off until you switch it on in Settings. Then you can ask for a first draft of a reply (it only fills the reply box; you still review and press Send), and you can switch on AI sorting, which suggests one of your categories for mail none of your rules sorted. Before anything goes to the AI, Mailroom removes passwords, codes, account and card numbers, ID numbers, keys, long numbers and private links, and a message that looks private is not sent at all. Names, email addresses and the rest of the text are still sent. The AI is Mailroom's (Anthropic) or, if you chose it, your own account at Anthropic or OpenAI with your own key: then that provider is your processor under your own contract with them, not ours, and we never fall back to Mailroom's AI. Everything about it in plain words: <a href="https://mailroom.studio/how-mailroom-uses-ai/">How Mailroom uses AI</a>.</p>
-<p><strong>Mail we send you.</strong> Sign-in links, the weekday morning mail (on unless you switch it off, with an unsubscribe link in every mail), a notice when a mailbox cannot be read for an hour, the monthly export link if you switch it on, and during the beta two short check-in mails if you used an invite code (with a one-click stop link).</p>
+<p><strong>Mail we send you.</strong> Sign-in links, the morning mail on the days you pick (a new account gets it only after saying yes; accounts from before 18 December 2026 have it on until they switch it off; an unsubscribe link is in every mail), a notice when a mailbox cannot be read for an hour, the monthly export link if you switch it on, and during the beta two short check-in mails if you used an invite code (with a one-click stop link).</p>
 <p><strong>Export and delete.</strong> Under Your data you can download everything Mailroom holds about you in one file (contacts, projects, boards, categories, tags, reminders, form entries, the list of your conversations and more) and delete your account and all of it yourself, at once.</p>
 
 <h2>What we keep, why, on what legal basis and for how long</h2>
@@ -73,6 +74,7 @@
 <ul>
   <li><strong>Anthropic (USA)</strong>, only when AI runs on Mailroom's AI. The transfer is covered by Anthropic's Data Processing Addendum with the EU Standard Contractual Clauses (Modules 2 and 3), which is part of Anthropic's Commercial Terms automatically (<a href="https://www.anthropic.com/legal/data-processing-addendum" rel="noopener">anthropic.com/legal/data-processing-addendum</a>). Anthropic does not use API data for training and deletes it within 30 days.</li>
   <li><strong>Your own AI provider</strong>, if you chose one: under your own contract with them.</li>
+  <li><strong>Cloudflare (USA)</strong> and <strong>Mozilla (USA)</strong>, only for the lookup described above: only a domain name such as studio-vale.example, never your name or email address.</li>
   <li><strong>Stripe</strong>, for payment, as its own controller under its own privacy policy.</li>
 </ul>
 
@@ -81,6 +83,7 @@
 <ul>
   <li><code>mr_session</code>: keeps you signed in, for at most {{ limits.session_days }} days or until you log out.</li>
   <li><code>mr_csrf</code>: a security cookie for every visitor, so that forms can only be sent from Mailroom itself.</li>
+  <li><code>mr_code</code>: ties the 6-digit sign-in code to the browser that asked for it, for at most 10 minutes.</li>
   <li><code>mr_tz</code>: your time zone, so dates show in your local time (one year).</li>
 </ul>
 <p>Your browser also remembers, on your own device only, whether you chose light or dark and which settings sections you left open. These are strictly necessary for what you asked for, so no consent banner is needed. The website mailroom.studio sets no cookies at all.</p>
@@ -90,5 +93,5 @@
 <p>Connections are encrypted (HTTPS). What Mailroom stores from your mail, your contacts, projects, notes and form entries are encrypted with your own key (AES-256-GCM); that key is locked by a master key kept apart from the database and from the backups. Deleting your account deletes your key and your data from the database at once; backups that still hold them (locked) are deleted after 30 days. Mailbox passwords, sign-in tokens, CardDAV app passwords and your own AI key are encrypted too and never shown again. Every customer's data is kept apart from everyone else's in every query. Every admin action and every opening of your data that you or your own background jobs did not make (support access, a screenshot you attached, the maintenance tools named on the security page) is logged and shown to you under Your data. Sign-in links and codes are single use and stored as hashes. Logs hold no mail content. Backups are encrypted. More on the <a href="{{ app }}/security">security page</a>.</p>
 
 <h2>Changes</h2>
-<p>When we change this page we change the date at the top, and we tell you by email before an important change takes effect. Last changed 13 December 2026.</p>
+<p>When we change this page we change the date at the top, and we tell you by email before an important change takes effect. Last changed 18 December 2026.</p>
 <!-- privacy:end -->

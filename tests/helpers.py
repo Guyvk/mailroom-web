@@ -52,3 +52,14 @@ def wrote_to(site, u, mb, addr, uid=900000):
                        from_addr="me@example.com", to_json=_json.dumps([{"name": "", "email": addr}]),
                        subject="Earlier", date=utcnow() - _td(days=3000)))
         db.commit()
+
+
+def old_account(site, email):
+    """An account made BEFORE simple start: its row is old, so its first sign-in does not mark it as new
+    (no Getting started state, the morning mail still on, Music industry in its starter set)."""
+    from datetime import timedelta
+    from mailroom_web.models import utcnow
+    with site.factory() as db:
+        db.add(User(email=email, created_at=utcnow() - timedelta(days=40)))
+        db.commit()
+    return site.login(email)

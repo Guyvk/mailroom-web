@@ -87,6 +87,7 @@ class Settings:
     # (dev and tests only): a hosted app that dials any host:port a customer
     # types is otherwise a way into the private network.
     allow_private_hosts: bool = False
+    domain_lookup: bool = True             # DOMAIN_LOOKUP=0 turns off the work-address lookup (a5): only the domain is sent, see domainlookup.py
     # Slice 67: the key-encryption key lives in its own file (never in the env file, the repo or a backup).
     kek_file: str = "/etc/mailroom/kek"     # KEK_FILE
     allow_dev_kek: bool = False             # ALLOW_DEV_KEK=1: development/tests only, derive the KEK from the secret
@@ -163,6 +164,7 @@ def load_settings(env=None) -> Settings:
         support_email=env.get("SUPPORT_EMAIL", "").strip() or Settings.support_email,
         admin_emails=tuple(e.strip().lower() for e in env.get("ADMIN_EMAILS", "").split(",") if e.strip()),
         allow_private_hosts=_bool(env.get("ALLOW_PRIVATE_HOSTS")),
+        domain_lookup=env.get("DOMAIN_LOOKUP", "1").strip().lower() not in ("0", "false", "no", "off"),
         # A KEK_FILE that is set must exist (no fallback). Unset: the standard path, or none with ALLOW_DEV_KEK.
         kek_file=(env["KEK_FILE"].strip() if env.get("KEK_FILE", "").strip() else
                   ("" if _bool(env.get("ALLOW_DEV_KEK")) else Settings.kek_file)),

@@ -54,12 +54,21 @@ def setup(site, email="owner@example.com"):
 # --- the starter set: nothing changes for anyone who never edits -------------------------
 
 def test_a_new_user_gets_todays_piles_as_the_starter_set(site):
+    # Simple start a15: a NEW account's set leaves Music industry out (it comes with the Music & creative set).
     c = site.login("owner@example.com")
     got = cats(c)
-    assert [x["bid"] for x in got] == ["needsyou", "money", "security", "events", "music", "product", "people", "newsletters", "other"]
-    assert [x["kind"] for x in got] == ["needs_you", "normal", "normal", "normal", "normal", "normal", "normal", "normal", "catch_all"]
+    assert [x["bid"] for x in got] == ["needsyou", "money", "security", "events", "product", "people", "newsletters", "other"]
+    assert [x["kind"] for x in got] == ["needs_you", "normal", "normal", "normal", "normal", "normal", "normal", "catch_all"]
     assert got[1]["name"] == "Money & admin" and got[1]["color"] == "#f5c563"
     # a second read does not seed twice
+    assert len(cats(c)) == 8
+
+
+def test_an_account_made_before_simple_start_keeps_the_full_starter_set(site):
+    from .helpers import old_account
+    c = old_account(site, "old@example.com")
+    got = cats(c)
+    assert [x["bid"] for x in got] == ["needsyou", "money", "security", "events", "music", "product", "people", "newsletters", "other"]
     assert len(cats(c)) == 9
 
 
@@ -184,8 +193,8 @@ def test_rule_validation_and_limits(site):
     # needs-you and the catch-all have no rules of their own
     first = cats(c)[0]["id"]
     assert rule(site, c, first, "subject_contains", "hello").status_code == 400
-    # 30 categories at most (9 starter + 21 more)
-    for i in range(20):
+    # 30 categories at most (8 starter for a new account + 22 more)
+    for i in range(21):
         mk(site, c, f"Cat {i}")
     assert api(site, c, "/m/api/categories", {"name": "One too many"}).status_code == 400
     # 300 rules at most

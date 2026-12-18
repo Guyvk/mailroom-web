@@ -50,6 +50,11 @@ STARTER = (
     ("newsletters", "Newsletters & reading", "#86efac", "A subscribed newsletter, or list mail the sender declared with no better home to go to.", "normal", (("smart", "newsletters"),)),
     ("other", "Not classified", "#6b7280", "No rule matched and the sender declared nothing, listed so the gap is visible rather than hidden in a wrong pile.", "catch_all", ()),
 )
+# Simple start a15: an account made after that change gets the set WITHOUT Music industry (ordinary mail with words
+# like "release" or "label" landed there). Music industry comes with the Music & creative starter set instead.
+# An account made before it keeps the full set above (invariant 32); `categoryscope._seed_starter` decides by the
+# account's "new" mark.
+STARTER_NEW = tuple(c for c in STARTER if c[0] != "music")
 LEGACY_KEYS = ("music", "product", "people", "money", "security", "events", "newsletters", "other")
 
 

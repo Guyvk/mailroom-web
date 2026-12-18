@@ -140,7 +140,7 @@
     <form method="post" action="/settings/prefs/reset"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Back to the standard</button></form>
   {% elif sid == 'start' %}
     <p>Choose a starter for your kind of mail (categories, tags, a board and words). You see what it adds first, and one press undoes it.</p>
-    <p><a class="btn" href="/start">Choose a starter</a></p>
+    <p><a class="btn" href="/start">Choose a starter</a> <a class="btn" href="/getting-started">Getting started list</a></p>
   {% elif sid == 'morning' %}
     <p>On weekdays Mailroom can email you the people who have been waiting on you longest, with a link to each. Nothing is sent when nobody is waiting.</p>
     <form method="post" action="/settings">

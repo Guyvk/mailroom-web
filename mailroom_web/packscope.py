@@ -38,11 +38,11 @@ class PackMixin:
             seen_words |= set(new_words)
             out.append({
                 "id": p["id"], "name": p["name"],
-                "categories": [c["name"] for c in p["categories"] if cat_mod.norm(c["name"]) not in cats],
+                "categories": [c["name"] for c in p.get("smart", []) + p["categories"] if cat_mod.norm(c["name"]) not in cats],
                 "tags": new_tags,
                 "boards": [b["name"] for b in p["boards"] if cat_mod.norm(b["name"]) not in boards],
                 "words": new_words,
-                "existing": [c["name"] for c in p["categories"] if cat_mod.norm(c["name"]) in cats]})
+                "existing": [c["name"] for c in p.get("smart", []) + p["categories"] if cat_mod.norm(c["name"]) in cats]})
         return out
 
     def pack_apply(self, ids) -> PackRun:
@@ -52,6 +52,18 @@ class PackMixin:
         existing_cats = {cat_mod.norm(c.name) for c in self.categories()}
         used_rules = sum(len(v) for v in self.category_rules().values())
         for p in chosen:
+            for c in p.get("smart", []):               # e.g. Music industry, only with the Music & creative set (a15)
+                if cat_mod.norm(c["name"]) in existing_cats or used_rules + 1 > cat_mod.MAX_RULES:
+                    continue
+                try:
+                    row, _ = self.create_category(c["name"], c["color"], c["note"])
+                    rid = self.add_rule(row.id, "smart", c["smart"])[0].id
+                except ValueError:
+                    self.skipped += 1
+                    continue
+                existing_cats.add(cat_mod.norm(c["name"]))
+                used_rules += 1
+                made["categories"].append({"id": row.id, "name": row.name, "rules": [rid]})
             for c in p["categories"]:
                 if cat_mod.norm(c["name"]) in existing_cats:
                     continue

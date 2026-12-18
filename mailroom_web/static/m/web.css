@@ -225,3 +225,15 @@ footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;displ
 .fixhost:empty{display:none}
 .fixhost{padding:0 17px 10px}
 #mBody .hint{font-size:12px;color:var(--muted)}
+
+/* Getting started card on the Digest (simple start a1) */
+.start-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0 16px}
+.start-card h2{margin:0 0 8px;font-size:18px}
+.start-steps{padding-left:22px;margin:0 0 12px}
+.start-steps li{margin-bottom:12px}
+.start-steps .hint{margin:2px 0 8px;opacity:.75;font-size:14px}
+.start-steps .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.start-steps .actions form,.start-card form{margin:0}
+.start-steps li.done b{opacity:.6}
+.start-steps .ok{color:var(--accent);font-size:13px;margin-left:6px}
+.start-card .btn,.start-steps .btn{text-decoration:none;display:inline-block;min-height:44px;box-sizing:border-box}

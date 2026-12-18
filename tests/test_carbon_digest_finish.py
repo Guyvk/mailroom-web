@@ -72,14 +72,29 @@ def test_m_ai_draft_is_refused_for_the_demo():
     assert site.post(c, f"/m/api/messages/{mid}/ai-draft").status_code == 403
 
 
-def test_a_new_account_gets_the_macs_music_and_product_piles_and_not_classified_stays(site):
+def test_a_new_account_gets_the_macs_product_pile_and_not_classified_stays(site):
+    # Simple start a15: Music industry no longer comes with a NEW account's plain set; it comes with the Music & creative
+    # starter set (an older account keeps it: tests/test_simple_start.py).
+    c = site.login("owner@example.com")
+    u, mb = make_mailbox(site)
+    add(site, u, mb, "a@x.org", 3, "ALPHA")
+    ids = [b["id"] for b in c.get("/m/api/digest").json()["buckets"]]
+    assert ids == ["needsyou", "money", "security", "events", "product", "people", "newsletters", "other"]
+    names = {b["id"]: b["name"] for b in c.get("/m/api/digest").json()["buckets"]}
+    assert names["other"] == "Not classified"
+
+
+def test_an_account_made_before_simple_start_keeps_the_macs_music_and_product_piles(site):
+    from datetime import timedelta
+    from mailroom_web.models import User, utcnow
+    with site.factory() as db:
+        db.add(User(email="owner@example.com", created_at=utcnow() - timedelta(days=40)))
+        db.commit()
     c = site.login("owner@example.com")
     u, mb = make_mailbox(site)
     add(site, u, mb, "a@x.org", 3, "ALPHA")
     ids = [b["id"] for b in c.get("/m/api/digest").json()["buckets"]]
     assert ids == ["needsyou", "money", "security", "events", "music", "product", "people", "newsletters", "other"]
-    names = {b["id"]: b["name"] for b in c.get("/m/api/digest").json()["buckets"]}
-    assert names["other"] == "Not classified"
 
 
 def test_digest_json_carries_next_steps_due_and_mailbox_problems(site):

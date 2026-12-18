@@ -21,6 +21,7 @@ def test_script_is_executable_and_needs_no_docker_or_real_servers():
         assert step in text, step
     assert "STACK CHECK OK" in text and "STACK CHECK FAILED:" in text
     assert "~/Mailroom" not in text
+    assert "DOMAIN_LOOKUP=0" in SCRIPT.read_text()      # the real server it starts never looks a domain up on the internet (a5)
 
 
 def test_fakes_are_local_only():

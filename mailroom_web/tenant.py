@@ -31,6 +31,7 @@ from .aisortscope import AiSortMixin
 from .tagscope import TagMixin
 from .boardscope import BoardMixin
 from .prefscope import PrefMixin
+from .startscope import StartMixin
 from .intakescope import IntakeMixin
 from .welcomescope import WelcomeMixin
 from .setupscope import SetupMixin
@@ -49,7 +50,7 @@ class TokenLimitReached(Exception):
     pass
 
 
-class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, AiSortMixin, TagMixin):
+class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, BoardMixin, ImportMixin, CategoryMixin, AiSortMixin, TagMixin):
     def __init__(self, db, user: User, settings: Settings, secretbox: SecretBox):
         if user is None or user.id is None:
             raise ValueError("TenantScope requires a user")

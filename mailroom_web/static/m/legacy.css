@@ -625,3 +625,15 @@
 .legacy .intake .hp {position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden;}
 .legacy .intake button.primary {margin-top: var(--s4); width: 100%;}
 .legacy .qr {width: 192px; height: 192px; display: block;}
+.legacy .quick {margin: var(--s3) 0 var(--s2);}
+.legacy .quick-steps {margin: 0 0 var(--s2); font-size: var(--t-small);}
+.legacy .quick-steps li {margin-bottom: 2px;}
+.legacy .quick-open {margin: 0 0 var(--s2);}
+.legacy .quick-open .button {display: block; text-align: center;}
+.legacy details.more {margin: var(--s3) 0;}
+.legacy .start-card {margin-bottom: var(--s4);}
+.legacy .start-steps {padding-left: var(--s5);}
+.legacy .start-steps li {margin-bottom: var(--s3);}
+.legacy .start-steps .actions {display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center;}
+.legacy .start-steps .actions form {margin: 0;}
+.legacy .start-steps li.done b {color: var(--muted);}

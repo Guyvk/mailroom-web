@@ -3,7 +3,8 @@
 {% block content %}
 <div class="card narrow wide">
   <h1>{{ 'Edit mailbox' if box else 'Add a mailbox' }}</h1>
-  {% if provider %}
+  {% set quick = provider and provider.quick and not box %}
+  {% if provider and not quick %}
   <p class="label">{{ provider.name }}</p>
   <ol class="steps">{% for s in provider.steps %}<li>{{ s }}</li>{% endfor %}</ol>
   {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
@@ -38,20 +39,14 @@
     <button class="danger" type="submit">Remove this mailbox</button>
   </form>
   {% else %}
-  <p class="hint">{{ note }}</p>
+  {% if not quick %}<p class="hint">{{ note }}</p>{% endif %}
   {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
   <form method="post" id="mailbox-form" action="{{ '/mailboxes/' ~ box.id if box else '/mailboxes' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if box %}<input type="hidden" name="mailbox_id" value="{{ box.id }}">{% endif %}
     {% if provider %}<input type="hidden" name="provider" value="{{ provider.key }}">{% endif %}
     {% set simple = (provider and provider.key != 'other') or box %}
-    {% if simple %}
-    <label for="username">{{ 'Email address' if provider else 'Username' }}</label>
-    <input id="username" name="username" value="{{ form.username or '' }}" required autocomplete="off">
-    {% endif %}
-    <label for="password">{{ 'App password' if provider and provider.key != 'other' else 'Password' }}</label>
-    <input id="password" name="password" type="password" autocomplete="new-password"
-           placeholder="{{ 'Set (' ~ box.password_len ~ ' characters). Leave empty to keep it.' if box else '' }}">
+    {% set adv %}
     {% if simple %}<details class="advanced"{% if advanced_open %} open{% endif %}><summary>Advanced</summary>{% endif %}
     <label for="label">Name (optional)</label>
     <input id="label" name="label" value="{{ form.label or '' }}" maxlength="100" placeholder="Work, Personal...">
@@ -73,13 +68,35 @@
     </div>
     <p class="hint">The outgoing server is used only to send replies you write and confirm. Uses the same username and password.</p>
     {% if simple %}</details>{% endif %}
+    {% endset %}
+    {% if simple %}
+    <label for="username">{{ 'Email address' if provider else 'Username' }}</label>
+    <input id="username" name="username" value="{{ form.username or '' }}" required autocomplete="off">
+    {% endif %}
+    {% if quick %}
+    <div class="quick">
+      <ol class="steps quick-steps">{% for q in provider.quick %}<li>{{ q }}</li>{% endfor %}</ol>
+      <p class="quick-open"><a class="button" href="{{ provider.open_link[1] }}" target="_blank" rel="noopener noreferrer">{{ provider.open_link[0] }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a></p>
+    </div>
+    {% endif %}
+    <label for="password">{{ 'App password' if provider and provider.key != 'other' else 'Password' }}</label>
+    <input id="password" name="password" type="password" autocomplete="new-password"
+           placeholder="{{ 'Set (' ~ box.password_len ~ ' characters). Leave empty to keep it.' if box else '' }}">
+    {% if not quick %}{{ adv }}{% endif %}
     <div class="actions">
       <button class="primary" type="submit" id="mailbox-save" data-busy="{{ 'Saving...' if box else 'Connecting...' }}">{{ 'Save changes' if box else 'Connect' }}</button>
       <button type="button" id="mailbox-test" data-url="/mailboxes/test">Test connection</button>
       <a href="/mailboxes">Cancel</a>
     </div>
     <p id="mailbox-test-result" role="status" aria-live="polite"></p>
+    {% if quick %}{{ adv }}<p class="hint">{{ short_note }}</p>
+    <details class="more"><summary>More help with {{ provider.name }}</summary>
+      <ol class="steps">{% for st in provider.steps %}<li>{{ st }}</li>{% endfor %}</ol>
+      {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
+      <p class="hint">{{ note }}</p>
+    </details>{% endif %}
     <p class="hint">Mailroom checks the login first and saves the mailbox only when incoming mail works.</p>
+    {% if provider and not box %}<p><a href="/mailboxes/new?other=1">Connect a different address</a></p>{% endif %}
   </form>
   {% if box %}
   <hr>

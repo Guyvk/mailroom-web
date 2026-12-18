@@ -119,12 +119,12 @@ def test_reminder_cards_are_not_capped_at_ten(site):
     assert "[:10]" not in open("mailroom_web/app.py").read().split("def m_api_due")[1].split("def _opened_extras")[0]
 
 
-# 9. Music and Product only for NEW accounts
+# 9. Product only for NEW accounts; Music industry comes with the Music & creative set (simple start a15)
 def test_music_and_product_piles_only_for_new_accounts(site):
     c = site.login("new@example.com")
     site.add_mailbox(c)
     names = [b["name"] for b in c.get("/m/api/digest").json()["buckets"]]
-    assert "Music industry" in names and "Product & service mail" in names
+    assert "Music industry" not in names and "Product & service mail" in names
     # an account that already has its categories is never given them
     with site.factory() as db:
         scope = _scope(site, db, "new@example.com")
@@ -134,6 +134,14 @@ def test_music_and_product_piles_only_for_new_accounts(site):
         db.commit()
     names = [b["name"] for b in c.get("/m/api/digest").json()["buckets"]]
     assert "Music industry" not in names and "Product & service mail" not in names
+
+
+def test_an_older_account_keeps_music_and_product(site):
+    from .helpers import old_account
+    c = old_account(site, "older@example.com")
+    site.add_mailbox(c)
+    names = [b["name"] for b in c.get("/m/api/digest").json()["buckets"]]
+    assert "Music industry" in names and "Product & service mail" in names
 
 
 # 10. cache busting

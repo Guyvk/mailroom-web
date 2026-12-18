@@ -72,6 +72,7 @@ export STATE_DIR="$TMP/state"; mkdir -p "$STATE_DIR"
 export BACKUP_DIR="$TMP/backups"; mkdir -p "$BACKUP_DIR"
 export BACKUP_PASSPHRASE="stack-check-passphrase-not-secret"
 export DEMO_ENABLED=0
+export DOMAIN_LOOKUP=0                         # the work-address lookup (a5) never goes to the internet from a check
 # Nothing from the caller's environment may reach a real service or change the outcome.
 export HEALTH_URL= PAYMENT_REQUIRED=0 OPERATOR_EMAIL= ADMIN_EMAILS= ANTHROPIC_API_KEY= MS_CLIENT_ID= MS_CLIENT_SECRET= SIGNUP_MODE=open
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost

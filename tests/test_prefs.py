@@ -113,7 +113,7 @@ def test_morning_days(site):
     c = site.login("owner@example.com")
     with site.factory() as db:
         u = db.scalar(select(User).where(User.email == "owner@example.com"))
-        u.timezone, u.morning_time = "UTC", "08:00"
+        u.timezone, u.morning_time, u.morning_enabled = "UTC", "08:00", True      # (a new account starts with it off)
         sat = datetime(2026, 11, 21, 8, 5, tzinfo=timezone.utc)      # a Saturday
         assert morning.state(u, sat) == "wait"
         assert morning.state(u, sat, days=[5]) == "send"

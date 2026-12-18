@@ -37,7 +37,7 @@ class CategoryMixin:
 
     def _seed_starter(self) -> list:
         try:
-            for pos, (key, name, color, note, kind, rules) in enumerate(cat_mod.STARTER):
+            for pos, (key, name, color, note, kind, rules) in enumerate(cat_mod.STARTER_NEW if self.start_is_new() else cat_mod.STARTER):
                 c = Category(user_id=self.user.id, key=key, name=name, color=color, position=pos, note=note, kind=kind)
                 self.db.add(c)
                 self.db.flush()

@@ -4,6 +4,7 @@
 <div class="card narrow wide">
   <h1>Help</h1>
   <p>Everything you need to use Mailroom on your own.</p>
+  <p><a href="/getting-started">Getting started: the short list of things to set up</a></p>
   <h2>Connect a mailbox</h2>
   <ul class="providers">
     {% for p in providers %}<li><a class="button" href="/help/connect/{{ p.key }}">{{ p.name }}</a></li>{% endfor %}

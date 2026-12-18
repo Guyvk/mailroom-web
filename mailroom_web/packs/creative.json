@@ -66,5 +66,13 @@
    ]
   }
  ],
- "words": {}
+ "words": {},
+ "smart": [
+  {
+   "name": "Music industry",
+   "color": "#22d3ee",
+   "note": "A known music domain, or a subject about labels, releases, promos or venues.",
+   "smart": "music"
+  }
+ ]
 }

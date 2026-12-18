@@ -22,7 +22,7 @@ def signed_up_with_a_code(site):
     c = site.client()
     r = spend(site, c, ask_link(site, c, "new@example.com"))
     r = claim(site, c, ticket_of(r), new_code(site))
-    assert r.status_code == 303 and r.headers["location"] == "/start?first=1"
+    assert r.status_code == 303 and r.headers["location"] == "/mailboxes/new"
     return c
 
 
@@ -42,7 +42,7 @@ def test_the_first_page_after_a_code_does_not_wait_for_itself(pg_url):
     site = invite_site(database_url=pg_url)
     c = signed_up_with_a_code(site)
     assert keys(site) == 1
-    quick(c, "/start?first=1")
+    quick(c, "/mailboxes/new")
 
 
 def test_the_first_page_after_the_one_click_invite_does_not_wait_for_itself(pg_url):
@@ -51,9 +51,9 @@ def test_the_first_page_after_the_one_click_invite_does_not_wait_for_itself(pg_u
     t = invited(site)
     c = site.client()
     r = site.post(c, "/auth/welcome", {"token": t})
-    assert r.status_code == 303 and r.headers["location"] == "/start?first=1"
+    assert r.status_code == 303 and r.headers["location"] == "/mailboxes/new"
     assert keys(site) == 1
-    quick(c, "/start?first=1")
+    quick(c, "/mailboxes/new")
 
 
 def test_the_first_page_after_google_and_a_code_does_not_wait_for_itself(pg_url):
@@ -65,7 +65,7 @@ def test_the_first_page_after_google_and_a_code_does_not_wait_for_itself(pg_url)
     assert r.status_code == 200 and keys(site) == 0
     assert claim(site, c, ticket_of(r), new_code(site)).status_code == 303
     assert keys(site) == 1
-    quick(c, "/start?first=1")
+    quick(c, "/mailboxes/new")
 
 
 def test_an_account_without_a_key_gets_one_before_the_page_is_drawn(pg_url):

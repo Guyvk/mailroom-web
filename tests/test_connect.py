@@ -15,7 +15,7 @@ def test_detect_provider(email, key):
 
 def test_chooser_lists_all_providers_and_states_what_an_app_password_does(site):
     c = site.login("a@example.com")
-    page = c.get("/mailboxes/new").text
+    page = c.get("/mailboxes/new?other=1").text
     for name in ("Gmail", "iCloud Mail", "Yahoo Mail", "Fastmail", "own domain",
                  "Outlook, Hotmail or Microsoft 365"):
         assert name in page
@@ -30,7 +30,7 @@ def test_email_on_the_chooser_is_posted_and_fills_in_its_provider(site):
     assert 'value="pat@gmail.com"' in page and 'value="imap.gmail.com"' in page
     assert 'value="smtp.gmail.com"' in page and "myaccount.google.com/apppasswords" in page
     assert "opens your whole mailbox" in page
-    assert 'method="post" action="/mailboxes/new"' in c.get("/mailboxes/new").text
+    assert 'method="post" action="/mailboxes/new"' in c.get("/mailboxes/new?other=1").text
     assert c.post("/mailboxes/new", data={"email": "x@gmail.com"}).status_code == 403   # csrf
 
 
