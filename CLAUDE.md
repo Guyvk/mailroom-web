@@ -68,7 +68,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    token is a plain 404, asserted by the same test), backed by a honeypot, a per-IP limit, the flood guard and a 16 KB body cap. New
    forms include `csrf_token`. Magic links are spent by POST, never by GET.
 7. **Sign-in links:** random, stored hashed, single use, 4 hours (owner decision 21 Nov; at most 5 requests per address per 15 minutes). Sessions
-   are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https.
+   are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https. **Optional password (owner decision 18 Dec):** set only by a
+   signed-in user under Settings, Logging in; stored as a salted scrypt hash, never logged, shown or exported; 10+ characters; tries are limited
+   per address and per IP; unknown address, no password and wrong password get one answer; it never creates an account (the address was proven
+   first). Changing or removing it needs the current password or a sign-in less than 30 minutes old, ends all other sessions and mails a
+   notice. The email link always keeps working. Tests: `tests/test_password.py`.
 8. **Mailbox failures stay local.** One mailbox failing never affects another;
    a failed sync stores nothing but its own `last_error`.
 9. **Limits:** max 6 mailboxes per user (server-side); stored mail deleted after 12 months.
