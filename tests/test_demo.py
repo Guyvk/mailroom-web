@@ -252,3 +252,39 @@ def test_demo_contacts_have_their_dates_from_the_first_look(site):
         before = db.scalar(select(func.count()).select_from(Contact))
     got = {x["name"]: x for x in c.get("/m/api/contacts").json()["contacts"]}
     assert len(got) == before and got["Marta Keller"]["last"] and got["Marta Keller"]["ago"]
+
+
+def test_demo_json_reply_routes_send_nothing_and_queue_nothing(site):
+    """b6: the Digest's reply box works in the demo and says nothing was sent; no outbox row, no SMTP, on the server."""
+    c = start_demo(site)
+    with site.factory() as db:
+        mid = the_id([m for m in rows(db, Message) if m.subject.startswith("Quote")])
+    info = c.get(f"/m/api/messages/{mid}").json()["reply"]
+    assert info and info["can_send"] is True
+    r = site.post(c, f"/m/api/messages/{mid}/reply/review", {"body": "Sure."})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    r = site.post(c, f"/m/api/messages/{mid}/reply/send", {"body": "Sure.", "confirm": "yes"})
+    assert r.json()["demo"] is True and "outbox_id" not in r.json()
+    with site.factory() as db:
+        assert db.scalar(select(func.count()).select_from(Outbox)) == 0
+
+
+def test_demo_account_can_never_queue_a_reply(site):
+    """b6: the guard sits in the one place that makes an outbox row, not only in the routes."""
+    import pytest
+    from mailroom_web import sender
+    from mailroom_web.tenant import TenantScope
+    start_demo(site)
+    with site.factory() as db:
+        user = db.scalar(select(User).where(User.is_demo.is_(True)))
+        mid = the_id([m for m in rows(db, Message) if m.subject.startswith("Quote")])
+        scope = TenantScope(db, user, site.settings, site.box)
+        with pytest.raises(sender.ReplyError):
+            scope.queue_reply(mid, "Sure.", [])
+        assert db.scalar(select(func.count()).select_from(Outbox)) == 0
+
+
+def test_demo_digest_script_draws_the_reply_box_and_keeps_plus_crm():
+    js = (pathlib.Path(__file__).parent.parent / "mailroom_web/static/m/digest.js").read_text()
+    assert "if (!D.demo) replyBox" not in js and "replyBox(r, rep, d.reply" in js
+    assert '"+ CRM"' in js          # the demo has its own CRM (#140), so the button still leads somewhere

@@ -379,3 +379,20 @@ def test_pipeline_js_new_contact_face_and_digest_dialog():
         assert needle in js, needle
     dj = (ROOT / "mailroom_web/static/m/digest.js").read_text()
     assert "Not in the CRM yet" in dj and "/opp-seed" in dj and "Press + CRM on the message first, then Track." in dj
+
+
+# --- simple start b11: touch screens are told about Move to..., and the help sentence is true -------------
+def test_pipeline_hints_name_move_to_on_touch_screens_and_keep_drag_elsewhere():
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent / "mailroom_web"
+    js = (root / "static/m/pipeline.js").read_text()
+    assert '(pointer: coarse)' in js and "Use Move to\\u2026 on a card." in js
+    assert "Drag a card here." in js and "Drag to move, sideways or up and down." in js     # the Mac's wording stays for a mouse
+    assert "Move to\u2026</option>" in js
+
+
+def test_help_does_not_promise_the_draft_goes_below_typed_words():
+    import pathlib
+    t = (pathlib.Path(__file__).parent.parent / "mailroom_web/templates/help/ai_text.html").read_text()
+    assert "below anything you already typed" not in t
+    assert "Mailroom asks first" in t and "Replace it" in t and "Keep it" in t

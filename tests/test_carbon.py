@@ -157,7 +157,7 @@ def test_message_json_carries_reply_box_data_and_pile_move_is_scoped(site):
     mid = mid if isinstance(mid, int) else getattr(mid, "id", mid)
     site.imap = type("S", (), {})()  # reading the full text is not needed here: only the reply data is checked
     d = c.get(f"/m/api/messages/{mid}").json()
-    assert d["reply"] is None or set(d["reply"]) == {"to", "from", "cc", "can_send", "ai", "ai_used", "ai_limit"}
+    assert d["reply"] is None or set(d["reply"]) == {"to", "from", "cc", "can_send", "ai", "ai_used", "ai_limit", "switch"}
     csrf = site.csrf(c)
     r = c.post(f"/m/api/messages/{mid}/pile", data={"pile": "money", "csrf_token": csrf})
     assert r.status_code == 200 and r.json()["pile"] == "money" and r.json()["name"] == "Money & admin"

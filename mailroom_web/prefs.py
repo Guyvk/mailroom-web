@@ -8,10 +8,10 @@ TAB_DEFAULT_NAMES = {"today": "Digest", "crm": "CRM", "pipeline": "Pipeline", "s
 WORD_KEYS = ("contacts", "contact", "projects", "project")
 WORD_DEFAULTS = {"contacts": "Contacts", "contact": "Contact", "projects": "Projects", "project": "Project"}
 LIMITS = {"word": 30, "vip": 50, "addr": 254}
-KEYS = ("words", "tab_order", "tab_hidden", "start_tab", "waiting_days", "morning_days", "vip", "needs_mailboxes", "calendar_skips", "start")
+KEYS = ("words", "tab_order", "tab_hidden", "start_tab", "waiting_days", "morning_days", "vip", "needs_mailboxes", "calendar_skips", "start", "second_language")
 START_STEPS = ("connect", "morning", "sets", "password")      # the Getting started list (a1), in this order
 DEFAULTS = {"words": {}, "tab_order": list(TABS), "tab_hidden": [], "start_tab": "today",
-            "waiting_days": None, "morning_days": [0, 1, 2, 3, 4], "vip": [], "needs_mailboxes": [], "calendar_skips": []}
+            "waiting_days": None, "morning_days": [0, 1, 2, 3, 4], "vip": [], "needs_mailboxes": [], "calendar_skips": [], "second_language": ""}
 _ADDR = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
 
 
@@ -93,12 +93,16 @@ def clean(data: dict) -> dict:
         out["calendar_skips"] = list(dict.fromkeys(cs))
     if "start" in data:     # Getting started state (a1/a14/a15): only NEW accounts carry it, so an old account's prefs are unchanged
         st = data["start"]
-        if not isinstance(st, dict) or set(st) - {"new", "closed", "skipped", "morning"}:
+        if not isinstance(st, dict) or set(st) - {"new", "closed", "skipped", "morning", "lean"}:
             raise PrefError("bad start state")
         out["start"] = {
-            "new": bool(st.get("new")), "closed": bool(st.get("closed")),
+            "new": bool(st.get("new")), "lean": bool(st.get("lean")), "closed": bool(st.get("closed")),
             "skipped": [x for x in START_STEPS if x in (st.get("skipped") or [])],
             "morning": st.get("morning") if st.get("morning") in ("yes", "no") else ""}
+    if "second_language" in data:    # simple start b7: the reply box's language switch (and Dutch openings) for a lean account
+        if data["second_language"] not in ("", "nl"):
+            raise PrefError("unknown language")
+        out["second_language"] = data["second_language"]
     return out
 
 

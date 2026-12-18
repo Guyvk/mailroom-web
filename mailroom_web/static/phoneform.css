@@ -126,3 +126,5 @@
   .intro{margin:-12px 0 16px}
   a.btn{display:block; text-align:center; text-decoration:none}
   .sr{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+.back{margin:0 0 12px}
+.back a{color:var(--link, #1d4ed8)}

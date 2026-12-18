@@ -747,7 +747,8 @@
     ta.name = "body"; ta.rows = 4; ta.setAttribute("spellcheck", "true");
     ta.placeholder = "Write a reply, or pick an opening above.";
     ta.addEventListener("input", function () { grow(ta); });
-    var lang = function () { return REPLY_LANG[r.id] || detectLang(r, text); };
+    var twoLangs = info.switch !== false;      /* simple start b7: a newer account has English openings until it sets a second language */
+    var lang = function () { return !twoLangs ? "en" : (REPLY_LANG[r.id] || detectLang(r, text)); };
     var note = el("div", "rnote");
     var sc = el("div", "rscaf");
     SCAF.forEach(function (x) {
@@ -807,7 +808,7 @@
         var t = scaffoldText(r, id, lang()); ta.value = t; ta.setAttribute("data-scaf", t.trim()); grow(ta);
       }
     });
-    side.appendChild(flip);
+    if (twoLangs) side.appendChild(flip);
     sc.appendChild(side);
     f.appendChild(sc);
     if (info.cc && info.cc.length) {
@@ -1166,7 +1167,7 @@
           pre.setAttribute("data-loaded", "1");
           r.signoff = d.signoff || "";
           openedExtras(mb, pre, d, trackBtn, r);
-          if (!D.demo) replyBox(r, rep, d.reply, d.text, d);
+          replyBox(r, rep, d.reply, d.text, d);
           fitOpen(m);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });
