@@ -44,7 +44,7 @@ def test_login_page_and_code_flow_at_375(chromium, live):  # noqa: F811
     assert ME in page.inner_text("body")
     code = re.search(r"\n\n(\d{6})\n\n", live.mailer.outbox[-1]["body"]).group(1)
     page.get_by_label("Or type the code from the mail").fill(code)
-    page.get_by_role("button", name="Sign in with the code").click()
+    page.get_by_role("button", name="Log in with the code").click()
     page.wait_for_url(lambda u: "/auth/code" not in u and "/login" not in u)
     assert not bad, bad
     ctx.close()
@@ -67,7 +67,7 @@ def test_link_page_signs_in_by_itself_and_dead_link_says_so(chromium, live):  # 
     _no_side_scroll(p2)
     code = re.search(r"\n\n(\d{6})\n\n", live.mailer.outbox[-1]["body"]).group(1)
     page.get_by_label("Or type the code from the mail").fill(code)   # the browser that asked still gets in
-    page.get_by_role("button", name="Sign in with the code").click()
+    page.get_by_role("button", name="Log in with the code").click()
     page.wait_for_url(lambda u: "/auth/code" not in u and "/login" not in u)
     assert not bad, bad
     other.close()
