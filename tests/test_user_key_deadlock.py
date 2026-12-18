@@ -6,7 +6,7 @@ import time
 from sqlalchemy import delete, func, select, text
 
 from mailroom_web import db as dbmod
-from mailroom_web.models import User, UserKey
+from mailroom_web.models import User, UserKey, UserPref
 
 from .pgfixture import pg_cluster, pg_url  # noqa: F401  (fixtures)
 from .test_confirm_invite import claim, ticket_of
@@ -92,6 +92,7 @@ def test_a_refused_settings_save_does_not_wait_for_itself(pg_url):
     site = invite_site(database_url=pg_url)
     c = signed_up_with_a_code(site)
     with site.factory() as db:
+        db.execute(delete(UserPref))        # sealed with the old key: an account without a key has no sealed rows
         db.execute(delete(UserKey))
         db.commit()
     began = time.monotonic()
