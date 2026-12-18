@@ -66,8 +66,8 @@ def test_home_has_the_new_headline_sections_and_claims_only_what_is_built():
     assert "https://app.mailroom.studio/demo" in home
     low = home.lower()
     assert "your own AI" in home and "Anthropic or OpenAI" in home and "no monthly limit" in home   # slice 61 is built
-    for not_built in ("ai sorting", "staff cannot", "testimonial", "trusted by",
-                      "team sharing is", "invoicing is included", "sync with google", "who you are waiting on", "off by default"):
+    for not_built in ("staff cannot", "testimonial", "trusted by",
+                      "team sharing is", "invoicing is included", "sync with google", "who you are waiting on"):
         assert not_built not in low
     assert "microsoft sign-in" in low and "being set up" not in low   # Microsoft sign-in is live
     assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in home
@@ -272,8 +272,8 @@ def test_copy_rules_no_hype_no_em_dash_no_exclamation_no_invented_proof():
         text = re.sub(r"<[^>]+>", " ", body).lower()
         assert "\u2014" not in text and "!" not in text, rel
         for bad in ("revolutionary", "seamless", "supercharge", "effortless", "game-changing", "unlock", "cutting-edge",
-                    "trusted by", "testimonial", "ai sorting", "staff cannot", "limited time", "seats left",
-                    "who you are waiting on", "off by default", "digital business card is"):
+                    "trusted by", "testimonial", "staff cannot", "limited time", "seats left",
+                    "who you are waiting on", "digital business card is"):
             assert bad not in text, (rel, bad)
 
 
@@ -285,7 +285,7 @@ def test_the_legal_footer_line_is_on_every_page():
         assert ('<li><a href="https://app.mailroom.studio/terms">Terms</a></li><li><a href="/privacy/">Privacy</a></li>'
                 '<li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>') in t, p
         assert "Guy van Koolwijk" not in t, p
-    assert "Join the waitlist" in (SITE / "pricing/index.html").read_text()
+    assert "Start the free beta" in (SITE / "pricing/index.html").read_text()
     # links to pages that later chunks build are not drawn yet
     home = (SITE / "index.html").read_text()
     if not (SITE / "security/index.html").exists():
@@ -346,7 +346,7 @@ def test_each_pillar_has_breadcrumb_figure_caption_faq_data_and_enough_words():
             assert q["name"] in visible and q["acceptedAnswer"]["text"] in visible, (rel, q["name"])
         assert len(faq) * 2 == len(visible), rel
         words = _body_words(rel)
-        assert 500 <= words <= (1200 if rel == "security/index.html" else 1000), (rel, words)
+        assert 500 <= words <= (1400 if rel == "security/index.html" else 1000), (rel, words)
         for must in ("/pricing/", "/security/") if rel != "security/index.html" else ("/pricing/", "/privacy/"):
             assert f'href="{must}"' in t, (rel, must)
 
@@ -366,9 +366,8 @@ def test_guides_link_up_to_their_pillar_and_stay_short():
 def test_security_page_is_honest_about_what_is_not_finished_and_makes_no_big_claims():
     t = (SITE / "security/index.html").read_text()
     low = re.sub(r"<[^>]+>", " ", t).lower()
-    assert "What is not finished" in t and 'id="not-finished"' in t
-    assert "Today the person who runs Mailroom could technically see headers, previews, contacts and notes in the database." in t
-    assert "Encryption per person, which would end that, is being built. There is no date yet." in t
+    assert "The honest limit" in t and 'id="honest-limit"' in t and "What is not finished" not in t
+    assert "technically see" not in t and "is being built" not in t and "There is no date yet" not in t
     for bad in ("bank-grade", "military", "100% secure", "cannot read your", "certified", "iso 27001", "soc 2"):
         assert bad not in low, bad
     assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in t
@@ -543,7 +542,7 @@ def test_copy_rules_cover_the_new_pages_and_the_new_pages_are_wired_in():
         low = _main_text(rel).lower()
         assert "—" not in low and "!" not in low, rel
         for bad in ("revolutionary", "seamless", "supercharge", "effortless", "game-changing", "unlock", "cutting-edge", "trusted by",
-                    "ai sorting", "staff cannot", "limited time", "seats left", "who you are waiting on", "off by default"):
+                    "staff cannot", "limited time", "seats left", "who you are waiting on"):
             assert bad not in low, (rel, bad)
         assert "list of people who owe" not in low, rel
     home = (SITE / "index.html").read_text()
@@ -591,3 +590,90 @@ def test_site_builds_from_site_and_docs_site_only(tmp_path):
     run = subprocess.run([sys.executable, "-I", str(tmp_path / "docs/site/build.py")], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr[-2000:]
     assert (tmp_path / "site/privacy/index.html").read_text(encoding="utf-8") == (SITE / "privacy/index.html").read_text(encoding="utf-8")
+
+
+# ---- simple start, site part (c1, c2, c3, a13, c5): every sentence true of the app on main -------------------
+def _text(rel):
+    return re.sub(r"<[^>]+>", " ", (SITE / rel).read_text())
+
+
+def test_encryption_is_described_as_live_with_the_honest_limit_everywhere():
+    for rel in ("index.html", "security/index.html", "faq/index.html"):
+        t = _text(rel)
+        assert "is being built" not in t and "technically see" not in t and "technically the operator" not in t, rel
+        assert "encrypted in the database" in t or "encrypted with a key of your own" in t, rel
+        assert "keys live on the server" in t, rel
+        assert "only if you switch that on" in t, rel
+    assert "Mailroom staff have no screen that shows them" in _text("security/index.html")
+    # the FAQ data that search engines read says the same
+    faq = (SITE / "faq/index.html").read_text()
+    assert "is being built" not in faq and "keys live on the server" in faq
+
+
+def test_the_site_says_30_seconds_to_undo_and_the_real_send_steps():
+    from mailroom_web.config import Settings
+    assert Settings(secret_key="x"*32).undo_seconds == 30
+    for p in SITE.rglob("*.html"):
+        t = p.read_text()
+        assert "10 seconds" not in t and "10-second" not in t, p
+        assert "tick the box and press Send" not in t and "You tick a box and press Send" not in t, p
+    home = _text("index.html")
+    assert "press Send, check the whole message and every recipient in the box that opens, and press Send it" in home
+    assert "30 seconds to undo" in home
+
+
+def test_the_security_page_no_longer_says_there_is_no_mailroom_password():
+    t = _text("security/index.html")
+    assert "no Mailroom password" not in t
+    assert "you can also set a password in Settings; the email link always keeps working" in t
+
+
+def test_phone_form_is_described_with_the_buttons_the_app_has():
+    tpl = (ROOT / "mailroom_web/templates/phoneform.html").read_text()
+    for label in ("Add another person", "Your form for guests"):
+        assert label in tpl
+    form = _text("lets-stay-in-contact/index.html")
+    for gone in ("Hand my phone over", "Next person", "I'll type it", "No rush"):
+        assert gone not in form and gone not in _text("index.html")
+    assert "Add another person" in form and "Your form for guests" in form
+
+
+def test_the_morning_mail_follows_the_days_the_user_picks():
+    for rel in ("index.html", "multiple-inboxes-one-view/index.html", "email-follow-up-reminders/index.html"):
+        t = _text(rel)
+        assert "On weekdays" not in t, rel
+    assert "the days you pick (weekdays to start with)" in _text("multiple-inboxes-one-view/index.html")
+    assert "the days you pick (weekdays to start with)" in _text("email-follow-up-reminders/index.html")
+
+
+def test_the_beta_is_open_and_nobody_is_sent_away():
+    for p in SITE.rglob("*.html"):
+        if p.parent.name == "privacy":     # the legal text is the app's own and still names invite codes (check-in mails)
+            continue
+        t = _text(str(p.relative_to(SITE)))
+        assert "not open yet" not in t and "Join the waitlist" not in t and "invite code" not in t.lower(), p
+    home = (SITE / "index.html").read_text()
+    assert "Start the free beta" in home and 'action="/join.php"' in home
+    comp = _text("compare/index.html")
+    assert "use an Outlook or Microsoft 365 mailbox, one of the other kinds" not in comp
+    # form behaviour unchanged: same field names, same limit message; only words changed in join.php
+    php = (SITE / "join.php").read_text()
+    assert "so we may email you" in php and "so I may" not in php
+    assert "so I may" not in (SITE / "assets/join.js").read_text()
+
+
+def test_plain_words_replace_jargon_in_the_site_text():
+    for p in SITE.rglob("*.html"):
+        if p.parent.name == "privacy":     # the legal text keeps its exact terms
+            continue
+        t = re.sub(r"<script.*?</script>", "", _text(str(p.relative_to(SITE))), flags=re.S)
+        assert "AES-GCM" not in t and "CardDAV" not in t and "regular expressions" not in t, p
+        assert "Stripe sells Mailroom to you as merchant of record" not in t, p
+    assert "Imported from Google Contacts, 3 December" in _text("simple-crm-for-freelancers/index.html")
+
+
+def test_ai_is_described_as_two_optional_things():
+    assert "reply drafts, and sorting the mail your own rules do not catch" in _text("faq/index.html")
+    assert "200 messages a month" in _text("pricing/index.html")
+    from mailroom_web.config import Settings
+    assert Settings(secret_key="x"*32).ai_sort_monthly_limit == 200

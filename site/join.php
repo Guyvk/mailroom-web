@@ -44,7 +44,7 @@ if (strlen($email) > 200 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     answer(false, 'That email address does not look right.', false, 400);
 }
 if (($_POST['consent'] ?? '') !== 'yes') {
-    answer(false, 'Tick the box so I may email you about the launch.', false, 400);
+    answer(false, 'Tick the box so we may email you about the launch.', false, 400);
 }
 
 if (!is_dir(STORE_DIR) && !@mkdir(STORE_DIR, 0700, true)) {
