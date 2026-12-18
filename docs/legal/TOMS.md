@@ -17,7 +17,7 @@ Last reviewed: 20 November 2026 (slice 67). Each measure names where it lives or
 - Firewall (ufw) allows only SSH and HTTP/HTTPS; automatic security updates (`deploy/setup.sh`, tested in
   `tests/test_deploy_scripts.py`). The app runs as the unprivileged user `mailroom` under systemd with
   `NoNewPrivileges` and `ProtectSystem=strict`.
-- Customers sign in with single-use magic links (random, stored hashed, 4 hours) or, if they set one, a password
+- Customers sign in with single-use magic links (random, stored hashed, 4 hours) with a 6-digit code in the same mail (random, keyed hash, 10 minutes, 5 tries, only in the browser that asked) or, if they set one, a password
   (salted scrypt hash, 10+ characters, rate-limited, `tests/test_password.py`); sessions are server-side rows;
   cookie HttpOnly, SameSite=Lax, Secure on https (invariant 7, `tests/test_auth.py`). CSRF check on every POST
   (invariant 6). Admin pages only for `ADMIN_EMAILS`; anyone else gets the plain 404.
