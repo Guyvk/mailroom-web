@@ -12,6 +12,7 @@ from mailroom_web.models import ConversationRule, Outbox, User, utcnow
 from mailroom_web.sender import SendRefused, SendUncertain
 from mailroom_web.tenant import TenantScope
 
+from .conftest import Site
 from .fakesend import FakeTransport
 from .helpers import rows
 from .test_demo import start_demo
@@ -241,7 +242,8 @@ def test_a_retry_interrupted_by_a_crash_is_never_offered_again(site):
     assert digest(site, c)["failed_replies"] == []
 
 
-def test_after_a_restore_from_backup_old_words_are_not_offered_for_sending(site):
+def test_after_a_restore_from_backup_old_words_are_not_offered_for_sending(tmp_path):
+    site = Site(database_url=f"sqlite:///{tmp_path / 'restored.db'}")   # a file: the restore opens it on its own
     c, mid, tr = fail_one(site)
     assert len(digest(site, c)["failed_replies"]) == 1
     sender.settle_restored(site.settings.database_url)
