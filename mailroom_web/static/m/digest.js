@@ -1140,7 +1140,7 @@
           pre.setAttribute("data-loaded", "1");
           r.signoff = d.signoff || "";
           openedExtras(mb, pre, d, trackBtn, r);
-          if (!D.demo) replyBox(r, rep, d.reply, d.text, d);
+          replyBox(r, rep, d.reply, d.text, d);
           fitOpen(m);
         })
         .catch(function () { pre.textContent = "Could not read this message right now."; });

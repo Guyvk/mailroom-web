@@ -225,6 +225,8 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
 
     def queue_reply(self, message_id, body, cc_wanted, now=None) -> Outbox:
         now = now or utcnow()
+        if self.user.is_demo:               # invariant 17: nothing can leave from a demo account, whatever route asks
+            raise sender.ReplyError("This is the demo: a reply goes nowhere.")
         ctx = self.check_reply(message_id, body, cc_wanted)
         digest = sender.body_hash(ctx["body"])
         # Double-press / retry guard: the same reply to the same message is
