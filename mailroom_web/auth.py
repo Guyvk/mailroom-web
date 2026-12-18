@@ -164,6 +164,24 @@ def consume_invite_link(db, token: str, now=None, **rules):
     return _consume(db, _INVITE_PREFIX + token, now, **rules)
 
 
+def link_email(db, token: str):
+    """The address a sign-in link was mailed to (live or not), or None for a link we never made.
+    Only someone holding the link can ask, and they got it in that mail."""
+    if not token or ":" in token or len(token) > 200:
+        return None
+    return db.scalar(select(LoginToken.email).where(LoginToken.token_hash == hash_token(token)))
+
+
+def link_live(db, token: str, now=None) -> bool:
+    """A sign-in link that is unused and not expired. Reads only: a GET never spends a link.
+    It says nothing about the address (a link exists for known and unknown addresses alike)."""
+    if not token or ":" in token or len(token) > 200:
+        return False
+    return db.scalar(select(LoginToken.id).where(
+        LoginToken.token_hash == hash_token(token), LoginToken.used_at.is_(None),
+        LoginToken.expires_at > (now or utcnow()))) is not None
+
+
 def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
                  invite_required: bool = False, ttl_minutes: int = 15):
     """Spend a sign-in link. Returns the User, or None if unknown, used or expired."""

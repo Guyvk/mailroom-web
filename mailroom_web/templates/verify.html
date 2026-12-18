@@ -5,15 +5,17 @@
   {% if error %}
   <h1>Link not valid</h1>
   <p class="error">{{ error }}</p>
-  <p><a href="/login">Get a new link</a></p>
+  {% include "_resend.html" %}
   {% else %}
-  <h1>Ready to sign in</h1>
-  <form method="post" action="/auth/verify">
+  <h1>Signing you in</h1>
+  <form method="post" action="/auth/verify"{% if token %} id="verify-auto"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="token" value="{{ token }}">
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button class="primary" type="submit">Sign in to Mailroom</button>
   </form>
+  <p class="hint">If nothing happens, press the button.</p>
+  <script src="/static/verify.js" defer></script>
   {% endif %}
 </div>
 {% endblock %}

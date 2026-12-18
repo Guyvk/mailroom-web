@@ -78,7 +78,7 @@ class Web:
             raise SystemExit("sign-in mail not sent; page says: " + page.inner_text("body")[:300])
         token = re.search(r"token=([\w-]+)", self.mailer.outbox[-1]["body"]).group(1)
         page.goto(f"{self.url}/auth/verify?token={token}")
-        page.get_by_role("button", name="Sign in to Mailroom").click()
+        page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
         page.wait_for_load_state("load")
 
 

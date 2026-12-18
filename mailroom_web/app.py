@@ -500,10 +500,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return resp
 
     @app.get("/auth/verify")
-    def verify_page(request: Request, token: str = "", next: str = ""):
-        # A GET never spends the link (mail scanners prefetch links); the
-        # button below is a POST.
+    def verify_page(request: Request, token: str = "", next: str = "", db=Depends(get_db)):
+        # A GET never spends the link (mail scanners prefetch links); the page posts itself
+        # (static/verify.js) and its button is a POST.
+        if not auth.link_live(db, token):                 # say so at once, not after the press
+            return render(request, "verify.html", status=400, token="", next=auth.safe_next(next),
+                          email=auth.link_email(db, token) or "", error=LINK_GONE)
         return render(request, "verify.html", token=token, next=auth.safe_next(next))
+
+    LINK_GONE = "This link has expired or was already used."
 
     @app.post("/auth/verify")
     def verify_submit(request: Request, token: str = Form(""), next: str = Form(""),
@@ -522,7 +527,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           error="Mailroom is closing and no longer accepts new accounts.")
         if user is None:
             return render(request, "verify.html", status=400, token="",
-                          error="This link has expired or was already used. Ask for a new one.")
+                          error=LINK_GONE)
         return signed_in(db, user, next)
 
     INVITE_GONE = ("This invite link has expired or was already used. Log in with the address it was sent to: "

@@ -261,7 +261,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     link = re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0)
     page.goto(link)
     w.snap("ready-to-sign-in")
-    page.get_by_role("button", name="Sign in to Mailroom").click()
+    page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
 
     # --- connect a mailbox (fake IMAP) ---
     page.wait_for_url("**/mailboxes/new")
@@ -509,7 +509,7 @@ def test_contacts_journey(chromium, live, size, tmp_path):
     page.get_by_role("button", name="Email me a link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
-    page.get_by_role("button", name="Sign in to Mailroom").click()
+    page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
     w.go("/contacts")
     assert page.locator(".row").count() == 2
     w.snap("contacts")
@@ -547,7 +547,7 @@ def test_projects_journey(chromium, live, size, tmp_path):
     page.get_by_role("button", name="Email me a link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
-    page.get_by_role("button", name="Sign in to Mailroom").click()
+    page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
     w.go("/projects")
     w.snap("projects-empty")
     for title in ("Website for Ana", "Catalogue for Tom"):
@@ -594,7 +594,7 @@ def test_import_journey(chromium, live, size, tmp_path):
     page.get_by_role("button", name="Email me a link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
-    page.get_by_role("button", name="Sign in to Mailroom").click()
+    page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
     w.go("/contacts")
     w.snap("contacts-empty")
     page.get_by_role("link", name="Import contacts").first.click()
