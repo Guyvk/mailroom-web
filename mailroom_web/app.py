@@ -304,7 +304,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, demo_buy_url=settings.checkout_url,
+            ms_enabled=ms is not None, short_note=providers.SHORT_NOTE, demo_buy_url=settings.checkout_url,
             invite_mode=settings.signup_mode == "invite",
             support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
@@ -1542,8 +1542,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/mailboxes/new")
     def mailbox_new(request: Request, scope=Depends(scope_for)):
+        # a2: the address you signed in with is already known, so the first mailbox opens the right form at once.
+        # Only while you have no mailbox yet, and not when you asked for another address (?other=1).
+        if (request.query_params.get("other") != "1" and not scope.user.is_demo and not scope.mailboxes()
+                and "@" in (scope.user.email or "")):
+            p = _provider_for(scope.user.email)
+            if p is not None:
+                return provider_form(request, scope, p, scope.user.email)
         return render(request, "connect.html", user=scope.user,
                       providers=providers.PROVIDERS.values(), note=providers.APP_PASSWORD_NOTE)
+
+    def _provider_for(email):
+        """The provider form for an address, or None when it is Microsoft and Microsoft sign-in is not set up
+        (then the person picks from the list as before)."""
+        p = providers.PROVIDERS[providers.detect(email)]
+        if p.microsoft and ms is None:
+            return None
+        return p
 
     def provider_form(request, scope, p, email=""):
         form = dict(imap_host=p.imap_host, imap_port=p.imap_port, smtp_host=p.smtp_host,

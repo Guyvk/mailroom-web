@@ -22,6 +22,8 @@ class Provider:
     uses_app_password: bool = True
     microsoft: bool = False
     links: tuple = ()          # (label, url) of the provider's own pages, shown as buttons
+    quick: tuple = ()          # a3: the three short lines shown right above the password box
+    open_link: tuple = ()      # a3: (label, url) of the ONE button above the password box
 
 
 PROVIDERS = {p.key: p for p in [
@@ -32,6 +34,10 @@ PROVIDERS = {p.key: p for p in [
          "Open myaccount.google.com/apppasswords, type Mailroom as the name and press Create.",
          "Google shows 16 letters. Copy them and paste them below as the password. "
          "Spaces do not matter."),
+        quick=("Turn on 2-Step Verification (once).",
+               "Press the button, name it Mailroom.",
+               "Paste the 16 letters Google shows."),
+        open_link=("Open Google's app password page", "https://myaccount.google.com/apppasswords"),
         links=(("Turn on 2-Step Verification", "https://myaccount.google.com/signinoptions/twosv"),
                ("Make a Google app password", "https://myaccount.google.com/apppasswords"),
                ("Google's help page", "https://support.google.com/accounts/answer/185833"))),
@@ -42,6 +48,10 @@ PROVIDERS = {p.key: p for p in [
          "Open Sign-In and Security, then App-Specific Passwords.",
          "Press the plus button, type Mailroom as the name, and copy the password Apple "
          "shows. Paste it below."),
+        quick=("Sign in on the page the button opens.",
+               "Add an app-specific password: Mailroom.",
+               "Paste the password Apple shows."),
+        open_link=("Open Apple's app password page", "https://account.apple.com"),
         links=(("Open your Apple Account", "https://account.apple.com"),
                ("Apple's help page", "https://support.apple.com/en-us/102654"))),
     Provider(
@@ -51,6 +61,10 @@ PROVIDERS = {p.key: p for p in [
          "Choose Generate app password (or Manage app passwords), type Mailroom as the "
          "name and press Generate.",
          "Copy the password Yahoo shows and paste it below."),
+        quick=("Sign in on the page the button opens.",
+               "Generate an app password: Mailroom.",
+               "Paste the password Yahoo shows."),
+        open_link=("Open Yahoo's app password page", "https://login.yahoo.com/myaccount/security/app-password"),
         links=(("Make a Yahoo app password", "https://login.yahoo.com/myaccount/security/app-password"),
                ("Yahoo's help page", "https://help.yahoo.com/kb/SLN15241.html"))),
     Provider(
@@ -59,6 +73,10 @@ PROVIDERS = {p.key: p for p in [
         ("In Fastmail open Settings, then Privacy & Security, then Integrations.",
          "Press New app password. Name it Mailroom and allow Mail (IMAP/POP/SMTP).",
          "Copy the password Fastmail shows and paste it below."),
+        quick=("Sign in on the page the button opens.",
+               "Add an app password: Mailroom, mail access.",
+               "Paste the password Fastmail shows."),
+        open_link=("Open Fastmail's app password page", "https://app.fastmail.com/settings/security"),
         links=(("Open Fastmail Privacy & Security", "https://app.fastmail.com/settings/security"),
                ("Fastmail's help page", "https://www.fastmail.help/hc/en-us/articles/360058752854"))),
     Provider(
@@ -110,6 +128,10 @@ APP_PASSWORD_NOTE = (
     "you write a reply and press Send does it send that one message and file a copy "
     "in your Sent folder. The password is stored encrypted, and you can delete it "
     "at your provider at any time to cut Mailroom off.")
+
+
+SHORT_NOTE = ("An app password opens your mailbox, like your normal password. Mailroom only reads it, "
+              "keeps it encrypted, and you can delete it at your provider to cut Mailroom off.")
 
 
 def key_for_host(host: str) -> str:

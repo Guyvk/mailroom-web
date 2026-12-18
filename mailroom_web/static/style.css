@@ -691,3 +691,11 @@ details.sec[open] > summary::after { content: "\2212"; }
 .intake .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .intake button.primary { margin-top: var(--s4); width: 100%; }
 .qr { width: 192px; height: 192px; display: block; }
+
+/* Simple start (a3): the address box, three short lines and one button sit above the password box. */
+.quick { margin: var(--s3) 0 var(--s2); }
+.quick-steps { margin: 0 0 var(--s2); font-size: var(--t-small); }
+.quick-steps li { margin-bottom: 2px; }
+.quick-open { margin: 0 0 var(--s2); }
+.quick-open .button { display: block; text-align: center; }
+details.more { margin: var(--s3) 0; }
