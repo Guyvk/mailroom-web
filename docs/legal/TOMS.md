@@ -61,7 +61,7 @@ Last reviewed: 20 November 2026 (slice 67). Each measure names where it lives or
   jobs did not make (support view, feedback screenshot), with time, actor id and a fixed code. Shown to the customer
   under Your data and Technical settings ("Mailroom staff access: none" while empty).
 - Undo journals for contacts, projects, tags, boards, categories and imports (sealed like the content they hold).
-  The outbox journal keeps status, times, ids, counts, a body hash and length; content is wiped when final (invariant 5).
+  The outbox journal keeps status, times, ids, counts, a body hash and length; content is wiped when final (invariant 5), except a reply the mail server refused: its text is kept sealed for at most 7 days (owner decision 18 Dec 2026), wiped by the worker by age, on retry-sent or on Delete; encrypted backups can hold it up to 30 days longer.
 - Application logs: ids, counts and exception class names only (invariant 2;
   `tests/test_encryption.py::test_sync_crm_project_and_intake_flows_log_no_content`, `tests/test_sync.py`).
 
@@ -104,7 +104,7 @@ Last reviewed: 20 November 2026 (slice 67). Each measure names where it lives or
   and login; contacts (all text fields and addresses); contact field values; tags; projects (title, organisation,
   notes, next step); intake entries and the form's name and intro; welcome mail template; category names, notes and
   rules; corrections; "needs no reply" senders; undo journals; import drafts and runs; sync conflicts; feedback text
-  and screenshots; outbox content while queued; CardDAV account label, URL and login.
+  and screenshots; outbox content while queued, and for at most 7 days when the mail server refused the reply; CardDAV account label, URL and login.
 - Also sealed: user preferences (`user_prefs.data`: words, tabs, VIP senders), contact-field choices, an
   opportunity's discipline, an intake entry's catch-up day, starter-pack journals (`pack_runs.journal`).
 - Not sealed (needed to operate, or meaningless alone): the account email address; payment records; dates, counts,

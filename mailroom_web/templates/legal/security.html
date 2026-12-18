@@ -41,7 +41,7 @@
 <h2>Recording changes (Eingabekontrolle)</h2>
 <ul>
   <li>Every admin action, and every opening of your data that was not made by you or your own background jobs, is written to a staff access log. You see it under Your data; while there is nothing in it, it says "Mailroom staff access: none".</li>
-  <li>Changes you make (contacts, projects, tags, categories, imports) are journalled so you can undo them. Replies are journalled (status, times, a hash), and their content is wiped once they are sent.</li>
+  <li>Changes you make (contacts, projects, tags, categories, imports) are journalled so you can undo them. Replies are journalled (status, times, a hash), and their content is wiped once they are sent. The one exception is a reply the mail server refused: its text, recipients and subject stay, sealed with your own key, until you send it, delete it, or 7 days pass; encrypted backups can hold it up to {{ limits.backup_days }} days longer.</li>
   <li>Application logs hold ids, counts and error types only, never mail content, names, addresses or passwords.</li>
 </ul>
 

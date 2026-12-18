@@ -58,7 +58,13 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    (kind `welcome`), the same guarded hand-off and the same wipe, to exactly one address (the one typed on the intake form), no Cc.
    Outbox content (body, recipients, subject) is wiped when the row is final;
    the journal keeps status, times, ids, counts, a body hash and length, and
-   error class names. Changing any of this is the owner's call.
+   error class names. **The one exception (owner decision of 18 December 2026):** a `reply` row the mail server
+   definitely refused (`failed`; never `uncertain`, `welcome`, `sent` or `cancelled`) keeps its body, recipients and
+   subject, sealed with the user's data key like every outbox column, until the retry has been sent, the person presses
+   Delete, or 7 days after the failure (`sender.purge_failed`, the worker, by age). It also takes that reply's own Handled
+   mark off the conversation (only that mark, only if unchanged) and shows a warning on the Digest from the stored row,
+   with Try again (opens the normal reply box with the words filled in, then Review, `confirm=yes`, undo window and a NEW
+   row; the failed row is never sent) and Delete. In the export; removed by delete-everything. Changing any of this is the owner's call.
 6. **CSRF on every POST.** A global dependency checks every unsafe request
    against the visitor's cookie (`test_every_post_route_requires_csrf`). There are three
    exceptions, all called with no cookie: the payment provider's webhook (`/webhooks/stripe`, Stripe: its HMAC signature
