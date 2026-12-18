@@ -28,7 +28,7 @@ from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
 from . import security, datefmt, crypto, supportview
-from .security import SecretBox, csrf_ok, csrf_token_for, hash_token
+from .security import SecretBox, csrf_ok, csrf_token_for, hash_token, new_token
 from . import prefs as prefs_mod, words as words_mod
 from .tenant import MailboxLimitReached, TenantScope
 
@@ -410,9 +410,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                               error="That email address and password do not match. If you never set a password, "
                                     "ask for a sign-in link instead.")
             return signed_in(db, user, next)
+        browser = new_token()                    # the code works only in the browser that asked
         try:
             sent = auth.request_link(db, settings, mailer, clean, next_path=next,
-                                     invite_code=invite_code)
+                                     invite_code=invite_code, browser=browser)
         except Exception as e:
             # Never a bare 500: say what happened, keep the address typed in. No address in the log.
             detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
@@ -423,8 +424,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                 "Please try again in a few minutes.")
         # The same page whether or not the address is known (it shows the address the visitor typed,
         # and the limit message is the same for every address).
-        return render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes),
-                      email=clean, limited=not sent, minutes=settings.magic_link_window_minutes)
+        resp = render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes),
+                      email=clean, limited=not sent, minutes=settings.magic_link_window_minutes,
+                      next=auth.safe_next(next), code_box=sent)
+        if sent:
+            resp.set_cookie(CODE_COOKIE, browser, max_age=auth.CODE_MINUTES * 60, httponly=True, samesite="lax",
+                            secure=settings.secure_cookies, path="/auth")
+        return resp
 
     def signed_in(db, user, next_path):
         """Start a session and go to the right first screen (shared by magic link and Google)."""
@@ -512,6 +518,47 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "verify.html", token=token, next=auth.safe_next(next))
 
     LINK_GONE = "This link has expired or was already used."
+    CODE_COOKIE = "mr_code"
+    code_ip = intake_mod.Limiter(window=timedelta(minutes=10))
+
+    @app.post("/auth/code")
+    def code_submit(request: Request, code: str = Form(""), email: str = Form(""), next: str = Form(""),
+                    db=Depends(get_db)):
+        """The 6-digit code from the sign-in mail, typed in the browser that asked for it. The browser cookie
+        picks the code; nothing in this request names an account. Same answers for every address."""
+        shown = auth.clean_email(email) or ""                     # only shown back, never used to find a code
+        def again(error, status=400, live=True):
+            r = render(request, "link_sent.html", status=status, life=auth.link_life(settings.magic_link_minutes),
+                       email=shown, limited=False, minutes=settings.magic_link_window_minutes,
+                       next=auth.safe_next(next), code_box=live, code_error=error)
+            if not live:
+                r.delete_cookie(CODE_COOKIE, path="/auth")
+            return r
+        ip = request.client.host if request.client else "?"
+        if not code_ip.allow(ip, 30, utcnow()):
+            return again("Too many tries. Wait a few minutes, then ask for a new sign-in link.", 429, live=False)
+        try:
+            user, why = auth.consume_code(db, settings, request.cookies.get(CODE_COOKIE, ""), code,
+                                          allow_new=ending.load(settings) is None, exempt=settings.admin_emails,
+                                          invite_required=settings.signup_mode == "invite",
+                                          ttl_minutes=settings.magic_link_minutes)
+        except auth.InviteRequired as need:
+            r = render(request, "invite_only.html", ticket=need.ticket, next=auth.safe_next(next),
+                       waitlist_url=settings.waitlist_url)
+            r.delete_cookie(CODE_COOKIE, path="/auth")
+            return r
+        except auth.SignupClosed:
+            return render(request, "verify.html", status=400, token="",
+                          error="Mailroom is closing and no longer accepts new accounts.")
+        if user is None:
+            if why == "code":
+                return again("That code did not work. Check it and try again.")
+            if why == "tries":
+                return again("Too many wrong codes. Ask for a new sign-in link.", live=False)
+            return again("This code has expired or was already used. Ask for a new sign-in link.", live=False)
+        resp = signed_in(db, user, next)
+        resp.delete_cookie(CODE_COOKIE, path="/auth")
+        return resp
 
     @app.post("/auth/verify")
     def verify_submit(request: Request, token: str = Form(""), next: str = Form(""),

@@ -65,6 +65,11 @@ class LoginToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # Slice 27: hash of the invite code typed with this address; spent when the link is.
     invite_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Simple start a8: the 6-digit code mailed with the link. Only a keyed hash is stored; it works only in the
+    # browser that asked (hash of that browser's random cookie), at most 5 tries, and dies with the link.
+    code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    browser_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    code_tries: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class Session(Base):
