@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_rows.html" import undo_bar with context %}
-{% block title %}Projects - Mailroom{% endblock %}
+{% block title %}Pipeline - Mailroom{% endblock %}
 
 {% block header_action %}{% if not archived %}<details class="sheet"><summary class="button primary hbtn">+ New opportunity</summary>
   <div class="panel">
@@ -15,9 +15,9 @@
 </details>{% else %}<a class="button hbtn" href="/projects">Back to the board</a>{% endif %}{% endblock %}
 {% block content %}
 <h1 class="lede">Pipeline</h1>
-<p class="sub">New opportunities, from the first mail to won or lost.{% if archived %} Showing archived projects. <a href="/projects">Back to the board</a>.{% else %} <a href="/projects?archived=1">Archived</a>{% endif %}</p>
+<p class="sub">New opportunities, from the first mail to won or lost.{% if archived %} Showing archived opportunities. <a href="/projects">Back to the board</a>.{% else %} <a href="/projects?archived=1">Archived</a>{% endif %}</p>
 {{ undo_bar(note) }}
-{% if not archived %}<div class="phone-add"><details class="sheet"><summary class="button primary hbtn">Add a project</summary>
+{% if not archived %}<div class="phone-add"><details class="sheet"><summary class="button primary hbtn">Add an opportunity</summary>
   <div class="panel">
   <form method="post" action="/projects">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

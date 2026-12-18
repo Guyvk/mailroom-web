@@ -236,7 +236,7 @@ def test_demo_cannot_track(site):
     c = site.client()
     assert site.post(c, "/demo/start").status_code == 303
     page = c.get("/").text
-    assert "Track as project" not in page
+    assert "Track as project" not in page and "Track as opportunity" not in page
     mid = int(page.split("/messages/")[1].split("/")[0].split('"')[0])
     assert site.post(c, f"/messages/{mid}/track", {}).status_code == 403
     with site.factory() as db:

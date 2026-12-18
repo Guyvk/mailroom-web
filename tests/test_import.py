@@ -446,7 +446,7 @@ def test_projects_from_a_file_match_contacts_by_email_else_create(site):
             ",Open,,,,,,\n")
     t = token_of(upload(site, c, "/import/file", text.encode(), "deals.csv", kind="projects"))
     prev = map_and_preview(site, c, t)
-    assert "<b>2</b> projects" in prev.text and "no title" in prev.text
+    assert "<b>2</b> opportunities" in prev.text and "no title" in prev.text
     r = confirm(site, c, t, {})
     assert r.headers["location"].startswith("/projects?imported=")
     with site.factory() as db:

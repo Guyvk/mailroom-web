@@ -20,7 +20,7 @@
     <a class="tab" href="/"{% if path == '/' or path.startswith('/piles') or path.startswith('/messages') or path.startswith('/outbox') %} aria-current="page"{% endif %}>Digest</a>
     {% if not user.is_demo %}
     <a class="tab" href="/contacts"{% if path.startswith('/contacts') %} aria-current="page"{% endif %}>CRM{% if nav_counts %} <b class="tc">{{ nav_counts.contacts }}</b>{% endif %}</a>
-    <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects{% if nav_counts %} <b class="tc">{{ nav_counts.projects }}</b>{% endif %}</a>
+    <a class="tab wide-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Pipeline{% if nav_counts %} <b class="tc">{{ nav_counts.projects }}</b>{% endif %}</a>
     <a class="tab narrow-only" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
     <a class="tab wide-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
     <a class="tab narrow-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
@@ -36,7 +36,7 @@
       <summary class="tab">More</summary>
       <div class="panel">
         {% if not user.is_demo %}
-        <a class="narrow-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Projects</a>
+        <a class="narrow-only" href="/projects"{% if path.startswith('/projects') %} aria-current="page"{% endif %}>Pipeline</a>
         <a class="narrow-only" href="/settings"{% if path.startswith('/settings') %} aria-current="page"{% endif %}>Settings</a>
         <a class="wide-only" href="/mailboxes"{% if path.startswith('/mailboxes') %} aria-current="page"{% endif %}>Mailboxes</a>
         <a href="/data"{% if path.startswith('/data') %} aria-current="page"{% endif %}>Your data</a>

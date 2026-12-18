@@ -11,7 +11,7 @@
   <form method="post" action="/import/file" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="kind">What is in the file?</label>
-    <select id="kind" name="kind"><option value="contacts">People (contacts)</option><option value="projects">Projects (opportunities)</option></select>
+    <select id="kind" name="kind"><option value="contacts">People (contacts)</option><option value="projects">Opportunities</option></select>
     <label for="file-in">File</label>
     <input id="file-in" type="file" name="file" accept=".csv,.xlsx,.txt,text/csv" required>
     <div class="actions"><button class="primary" type="submit">Read the spreadsheet</button></div>
