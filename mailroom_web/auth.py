@@ -113,7 +113,7 @@ def request_link(db, settings: Settings, mailer: Mailer, email: str, now=None,
     if pin:
         code_text = (f"On another device? Type this code on the page where you asked:\n\n{pin}\n\n"
                      f"The code works for {CODE_MINUTES} minutes, only in the browser where you asked, "
-                     "and not after the link above is used. Never tell it to anyone.\n\n")
+                     "and once. Never tell it to anyone.\n\n")
     mailer.send(email, subject,
                 f"{lead}\n\n{link}\n\n{code_text}"
                 f"The link works once and expires in {link_life(settings.magic_link_minutes)}. "
@@ -224,7 +224,9 @@ def consume_code(db, settings: Settings, browser: str, typed: str, now=None, all
     "tries" (the 5 tries or the address's limit are used up) or "code" (a wrong code). The answers do not
     depend on whether the address has an account (a row exists for every address that asked).
     A try is counted and committed BEFORE the code is compared, so parallel requests cannot get more than 5
-    guesses. The code and the link are one row: spending either kills the other.
+    guesses. Spending the code also spends its link. A link opened in ANOTHER browser (your phone, or a mail
+    scanner) leaves the code alive here; a link opened in this browser ends it (`drop_codes`). A spent code has
+    no hash left, so it can never work again.
     """
     now = now or utcnow()
     if not browser or len(browser) > 200:
@@ -232,7 +234,7 @@ def consume_code(db, settings: Settings, browser: str, typed: str, now=None, all
     bh = hash_token(browser)
     row = db.execute(select(LoginToken.id, LoginToken.email, LoginToken.token_hash, LoginToken.code_hash,
                             LoginToken.invite_hash).where(
-        LoginToken.browser_hash == bh, LoginToken.code_hash.is_not(None), LoginToken.used_at.is_(None),
+        LoginToken.browser_hash == bh, LoginToken.code_hash.is_not(None),
         LoginToken.expires_at > now, LoginToken.created_at > now - timedelta(minutes=CODE_MINUTES))
         .order_by(LoginToken.id.desc()).limit(1)).first()
     if row is None:
@@ -244,7 +246,7 @@ def consume_code(db, settings: Settings, browser: str, typed: str, now=None, all
     if used >= CODE_TRIES_PER_ADDRESS:
         return None, "tries"
     took = db.execute(update(LoginToken).where(
-        LoginToken.id == rid, LoginToken.used_at.is_(None), LoginToken.code_tries < CODE_TRIES)
+        LoginToken.id == rid, LoginToken.code_hash.is_not(None), LoginToken.code_tries < CODE_TRIES)
         .values(code_tries=LoginToken.code_tries + 1))
     db.commit()
     if took.rowcount != 1:
@@ -254,15 +256,30 @@ def consume_code(db, settings: Settings, browser: str, typed: str, now=None, all
                                code_hash) and bool(CODE_RE.match(typed))
     if not good:
         return None, "code"
-    res = db.execute(update(LoginToken).where(
-        LoginToken.id == rid, LoginToken.used_at.is_(None), LoginToken.expires_at > now,
-        LoginToken.created_at > now - timedelta(minutes=CODE_MINUTES)).values(used_at=now))
-    if res.rowcount != 1:
+    if not _spend_code(db, rid, now):
         db.rollback()
         return None, "gone"
     user = admit(db, email, invite_hash, now, allow_new, exempt, invite_required,
-                 ttl_minutes=ttl_minutes, link_hash=token_hash)
+                 ttl_minutes=ttl_minutes, code_row=rid)
     return (user, "") if user is not None else (None, "gone")
+
+
+def _spend_code(db, row_id: int, now) -> bool:
+    """One guarded UPDATE decides who gets the code; its link is spent with it. The caller commits."""
+    res = db.execute(update(LoginToken).where(
+        LoginToken.id == row_id, LoginToken.code_hash.is_not(None), LoginToken.expires_at > now,
+        LoginToken.created_at > now - timedelta(minutes=CODE_MINUTES)).values(code_hash=None))
+    if res.rowcount != 1:
+        return False
+    db.execute(update(LoginToken).where(LoginToken.id == row_id, LoginToken.used_at.is_(None)).values(used_at=now))
+    return True
+
+
+def drop_codes(db, browser: str) -> None:
+    """The link was opened in the browser that asked: its code is no longer needed there."""
+    if browser and len(browser) <= 200:
+        db.execute(update(LoginToken).where(LoginToken.browser_hash == hash_token(browser)).values(code_hash=None))
+        db.commit()
 
 
 def consume_link(db, token: str, now=None, allow_new: bool = True, exempt=(),
@@ -292,7 +309,7 @@ def _consume(db, token: str, now=None, allow_new: bool = True, exempt=(),
 
 
 def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_required: bool = False,
-          ttl_minutes: int = 15, link_hash=None):
+          ttl_minutes: int = 15, link_hash=None, code_row=None):
     """The one decision on who may have an account, shared by the magic link and Google sign-in.
 
     An existing address (as stored, already cleaned) logs in. A new one is made only if the service
@@ -300,7 +317,8 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
     same transaction (admins and buyers need none); an invite that was mailed to exactly this address is used
     without typing. Returns the User, or None if two sign-ins for
     one new address raced. Raises SignupClosed, or InviteRequired carrying a one-time ticket for the code
-    form (the address is proven by the caller; nothing else is saved; `link_hash` keeps the spent link spent).
+    form (the address is proven by the caller; nothing else is saved; `link_hash` keeps the spent link spent,
+    `code_row` the spent code).
     """
     user = db.scalar(select(User).where(User.email == email))
     if user is None and not allow_new and email.lower() not in exempt:
@@ -322,6 +340,9 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
                 db.rollback()
                 # The address is proven (the link was just spent): keep the link spent and hand out a
                 # short-lived ticket so the person can type a code on the next page.
+                if code_row is not None and not _spend_code(db, code_row, now):
+                    db.rollback()
+                    return None
                 if link_hash is not None:
                     again = db.execute(update(LoginToken).where(
                         LoginToken.token_hash == link_hash, LoginToken.used_at.is_(None),

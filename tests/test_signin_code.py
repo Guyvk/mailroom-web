@@ -57,11 +57,70 @@ def test_code_signs_in_the_browser_that_asked_and_kills_the_link(site):
     assert r2.status_code == 400 and "already used" in r2.text
 
 
-def test_link_use_kills_the_code(site):
+def test_link_opened_elsewhere_leaves_the_code_alive_once(site):
+    """A phone, or a mail scanner that runs scripts, used the link: the browser that asked still gets in, once."""
     c, code, token, _ = ask(site)
-    assert site.post(site.client(), "/auth/verify", {"token": token}).status_code == 303   # phone used the link
-    r = code_post(site, c, code)
-    assert r.status_code == 400 and "expired or was already used" in r.text
+    assert site.post(site.client(), "/auth/verify", {"token": token}).status_code == 303
+    cookie = c.cookies.get("mr_code")
+    assert code_post(site, c, code).status_code == 303
+    assert c.get("/mailboxes").status_code == 200
+    again = site.client()
+    again.cookies.set("mr_code", cookie, path="/auth")
+    assert code_post(site, again, code).status_code == 400            # spent for good
+    assert users(site) == ["a@example.com"]
+
+
+def test_code_after_a_link_used_elsewhere_still_has_5_tries_and_10_minutes(site):
+    c, code, token, _ = ask(site)
+    site.post(site.client(), "/auth/verify", {"token": token})
+    for _ in range(5):
+        assert code_post(site, c, wrong(code)).status_code == 400
+    assert "Too many wrong codes" in code_post(site, c, code).text
+    c2, code2, token2, _ = ask(site, "b@example.com")
+    site.post(site.client(), "/auth/verify", {"token": token2})
+    with site.factory() as db:
+        db.execute(update(LoginToken).values(created_at=utcnow() - timedelta(minutes=11)))
+        db.commit()
+    assert code_post(site, c2, code2).status_code == 400
+
+
+def test_link_opened_in_the_browser_that_asked_ends_the_code(site):
+    c, code, token, _ = ask(site)
+    assert site.post(c, "/auth/verify", {"token": token}).status_code == 303
+    assert code_post(site, c, code).status_code == 400
+    with site.factory() as db:
+        assert db.scalar(select(LoginToken.code_hash)) is None
+
+
+def test_a_dead_link_does_not_end_the_code(site):
+    c, code, token, _ = ask(site)
+    assert site.post(c, "/auth/verify", {"token": "made-up"}).status_code == 400
+    assert code_post(site, c, code).status_code == 303
+
+
+def test_invite_only_code_is_spent_by_the_form_it_opens():
+    site = Site(signup_mode="invite")
+    for link_first in (False, True):
+        c, code, token, _ = ask(site, f"new{link_first}@example.com")
+        if link_first:
+            assert site.post(site.client(), "/auth/verify", {"token": token}).status_code == 200
+        cookie = c.cookies.get("mr_code")
+        r = code_post(site, c, code)
+        assert r.status_code == 200 and "invite" in r.text.lower() and users(site) == []
+        c2 = site.client()
+        c2.cookies.set("mr_code", cookie, path="/auth")
+        assert code_post(site, c2, code).status_code == 400
+
+
+def test_a_link_never_switches_accounts_by_itself(site):
+    c = site.login("me@example.com")
+    _, _, token, _ = ask(site, "other@example.com")
+    page = c.get("/auth/verify", params={"token": token})
+    assert page.status_code == 200 and "verify-auto" not in page.text and "verify.js" not in page.text
+    assert "me@example.com" in page.text and "other@example.com" not in page.text
+    _, _, mine, _ = ask(site, "me@example.com")
+    assert "verify-auto" in c.get("/auth/verify", params={"token": mine}).text
+    assert "verify-auto" in site.client().get("/auth/verify", params={"token": token}).text
 
 
 def test_code_cannot_be_reused(site):

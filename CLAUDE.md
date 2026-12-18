@@ -71,10 +71,11 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    **Sign-in code (simple start a8, migration 0030):** the same mail carries a 6-digit code (`secrets.randbelow`), stored only as a keyed hash
    (HMAC from `MAILROOM_SECRET_KEY`, bound to its own link row) on `login_tokens`, compared in constant time. It works only in the browser that asked
    (a random HttpOnly cookie `mr_code`, stored hashed), for 10 minutes, with 5 tries per code (a try is counted and committed before the compare) and
-   15 tries per address per 15 minutes, 30 per IP per 10 minutes; spending the code spends its link and the other way round; a new request makes
+   15 tries per address per 15 minutes, 30 per IP per 10 minutes; spending the code spends its link; the link opened in the browser that asked ends the code, opened in any other
+   browser (a phone, a mail scanner) it leaves the code alive there for its 10 minutes; a new request makes
    a new code and the old one is unreachable. Wrong, expired, used, other-browser and unknown-address all get the same wording; the Check your
    email page shows the typed address for every address and the limit message is the same for known and unknown ones; neither codes nor
-   addresses are logged. A sign-in link page (`/auth/verify`) says at once when the link is dead and offers a new one. Tests: `tests/test_signin_code.py`, `tests/test_signin_pages.py`.
+   addresses are logged. A sign-in link page (`/auth/verify`) says at once when the link is dead and offers a new one; a browser signed in as someone else is asked first, never switched by itself. Tests: `tests/test_signin_code.py`, `tests/test_signin_pages.py`.
    The one-click link in an invite mail (`/auth/welcome`, owner decision 18 Dec) lives 14 days: it can only create the
    invited address's account, never sign in an existing one, and asks first in a browser signed in as someone else. Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https. **Optional password (owner decision 18 Dec):** set only by a

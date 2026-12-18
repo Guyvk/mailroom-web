@@ -509,13 +509,16 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return resp
 
     @app.get("/auth/verify")
-    def verify_page(request: Request, token: str = "", next: str = "", db=Depends(get_db)):
+    def verify_page(request: Request, token: str = "", next: str = "", user=Depends(current_user), db=Depends(get_db)):
         # A GET never spends the link (mail scanners prefetch links); the page posts itself
-        # (static/verify.js) and its button is a POST.
+        # (static/verify.js) and its button is a POST. Someone signed in as another address is asked first.
+        member = user if user is not None and not user.is_demo else None
         if not auth.link_live(db, token):                 # say so at once, not after the press
             return render(request, "verify.html", status=400, token="", next=auth.safe_next(next),
                           email=auth.link_email(db, token) or "", error=LINK_GONE)
-        return render(request, "verify.html", token=token, next=auth.safe_next(next))
+        other = member is not None and member.email != auth.link_email(db, token)
+        return render(request, "verify.html", token=token, next=auth.safe_next(next),
+                      signed_in_as=member.email if other else "")
 
     LINK_GONE = "This link has expired or was already used."
     CODE_COOKIE = "mr_code"
@@ -570,6 +573,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                      ttl_minutes=settings.magic_link_minutes)
         except auth.InviteRequired as need:
             # The address is proven: ask for the code here instead of a dead end (no second mail).
+            auth.drop_codes(db, request.cookies.get(CODE_COOKIE, ""))
             return render(request, "invite_only.html", ticket=need.ticket, next=auth.safe_next(next),
                           waitlist_url=settings.waitlist_url)
         except auth.SignupClosed:
@@ -578,6 +582,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if user is None:
             return render(request, "verify.html", status=400, token="",
                           error=LINK_GONE)
+        auth.drop_codes(db, request.cookies.get(CODE_COOKIE, ""))
         return signed_in(db, user, next)
 
     INVITE_GONE = ("This invite link has expired or was already used. Your invite is saved for the address "

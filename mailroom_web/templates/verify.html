@@ -7,15 +7,17 @@
   <p class="error">{{ error }}</p>
   {% include "_resend.html" %}
   {% else %}
-  <h1>Signing you in</h1>
-  <form method="post" action="/auth/verify"{% if token %} id="verify-auto"{% endif %}>
+  <h1>{% if signed_in_as %}Switch account?{% else %}Signing you in{% endif %}</h1>
+  {% if signed_in_as %}<p>You are signed in as {{ signed_in_as }}. This link is for another address.</p>{% endif %}
+  <form method="post" action="/auth/verify"{% if token and not signed_in_as %} id="verify-auto"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="token" value="{{ token }}">
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <button class="primary" type="submit">Sign in to Mailroom</button>
+    <button class="primary" type="submit">{% if signed_in_as %}Sign in with the other address{% else %}Sign in to Mailroom{% endif %}</button>
   </form>
-  <p class="hint">If nothing happens, press the button.</p>
-  <script src="/static/verify.js" defer></script>
+  {% if signed_in_as %}<p class="hint"><a href="/">Stay signed in as {{ signed_in_as }}</a></p>
+  {% else %}<p class="hint">If nothing happens, press the button.</p>
+  <script src="/static/verify.js" defer></script>{% endif %}
   {% endif %}
 </div>
 {% endblock %}
