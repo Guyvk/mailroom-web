@@ -359,8 +359,8 @@
       box.appendChild(p);
     });
     var plus = el("span", "pill add");
-    var pb = btn("lbl", "+", "New category", function () { newCategory(); });
-    pb.setAttribute("aria-label", "New category");
+    var pb = btn("lbl", "+", "New bucket", function () { newCategory(); });
+    pb.setAttribute("aria-label", "New bucket");
     plus.appendChild(pb);
     box.appendChild(plus);
   }
@@ -381,9 +381,9 @@
     var old = document.getElementById("catform");
     if (old) { old.parentNode.removeChild(old); if (!after) return; }
     var f = el("form", "fix on catnew"); f.id = "catform";
-    f.appendChild(el("div", "fl", "A new category. It sorts mail by the rules you add in Settings \u2192 Categories."));
+    f.appendChild(el("div", "fl", "A new bucket. It sorts mail by the rules you add in Settings \u2192 Buckets."));
     var inp = el("input", "catname"); inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Name, for example Clients";
-    inp.setAttribute("aria-label", "Category name");
+    inp.setAttribute("aria-label", "Bucket name");
     f.appendChild(inp);
     var color = SWATCHES[Math.floor(Math.random() * SWATCHES.length)];
     var sw = el("div", "fb");
@@ -397,7 +397,7 @@
     mark();
     f.appendChild(sw);
     var err = el("div", "fl caterr"); err.setAttribute("role", "alert"); f.appendChild(err);
-    var go = el("button", "act", "Add category"); go.type = "submit";
+    var go = el("button", "act", "Add bucket"); go.type = "submit";
     var no = btn("act", "Cancel", "", function () { if (f.parentNode) f.parentNode.removeChild(f); });
     var row = el("div", "fs"); row.appendChild(go); row.appendChild(no); f.appendChild(row);
     f.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { ev.stopPropagation(); no.click(); } });
@@ -413,7 +413,7 @@
           go.disabled = false;
           if (!x.ok) { err.textContent = x.error || "That did not work. Your text is still here."; return; }
           if (f.parentNode) f.parentNode.removeChild(f);
-          toast("ok", "Category added", "\u201c" + name + "\u201d is empty until you add rules in Settings \u2192 Categories, or move a sender into it.",
+          toast("ok", "Bucket added", "\u201c" + name + "\u201d is empty until you add rules in Settings \u2192 Buckets, or move a sender into it.",
             [["Undo", function () { post(x.undo).then(load).catch(failed); }]]);
           if (after) after(x.id);
           load();
@@ -662,7 +662,7 @@
       x.appendChild(d); x.appendChild(el("span", "nm", b.short || b.name));
       fb.appendChild(x);
     });
-    var nb = btn("", "", "New category, then move this there", function () {
+    var nb = btn("", "", "New bucket, then move this there", function () {
       var picked = f.querySelector("input[name=" + name + "]:checked");
       var reach = picked ? picked.value : "message";
       newCategory(function (id) { moveTo(r, { id: "c" + id }, reach); });

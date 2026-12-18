@@ -381,7 +381,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     # --- piles ---
     w.go("/piles/newsletters")
     page.get_by_text("This week in paper and print").wait_for()
-    page.locator("summary", has_text="Wrong pile?").click()
+    page.locator("summary", has_text="Wrong bucket?").click()
     w.snap("pile-wrong-pile")
 
     # --- More, settings, help, legal, admin ---

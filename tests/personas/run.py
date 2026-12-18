@@ -181,7 +181,7 @@ def task_category(rec, p, lab):
     sender = next(e for n, e, r in p["people"])
     rec.section("categories")
     rec.type(rec.page.locator("#cat-new-name"), name)
-    rec.click(rec.page.get_by_role("button", name="Add category"))
+    rec.click(rec.page.get_by_role("button", name="Add bucket"))
     rec.page.wait_for_timeout(700)
     cid = rec.page.evaluate("n => { const e = [...document.querySelectorAll('input[id^=cat-name-]')].find(x => x.value === n); return e ? e.id.replace('cat-name-', '') : '' }", name)
     rec.need(cid, "the new category did not appear")

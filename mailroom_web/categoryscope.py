@@ -99,7 +99,7 @@ class CategoryMixin:
     def correction_rows(self) -> list:
         """[(PileRule, category name)] newest first: Settings > Category corrections."""
         names = {cat_mod.bid(c): c.name for c in self.categories()}
-        return [(r, names.get(r.pile, "a category that is gone")) for r in self.pile_rule_rows()]
+        return [(r, names.get(r.pile, "a bucket that is gone")) for r in self.pile_rule_rows()]
 
     def _drop(self, row):
         self.db.execute(delete(type(row)).where(type(row).id == row.id, type(row).user_id == self.user.id))
@@ -127,9 +127,9 @@ class CategoryMixin:
         name, color, note = cat_mod.clean_name(name), cat_mod.clean_color(color), cat_mod.clean_note(note)
         cats = self.categories()
         if len(cats) >= cat_mod.MAX_CATEGORIES:
-            raise ValueError(f"You can have at most {cat_mod.MAX_CATEGORIES} categories.")
+            raise ValueError(f"You can have at most {cat_mod.MAX_CATEGORIES} buckets.")
         if self._name_taken(name):
-            raise ValueError("You already have a category with that name.")
+            raise ValueError("You already have a bucket with that name.")
         for n in cats:                          # a new category goes to the top: your own rules beat the built-in ones
             if n.kind == "normal":
                 n.position += 1
@@ -146,7 +146,7 @@ class CategoryMixin:
         if "name" in fields:
             clean["name"] = cat_mod.clean_name(fields["name"])
             if self._name_taken(clean["name"], c.id):
-                raise ValueError("You already have a category with that name.")
+                raise ValueError("You already have a bucket with that name.")
         if "color" in fields:
             clean["color"] = cat_mod.clean_color(fields["color"])
         if "note" in fields:
@@ -168,7 +168,7 @@ class CategoryMixin:
     def move_category(self, category_id, direction) -> CategoryEdit:
         c = self.category(category_id)
         if c.kind != "normal" or direction not in ("up", "down"):
-            raise HTTPException(400, "Only your own categories can be moved.")
+            raise HTTPException(400, "Only your own buckets can be moved.")
         normals = self._normals()
         before = {str(n.id): n.position for n in normals}
         i = next(k for k, n in enumerate(normals) if n.id == c.id)
@@ -293,7 +293,7 @@ class CategoryMixin:
         elif e.action == "update":
             c = self.category(e.target_id)
             if "name" in before and self._name_taken(before["name"], c.id):
-                raise HTTPException(409, "Another category now has that name; rename one of them first.")
+                raise HTTPException(409, "Another bucket now has that name; rename one of them first.")
             for k, v in before.items():
                 if k in EDITABLE:
                     setattr(c, k, v)
@@ -345,7 +345,7 @@ class CategoryMixin:
     def _restore_category(self, b):
         uid = self.user.id
         if len(self.categories()) >= cat_mod.MAX_CATEGORIES:
-            raise HTTPException(409, "You are at the limit of categories; remove one first.")
+            raise HTTPException(409, "You are at the limit of buckets; remove one first.")
         self._check_rules_room(len(b["rules"]))
         taken_id = self.db.scalar(select(Category.id).where(Category.id == b["id"], Category.user_id == uid))
         c = Category(user_id=uid, key=b.get("key"), name=b["name"], color=b["color"], note=b["note"],

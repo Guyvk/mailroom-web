@@ -147,7 +147,7 @@
     box.appendChild(head);
     box.appendChild(textField(c, "note", "Short note", 200));
     if (c.kind === "needs_you") box.appendChild(el("p", "hint show", "Mail from people who know you and wait for your answer. It is decided by Mailroom, so it has no rules; you can rename and recolour it."));
-    else if (c.kind === "catch_all") box.appendChild(el("p", "hint show", "Everything no category claimed. It has no rules and always stays last."));
+    else if (c.kind === "catch_all") box.appendChild(el("p", "hint show", "Everything no bucket claimed. It has no rules and always stays last."));
     else {
       c.rules.forEach(function (r) { box.appendChild(ruleRow(c, r)); });
       if (!c.rules.length) box.appendChild(el("p", "hint show", "No rules yet: nothing lands here until you add one."));
@@ -158,15 +158,15 @@
 
   function newForm() {
     var f = el("form", "catnewrow");
-    var n = el("input", "catin"); n.type = "text"; n.maxLength = 60; n.placeholder = "New category, for example Clients"; n.id = "cat-new-name";
+    var n = el("input", "catin"); n.type = "text"; n.maxLength = 60; n.placeholder = "New bucket, for example Clients"; n.id = "cat-new-name";
     var col = el("input", "catcolor"); col.type = "color"; col.value = "#38bdf8"; col.id = "cat-new-color";
-    var go = el("button", "btn", "Add category"); go.type = "submit";
-    f.appendChild(labeled("Name of the new category", n, n.id)); f.appendChild(labeled("Colour of the new category", col, col.id)); f.appendChild(go);
+    var go = el("button", "btn", "Add bucket"); go.type = "submit";
+    f.appendChild(labeled("Name of the new bucket", n, n.id)); f.appendChild(labeled("Colour of the new bucket", col, col.id)); f.appendChild(go);
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       n.removeAttribute("aria-invalid");
       if (!n.value.trim()) { say("Give it a name."); n.focus(); return; }
-      change("/m/api/categories", { name: n.value, color: col.value }, "Category added.", n);
+      change("/m/api/categories", { name: n.value, color: col.value }, "Bucket added.", n);
     });
     return f;
   }
@@ -179,7 +179,7 @@
     var normals = D.filter(function (c) { return c.kind === "normal"; }).length, idx = 0;
     D.forEach(function (c) { root.appendChild(card(c, normals, c.kind === "normal" ? idx++ : 0)); });
     if (D.length < meta.max) root.appendChild(newForm());
-    else root.appendChild(el("p", "hint show", "You have " + meta.max + " categories, the most there can be."));
+    else root.appendChild(el("p", "hint show", "You have " + meta.max + " buckets, the most there can be."));
     if (keep) { var k = document.getElementById(keep); if (k && k.focus) k.focus(); }
     drawn = true;
   }
@@ -187,5 +187,5 @@
   fetch("/m/api/categories", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then(function (r) { if (!r.ok) throw new Error("x"); return r.json(); })
     .then(function (j) { meta = j; D = j.categories; draw(); })
-    .catch(function () { root.appendChild(el("p", "hint show", "Could not load your categories. Reload the page to try again.")); });
+    .catch(function () { root.appendChild(el("p", "hint show", "Could not load your buckets. Reload the page to try again.")); });
 })();

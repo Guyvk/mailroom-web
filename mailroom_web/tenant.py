@@ -451,7 +451,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         if (msg.from_addr or "").lower() in ctx["pile_rules"]:
             why = "you moved mail from this sender here"
         elif b != cb:
-            why = "one of your own category rules puts it here"
+            why = "one of your own bucket rules puts it here"
         return {"bucket": ctx["names"].get(b, b), "reason": why}
 
     def filed_here(self, msg, now) -> dict | None:

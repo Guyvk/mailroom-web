@@ -49,7 +49,7 @@
   <li class="row msg{% if r.unread %} unread{% endif %}">
     {{ msg_head(r) }}
     <div class="acts one">
-      <details class="sheet"><summary class="button act" aria-label="Wrong pile? {{ r.from_name or r.from_addr }}">Wrong pile?</summary>
+      <details class="sheet"><summary class="button act" aria-label="Wrong bucket? {{ r.from_name or r.from_addr }}">Wrong bucket?</summary>
         <div class="panel">
         <form method="post" action="/messages/{{ r.message_id }}/pile" class="later">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

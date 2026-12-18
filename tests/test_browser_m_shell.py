@@ -33,8 +33,8 @@ def test_empty_user_can_add_a_mailbox_and_log_out(chromium, live, size):  # noqa
         add = page.get_by_role("link", name="Add a mailbox")
         add.wait_for()
         assert add.get_attribute("href") == "/mailboxes/new"
-        assert page.get_by_role("button", name="New category").count() == 0
-        assert page.get_by_text("+ New category").count() == 0
+        assert page.get_by_role("button", name="New bucket").count() == 0
+        assert page.get_by_text("+ New bucket").count() == 0
         overflow = page.evaluate("() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth")
         assert overflow <= 0, f"sideways scroll at {size}"
 

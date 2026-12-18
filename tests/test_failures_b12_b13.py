@@ -61,7 +61,7 @@ def old_filed_here(scope, msg, now):
     if (msg.from_addr or "").lower() in scope.pile_rules():
         why = "you moved mail from this sender here"
     elif b != cb:
-        why = "one of your own category rules puts it here"
+        why = "one of your own bucket rules puts it here"
     return {"bucket": names.get(b, b), "reason": why}
 
 
@@ -84,7 +84,7 @@ def test_every_row_carries_the_same_filed_because_as_the_old_way(site):
             assert rows[mid]["filed"] == want, mid
             reasons.add(want["reason"])
     assert {"you have written to this address before", "you moved mail from this sender here",
-            "one of your own category rules puts it here"} <= reasons
+            "one of your own bucket rules puts it here"} <= reasons
 
 
 def test_opening_a_message_can_leave_the_reason_to_the_row_and_still_gives_it_by_default(site):

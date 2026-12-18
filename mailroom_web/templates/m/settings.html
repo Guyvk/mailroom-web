@@ -20,8 +20,8 @@
   ('welcome', 'Welcome mail', 'on' if welcome.enabled else 'off'),
   ('ai', 'AI drafts', ('not yet' if not (mailroom_ai or own_ai) else ('on' if user.ai_enabled else 'off'))),
   ('apps', 'Connected apps', api_tokens|length|string),
-  ('categories', 'Categories', ''),
-  ('corrections', 'Category corrections', corrections|length|string),
+  ('categories', 'Buckets', ''),
+  ('corrections', 'Bucket corrections', corrections|length|string),
   ('imports', 'Imports', import_runs|length|string),
   ('data', 'Your data', ''),
 ] %}
@@ -144,7 +144,7 @@
     </form>
     <form method="post" action="/settings/prefs/reset"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Back to the standard</button></form>
   {% elif sid == 'start' %}
-    <p>Choose a starter for your kind of mail (categories, tags, a board and words). You see what it adds first, and one press undoes it.</p>
+    <p>Choose a starter for your kind of mail (buckets, tags, a board and words). You see what it adds first, and one press undoes it.</p>
     <p><a class="btn" href="/start">Choose a starter</a> <a class="btn" href="/getting-started">Getting started list</a></p>
   {% elif sid == 'morning' %}
     <p>On weekdays Mailroom can email you the people who have been waiting on you longest, with a link to each. Nothing is sent when nobody is waiting.</p>
@@ -231,7 +231,7 @@
     {% elif mailroom_ai %}<p class="hint show">{{ ai_used }} of {{ mailroom_limit }} drafts used this month. Mailroom's AI is Anthropic, which does not train on it.</p>{% endif %}
     {% if not mailroom_ai %}<p class="hint show">Mailroom's AI is not available yet. You can already use your own AI below.</p>{% endif %}
     <h3>Sorting</h3>
-    <p>Mail that none of your rules catch normally waits in the catch-all. If you switch this on, an AI can read only that mail's sender address, subject and first 200 characters (with private details taken out first, and never a message that looks private) together with your category names and notes, and file it in one of your categories, or leave it where it is. It looks like any other sorted mail, with no mark. Your corrections and rules always win, and you can move any mail yourself. It never changes your mailbox. If you switch sorting off, what the AI picked stops applying at once. Switching to Mailroom's AI or removing your own key also switches sorting off, and you switch it on again yourself.</p>
+    <p>Mail that none of your rules catch normally waits in the catch-all. If you switch this on, an AI can read only that mail's sender address, subject and first 200 characters (with private details taken out first, and never a message that looks private) together with your bucket names and notes, and file it in one of your buckets, or leave it where it is. It looks like any other sorted mail, with no mark. Your corrections and rules always win, and you can move any mail yourself. It never changes your mailbox. If you switch sorting off, what the AI picked stops applying at once. Switching to Mailroom's AI or removing your own key also switches sorting off, and you switch it on again yourself.</p>
     {% if mailroom_ai or own_on %}
     <form method="post" action="/settings/ai/sort">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -306,10 +306,10 @@
     {% for m in mailboxes if m.last_error %}<div class="wrow"><div><b>{{ m.label }} could not be read</b><div class="hint show">{{ m|mbproblem }}</div><div class="hint show"><a href="/mailboxes/{{ m.id }}/edit">Fix it under Mailboxes</a></div></div></div>{% endfor %}
     {% if not mailboxes|selectattr('last_error')|list %}<p class="hint show">Nothing is wrong right now.</p>{% endif %}
   {% elif sid == 'categories' %}
-    <p>Buckets sort your mail on the Digest. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first category from the top that matches wins. Everything is undoable.</p>
-    <div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit categories.</p></noscript></div>
+    <p>Buckets sort your mail on the Digest. They only sort: they never read, move, delete or answer anything in your mailbox. Rules match plain words, senders and domains (no codes to learn); the first bucket from the top that matches wins. Everything is undoable.</p>
+    <div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit buckets.</p></noscript></div>
   {% elif sid == 'corrections' %}
-    <p>Senders you moved to another category. Press &times; to put a sender back where your rules would have put it.</p>
+    <p>Senders you moved to another bucket. Press &times; to put a sender back where your rules would have put it.</p>
     {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address|correction_label }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
     {% if not corrections %}<p class="hint show">No corrections yet.</p>{% endif %}
   {% elif sid == 'imports' %}
