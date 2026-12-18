@@ -532,8 +532,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           error=LINK_GONE)
         return signed_in(db, user, next)
 
-    INVITE_GONE = ("This invite link has expired or was already used. Log in with the address it was sent to: "
-                   "your invite is saved for it.")
+    INVITE_GONE = ("This invite link has expired or was already used. Your invite is saved for the address "
+                   "it was sent to: ask for a sign-in link and you are in.")
 
     @app.get("/auth/welcome")
     def welcome_page(request: Request, token: str = "", user=Depends(current_user), db=Depends(get_db)):
@@ -543,7 +543,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if member is not None and member.email == auth.invite_link_email(db, token):
             return RedirectResponse("/", status_code=303)
         if not auth.invite_link_live(db, token):
-            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE,
+                          email=auth.invite_link_email(db, token) or "")
         return render(request, "welcome.html", token=token, signed_in_as=member.email if member else "")
 
     @app.post("/auth/welcome")
@@ -560,7 +561,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, "welcome.html", status=400, token="",
                           error="Mailroom is closing and no longer accepts new accounts.")
         if user is None:
-            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE)
+            return render(request, "welcome.html", status=400, token="", error=INVITE_GONE,
+                          email=auth.invite_link_email(db, token) or "")
         return signed_in(db, user, "")
 
     invite_ip = intake_mod.Limiter()
