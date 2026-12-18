@@ -6,6 +6,8 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from mailroom_web import admin, demo, payments, worker
+from mailroom_web.models import (Board, BoardOutcome, BoardStage, Contact, ContactEmail, IntakeEntry, Project,
+                                 ProjectThread, Tag)
 from mailroom_web.models import Mailbox, Message, Outbox, Session, User, utcnow
 
 from .helpers import first_id, make_mailbox, rows
@@ -38,6 +40,47 @@ def test_demo_data_is_invented_and_uses_no_real_domains():
     for item in demo._C:
         assert item[5][1].endswith(".example")
     assert all(a.endswith(".example") for _, a in demo.MAILBOXES)
+    assert all(p[1].endswith(".example") for p in demo.PEOPLE.values())
+    assert all(p[5] == "" or p[5].startswith("+44 20 7946 0") for p in demo.PEOPLE.values())    # kept free for fiction
+
+
+def test_demo_has_a_filled_crm_and_pipeline(site):
+    c = start_demo(site)
+    page = c.get("/m/today").text
+    assert 'href="/m/crm"' in page and 'href="/m/pipeline"' in page
+    crm = c.get("/m/api/contacts").json()
+    assert {x["name"] for x in crm["contacts"]} == {p[0] for p in demo.PEOPLE.values()}        # sync adds no double of anyone
+    assert all(x["email"].endswith(".example") for x in crm["contacts"])
+    assert len(crm["people"]) == 1 and crm["people"][0]["email"].endswith(".example")
+    marta = next(x for x in crm["contacts"] if x["name"] == "Marta Keller")
+    card = c.get(f"/m/api/contacts/{marta['id']}").json()
+    assert [p["title"] for p in card["projects"]] == ["Spring brochure"]
+    board = c.get("/m/api/pipeline").json()
+    assert [p["title"] for p in board["projects"]] == [p[0] for p in demo.PROJECTS]
+    assert {p["stage"] for p in board["projects"]} == {"open", "talking", "waiting", "active", "closed"}
+    assert len(board["reminders"]["contacts"]) == sum(p[8] is not None for p in demo.PEOPLE.values())
+    brochure = next(p for p in board["projects"] if p["title"] == "Spring brochure")
+    assert c.get(f"/messages/{brochure['mail_id']}").status_code == 200
+    detail = c.get(f"/m/api/projects/{brochure['id']}").json()
+    assert detail["conversations"][0]["subject"] == "Quote for the spring brochure"
+
+
+def test_demo_crm_and_pipeline_are_per_visitor_and_never_show_a_real_users(site):
+    real = site.login("real@example.com")
+    r = site.post(real, "/m/api/contacts/new", {"name": "REAL PERSON", "email": "real.person@example.org"})
+    cid = r.json()["id"]
+    pid = site.post(real, "/m/api/projects", {"title": "REAL PROJECT", "contact_id": str(cid)}).json()["project"]["id"]
+    a, b = start_demo(site), start_demo(site)
+    for c in (a, b):
+        assert "REAL" not in c.get("/m/api/contacts").text and "REAL" not in c.get("/m/api/pipeline").text
+        assert c.get(f"/m/api/contacts/{cid}").status_code == 404
+        assert c.get(f"/m/api/projects/{pid}").status_code == 404
+        assert site.post(c, f"/m/api/contacts/{cid}/edit", {"name": "x"}).status_code == 404
+        assert site.post(c, f"/m/api/projects/{pid}/move", {"stage": "active"}).status_code == 404
+    other = b.get("/m/api/contacts").json()["contacts"][0]["id"]
+    assert a.get(f"/m/api/contacts/{other}").status_code == 404
+    names = [x["name"] for x in real.get("/m/api/contacts").json()["contacts"]]
+    assert names == ["REAL PERSON"]                                  # and no made-up person reaches a real account
 
 
 def test_open_message_shows_text_without_any_mail_server(site):
@@ -139,6 +182,8 @@ def test_nightly_reset_removes_old_demo_accounts_only(site):
         assert db.scalar(select(func.count()).select_from(Message)) == 0
         assert db.scalar(select(func.count()).select_from(Mailbox)) == 0
         assert db.scalar(select(func.count()).select_from(Session)) == 0
+        for model in (Contact, ContactEmail, Project, ProjectThread, Tag, Board, BoardStage, BoardOutcome, IntakeEntry):
+            assert db.scalar(select(func.count()).select_from(model)) == 0, model.__name__
 
 
 def test_demo_is_capped():

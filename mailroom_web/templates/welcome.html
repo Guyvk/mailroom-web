@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Welcome - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  {% if error %}
+  <h1>Link not valid</h1>
+  <p class="error">{{ error }}</p>
+  <p><a class="button primary" href="/login">Log in</a></p>
+  {% else %}
+  <h1>Welcome to Mailroom</h1>
+  {% if signed_in_as %}<p>You are signed in as {{ signed_in_as }}. This invite is for another address. Continue to sign in with the invited address instead.</p>{% endif %}
+  <form method="post" action="/auth/welcome"{% if not signed_in_as %} id="welcome-auto"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button class="primary" type="submit">{% if signed_in_as %}Use the invited address{% else %}Open Mailroom{% endif %}</button>
+  </form>
+  {% if signed_in_as %}<p class="hint"><a href="/">Stay signed in as {{ signed_in_as }}</a></p>
+  {% else %}<script src="/static/welcome.js" defer></script>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

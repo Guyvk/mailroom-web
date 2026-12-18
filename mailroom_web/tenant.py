@@ -1448,10 +1448,15 @@ class TenantScope(WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, PrefMixin, B
                 return names[tags_mod.norm(t)]
         return ""
 
+    DEMO_PROJECTS = 50            # anyone can open a demo, so its board cannot grow without end
+
     def create_project(self, form: dict, contact_id=None, board_id=None, commit=True) -> Project:
         vals = projects_mod.clean(form)
         if not vals.get("title"):
             raise HTTPException(400, "A project needs a title.")
+        if self.user.is_demo and (self.db.scalar(select(func.count(Project.id)).where(
+                Project.user_id == self.user.id)) or 0) >= self.DEMO_PROJECTS:
+            raise HTTPException(429, "That is enough new projects for the demo.")
         self._prune_projects()
         now = utcnow()
         bdef = self.board_def(board_id)

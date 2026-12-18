@@ -45,6 +45,29 @@ def test_the_first_page_after_a_code_does_not_wait_for_itself(pg_url):
     quick(c, "/start?first=1")
 
 
+def test_the_first_page_after_the_one_click_invite_does_not_wait_for_itself(pg_url):
+    from .test_invite_link import invited
+    site = invite_site(database_url=pg_url)
+    t = invited(site)
+    c = site.client()
+    r = site.post(c, "/auth/welcome", {"token": t})
+    assert r.status_code == 303 and r.headers["location"] == "/start?first=1"
+    assert keys(site) == 1
+    quick(c, "/start?first=1")
+
+
+def test_the_first_page_after_google_and_a_code_does_not_wait_for_itself(pg_url):
+    from .test_googlelogin import mk, start
+    site, _ = mk(signup_mode="invite", database_url=pg_url)
+    c = site.client()
+    _, state, _ = start(site, c)
+    r = c.get(f"/login/google/callback?code=x&state={state}")
+    assert r.status_code == 200 and keys(site) == 0
+    assert claim(site, c, ticket_of(r), new_code(site)).status_code == 303
+    assert keys(site) == 1
+    quick(c, "/start?first=1")
+
+
 def test_an_account_without_a_key_gets_one_before_the_page_is_drawn(pg_url):
     site = invite_site(database_url=pg_url)
     c = signed_up_with_a_code(site)
