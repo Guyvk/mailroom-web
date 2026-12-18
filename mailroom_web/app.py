@@ -83,7 +83,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     from . import ai as ai_mod, sync
     ai = ai_client or (ai_mod.AnthropicClient(settings) if settings.ai_configured else None)
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
-    google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured else None)
+    google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured and settings.google_contacts else None)
     glogin = googlelogin.GoogleLogin(settings, google_login_http) if settings.google_configured and settings.google_login else None
     imap_connect = imap_connect or sync.real_connect(settings)
     ai_available_global = ai is not None
@@ -384,15 +384,29 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "join.html", next=auth.safe_next(next), code=code[:100],
                       waitlist_url=settings.waitlist_url)
 
+    password_tries = intake_mod.Limiter(window=timedelta(minutes=15))
+
     @app.post("/login")
     def login_submit(request: Request, email: str = Form(""), next: str = Form(""),
-                     invite_code: str = Form(""), form: str = Form(""), db=Depends(get_db)):
+                     invite_code: str = Form(""), form: str = Form(""), password: str = Form(""),
+                     link: str = Form(""), db=Depends(get_db)):
         page = "join.html" if form == "join" else "login.html"
         extra = {"waitlist_url": settings.waitlist_url, "code": invite_code[:100]} if form == "join" else {}
         clean = auth.clean_email(email)
         if clean is None:
             return render(request, page, status=400, next=auth.safe_next(next),
                           error="That does not look like an email address.", **extra)
+        if password and not link and form != "join":       # "Email me a link" wins over a filled-in password
+            ip, now = request.client.host if request.client else "?", utcnow()
+            if not (password_tries.allow(("ip", ip), 30, now) and password_tries.allow(("email", hash_token(clean)), 10, now)):
+                return render(request, page, status=429, next=auth.safe_next(next), email=clean,
+                              error="Too many tries. Wait a few minutes, or use \"Email me a link\".")
+            user = auth.login_with_password(db, clean, password)
+            if user is None:                               # one answer for unknown, no password set and wrong
+                return render(request, page, status=400, next=auth.safe_next(next), email=clean,
+                              error="That email address and password do not match. If you never set a password, "
+                                    "use \"Email me a link\".")
+            return signed_in(db, user, next)
         try:
             auth.request_link(db, settings, mailer, clean, next_path=next,
                               invite_code=invite_code)
@@ -1776,7 +1790,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       intake=intake_info, intake_qr=intake_mod.qr_svg(intake_info["link"]) if intake_info["link"] else "",
                       prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
                       default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
-                      open_section="rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
+                      password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
+                      password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
+                      open_section="login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
                           "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
                               "imports" if request.query_params.get("undone") else "")),
                       tokens_full=request.query_params.get("tokens") == "full",
@@ -1788,6 +1804,27 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def technical_page(request: Request, scope=Depends(scope_for)):
         return render(request, "technical.html", user=scope.user, support=scope.support_status(),
                       access_log=scope.access_log(), saved=request.query_params.get("saved") == "1")
+
+    @app.post("/settings/password")
+    def password_save(request: Request, current: str = Form(""), new: str = Form(""), again: str = Form(""),
+                      remove: str = Form(""), scope=Depends(scope_for), db=Depends(get_db)):
+        """Set, change or remove the optional account password. Errors travel as fixed codes."""
+        token = request.cookies.get(auth.SESSION_COOKIE)
+        if not password_tries.allow(("change", scope.user.id), 10, utcnow()):
+            return RedirectResponse("/settings?password=tries", status_code=303)
+        email = scope.user.email
+        try:
+            if remove == "yes":
+                auth.remove_password(db, scope.user, current, token)
+            else:
+                auth.set_password(db, scope.user, new, again, current, token)
+        except auth.PasswordRefused as e:
+            return RedirectResponse("/settings?password=" + e.code, status_code=303)
+        try:
+            auth.password_notice(settings, mailer, email, removed=remove == "yes")
+        except Exception as e:                 # the change stands; only the notice failed
+            log.error("password notice failed error_type=%s", type(e).__name__)
+        return RedirectResponse("/settings?saved=1&password=" + ("removed" if remove == "yes" else "set"), status_code=303)
 
     @app.post("/settings/support")
     def support_switch(on: str = Form(""), scope=Depends(scope_for)):

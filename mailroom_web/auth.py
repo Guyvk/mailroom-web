@@ -1,4 +1,4 @@
-"""Magic-link sign-in and server-side sessions.
+"""Magic-link sign-in, the optional account password, and server-side sessions.
 
 Links are random, stored only as a hash, valid for 15 minutes and usable
 once. Sessions are rows too, so logging out really ends them.
@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from .config import Settings
 from .mailer import Mailer
 from .models import InviteCode, InviteTicket, LoginToken, Payment, Session, User, utcnow
-from .security import hash_token, new_token
+from .security import hash_password, hash_token, new_token, password_ok
 
 EMAIL_RE = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
 
@@ -340,3 +340,83 @@ def end_session(db, token):
         from sqlalchemy import delete
         db.execute(delete(Session).where(Session.token_hash == hash_token(token)))
         db.commit()
+
+
+# --- the optional account password ------------------------------------------
+PASSWORD_MIN, PASSWORD_MAX = 10, 200
+FRESH_SIGN_IN = timedelta(minutes=30)      # this soon after signing in, a forgotten password can be replaced
+
+
+class PasswordRefused(Exception):
+    """The password was not saved; `code` picks the fixed wording in PASSWORD_ERRORS."""
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+PASSWORD_ERRORS = {
+    "short": f"Use at least {PASSWORD_MIN} characters.",
+    "long": f"Use at most {PASSWORD_MAX} characters.",
+    "email": "Do not use your email address as your password.",
+    "match": "The two passwords are not the same.",
+    "current": "That is not your current password. Forgot it? Log out, log in with an email link, "
+               "and set a new one here within 30 minutes.",
+    "tries": "Too many tries. Please wait a few minutes.",
+}
+
+
+def login_with_password(db, email: str, password: str):
+    """The User, or None. An unknown address, no password set and a wrong password look and cost the same."""
+    user = db.scalar(select(User).where(User.email == email, User.is_demo.is_(False)))
+    ok = password_ok(password[:PASSWORD_MAX + 1], user.password_hash if user else None)
+    return user if ok else None
+
+
+def session_is_fresh(db, token, now=None) -> bool:
+    now = now or utcnow()
+    return bool(token) and db.scalar(select(Session.id).where(
+        Session.token_hash == hash_token(token), Session.created_at > now - FRESH_SIGN_IN)) is not None
+
+
+def _may_change(db, user, current, session_token, now):
+    if user.password_hash and not session_is_fresh(db, session_token, now) \
+            and not password_ok((current or "")[:PASSWORD_MAX + 1], user.password_hash):
+        raise PasswordRefused("current")
+
+
+def _store_password(db, user, value, session_token):
+    """Save (or clear) the hash and end every other session, in one transaction."""
+    from sqlalchemy import delete
+    db.execute(update(User).where(User.id == user.id).values(password_hash=value))
+    db.execute(delete(Session).where(Session.user_id == user.id,
+                                     Session.token_hash != hash_token(session_token or "")))
+    db.commit()
+
+
+def set_password(db, user, new: str, again: str, current: str, session_token: str, now=None):
+    """Set or change the password of the signed-in user. Raises PasswordRefused."""
+    _may_change(db, user, current, session_token, now)
+    if new != again:
+        raise PasswordRefused("match")
+    if len(new) < PASSWORD_MIN:
+        raise PasswordRefused("short")
+    if len(new) > PASSWORD_MAX:
+        raise PasswordRefused("long")
+    if new.strip().lower() == user.email.lower():
+        raise PasswordRefused("email")
+    _store_password(db, user, hash_password(new), session_token)
+
+
+def remove_password(db, user, current: str, session_token: str, now=None):
+    _may_change(db, user, current, session_token, now)
+    _store_password(db, user, None, session_token)
+
+
+def password_notice(settings: Settings, mailer: Mailer, email: str, removed: bool):
+    what = "removed from" if removed else "set on"
+    mailer.send(email, f"Your Mailroom password was {'removed' if removed else 'set'}",
+                f"A password was just {what} your Mailroom account, and your other devices were logged out.\n\n"
+                "If this was you, there is nothing to do.\n\n"
+                f"If it was not you: log in with an email link at {settings.base_url}/login and set a new "
+                "password under Settings, Logging in. That logs everyone else out.\n")
