@@ -189,9 +189,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise Locked()
 
     # A demo visitor may look around, press Later / Done / piles, open and write a reply
-    # (which goes nowhere). Everything else is refused: no mailboxes, settings, export,
-    # delete, AI, contact form or admin.
-    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
+    # (which goes nowhere), and use the CRM and the Pipeline on its own made-up people and projects.
+    # Everything else is refused: no mailboxes, settings, import, export, delete, AI, contact form or admin.
+    DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/",
+                    "/m/crm", "/m/api/contacts", "/m/api/people/", "/m/pipeline", "/m/api/pipeline", "/m/api/projects", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
                     "/subprocessors", "/dpa", "/security", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
 
@@ -322,7 +323,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx["nav_counts"] = {}
         ctx["nav_tabs"] = prefs_mod.tabs(prefs_mod.clean({}))
         ctx["words_projects"], ctx["words_project"] = "Pipeline", "opportunity"      # the Mac page's own words until the user picks others
-        if user is not None and not user.is_demo and not ctx.get("is_error"):
+        if user is not None and not ctx.get("is_error"):
             try:                                    # numbers on the tabs; a failure only hides them
                 with session_factory() as ndb:
                     nscope = TenantScope(ndb, user, settings, secretbox)
@@ -2718,7 +2719,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             error = (str(e) if isinstance(e, imap_client.ImapError)
                      else "Could not read this message right now. Try again in a moment.")
         msg = scope.message(message_id)
-        card = scope.contact_ids_by_email().get((msg.from_addr or "").lower()) if not scope.user.is_demo else None
+        card = scope.contact_ids_by_email().get((msg.from_addr or "").lower())
         def people(raw):
             try:
                 return [(p.get("name") or "", p.get("email") or "") for p in json.loads(raw or "[]") if p.get("email")]

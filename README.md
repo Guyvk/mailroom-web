@@ -438,7 +438,7 @@ table with tick boxes and sortable headers, the bulk bar (Tag, Merge, Not a cont
 (view mode, Edit mode, reminder row that writes through, Pipeline lines, conversation headers, Not a contact). JS is `static/m/crm.js`
 (no inline script, delegated clicks), data comes from `GET /m/api/contacts` and `/m/api/contacts/{id}` through `TenantScope`; every write
 (`edit`, `hide`, `show`, `merge`, with their undo routes) is a CSRF POST that returns an Undo for the toast. Merges stay undoable for 30
-seconds and logged; "Not a contact" rows are listed under the filter of that name; demo accounts get 403. `/contacts` and `/contacts/{id}`
+seconds and logged; "Not a contact" rows are listed under the filter of that name; a demo account has its own made-up contacts. `/contacts` and `/contacts/{id}`
 redirect here while `CARBON_VIEWS` contains `crm` (default); the old pages and their POST routes stay for the tests and old links.
 Left out (no equivalent here): candidate addresses, meetings, chat export, profile.
 
@@ -459,7 +459,7 @@ dialog: title, contact picked from your contacts, organisation, next step, date,
 with every field saving as you go, back link to the contact, Archive, "Back on the board" for archived ones). JS is `static/m/pipeline.js`; data
 from `GET /m/api/pipeline` and `/m/api/projects/{id}` through `TenantScope`; every write (`create`, `edit`, `move`, `archive`, `unarchive`,
 `delete`, each with an undo route) is a CSRF POST that gives the toast an Undo. An outcome exists only on Closed; nothing here sends, schedules or
-changes mail; demo accounts get 403. A failed save keeps what was typed (field, dialog or panel) and redraws the board from the server. The
+changes mail; a demo account has its own made-up projects. A failed save keeps what was typed (field, dialog or panel) and redraws the board from the server. The
 CRM panel's Pipeline lines and "+ New", Digest "+ Opp" and "Next steps due" open this panel. `/projects` and `/projects/{id}` redirect here while
 `CARBON_VIEWS` contains `pipeline` (default); the old pages and POST routes stay. Left out (no equivalent): files, Write from an opportunity,
 discipline list, "new contact" inside the dialog, Open in Mail.app. Compare: `venv/bin/python -m tests.visual.compare pipeline opp` ->
