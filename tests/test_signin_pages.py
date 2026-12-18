@@ -68,3 +68,48 @@ def test_a_get_still_spends_nothing_and_dead_page_is_same_for_known_and_unknown(
     # Both dead pages for an unknown link are byte-identical whatever the address.
     c3 = site.client()
     assert c3.get("/auth/verify?token=aaa").text == c3.get("/auth/verify?token=bbb").text
+
+
+# --- a11: the page names the address and says when the limit is hit -----------
+def _norm(r, a):
+    return re.sub(r'value="[0-9a-f]{64}"', "", r.text.replace(a, "ADDR"))
+
+
+def test_check_your_email_shows_the_typed_address_for_everyone(site):
+    site.login("known@example.com")
+    c = site.client()
+    r1 = site.post(c, "/login", {"email": "Known@Example.com"})
+    r2 = site.post(c, "/login", {"email": "typo@exmaple.com"})
+    assert "known@example.com" in r1.text and "typo@exmaple.com" in r2.text
+    assert "spam folder" in r1.text and "check the address" in r1.text
+    assert _norm(r1, "known@example.com") == _norm(r2, "typo@exmaple.com")
+
+
+def test_typed_address_is_escaped_on_the_page(site):
+    c = site.client()
+    r = site.post(c, "/login", {"email": "a<b>@example.com"})
+    assert r.status_code == 400 and "<b>" not in r.text                   # refused before the page
+
+
+def test_limit_message_is_the_same_for_known_and_unknown_addresses(site):
+    site.login("known@example.com")
+    c = site.client()
+    out = {}
+    for who in ("known@example.com", "nobody@example.com"):
+        before = len(site.mailer.outbox)
+        for _ in range(site.settings.magic_link_per_window + 2):
+            r = site.post(c, "/login", {"email": who})
+        out[who] = r
+        assert "You asked several times. Wait 15 minutes." in r.text
+        assert "is on its way" not in r.text
+        assert len(site.mailer.outbox) - before <= site.settings.magic_link_per_window
+    a, b = out["known@example.com"], out["nobody@example.com"]
+    assert a.status_code == b.status_code
+    assert _norm(a, "known@example.com") == _norm(b, "nobody@example.com")
+
+
+def test_address_is_not_in_the_log(site, caplog):
+    import logging
+    caplog.set_level(logging.DEBUG)
+    site.post(site.client(), "/login", {"email": "secret.person@example.com"})
+    assert "secret.person" not in caplog.text

@@ -410,8 +410,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                     "use \"Email me a link\".")
             return signed_in(db, user, next)
         try:
-            auth.request_link(db, settings, mailer, clean, next_path=next,
-                              invite_code=invite_code)
+            sent = auth.request_link(db, settings, mailer, clean, next_path=next,
+                                     invite_code=invite_code)
         except Exception as e:
             # Never a bare 500: say what happened, keep the address typed in. No address in the log.
             detail = "" if isinstance(e, smtplib.SMTPRecipientsRefused) else str(e)[:200]
@@ -420,8 +420,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return render(request, page, status=503, next=auth.safe_next(next), email=clean, **extra,
                           error="We could not send the sign-in email just now. "
                                 "Please try again in a few minutes.")
-        # Same answer whether or not the address is known, or rate limited.
-        return render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes))
+        # The same page whether or not the address is known (it shows the address the visitor typed,
+        # and the limit message is the same for every address).
+        return render(request, "link_sent.html", life=auth.link_life(settings.magic_link_minutes),
+                      email=clean, limited=not sent, minutes=settings.magic_link_window_minutes)
 
     def signed_in(db, user, next_path):
         """Start a session and go to the right first screen (shared by magic link and Google)."""
