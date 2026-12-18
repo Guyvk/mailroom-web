@@ -14,7 +14,7 @@ pytestmark = pytest.mark.browser
 def _sign_in(page, live):
     page.goto(live.url + "/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     link = re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0)
     page.goto(link)

@@ -134,7 +134,7 @@ def test_login_shows_message_when_mail_cannot_be_sent(site):
     c = site.client()
     r = site.post(c, "/login", {"email": "someone@example.com"})
     assert r.status_code == 503
-    assert "could not send the sign-in email" in r.text
+    assert "could not send the log-in email" in r.text
     assert 'value="someone@example.com"' in r.text
 
 

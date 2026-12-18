@@ -9,7 +9,7 @@
   <p class="buyrow">{% if preview %}<button type="button" class="primary" disabled aria-disabled="true">Buy Mailroom</button>{% else %}<a class="button primary" href="{{ checkout_url }}">Buy Mailroom</a>{% endif %}
     <span class="refund-line">14 days to change your mind: full refund, no questions asked.</span></p>
   <p class="hint">Pressing Buy takes you to Stripe's checkout, which shows your total including your country's VAT before you pay. Stripe sells Mailroom as merchant of record. When you pay there, you buy Mailroom under our <a href="/terms">terms</a>.</p>
-  <p class="hint">Buy with the same email address you signed in with ({{ user.email }}). Your account unlocks by itself a moment after the payment arrives; reload this page.</p>
+  <p class="hint">Buy with the same email address you logged in with ({{ user.email }}). Your account unlocks by itself a moment after the payment arrives; reload this page.</p>
   {% else %}
   <p class="hint">Buying is not open yet.</p>
   {% endif %}

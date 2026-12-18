@@ -323,7 +323,7 @@ def process(session_factory, settings, secretbox, mailer, now, force=False) -> d
                 else:
                     subject = "Your final Mailroom data export"
                     body = (f"Mailroom ends for you on {date_text(state, uid)}. Here is your final export (contacts, "
-                            "reminders, rules and your conversation list). You will be asked to sign in.\n\n"
+                            "reminders, rules and your conversation list). You will be asked to log in.\n\n"
                             f"{export.download_url(settings, uid, now)}\n\n"
                             "The link works for 7 days. After the end everything is deleted.\n")
                 if _send(mailer, email, subject, body):

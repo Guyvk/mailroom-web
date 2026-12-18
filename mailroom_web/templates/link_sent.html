@@ -8,7 +8,7 @@
   <p class="hint">The address was <strong>{{ email }}</strong>. A link sent earlier still works until it expires: check your inbox and your spam folder.</p>
   {% else %}
   <h1>Check your email</h1>
-  {% if email and not (code_error and not code_box) %}<p>If <strong>{{ email }}</strong> can receive mail, a sign-in link is on its way. It works once and expires in {{ life }}.</p>{% endif %}
+  {% if email and not (code_error and not code_box) %}<p>If <strong>{{ email }}</strong> can receive mail, a log-in link is on its way. It works once and expires in {{ life }}.</p>{% endif %}
   <p class="hint">Nothing after a minute? Look in your spam folder, or go back and check the address.</p>
   {% if code_box %}
   <form method="post" action="/auth/code" class="codeform">
@@ -18,12 +18,12 @@
     {% if code_error %}<p class="error" role="alert">{{ code_error }}</p>{% endif %}
     <label for="code">Or type the code from the mail</label>
     <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 \-]*" maxlength="12" required>
-    <button class="primary" type="submit">Sign in with the code</button>
+    <button class="primary" type="submit">Log in with the code</button>
     <p class="hint">The code works for 10 minutes, only in this browser.</p>
   </form>
   {% elif code_error %}
   <p class="error" role="alert">{{ code_error }}</p>
-  {% set resend_word = 'sign-in link' %}{% include "_resend.html" %}
+  {% set resend_word = 'log-in link' %}{% include "_resend.html" %}
   {% endif %}
   {% endif %}
   <p><a href="/login">Use a different address</a></p>

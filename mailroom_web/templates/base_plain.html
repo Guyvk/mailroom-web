@@ -45,7 +45,7 @@
         <a class="wide-only" href="/feedback?from={{ path|urlencode }}"{% if path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
         {% endif %}
         <button type="button" class="ghost" id="theme-toggle">Switch light or dark</button>
-        <p class="label account">{% if user.is_demo %}Demo account{% else %}Signed in as {{ user.email }}{% endif %}</p>
+        <p class="label account">{% if user.is_demo %}Demo account{% else %}Logged in as {{ user.email }}{% endif %}</p>
         <form method="post" action="/logout">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit">{{ 'Leave the demo' if user.is_demo else 'Log out' }}</button>

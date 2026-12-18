@@ -20,8 +20,8 @@ def test_live_link_page_posts_itself_and_keeps_its_button(site):          # a6
     r = c.get(f"/auth/verify?token={t}")
     assert r.status_code == 200
     assert 'id="verify-auto"' in r.text and "/static/verify.js" in r.text   # script is a file (CSP)
-    assert 'method="post" action="/auth/verify"' in r.text and "Sign in to Mailroom</button>" in r.text
-    assert "Ready to sign in" not in r.text
+    assert 'method="post" action="/auth/verify"' in r.text and "Log in to Mailroom</button>" in r.text
+    assert "Ready to sign in" not in r.text and "Ready to log in" not in r.text
     assert "<script>" not in r.text                                         # no inline script (CSP)
     js = c.get("/static/verify.js")
     assert js.status_code == 200 and "verify-auto" in js.text and ".submit()" in js.text
@@ -42,7 +42,7 @@ def test_dead_link_says_so_at_once_with_a_way_to_ask_again(site):          # a7
         r = site.client().get(f"/auth/verify?token={token}")
         assert r.status_code == 400
         assert "expired or was already used" in r.text and "Email me a new one" in r.text
-        assert "Ready to sign in" not in r.text and 'id="verify-auto"' not in r.text
+        assert "Ready to sign in" not in r.text and "Ready to log in" not in r.text and 'id="verify-auto"' not in r.text
         assert 'action="/login"' in r.text
 
 
@@ -120,7 +120,7 @@ def test_login_page_has_one_box_and_one_main_button(site):
     c = site.client()
     r = c.get("/login")
     assert r.status_code == 200
-    assert "Email me a sign-in link</button>" in r.text and "Use my password" in r.text
+    assert "Email me a log-in link</button>" in r.text and "Use my password" in r.text
     assert 'type="password"' not in r.text and "only if you set one" not in r.text
     assert r.text.count('type="submit"') == 1 or r.text.count("<button") == 1
 
@@ -129,8 +129,8 @@ def test_use_my_password_opens_the_password_box_and_back(site):
     c = site.client()
     r = c.get("/login?password=1&next=%2Fcontacts")
     assert 'type="password"' in r.text and ">Log in</button>" in r.text
-    assert "Email me a sign-in link instead" in r.text and "next=/contacts" in r.text
-    assert "Email me a sign-in link</button>" not in r.text
+    assert "Email me a log-in link instead" in r.text and "next=/contacts" in r.text
+    assert "Email me a log-in link</button>" not in r.text
 
 
 def test_password_login_and_link_still_work_and_wrong_answers_are_the_same(site):

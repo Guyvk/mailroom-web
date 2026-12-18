@@ -255,7 +255,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     assert page.url.endswith("/login")
     w.snap("sign-in")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     w.snap("check-your-email")
     link = re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0)
@@ -509,7 +509,7 @@ def test_contacts_journey(chromium, live, size, tmp_path):
     worker.scan_contacts(live.factory, live.settings, live.box, {u})          # b13: the worker scans after a sync
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
@@ -547,7 +547,7 @@ def test_projects_journey(chromium, live, size, tmp_path):
     make_mailbox(live, email=ME, username=ME)
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself
@@ -594,7 +594,7 @@ def test_import_journey(chromium, live, size, tmp_path):
                         "Tom Becker,tom@becker-bau.example,,Becker Bau\n,,,Nobody BV\n", encoding="utf-8")
     w.go("/login")
     page.get_by_label("Your email address").fill(ME)
-    page.get_by_role("button", name="Email me a sign-in link").click()
+    page.get_by_role("button", name="Email me a log-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)   # the page signs in by itself

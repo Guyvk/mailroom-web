@@ -1,4 +1,4 @@
-"""a12: an invite link opened twice offers one button that mails a sign-in link to the invited address."""
+"""a12: an invite link opened twice offers one button that mails a log-in link to the invited address."""
 import re
 from datetime import timedelta
 
@@ -19,7 +19,7 @@ def test_used_invite_page_has_the_address_and_one_button_that_signs_in():
     c2 = site.client()                                   # the second open, in another browser
     r = c2.get(f"/auth/welcome?token={t}")
     assert r.status_code == 400 and "Log in with the address" not in r.text
-    assert 'value="new@example.com"' in r.text and "Email me a sign-in link</button>" in r.text
+    assert 'value="new@example.com"' in r.text and "Email me a log-in link</button>" in r.text
     assert 'action="/login"' in r.text and "auth/welcome" not in r.text.split('action="/login"')[1].split("</form>")[0]
     r = site.post(c2, "/login", {"email": "new@example.com", "link": "1"})
     assert r.status_code == 200 and len(site.mailer.outbox) == mails + 1
@@ -47,7 +47,7 @@ def test_unknown_invite_link_has_no_address_and_same_wording():
     site = invite_site()
     c = site.client()
     r = c.get("/auth/welcome?token=made-up-token")
-    assert r.status_code == 400 and 'value=""' in r.text and "Email me a sign-in link" in r.text
+    assert r.status_code == 400 and 'value=""' in r.text and "Email me a log-in link" in r.text
 
 
 def test_the_page_for_someone_else_never_leaks_an_account():

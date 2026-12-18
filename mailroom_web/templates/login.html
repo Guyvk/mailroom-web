@@ -14,9 +14,9 @@
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required>
     <button class="primary" type="submit">Log in</button>
-    <p class="hint"><a href="/login{% if next %}?next={{ next | urlencode }}{% endif %}">Email me a sign-in link instead</a></p>
+    <p class="hint"><a href="/login{% if next %}?next={{ next | urlencode }}{% endif %}">Email me a log-in link instead</a></p>
     {% else %}
-    <button class="primary" type="submit" name="link" value="1">Email me a sign-in link</button>
+    <button class="primary" type="submit" name="link" value="1">Email me a log-in link</button>
     <p class="hint">We email you a link. You tap it and you are in. <a href="/login?password=1{% if next %}&amp;next={{ next | urlencode }}{% endif %}">Use my password</a></p>
     {% endif %}
   </form>

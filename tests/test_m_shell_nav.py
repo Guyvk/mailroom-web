@@ -19,7 +19,7 @@ def test_m_base_has_more_menu_with_logout_and_mailboxes(site):
         html = c.get(path).text
         assert 'id="mmore"' in html and "More" in html
         assert 'href="/mailboxes"' in html and 'href="/data"' in html and 'href="/help"' in html
-        assert "Signed in as new@example.com" in html
+        assert "Logged in as new@example.com" in html
         assert "Switch light or dark" in html
         assert "Log out" in html
         _logout_form(html)
