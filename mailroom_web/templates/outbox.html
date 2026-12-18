@@ -19,7 +19,8 @@
   {% elif row.status == 'uncertain' %}
     <p class="error">The connection broke while sending, so we cannot tell whether it went. Check your Sent folder before trying again. We will not retry by ourselves.</p>
   {% else %}
-    <p class="error">The reply was not sent ({{ row.error_class }}). Nothing went out.</p>
+    <p class="error">The reply was not sent. Nothing went out. {{ failure_reason(row.error_class) }}</p>
+    {% if row.body_text and row.kind == 'reply' %}<p><a class="button" href="/outbox/{{ row.id }}/retry">Try again</a></p>{% endif %}
   {% endif %}
   <p><a class="button" href="/m/today">Back to the Digest</a></p>
 </div>

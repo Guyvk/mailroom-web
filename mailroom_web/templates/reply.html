@@ -14,6 +14,7 @@
     <p class="quote">{{ ctx.message.preview }}</p>
     <p><a href="/messages/{{ ctx.message.id }}">Read the whole message</a></p>
   </details>
+  {% if notice %}<p class="card note" role="status">{{ notice }}</p>{% endif %}
   {% if ai_note %}<p class="card note" role="status">{{ ai_note }}</p>{% endif %}
   <form method="post" action="/messages/{{ ctx.message.id }}/reply/review">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

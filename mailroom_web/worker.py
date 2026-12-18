@@ -102,6 +102,7 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         auth_mod.purge_tickets(db, now)               # spent or expired invite tickets (by age, no row read)
         old_orders = payments.purge_old(db, now)      # orders of deleted accounts, after the 10 years tax law asks
         shots = beta.purge_screenshots(db, now)       # feedback screenshots after 30 days (slice 67)
+        sender.purge_failed(db, now)                  # the saved text of a reply that failed to send: 7 days (owner decision 18 Dec 2026)
         db.commit()
         if old_orders:
             log.info("payment retention removed=%d", old_orders)
