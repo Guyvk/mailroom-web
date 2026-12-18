@@ -13,12 +13,11 @@ PHONE = dict(SIZES["phone"], viewport={"width": 375, "height": 667})
 def _sign_in(page, live, email):
     page.goto(live.url + "/login")
     page.get_by_label("Your email address").fill(email)
-    page.get_by_role("button", name="Email me a link").click()
+    page.get_by_role("button", name="Email me a sign-in link").click()
     page.get_by_role("heading", name="Check your email").wait_for()
     link = re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0)
-    page.goto(link)
-    page.get_by_role("button", name="Sign in to Mailroom").click()
-    page.wait_for_url(lambda u: "/login" not in u and "token=" not in u)
+    page.goto(link)                                          # signs in by itself (a7): no button to press
+    page.wait_for_url(lambda u: "/auth/verify" not in u and "/login" not in u)
 
 
 def test_gmail_form_shows_both_boxes_and_the_button_without_scrolling(chromium, live):  # noqa: F811
