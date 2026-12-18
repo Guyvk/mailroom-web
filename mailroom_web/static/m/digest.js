@@ -151,6 +151,16 @@
     for (var i = 0; i < boxes.length; i++) if (boxes[i].value && boxes[i].value.trim()) return true;
     return !!list.querySelector(".msg.expanded .reply, .laterq, .fix, .sending");
   }
+  /* b12: while the first sync runs, ask the small status call; the whole Digest is loaded only when it changed. */
+  function watch() {
+    return fetch("/m/api/digest/status", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function (s) {
+        if (D && s.stamp === D.stamp && s.reading) { pollTimer = setTimeout(function () { pollTimer = null; watch(); }, 5000); return; }
+        return load();
+      })
+      .catch(function () { load(); });
+  }
   function load() {
     /* The old pages' undo bar (?rule= / ?later= / ?pile=) comes back from the server as a toast. */
     var qs = first ? window.location.search : "";
@@ -172,7 +182,7 @@
         }
         /* First sync still running: look again every 5 seconds until it is done. */
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-        if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; load(); }, 5000);
+        if (d.first_sync && d.first_sync.length) pollTimer = setTimeout(function () { pollTimer = null; watch(); }, 5000);
         else if (pendingRender) pollTimer = setTimeout(function () { pollTimer = null; if (!editing()) { pendingRender = false; render(); } else load(); }, 5000);
       })
       .catch(function () { document.getElementById("lede").textContent = "Could not load. Reload the page."; });
@@ -1119,7 +1129,7 @@
       });
     });
     if (parts) mb.insertBefore(line, pre);
-    var f = d.filed;
+    var f = d.filed || r.filed;                /* b13: the Digest rows carry it */
     mb.appendChild(el("div", "meta", (d.email || r.email || "") + (f ? " · filed here because " + f.reason : "")));
     if (d.opp && trackBtn) {
       trackBtn.textContent = "Opp ✓"; trackBtn.classList.add("on");
@@ -1149,7 +1159,7 @@
     if (open) { try { m.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { /* old browser */ } }
     if (open && !pre.getAttribute("data-loaded")) {
       pre.textContent = "Loading…";
-      fetch("/m/api/messages/" + r.id, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      fetch("/m/api/messages/" + r.id + "?filed=row", { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (x) { if (!x.ok) throw new Error("http"); return x.json(); })
         .then(function (d) {
           pre.textContent = d.error || d.text || "No plain-text body.";
@@ -1322,7 +1332,7 @@
     else toast("warn", "Still checking", "Your mailboxes are slow to answer. The page updates by itself when they are read.");
   }
   function fetchWait(tries) {
-    fetch("/m/api/digest", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    fetch("/m/api/digest/status", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (d) {
         if (d.checking && tries < 60) { setTimeout(function () { fetchWait(tries + 1); }, 3000); return; }

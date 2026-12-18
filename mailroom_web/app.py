@@ -249,6 +249,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         source = path.read_text(encoding="utf-8")
         rw = _words_for(request) if request.cookies.get(auth.SESSION_COOKIE) else None
         headers = {"Cache-Control": "private, no-store", "Vary": "Cookie"} if rw else {}
+        if not rw and request.query_params.get("v") and not request.query_params.get("w"):
+            # b13: the same file for everyone, and its address carries the release: the browser may keep it
+            headers = {"Cache-Control": "private, max-age=31536000, immutable"}
         return Response(rw.js(source) if rw else source, media_type="text/javascript", headers=headers)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -281,6 +284,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             response.set_cookie(CSRF_COOKIE, fresh, httponly=True, samesite="lax",
                                 secure=settings.secure_cookies, path="/")
         h = response.headers
+        if (request.url.path.startswith("/static/") and request.query_params.get("v") and response.status_code == 200
+                and request.url.path.endswith((".js", ".css")) and "cache-control" not in h):
+            h["Cache-Control"] = "private, max-age=31536000, immutable"       # b13: a static file with its release in the address
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         # Sign-in links carry a token in the URL: never leak it in a Referer.
@@ -800,8 +806,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return render(request, "m/today.html", user=user, view="today",
                       start_steps=scope.start_card() if not user.is_demo else None)
 
+    @app.get("/m/api/digest/status")
+    def m_api_digest_status(scope=Depends(scope_for)):
+        """b12: the small call the Digest makes while it waits (first sync, Fetch): three small values, no mail rows."""
+        return JSONResponse(scope.digest_status(), headers={"Cache-Control": "no-store"})
+
     @app.get("/m/api/digest")
     def m_api_digest(request: Request, scope=Depends(scope_for)):
+        scope.reuse_lists()                      # b12: read-only request, one loaded list per kind of mail
         boxes = scope.mailboxes()
         data = (today.build_today(scope, utcnow(), _tz_of(request, scope.user)) if boxes else
                 {"waiting": [], "back": [], "later": 0, "counts": {}, "summary": "", "pile_rows": {},
@@ -869,7 +881,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                           else "No mail on record for this", "show": f"/m/pipeline?opp={p.id}"})
         return JSONResponse({"today": local, "items": items})
 
-    def _opened_extras(scope, message_id):
+    def _opened_extras(scope, message_id, with_filed=True):
         """What the Mac shows inside an opened message besides its text: who it was addressed to, the sender's CRM
         block, where it is filed and why, whether it is already an opp, and the name for the sign-off. Headers and
         the user's own contact row only; read after the tenant check, never logged."""
@@ -897,7 +909,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 out["crm"] = {"id": c.id, "name": c.name or "", "company": c.org_name or "", "role": c.job_title or "",
                               "first_seen": day(c.first_contact), "last_seen": day(c.last_contact),
                               "note": (c.notes or "")[:400]}
-            out["filed"] = scope.filed_here(msg, utcnow())
+            if with_filed:               # b13: the Digest rows already carry it (`?filed=row`)
+                out["filed"] = scope.filed_here(msg, utcnow())
             p = scope.project_for_message(message_id)
             if p is not None:
                 out["opp"] = {"id": p.id, "title": p.title or ""}
@@ -910,7 +923,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return out
 
     @app.get("/m/api/messages/{message_id}")
-    def m_api_message(message_id: int, scope=Depends(scope_for)):
+    def m_api_message(message_id: int, filed: str = "", scope=Depends(scope_for)):
         scope.message(message_id)
         text, error = "", ""
         try:
@@ -930,7 +943,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      "ai_used": used, "ai_limit": limit}
         except HTTPException:
             pass                                   # a sent message has no reply box
-        return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id)})
+        return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id, with_filed=filed != "row")})
 
     @app.post("/m/api/messages/{message_id}/ai-draft")
     def m_api_ai_draft(message_id: int, scope=Depends(scope_for)):
@@ -1192,7 +1205,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         p = scope.project_for_message(message_id)
         if p is not None:
             return JSONResponse({"opp_id": p.id, "opp_title": p.title or "", "contact_id": 0, "title": "", "sender": ""})
-        scope.sync_contacts()
         addr = (msg.from_addr or "").lower() if msg.direction != "sent" else ""
         cid = scope.contact_ids_by_email().get(addr) if addr else None
         title = conversations._PREFIX_RE.sub("", msg.subject or "").strip()
@@ -1255,7 +1267,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/m/api/contacts")
     def m_api_contacts(request: Request, scope=Depends(scope_for)):
-        scope.sync_contacts()
+        # b13: the contacts are scanned from the stored mail by the worker after each sync (worker.scan_contacts), not here
         out = carbon_crm.list_json(scope, utcnow())
         note = _contact_note(request, scope)      # the old pages' undo bar (?edit= / ?merge= / ?hidden= / ?imported=)
         if note and note["action"].startswith("/contacts/"):
@@ -2819,7 +2831,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if "crm" in settings.carbon_views:             # CARBON_VIEWS=crm: the carbon-copy CRM replaces this page
             qs = request.url.query
             return RedirectResponse("/m/crm" + ("?" + qs if qs else ""), status_code=303)
-        scope.sync_contacts()
         rows = scope.contacts_list(q=q[:100], kind=kind, tag=tag[:40], sort=sort)
         return render(request, "contacts.html", user=scope.user, contacts=rows, q=q[:100], kind=kind,
                       tag=tag[:40], sort=sort, tags=scope.contact_tags(),
@@ -2893,7 +2904,6 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return None
 
     def _contact_choices(scope):
-        scope.sync_contacts()
         return scope.contacts_list(sort="name")
 
     def _all_names(scope):

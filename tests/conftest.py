@@ -47,6 +47,18 @@ def _pg_kek():
     return _PG_KEK[0]
 
 
+class ScanningClient(TestClient):
+    """b13: contacts are scanned from stored mail by the worker after a sync, not on a look at the CRM. Tests that put
+    mail rows in the database directly and then look stand in for "the worker has run since": every GET first runs the
+    worker's own contact scan for every user. `Site.client(scan=False)` is the plain client (a look scans nothing)."""
+    site = None
+
+    def request(self, method, url, *args, **kwargs):
+        if self.site is not None and method.upper() == "GET" and not str(url).startswith("/static"):
+            self.site.worker_scan()
+        return super().request(method, url, *args, **kwargs)
+
+
 class Site:
     """An app plus helpers for acting as several users."""
 
@@ -70,8 +82,21 @@ class Site:
         self.factory = self.app.state.session_factory
         self.box = SecretBox(SECRET)
 
-    def client(self):
-        return TestClient(self.app, base_url=self.settings.base_url, follow_redirects=False)
+    def client(self, scan=True):
+        if not scan:
+            return TestClient(self.app, base_url=self.settings.base_url, follow_redirects=False)
+        c = ScanningClient(self.app, base_url=self.settings.base_url, follow_redirects=False)
+        c.site = self
+        return c
+
+    def worker_scan(self):
+        """What the worker does after a sync (worker.scan_contacts), for every user that has a mailbox."""
+        from sqlalchemy import select as _select
+        from mailroom_web import worker as _worker
+        from mailroom_web.models import Mailbox as _Mailbox
+        with self.factory() as db:
+            ids = set(db.scalars(_select(_Mailbox.user_id)))
+        _worker.scan_contacts(self.factory, self.settings, self.box, ids)
 
     def csrf(self, client):
         if not client.cookies.get("mr_csrf"):

@@ -23,6 +23,15 @@ def digest_json(scope, data, boxes):
     own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
     keys = conversations.thread_keys(pool, own) if pool else {}
     cids = scope.contact_ids_by_email() if boxes else {}
+    by_id = {m.id: m for m in pool}
+    fctx, filed_memo = (scope.filed_context(data) if pool and not scope.user.is_demo else None), {}
+
+    def filed(mid):             # b13: "filed here because ...", worked out once per message with the rows
+        if fctx is None or mid not in by_id:
+            return None
+        if mid not in filed_memo:
+            filed_memo[mid] = scope.filed_for(by_id[mid], fctx)
+        return filed_memo[mid]
 
     def row(r, back=False, needs=False):
         name = r.from_name or r.from_addr
@@ -35,7 +44,8 @@ def digest_json(scope, data, boxes):
                 "contact_id": cids.get((r.from_addr or "").lower()),
                 "date": r.date.isoformat() if r.date else "",
                 "day": _stamp(r.date)[0], "time": _stamp(r.date)[1],
-                "bulk": bool(getattr(r, "bulk", False)), "done": bool(getattr(r, "done", False))}
+                "bulk": bool(getattr(r, "bulk", False)), "done": bool(getattr(r, "done", False)),
+                "filed": filed(r.message_id)}
 
     def newest(rows):
         return sorted(rows, key=lambda x: x["date"], reverse=True)       # the Mac lists newest first
@@ -46,11 +56,14 @@ def digest_json(scope, data, boxes):
     # A thread folds on the Mac: bring the other stored messages of each waiting conversation along.
     have = {r["id"] for r in need}
     labels = {m.id: m.label for m in boxes}
+    inbox_by_key = {}                  # b12: one pass over the stored mail instead of one per waiting conversation
+    for m in pool:
+        if m.direction == "inbox" and keys.get(m.id):
+            inbox_by_key.setdefault(keys[m.id], []).append(m)
     for r, back in need_rows:
         key = keys.get(r.message_id)
-        for m in pool:
-            if m.direction == "inbox" and m.id not in have and keys.get(m.id) == key and key \
-                    and not conversations.handled(marks, key, m):
+        for m in (inbox_by_key.get(key, ()) if key else ()):
+            if m.id not in have and not conversations.handled(marks, key, m):
                 have.add(m.id)
                 need.append(row(digest._row(m, labels, "people", ""), back, True))
     handled_rows = data.get("handled_rows", [])
@@ -75,6 +88,7 @@ def digest_json(scope, data, boxes):
             "total": len(every), "accounts": len(boxes), "human": len([r for r in every if not r["bulk"]]),
             "buckets": buckets, "hidden_count": hidden, "calendar_skips": scope.prefs()["calendar_skips"],
             "checking": len([b for b in boxes if b.sync_requested]),     # a count only: mailboxes the worker has yet to read
+            "stamp": scope.sync_stamp(),
 
             "next_due": [{"id": p.id, "title": p.title, "next_step": p.next_step, "due": p.due}
                          for p in data.get("next_due", [])],

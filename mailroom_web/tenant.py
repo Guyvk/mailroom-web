@@ -56,6 +56,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             raise ValueError("TenantScope requires a user")
         self.db, self.user, self.settings, self.box = db, user, settings, secretbox
         self.ms = None                 # the Microsoft OAuth client, set by the app
+        self._lists = None             # b12: when set (a read-only request), one loaded list per kind of mail
         # Slice 67: this scope may open this user's sealed content (and nobody else's) in this session.
         crypto.unlock(db, user.id)
 
@@ -148,12 +149,41 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             q = q.where(Message.mailbox_id == mailbox_id)
         return self.db.scalar(q) or 0
 
+    def reuse_lists(self):
+        """b12: for the rest of this READ-ONLY request every ask for stored mail is answered from one load per kind
+        (inbox, sent). The same rows for the same user; nothing here may write mail rows."""
+        self._lists = {}
+        return self
+
     def messages(self, direction: str, since: datetime | None = None):
+        if self._lists is not None:
+            full = self._lists.get(direction)
+            if full is None:
+                full = self._lists[direction] = list(self.db.scalars(select(Message).where(
+                    Message.user_id == self.user.id, Message.direction == direction)))
+            if since is None:
+                return list(full)
+            return [m for m in full if (m.date or m.fetched_at) >= since]      # the same test as the query's coalesce
         q = select(Message).where(Message.user_id == self.user.id,
                                   Message.direction == direction)
         if since is not None:
             q = q.where(func.coalesce(Message.date, Message.fetched_at) >= since)
         return list(self.db.scalars(q))
+
+    def sync_stamp(self) -> str:
+        """b12: a short text that changes whenever a sync stored mail or finished (counts and times only): the page
+        compares it to know whether a full look is needed."""
+        n, top = self.db.execute(select(func.count(), func.max(Message.id)).where(Message.user_id == self.user.id)).one()
+        boxes = "|".join(f"{b.id}.{int(b.last_sync_at.timestamp()) if b.last_sync_at else 0}.{b.months_read}.{1 if b.last_error else 0}"
+                         for b in self.mailboxes())
+        return f"{n}.{top or 0}.{boxes}"
+
+    def digest_status(self) -> dict:
+        """b12: the small answer the Digest asks while it waits (first sync, Fetch): only what the page needs."""
+        boxes = self.mailboxes()
+        return {"checking": len([b for b in boxes if b.sync_requested]),
+                "reading": len([b for b in boxes if not b.last_sync_at and not b.last_error]),
+                "stamp": self.sync_stamp()}
 
     def message(self, message_id: int) -> Message:
         msg = self.db.scalar(select(Message).where(
@@ -375,44 +405,58 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             SenderRule.user_id == self.user.id))}
 
     def _thread_key_of(self, msg):
-        from . import conversations
-        pool = self.messages("inbox") + self.messages("sent")
-        own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
-        own |= {m.from_addr.lower() for m in pool
-                if m.direction == "sent" and m.from_addr}
-        return conversations.thread_keys(pool, own).get(msg.id, msg.thread_id or f"msg{msg.id}")
+        return self.thread_keys_all().get(msg.id, msg.thread_id or f"msg{msg.id}")
 
     def thread_keys_all(self) -> dict:
         """{message id: conversation key} for every stored message (one pass over this user's rows)."""
         from . import conversations
+        if self._lists is not None and "keys" in self._lists:
+            return self._lists["keys"]
         pool = self.messages("inbox") + self.messages("sent")
         own = {m.username.lower() for m in self.mailboxes() if "@" in m.username}
         own |= {m.from_addr.lower() for m in pool if m.direction == "sent" and m.from_addr}
-        return conversations.thread_keys(pool, own) if pool else {}
+        keys = conversations.thread_keys(pool, own) if pool else {}
+        if self._lists is not None:
+            self._lists["keys"] = keys
+        return keys
 
-    def filed_here(self, msg, now) -> dict | None:
+    def filed_context(self, data=None, now=None) -> dict:
+        """b13: what `filed_for` needs, worked out once. `data` is the Digest's own build (today.build_today), so a
+        whole page of rows is answered from one pass; without it the Digest is built here, as it always was."""
+        if data is None:
+            from . import today
+            data = today.build_today(self, now)
+        first = next((c for c in self.categories() if c.kind == "needs_you"), None)
+        cats = self.categories()
+        return {"need_keys": {r.key for r in list(data["waiting"]) + list(data["back"])},
+                "need_name": first.name if first else "Needs you",
+                "labels": {mb.id: mb.label for mb in self.mailboxes()},
+                "sorter": self.sorter(), "names": {cat_mod.bid(c): c.name for c in cats},
+                "pile_rules": self.pile_rules(), "keys": self.thread_keys_all()}
+
+    def filed_for(self, msg, ctx) -> dict | None:
         """Where the Digest files this message and why (the Mac's "filed here because ..."): the bucket name and one
-        plain sentence. Mail you sent is not filed anywhere."""
+        plain sentence. Mail you sent is not filed anywhere. The wording is exactly what `filed_here` always said."""
         if msg.direction != "inbox":
             return None
-        from . import digest, today
-        key = self._thread_key_of(msg)
-        data = today.build_today(self, now)
-        for r in list(data["waiting"]) + list(data["back"]):
-            if r.key == key:
-                first = next((c for c in self.categories() if c.kind == "needs_you"), None)
-                return {"bucket": first.name if first else "Needs you",
-                        "reason": "you have written to this address before"}
-        labels = {mb.id: mb.label for mb in self.mailboxes()}
+        from . import digest
+        key = ctx["keys"].get(msg.id, msg.thread_id or f"msg{msg.id}")
+        if key in ctx["need_keys"]:
+            return {"bucket": ctx["need_name"], "reason": "you have written to this address before"}
         cb, why = classify.classify(msg.from_addr, msg.subject, msg.preview, msg.bulk)
-        row = digest._row(msg, labels, cb, why)
-        b = self.sorter().bucket_for(row)
-        names = {cat_mod.bid(c): c.name for c in self.categories()}
-        if (msg.from_addr or "").lower() in self.pile_rules():
+        row = digest._row(msg, ctx["labels"], cb, why)
+        b = ctx["sorter"].bucket_for(row)
+        if (msg.from_addr or "").lower() in ctx["pile_rules"]:
             why = "you moved mail from this sender here"
         elif b != cb:
             why = "one of your own category rules puts it here"
-        return {"bucket": names.get(b, b), "reason": why}
+        return {"bucket": ctx["names"].get(b, b), "reason": why}
+
+    def filed_here(self, msg, now) -> dict | None:
+        """The same answer for one message, built on its own (the opened-message call without the Digest rows)."""
+        if msg.direction != "inbox":
+            return None
+        return self.filed_for(msg, self.filed_context(now=now))
 
     def thread_key(self, msg):
         return self._thread_key_of(msg)
