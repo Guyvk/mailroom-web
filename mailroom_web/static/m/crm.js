@@ -892,7 +892,7 @@
     h += '<div class="f' + (draft.confirmed !== undefined ? " changed" : "") + '"><label>Confirmed</label>' +
       '<button type="button" class="btn' + (on ? " on" : "") + '" id="f_confirmed" data-act="toggle-confirmed" aria-pressed="' + on + '">' +
       (on ? "&#10003; Confirmed" : "Mark as confirmed") + '</button><div class="hint" id="f_confirmed_hint">' +
-      (on ? "You have confirmed this contact. Press again to withdraw that."
+      (on ? "You have verified this contact. Press again to withdraw that."
           : "Press this once you have checked the person yourself. Mailroom never sets it.") + "</div></div>";
     if ((c.cf || []).length) h += '<div class="fsec">More about them</div>' + c.cf.map(function (f) { return cfInput(f, c); }).join("");
     h += '<div class="fsec">Notes</div>';

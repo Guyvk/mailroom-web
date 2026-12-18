@@ -34,7 +34,7 @@ CONTACT_FIELDS = (("name", "Full name"), ("first_name", "First name"), ("last_na
                   ("email", "Email address"), ("phone", "Phone"), ("org_name", "Organisation"),
                   ("job_title", "Job title"), ("links", "Website or links"), ("city", "City"),
                   ("country", "Country"), ("tags", "Tags"), ("notes", "Notes"))
-PROJECT_FIELDS = (("title", "Project title"), ("contact_email", "Contact email"),
+PROJECT_FIELDS = (("title", "Opportunity title"), ("contact_email", "Contact email"),
                   ("contact_name", "Contact name"), ("org_name", "Organisation"),
                   ("stage", "Stage"), ("outcome", "Outcome"), ("next_step", "Next step"),
                   ("due", "Due date"), ("notes", "Notes"))

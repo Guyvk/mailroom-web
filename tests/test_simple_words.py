@@ -136,8 +136,8 @@ def test_own_words_still_rewrite_the_new_default_texts(site):
     assert ">More in the CRM<" in plain
     site.post(c, "/settings/prefs", {**FORM, "w_contacts": "People", "w_contact": "Person", "w_projects": "Gigs", "w_project": "Gig"})
     mine = c.get("/static/m/pipeline.js").text
-    assert ">More in the People<" in mine and ">More in the CRM<" not in mine
-    assert "Column in the People" in c.get("/static/m/tags.js").text
+    assert ">More in People<" in mine and ">More in the CRM<" not in mine
+    assert "Column in People" in c.get("/static/m/tags.js").text
     page = c.get("/settings").text
     assert "Import contacts or opportunities" not in page and "Import people or gigs" in page
     assert "Gigs" in c.get("/m/pipeline").text
@@ -147,9 +147,11 @@ def test_own_words_still_rewrite_the_new_default_texts(site):
 
 
 def test_rewriter_handles_the_new_texts_with_and_without_own_words():
-    for text, mine in (("Column in the CRM", "Column in the People"), ("Import contacts or opportunities", "Import people or gigs"),
+    for text, mine in (("Column in the CRM", "Column in People"), ("They filter the CRM and the Pipeline.", "They filter People and the Gigs."), ("Import contacts or opportunities", "Import people or gigs"),
                        ("An opportunity needs a title.", "A gig needs a title."), ("Needs you", "Needs you"),
                        ("Wrong bucket?", "Wrong bucket?"), ("Back to the Digest", "Back to the Digest")):
         assert Rewriter({}).text(text) == text
         words = {"contact": "Person", "contacts": "People", "project": "Gig", "projects": "Gigs"}
         assert Rewriter(words).text(text) == mine, text
+    # only the user's own contact word takes the article away
+    assert Rewriter({"project": "Gig", "projects": "Gigs"}).text("Back to the CRM") == "Back to the CRM"

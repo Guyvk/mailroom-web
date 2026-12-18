@@ -15,6 +15,8 @@ import re
 _WORD = re.compile(
     r"(?P<art>\b[Aa]n?\s+)?(?<![\w\-/.#@=])(?<!stay in )(?P<w>contacts?|opportunit(?:y|ies)|projects?|pipeline|crm)(?![\w\-@]|\.\w)",
     re.IGNORECASE)
+# "the CRM" names a place; the user's own plural word takes no article there: "in the CRM" -> "in People".
+_THE_CRM = re.compile(r"\b[Tt]he\s+(?=CRM(?![\w\-@]|\.\w))")
 _QUOTES = "\"'"
 _VOWELS = "aeiouAEIOU"
 
@@ -83,6 +85,8 @@ class Rewriter:
     def text(self, s: str) -> str:
         if not self.active or not s:
             return s
+        if "crm" in self.map:
+            s = _THE_CRM.sub("", s)
         return _WORD.sub(self._sub, s)
 
     def js(self, source: str) -> str:
