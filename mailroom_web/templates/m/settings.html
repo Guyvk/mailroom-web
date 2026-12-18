@@ -99,10 +99,10 @@
       <p><button class="btn primary" type="submit">Add board</button></p>
     </form>
   {% elif sid == 'tags' %}
-    <p>Your own tags for contacts (the Mac calls them disciplines). They filter Contacts and the Pipeline, colour the line on a project card, and can sort mail on the Digest ("sender has contact tag"). Rename, merge or delete a tag and every contact follows; everything here can be undone.</p>
+    <p>Your own tags for contacts (the Mac calls them disciplines). They filter the CRM and the Pipeline, colour the line on a project card, and can sort mail on the Digest ("sender has contact tag"). Rename, merge or delete a tag and every contact follows; everything here can be undone.</p>
     <div id="tagroot" data-tag-editor><noscript><p class="hint show">Turn on JavaScript to edit tags.</p></noscript></div>
   {% elif sid == 'fields' %}
-    <p>Up to 10 extra fields for your contacts: text, a date, a web link, a phone number or one of your own choices. They show on the contact card when you press Edit, and can be a column in Contacts. Everything here can be undone.</p>
+    <p>Up to 10 extra fields for your contacts: text, a date, a web link, a phone number or one of your own choices. They show on the contact card when you press Edit, and can be a column in the CRM. Everything here can be undone.</p>
     <div id="fieldroot" data-field-editor><noscript><p class="hint show">Turn on JavaScript to edit contact fields.</p></noscript></div>
   {% elif sid == 'display' %}
     <div class="opt themes">
@@ -313,7 +313,7 @@
     {% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address|correction_label }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
     {% if not corrections %}<p class="hint show">No corrections yet.</p>{% endif %}
   {% elif sid == 'imports' %}
-    <p>Contacts and projects you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>
+    <p>Contacts and opportunities you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>
     {% if undone %}<p class="hint ok show" role="status">Undone: {{ undone.source_label }}.
     {% set kept = undone.kept_json|fromjson %}{% if kept.contacts or kept.projects or kept.fields %}Kept because you changed them since: {{ kept.contacts|length }} contacts, {{ kept.projects|length }} projects, {{ kept.fields|length }} filled-in fields.{% endif %}</p>{% endif %}
     {% for r in import_runs %}<div class="srow"><span class="ssub">{{ r.source_label or 'A list' }}</span><span class="swho">{{ r.n_new }} added{% if r.n_filled %}, {{ r.n_filled }} filled in{% endif %}</span><span class="swhen">{{ r.created_at|ago }}</span>

@@ -631,7 +631,7 @@
       return Object.keys(SAVING).length ? settle() : null;
     });
   }
-  /* The contact card beside the board (read here; "Edit in Contacts" opens the full card for changes). */
+  /* The contact card beside the board (read here; "Edit in the CRM" opens the full card for changes). */
   function openContactCard(cid) {
     return getJson("/m/api/contacts/" + cid).then(function (c) {
       flushActive();
@@ -643,7 +643,7 @@
     }).catch(function () { toast("bad", "Not found", "That contact is not in your CRM."); });
   }
   /* The contact card beside the board is editable in place (the Mac edits it in the same panel). The common fields
-     are here; addresses, tags and custom fields stay in the CRM ("More in Contacts"). Only what you touched is sent. */
+     are here; addresses, tags and custom fields stay in the CRM ("More in the CRM"). Only what you touched is sent. */
   var CFIELDS = [["name", "Name", 320], ["job_title", "Job title", 200], ["org_name", "Company", 320], ["location", "Location", 200],
     ["phone", "Phone", 100], ["follow_up", "Reminder", 2000]];
   function cstored(c, k) { return k === "org_name" ? c.company : (c[k] || ""); }
@@ -655,7 +655,7 @@
     h += '<label class="ol">Links</label><textarea data-cfield="links" rows="2">' + esc((c.links || []).join("\n")) + "</textarea>";
     h += '<label class="ol">Notes</label><textarea data-cfield="notes" maxlength="10000">' + esc(c.notes || "") + "</textarea>";
     h += '<div class="oact"><button type="button" class="btn primary" data-act="card-save">Save</button><button type="button" class="btn" data-act="card-cancel">Cancel</button>' +
-      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Addresses, tags and more fields are changed in the CRM">More in Contacts</a></div></div>';
+      '<span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Addresses, tags and more fields are changed in the CRM">More in the CRM</a></div></div>';
     return h;
   }
   function cardChanges() {
@@ -713,7 +713,7 @@
       (rows.length ? "" : '<div class="vempty">Nothing written on this contact yet.</div>') +
       (opps ? '<div class="fsec">Opportunities</div>' + opps : "") +
       (msgs ? '<div class="fsec">Conversations</div>' + msgs : "") +
-      '<div class="oact"><button type="button" class="btn" data-act="card-edit" title="Change this contact here">Edit</button><span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Addresses, tags and more fields are changed in the CRM">More in Contacts</a></div></div>';
+      '<div class="oact"><button type="button" class="btn" data-act="card-edit" title="Change this contact here">Edit</button><span class="sp"></span><a class="btn" href="/m/crm?open=' + c.id + '" title="Addresses, tags and more fields are changed in the CRM">More in the CRM</a></div></div>';
     $("dEdit").hidden = true; $("dFoot").hidden = true;
   }
   function backToOpp() { CARD = null; CEDIT = false; $("dBack").removeAttribute("data-back"); drawOpp(); }

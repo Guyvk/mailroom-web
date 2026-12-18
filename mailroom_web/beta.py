@@ -103,10 +103,10 @@ def waitlist_mail(settings, code: str, link: str, uses_now: str = ""):
     now = (uses_now or "").lower()
     sheet = any(w in now for w in ("sheet", "excel", "numbers", "csv", "crm", "hubspot", "pipedrive", "notion",
                                    "airtable", "planilha", "spreadsheet"))
-    tip = ("You keep things in a spreadsheet now? Bring it along: Contacts > Import takes .xlsx and .csv "
+    tip = ("You keep things in a spreadsheet now? Bring it along: In the CRM, + New contact > Import from a file or account takes .xlsx and .csv "
            "files, guesses which column is which (you can change it) and can be undone for 30 days.\n\n"
            if sheet else
-           "Got a spreadsheet or a CRM export? Contacts > Import takes .xlsx and .csv files and can be "
+           "Got a spreadsheet or a CRM export? In the CRM, + New contact > Import from a file or account takes .xlsx and .csv files and can be "
            "undone for 30 days.\n\n")
     body = ("Hello,\n\nCongratulations, you are in! Thanks for joining the Mailroom list. You do not have to "
             "wait: here is your own link to the free beta. Mailroom is a follow-up desk that shows, across your "

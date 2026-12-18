@@ -263,7 +263,7 @@ def test_waitlist_signup_gets_a_working_invite_with_no_cookie_or_csrf():
     assert r.status_code == 200 and r.json() == {"ok": True}
     [m] = s.mailer.outbox
     assert m["to"] == "new@example.com" and "/auth/welcome?token=" in m["body"] and "Congratulations" in m["body"]
-    assert "spreadsheet" in m["body"] and "Contacts > Import" in m["body"]
+    assert "spreadsheet" in m["body"] and "In the CRM, + New contact > Import from a file or account" in m["body"]
     code = re.search(r"start key: (\S+)", m["body"]).group(1)
     with s.factory() as db:
         u = User(email="new@example.com")
