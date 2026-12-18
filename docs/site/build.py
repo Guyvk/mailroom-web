@@ -439,7 +439,7 @@ def steps():
                  ("Open your Digest.", "Start with a starter pack if you like.")]
     else:
         items = [("Start the free beta.", "Leave your address below."),
-                 ("Open your invite.", "It comes by email right away, with a link to start."),
+                 ("Open your email.", "It comes right away, with a link to start."),
                  ("Try it.", "Connect your own mailboxes and look around."),
                  ("Buy it once.", "EUR 50 plus VAT, with a 14-day refund.")]
     return '<ol class="steps">' + "".join(f"<li><b>{a}</b> {b}</li>" for a, b in items) + "</ol>"
@@ -463,7 +463,7 @@ def join_section():
 <div>
 <span class="label">Free beta</span>
 <h2>Start the free beta</h2>
-<p class="sub">Mailroom is in an invite-only beta, and the invite is one email away. Leave your address and it comes right away. This is how it goes:</p>
+<p class="sub">The beta is free and open to anyone. Leave your address and a link to start comes by email right away. This is how it goes:</p>
 {steps()}
 </div>
 <div>
@@ -669,7 +669,7 @@ def pricing():
     items = pick(SALES_OPEN, PRICING_KEYS)
     crumbs = [("Pricing", None)]
     access = ('<p>Mailroom is open. Press <b>Buy Mailroom</b>, log in with a link sent to your email, pay once and connect your mailboxes. You can try the demo first.</p>' if SALES_OPEN
-              else '<p>Mailroom is in an invite-only beta. Today it goes like this:</p>' + steps() +
+              else '<p>Mailroom is in a free beta. Today it goes like this:</p>' + steps() +
               '<p>The demo is open to anyone, with made-up mail and no sign-up.</p>')
     form = ("" if SALES_OPEN else f'''<h2 id="join">Start the free beta</h2>
 <p>Leave your address and your invite comes by email right away.</p>
@@ -1148,7 +1148,7 @@ def security_page():
 </ol>
 <p>Each of these rules has its own automated test.</p>'''),
      ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect with your provider's mail server details (IMAP and SMTP). Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
-<p>Mailroom stores your mailbox password stored encrypted. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
+<p>Mailroom stores your mailbox password encrypted. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
 <p>You log in to Mailroom itself with a link sent to your email. Each link works once and expires after 4 hours. If you like, you can also set a password in Settings; the email link always keeps working.</p>'''),
      ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
 <p>Mailroom's logs hold ids, counts and the names of error types, never a subject, a message, an address or a password. Every record belongs to one account, and a page reads only the records of the account that is signed in.</p>'''),
@@ -1401,7 +1401,7 @@ def sbs(caption, heads, rows):
 def mr_is(extra=""):
     return ('<p>Mailroom is a web app for one person. It reads up to six mailboxes and puts them on one page, sorted into your own categories, with the mail that needs you first. '
             'Beside that it has a simple CRM, a pipeline for your projects and a contact form for the people you meet. You keep your mail app. '
-            'It costs EUR 50 plus VAT, once, with a 14-day refund. It is new and in an invite-only beta, and the tools on this page have been on sale longer.</p>' + extra)
+            'It costs EUR 50 plus VAT, once, with a 14-day refund. It is new and in a free beta, and the tools on this page have been on sale longer.</p>' + extra)
 
 
 def compare_page(path, title, desc, h1, crumb, lead, tool, tool_html, mr_html, table, pick_tool, pick_mr, both, faq, more, tms):
@@ -1591,7 +1591,7 @@ def compare_hub():
         ("Scheduling, automations, sequences and campaigns", "No"),
         ("Contact enrichment, meeting notes", "No"),
         ("Price", "EUR 50 plus VAT, once, with a 14-day refund"),
-        ("Age", "New, in an invite-only beta")]) + "<p>Prices of the other tools are not printed here. Their own sites have the numbers.</p>"),
+        ("Age", "New, in a free beta")]) + "<p>Prices of the other tools are not printed here. Their own sites have the numbers.</p>"),
     ]
     top = f'<div class="datebox"><p>{CHECKED}</p></div>\n'
     bottom = f'<p class="wrong">{WRONG}</p>\n<p class="small">{tm_line(["Superhuman Mail", "Fyxer", "Streak", "folk", "HoneyBook", "Dubsado", "Notion", "Spark", "HEY"])}</p>\n'

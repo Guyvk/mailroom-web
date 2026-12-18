@@ -517,7 +517,7 @@ def test_compare_pages_say_plainly_where_the_other_tool_wins():
     for rel in COMPARES:
         t = (SITE / rel).read_text()
         assert "<h2>Pick Mailroom if</h2>" in t and "<h2>Can you use both?</h2>" in t and "<h2>Side by side</h2>" in t, rel
-        assert "invite-only beta" in t, rel
+        assert "free beta" in t and "invite-only" not in t, rel
         assert 'href="/compare/"' in t and 'href="/pricing/"' in t, rel
         assert 5 <= len(re.findall(r"<tr><th scope=\"row\">", t)) <= 7, rel
         assert "EUR 50 plus VAT, once" in t, rel
