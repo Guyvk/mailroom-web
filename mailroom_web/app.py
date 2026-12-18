@@ -253,6 +253,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     def scope_for(user=Depends(require_user), db=Depends(get_db)) -> TenantScope:
         scope = TenantScope(db, user, settings, secretbox)
+        crypto.store_new_key(db)       # an account without a key yet: render() opens its own sessions
         scope.ms = ms
         scope.ai_limiter = ai_limiter
         return scope

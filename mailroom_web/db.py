@@ -33,12 +33,18 @@ class Base(DeclarativeBase):
     pass
 
 
+LOCK_TIMEOUT_MS = 15000
+
+
 def make_engine(url):
     kwargs = {"hide_parameters": True}        # errors must never carry bound values (emails, ids)
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
         if url in ("sqlite://", "sqlite:///:memory:"):
             kwargs["poolclass"] = StaticPool
+    elif url.startswith("postgresql"):
+        # Waiting for another transaction's lock ends in an error, never in a site that hangs for ever.
+        kwargs["connect_args"] = {"options": f"-c lock_timeout={LOCK_TIMEOUT_MS}"}
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
