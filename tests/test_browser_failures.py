@@ -126,3 +126,28 @@ def test_b2_refused_save_comes_back_with_the_typed_words(chromium, live):  # noq
     _fits(page)
     assert not bad, bad
     ctx.close()
+
+
+def test_b12_first_sync_waits_on_the_small_status_call_and_fills_in_when_mail_arrives(chromium, live):  # noqa: F811
+    live.fill_mailbox()
+    with live.factory() as db:
+        user = User(email=ME)
+        db.add(user); db.commit()
+        TenantScope(db, user, live.settings, live.box).create_mailbox(
+            label="Work", imap_host="imap.example.com", imap_port=993, username=ME,
+            password="app-pass-for-tests", smtp_host="smtp.example.com", smtp_port=587)
+    ctx, page, bad = _signed_in(chromium, live)
+    seen = []
+    page.on("request", lambda r: seen.append(r.url.split("?")[0].replace(live.url, "")))
+    page.goto(live.url + "/m/today")
+    page.get_by_text("Reading your mail").first.wait_for()
+    _fits(page)
+    page.wait_for_function("true", timeout=100)
+    page.wait_for_timeout(5600)                                  # one waiting round
+    assert seen.count("/m/api/digest/status") >= 1 and seen.count("/m/api/digest") == 1, seen
+    live.work()                                                   # the worker reads the mail
+    page.get_by_text("Quote for the spring catalogue").first.wait_for(timeout=9000)
+    assert seen.count("/m/api/digest") == 2                       # the whole list was loaded again once, when it changed
+    _fits(page)
+    assert not bad, bad
+    ctx.close()

@@ -1708,7 +1708,10 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
     def project_for_message(self, message_id: int):
         """The live (not archived, not deleted) project this message's conversation is already on, or None:
         the card shows "Opp ✓" and opens it instead of making a second one (the Mac's trackOpp)."""
-        key = self._thread_key_of(self.message(message_id))
+        msg = self.message(message_id)
+        if self.db.scalar(select(ProjectThread.id).where(ProjectThread.user_id == self.user.id).limit(1)) is None:
+            return None             # b13: nothing is linked yet, so the conversation key is not needed (it reads every message)
+        key = self._thread_key_of(msg)
         for link in self.db.scalars(select(ProjectThread).where(
                 ProjectThread.user_id == self.user.id, ProjectThread.thread_key == key).order_by(ProjectThread.id)):
             p = self.db.scalar(self._projects_q(False).where(Project.id == link.project_id))
