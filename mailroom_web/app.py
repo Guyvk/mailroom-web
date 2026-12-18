@@ -2420,7 +2420,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return "ok", ""
         if (message or "").startswith("Incoming mail works, but"):
             return "outgoing", providers.plain_error(message)
-        return "fail", providers.plain_error(message)
+        return "fail", providers.plain_error(message, data.get("imap_host", ""))
 
     @app.post("/mailboxes/test")
     def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
@@ -2439,7 +2439,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not password:
             return JSONResponse({"ok": False, "message": "Enter the password to test."})
         ok, message = connection_tester(dict(data, password=password))
-        return JSONResponse({"ok": ok, "message": message if ok else providers.plain_error(message)})
+        return JSONResponse({"ok": ok, "message": message if ok else providers.plain_error(message, data["imap_host"])})
 
     @app.post("/mailboxes")
     def mailbox_create(request: Request, label: str = Form(""), imap_host: str = Form(""),
