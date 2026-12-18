@@ -19,17 +19,26 @@
     b.addEventListener("click", function (ev) { ev.stopPropagation(); fn(ev); });
     return b;
   }
+  /* Web only: when the session has ended the server answers with the login page. Trying again never works then,
+     so go to the login page, which brings you back here. */
+  function signedOut(r) {
+    if (!(r.redirected && /\/login(\?|$)/.test(r.url))) return false;
+    window.location.href = "/login?next=" + encodeURIComponent("/m/today");
+    return true;
+  }
   function post(url, data) {
     var body = new URLSearchParams(data || {});
     body.set("csrf_token", csrf);
     return fetch(url, { method: "POST", credentials: "same-origin", body: body,
       headers: { Accept: "application/json" } }).then(function (r) {
+      if (signedOut(r)) throw new Error("signed out");
       if (!r.ok) throw new Error("http " + r.status);
       return r.json();
     });
   }
   function getJson(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) {
+      if (signedOut(r)) throw new Error("signed out");
       if (!r.ok) throw new Error("http " + r.status);
       return r.json();
     });
@@ -279,6 +288,13 @@
         (pool.length - lv.length) + " of the matches " + (pool.length - lv.length === 1 ? "is" : "are") + " handled.";
       return;
     }
+    if (!D.total && !all.length) {                 /* web only: nothing has been read yet, so nothing is "handled" */
+      var nbad = (D.problems || []).length;
+      bold(lede, nbad ? "Mailroom could not read your mail." : "No mail yet.");
+      sub.textContent = nbad ? "The login was refused or the server did not answer. " : "Your mailbox has no mail from the last months. Mailroom checks again by itself.";
+      if (nbad) { var fix = el("a", "btn primary addbox", "Open Mailboxes"); fix.href = "/mailboxes"; sub.appendChild(document.createElement("br")); sub.appendChild(fix); }
+      return;
+    }
     if (lv.length) {
       bold(lede, need + (need === 1 ? " thread needs" : " threads need") + " you.");
       lede.appendChild(document.createTextNode(" " + unread + " unread in what you are showing."));
@@ -287,9 +303,9 @@
       lede.appendChild(document.createTextNode(" " + (D.total) + " handled, " + D.later + " put off until later."));
     } else {
       bold(lede, "Nothing left.");
-      lede.appendChild(document.createTextNode(" All " + D.total + " messages are handled."));
+      lede.appendChild(document.createTextNode(D.total === 1 ? " The 1 message is handled." : " All " + D.total + " messages are handled."));
     }
-    sub.appendChild(document.createTextNode(D.total + " inbox messages across " + (D.accounts || "all") + " accounts. "));
+    sub.appendChild(document.createTextNode(D.total + (D.total === 1 ? " inbox message across " : " inbox messages across ") + (D.accounts || "all") + (D.accounts === 1 ? " account. " : " accounts. ")));
     bold(sub, D.human + " written by a person");
     sub.appendChild(document.createTextNode(", " + (D.total - D.human) + " declare themselves as list mail."));
     if (D.later) {
@@ -1214,7 +1230,7 @@
       var anyLive = false;
       D.buckets.forEach(function (b) { if (live(b.items).length) anyLive = true; });
       list.appendChild(el("p", "empty", !D.mailboxes ? "" : query ? "Nothing matches that search."
-        : anyLive ? "Every bucket is hidden." : "Everything is handled. Nothing is waiting on you."));
+        : anyLive ? "Every bucket is hidden." : !D.total ? "" : "Everything is handled. Nothing is waiting on you."));
     }
   }
 
@@ -1278,7 +1294,7 @@
   if (fb) fb.addEventListener("click", function () {
     fb.disabled = true; fb.textContent = "Fetching\u2026";
     post("/m/api/fetch").then(function (r) {
-      if (!r.mailboxes) { fetchDone(true); return; }
+      if (!r.mailboxes) { fb.disabled = false; fb.textContent = "Fetch new mail"; toast("warn", "No mailbox yet", "Add a mailbox first. Mailroom then reads your mail by itself."); return; }
       setTimeout(function () { fetchWait(0); }, 2000);
     }).catch(function () { fb.disabled = false; fb.textContent = "Fetch new mail"; failed(); });
   });
