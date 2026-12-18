@@ -887,7 +887,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             used, limit = scope.ai_usage(utcnow())
             reply = {"to": ctx["to"], "from": ctx["mailbox"].username, "cc": ctx["cc_options"],
                      "can_send": ctx["can_send"], "ai": bool(scope.user.ai_enabled and (ai is not None or scope.own_ai_active())),
-                     "ai_used": used, "ai_limit": limit}
+                     "ai_used": used, "ai_limit": limit, "switch": scope.reply_switch_on()}
         except HTTPException:
             pass                                   # a sent message has no reply box
         return JSONResponse({"text": text, "error": error, "reply": reply, **_opened_extras(scope, message_id)})
@@ -1069,7 +1069,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         return JSONResponse({"tags": scope.tags_json(), "fields": scope.fields_json(), "palette": list(tags_mod.PALETTE),
                              "types": [{"type": t, "label": tags_mod.TYPE_WORDS[t]} for t in tags_mod.TYPES],
                              "max_tags": tags_mod.MAX_TAGS, "max_fields": tags_mod.MAX_FIELDS,
-                             "max_choices": tags_mod.MAX_CHOICES})
+                             "max_choices": tags_mod.MAX_CHOICES, "mac_offer": scope.mac_tools_on()})
 
     @app.post("/m/api/tags")
     def m_api_tag_create(name: str = Form(""), color: str = Form(""), scope=Depends(scope_for)):
@@ -1812,6 +1812,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 "waiting_days": int(wd) if wd else None,
                 "morning_days": sorted({int(x) for x in f.getlist("mday")[:7] if num(x) and int(x) <= 6}),
                 "vip": [a for a in str(f.get("vip", ""))[:6000].replace(",", "\n").split() if a][:60],
+                **({"second_language": "nl" if g("second_language") == "nl" else ""} if scope.start_lean() else {}),
                 "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox")[:20] if num(x)]
                 if len(f.getlist("needs_mailbox")) != len(scope.mailboxes()) else [],
             })
@@ -1918,6 +1919,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
                       ai_sort_used=scope.ai_sort_usage(utcnow())[0], ai_sort_unoffered=scope.ai_sort_unoffered(),
                       ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
+                      show_apps=scope.mac_tools_on() or request.query_params.get("apps") == "1" or request.query_params.get("tokens") == "full",
+                      show_lang=scope.start_lean(),
                       conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
                       rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),

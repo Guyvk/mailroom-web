@@ -6,7 +6,10 @@ sees no list, no new default and no change to its morning mail, buckets or time 
 Nothing here touches a mailbox, sends or logs anything.
 """
 
+from sqlalchemy import func, select
+
 from . import prefs as prefs_mod
+from .models import ApiToken
 
 
 class StartMixin:
@@ -23,11 +26,27 @@ class StartMixin:
         says yes (a14); the starter set for such an account leaves Music industry out (a15). Safe to repeat."""
         if self.user.is_demo or self.start_state() is not None:
             return
-        self.set_prefs({"start": {"new": True}})
+        self.set_prefs({"start": {"new": True, "lean": True}})
         if self.user.morning_enabled:
             self.user.morning_enabled = False
             self.db.merge(self.user)
             self.db.commit()
+
+    # Simple start b7. Things copied from the owner's Mac (the reply language switch with Dutch openings, the Mac's
+    # five disciplines, Connected apps) are shown by default only to an account that already had them: one made
+    # before this change has no `lean` mark and sees exactly what it saw (invariant 32). A lean account (made after)
+    # gets the switch by choosing a second language in Settings, and the Mac things by using the Mac connector.
+    def start_lean(self) -> bool:
+        st = self.start_state()
+        return bool(st and st.get("lean"))
+
+    def reply_switch_on(self) -> bool:
+        return not self.start_lean() or self.prefs().get("second_language") == "nl"
+
+    def mac_tools_on(self) -> bool:
+        if not self.start_lean():
+            return True
+        return bool(self.db.scalar(select(func.count()).select_from(ApiToken).where(ApiToken.user_id == self.user.id)))
 
     def start_steps(self) -> list:
         st = self.start_state() or {"new": False, "closed": False, "skipped": [], "morning": ""}

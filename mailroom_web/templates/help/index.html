@@ -15,7 +15,8 @@
     <li><a href="/help/why-waiting">Why is this person waiting on me?</a></li>
     <li><a href="/help/export">Download your data</a></li>
     <li><a href="/help/delete">Delete your account and everything in it</a></li>
-    <li><a href="/help/limits">Limits that apply to everyone</a></li>
+    {% if user %}<li><a href="/settings?apps=1">Use Mailroom on your Mac: connect the Mac app</a></li>
+    {% endif %}    <li><a href="/help/limits">Limits that apply to everyone</a></li>
     <li><a href="/security">How your data is protected (security)</a></li>
   </ul>
   <h2>AI</h2>

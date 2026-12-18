@@ -12,7 +12,8 @@ SECTIONS = ("reminders", "handled", "archived", "tags", "fields", "display", "mo
 
 def test_needs_sign_in_and_has_every_section_folded_with_the_mac_classes(site):
     assert site.client().get("/settings", follow_redirects=False).status_code == 303
-    c = site.login("owner@example.com")
+    from .helpers import old_account
+    c = old_account(site, "owner@example.com")      # an account made before simple start has every section (b7)
     html = c.get("/settings").text
     for sid in SECTIONS:
         assert f'id="sc-{sid}"' in html and f'id="nav-{sid}"' in html, sid
