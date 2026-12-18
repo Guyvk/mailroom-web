@@ -702,7 +702,7 @@
     c.waiting.forEach(function (w) {
       seen[w.id] = true;
       h += '<a class="oppline due" href="/messages/' + w.id + '" title="Open this message"><span class="olt">' + esc(w.subject || "(no subject)") +
-        '</span><span class="olm">Waiting on you' + (w.date ? " · " + esc(fmtDay(w.date)) : "") + '</span><span class="olo">Open</span></a>';
+        '</span><span class="olm">Needs you' + (w.date ? " · " + esc(fmtDay(w.date)) : "") + '</span><span class="olo">Open</span></a>';
     });
     c.recent.forEach(function (m) {
       if (seen[m.id]) return;

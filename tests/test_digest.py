@@ -212,7 +212,7 @@ def test_digest_page_empty_states(site):
     assert "Add your first mailbox" in page and "/mailboxes/new" in page
     site.add_mailbox(c)
     page = c.get("/").text
-    assert "Waiting on you" in page and "You are done" not in page
+    assert "Needs you" in page and "You are done" not in page
     assert "Reading your mail" in page
 
 
@@ -224,7 +224,7 @@ def test_digest_page_shows_waiting_with_days(site):
     add(site, u, mb, "inbox", "zed@z.org", utcnow() - timedelta(days=1), subject="OTHER-ONE", bulk=True)
     page = c.get("/").text
     assert "waiting 4 days" in page
-    assert page.index("Waiting on you") < page.index("WAITING-ONE") < page.index("Everything else")
+    assert page.index("Needs you") < page.index("WAITING-ONE") < page.index("Everything else")
     assert "1 newsletter" in page and "OTHER-ONE" not in page     # quiet summary line only
 
 

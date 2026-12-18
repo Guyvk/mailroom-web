@@ -62,7 +62,7 @@
 </section>
 {% endif %}
 <section class="bucket" id="b-waiting">
-  <div class="bhead"><span class="bdot bd-hot"></span><h2>Waiting on you</h2><span class="n">{{ waiting|length }}</span><a class="btop" href="#main">top &uarr;</a></div>
+  <div class="bhead"><span class="bdot bd-hot"></span><h2>Needs you</h2><span class="n">{{ waiting|length }}</span><a class="btop" href="#main">top &uarr;</a></div>
   <div class="bnote">From a person, and you have not answered yet. Longest wait first.</div>
   {% if waiting %}{{ person_rows(waiting) }}
   {% elif history_pending %}<p class="empty">Nobody found yet. Still reading.</p>

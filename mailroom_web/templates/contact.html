@@ -21,7 +21,7 @@
 {% if tag_list %}<p>{% for t in tag_list %}<a class="button ghost" href="/contacts?tag={{ t|urlencode }}">{{ t }}</a> {% endfor %}</p>{% endif %}
 {% if links %}<ul>{% for l in links %}<li><a href="{{ l }}" rel="noopener noreferrer nofollow">{{ l }}</a></li>{% endfor %}</ul>{% endif %}
 
-<h2>Waiting on you</h2>
+<h2>Needs you</h2>
 {% if waiting %}
 <ul class="rows">
 {% for w in waiting %}
