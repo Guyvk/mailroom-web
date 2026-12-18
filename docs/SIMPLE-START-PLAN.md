@@ -34,7 +34,10 @@ The site must not promise what is not live: site text about the new start descri
 3. a8 code: 6 digits, stored hashed, 5 tries, 10 minutes, only in the browser that asked, dead as soon as the link or code is used; a try limit per address and per IP.
 4. a5 lookup: only the domain leaves the server, short timeout, falls back to today's form, never blocks the page; name it in the privacy text. Fetch provider settings only from a fixed known source, never from a URL the typed domain controls.
 5. Features that exist in the Mac app keep its look and wording unless a point says otherwise.
-6. Avoid migrations. If one is needed take the next free number; whoever lands second renumbers.
+6. Only simple-start-signin may add a migration (0030). Every other branch does without one, or says in its PR why it cannot.
 7. Plain short words in all texts. Invented data in tests and screenshots.
 8. New tests for every point. Screens must work at 375 px wide.
 9. Draft PR, small commits, push after every point so a stopped run can be continued. Builders never merge: a separate cloud gate on the exact commit comes first.
+10. The 39 copy points (c5) are in `docs/simple-start-copy-points.md`: a read-only report, not checked line by line. Verify each against the app before changing a sentence.
+11. b14: an earlier version is in commit a0dba32 (reverted in e705358); tests/test_encryption.py:240 changes with it.
+12. The PR text lists: points covered, numbered rules changed, migration number or none.
