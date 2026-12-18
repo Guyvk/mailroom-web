@@ -102,3 +102,16 @@ def test_the_guest_form_never_asks_for_or_keeps_a_place(site):
     assert 'id="where"' not in page
     site.client().post(link, data={**MAC_FORM, **FIX})
     assert all("52.36433" not in repr(vars(e)) for e in entries(site))
+
+
+# --- simple start b8: the owner's page has a way back and says why the location is asked ------------------
+def test_owner_page_has_back_link_and_location_line_but_the_guest_form_has_neither(site):
+    from .test_intake import turn_on
+    owner = site.login("owner@example.com")
+    t = owner.get("/m/add").text
+    assert 'href="/m/today"' in t and "Back to Mailroom" in t
+    assert "ask to share its location" in t and "where you met" in t
+    c, link = turn_on(site)
+    g = site.client().get(link).text
+    assert "Back to Mailroom" not in g and "share its location" not in g
+    assert "<h1>Let's stay in touch!</h1>" in g and "Your details go to" in g

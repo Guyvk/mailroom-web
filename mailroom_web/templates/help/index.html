@@ -24,5 +24,6 @@
   </ul>
   <h2>Still stuck?</h2>
   <p><a class="button" href="/help/contact">Write to us</a></p>
+  {% if not user and support_email %}<p id="support-address">Cannot log in? Write to <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>{% endif %}
 </div>
 {% endblock %}
