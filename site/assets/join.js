@@ -9,7 +9,7 @@
     e.preventDefault();
     var email=f.email.value.trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){m.className='bad';m.textContent='That email address does not look right.';f.email.focus();return}
-    if(!f.consent.checked){m.className='bad';m.textContent='Tick the box so I may email you about the launch.';return}
+    if(!f.consent.checked){m.className='bad';m.textContent='Tick the box so we may email you about the launch.';return}
     b.disabled=true;m.className='';m.textContent='Sending…';
     fetch(f.action,{method:'POST',body:new FormData(f),headers:{'Accept':'application/json'}})
       .then(function(r){return r.json().catch(function(){return{ok:false}})})
