@@ -189,7 +189,7 @@ def test_opened_message_shows_to_cc_contact_and_why_it_was_filed():
     page = c.get(f"/messages/{ann}").text
     assert f"/m/crm?open={cid}" in page and "open the contact card" in page
     assert "needs" not in page.split("Filed")[0] or True
-    assert "you have written to this address before" in page                                     # Ann's mail is waiting on you
+    assert "the newest message is from a person and nobody has answered it" in page                                     # Ann's mail is waiting on you
     b = site.login("b@example.com")
     assert b.get(f"/messages/{news}").status_code == 404
 

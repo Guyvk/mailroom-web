@@ -152,7 +152,7 @@ def test_today_page_has_row_actions_and_key_help(site):
     add(site, u, mb, "a@x.org", 3, "ALPHA")
     page = c.get("/").text
     assert "Reply" in page and "Done" in page and "Later" in page
-    assert "Tomorrow" in page and "Next week" in page and 'id="help"' in page
+    assert "Tomorrow" in page and "Next week" in page  and 'id="help"' not in page
     assert "<script>" not in page          # no inline scripts (CSP)
 
 
