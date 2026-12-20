@@ -5,7 +5,7 @@
   <label class="opt sw-row" for="morning_enabled"><span class="t">Send me the morning mail<span class="d">Off until you switch it on. Each mail has a one-click stop.</span></span>
     <input class="sw" type="checkbox" role="switch" id="morning_enabled" name="morning_enabled" value="yes" data-auto {% if user.morning_enabled %}checked{% endif %}></label>
   <div class="cf"><label for="morning_time">Time ({{ user.timezone }})</label><input id="morning_time" name="morning_time" type="time" value="{{ user.morning_time }}" required></div>
-  <p class="saveb"><button class="btn primary" type="submit">Save</button></p>
+  <p><button class="btn primary" type="submit">Save</button></p>
   <p class="spstate" role="status"></p>
 </form>
 <h4 class="spsub">Days and who counts as waiting</h4>

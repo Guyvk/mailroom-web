@@ -73,14 +73,14 @@ def test_new_account_is_not_offered_the_macs_disciplines_or_connected_apps_until
     assert _tag_meta(c)["mac_offer"] is False
     page = _settings(c)
     assert 'id="sc-apps"' not in page and "Connected apps" not in page
-    assert 'id="sc-tags"' in page                                        # tags themselves stay
+    assert 'id="tagroot"' in page                                        # tags themselves stay
     # reachable on purpose: the Help link, and then it stays because a token exists
-    assert 'id="sc-apps"' in c.get("/settings?apps=1").text
+    assert 'id="spp-apps"' in c.get("/settings?apps=1").text
     assert 'href="/settings?apps=1"' in c.get("/help").text
     r = site.post(c, "/settings/tokens", {"name": "My Mac"})
     assert r.status_code in (200, 303), r.status_code
     assert _tag_meta(c)["mac_offer"] is True
-    assert 'id="sc-apps"' in _settings(c)
+    assert 'id="spp-apps"' in _settings(c)
 
 
 def test_the_disciplines_offer_is_drawn_only_when_the_server_allows_it():
@@ -100,7 +100,7 @@ def test_an_account_made_before_this_change_keeps_everything_and_its_rows_do_not
     assert _reply_info(site, c, mid)["switch"] is True
     assert _tag_meta(c)["mac_offer"] is True
     page = _settings(c)
-    assert 'id="sc-apps"' in page and "Connected apps" in page
+    assert 'id="spp-apps"' in page and "Connected apps" in page
     assert 'name="second_language"' not in page                             # nothing new to choose: it has the switch
     with site.factory() as db:
         u = db.scalar(select(User).where(User.email == "old.test@example.com"))
@@ -116,7 +116,7 @@ def test_an_account_that_had_the_start_mark_before_this_change_keeps_everything_
     mid = _inbox_message(site, "mid.test@gmail.com")
     assert scope_run(site, "mid.test@gmail.com", lambda s: s.start_lean()) is False
     assert _reply_info(site, c, mid)["switch"] is True
-    assert _tag_meta(c)["mac_offer"] is True and 'id="sc-apps"' in _settings(c)
+    assert _tag_meta(c)["mac_offer"] is True and 'id="spp-apps"' in _settings(c)
 
 
 def test_resetting_settings_keeps_a_new_accounts_mark_so_nothing_comes_back_by_itself(site):

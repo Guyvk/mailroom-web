@@ -109,6 +109,9 @@ class Rec:
 
     def tab(self, href):
         """Open a main tab (Today, Contacts, Projects, Settings) by its address, however the user named it."""
+        if self.page.locator("#spop").count():                   # the settings popup covers the tabs: close it first
+            self.click(self.page.locator("#spDone"), "Done")
+            self.page.wait_for_load_state("load")
         link = self.page.locator(f'nav.tabs a[href="{href}"]')
         if not link.count():                      # a page without the tab bar: the person has to find the way back
             self.wrong += 1
@@ -120,11 +123,24 @@ class Rec:
         self.page.wait_for_load_state("load")
         self.page.wait_for_timeout(700)
 
+    PAGE_OF = {"categories": "digest", "boards": "pipeline", "rhythm": "words", "morning": "morning"}
+
     def section(self, sid):
-        self.tab("/settings")
-        head = self.page.locator(f'[data-flip="{sid}"]')
-        if head.get_attribute("aria-expanded") != "true":     # sections remember being open: pressing again would fold it
-            self.click(head, f"settings section {sid}")
+        """Open a page of the settings popup (the old accordion sections moved there): the gear, then its list item."""
+        page = self.PAGE_OF.get(sid, sid)
+        gear = self.page.locator("#gearBtn")
+        if not gear.count():
+            self.wrong += 1
+            self.notes.append("no gear on " + self.page.url.split("/", 3)[-1])
+            self.page.goto(self.lab.url + "/settings?page=" + page)
+        else:
+            if not self.page.locator("#spop").count():          # already open from the last task: use it
+                self.click(gear, "the gear")
+            self.page.locator("#spop").wait_for()
+            item = self.page.locator(f'#spop a.sp-ni[data-page="{page}"]')
+            if not item.is_visible():                            # Advanced is folded
+                self.click(self.page.locator("#spAdv summary"), "Advanced")
+            self.click(item, f"settings page {page}")
         self.page.wait_for_timeout(500)
 
     def look(self):
@@ -164,8 +180,8 @@ def task_owed(rec, p, lab):
 
 def task_start(rec, p, lab):
     """Pick the starter that fits my work, look at what it adds, add it."""
-    rec.section("start")
-    rec.click(rec.page.locator("#scb-start a").first, "Start again link")
+    rec.page.goto(lab.url + "/getting-started")                      # Start again is a step of Getting started now
+    rec.click(rec.page.get_by_role("link", name="Choose a starter"), "Start again link")
     rec.page.wait_for_load_state("load")
     rec.click(rec.page.locator(f'input[name="pack"][value="{p["pack"]}"]'), "the starter")
     rec.click(rec.page.get_by_role("button", name="Show me what it adds"))
@@ -189,17 +205,17 @@ def task_category(rec, p, lab):
     rec.type(box, sender)
     rec.click(box.locator("xpath=following::button[normalize-space()='Add rule'][1]"), "Add rule")
     rec.page.wait_for_timeout(700)
-    rec.need(sender in rec.page.locator("#scb-categories").inner_html(), "the rule did not appear")
+    rec.need(sender in rec.page.locator("#spp-digest").inner_html(), "the rule did not appear")
 
 
 def task_board(rec, p, lab):
     """Look at my board's steps and rename one to my own word."""
     rec.section("boards")
-    stage = rec.page.locator('#scb-boards input[name="stage_name"]').nth(1)
+    stage = rec.page.locator('#spp-pipeline input[name="stage_name"]').nth(1)
     rec.need(stage.count() > 0, "no stage names to edit")
     new = "My step two"
     rec.type(stage, new)
-    rec.click(rec.page.locator('#scb-boards button:has-text("Save board")').first)
+    rec.click(rec.page.locator('#spp-pipeline button:has-text("Save board")').first)
     rec.page.wait_for_load_state("load")
     rec.need(new in rec.look() or new in rec.page.content(), "the new stage name was not saved")
 
@@ -241,7 +257,7 @@ def task_morning(rec, p, lab):
         rec.reach(box)
     box.fill("07:30")
     rec.keys += 5
-    rec.click(rec.page.locator('#scb-morning button:has-text("Save")'))
+    rec.click(rec.page.locator('#spp-morning form[action="/settings"] button:has-text("Save")'))
     rec.page.wait_for_load_state("load")
     rec.page.wait_for_timeout(500)
     rec.section("morning")
@@ -251,10 +267,10 @@ def task_morning(rec, p, lab):
 def task_hide(rec, p, lab):
     """Hide the tab I never use."""
     rec.section("rhythm")
-    hide = rec.page.locator('#scb-rhythm input[name="hide_pipeline"]')
+    hide = rec.page.locator('#spp-words input[name="hide_pipeline"]')
     rec.need(hide.count() > 0, "no way to hide a tab")
     rec.click(hide, "Hide a tab")
-    rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
+    rec.click(rec.page.locator('#spp-words form[action="/settings/prefs"] button:has-text("Save")'))
     rec.page.wait_for_load_state("load")
     rec.page.wait_for_timeout(500)
     rec.need(rec.page.locator("nav.tabs a").count() <= 3, "the tab is still there")
@@ -265,7 +281,7 @@ def task_words(rec, p, lab):
     word = "Things to sort"
     rec.section("rhythm")
     rec.type(rec.page.locator("#w-projects"), word)
-    rec.click(rec.page.locator('#scb-rhythm button:has-text("Save")'))
+    rec.click(rec.page.locator('#spp-words form[action="/settings/prefs"] button:has-text("Save")'))
     rec.page.wait_for_load_state("load")
     rec.page.wait_for_timeout(500)
     tabs = rec.page.locator("nav.tabs").inner_text()

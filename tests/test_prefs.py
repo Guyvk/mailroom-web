@@ -32,7 +32,7 @@ def tab_labels(c):
 
 def test_defaults_are_todays_app(site):
     c = site.login("owner@example.com")
-    assert tab_labels(c) == ["Digest", "CRM", "Pipeline", "Settings"]
+    assert tab_labels(c) == ["Digest", "CRM", "Pipeline"]
     with site.factory() as db:
         p = scope_of(site, db).prefs()
     assert p["waiting_days"] is None and p["morning_days"] == [0, 1, 2, 3, 4] and p["start_tab"] == "today"
@@ -42,7 +42,7 @@ def test_words_order_hide_and_start_tab(site):
     c = site.login("owner@example.com")
     r = save(site, c, w_contacts="People", w_projects="Deals", order_pipeline="1", order_today="2", hide_crm="yes", start_tab="pipeline")
     assert r.status_code in (200, 303)
-    assert tab_labels(c) == ["Pipeline", "Digest", "Settings"] or tab_labels(c) == ["Deals", "Digest", "Settings"]
+    assert tab_labels(c) == ["Pipeline", "Digest"] or tab_labels(c) == ["Deals", "Digest"]
     assert c.get("/", follow_redirects=False).status_code != 303 or "/m/today" in c.get("/", follow_redirects=False).headers["location"]
     c2 = site.login("owner@example.com")                       # the start tab applies at sign-in only
     assert c2 is not None

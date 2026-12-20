@@ -74,6 +74,10 @@
       if (HASH[h]) show(pop, HASH[h]);
     }
 
+    window.addEventListener("hashchange", function () {          // an old #sec-... link followed while the popup is open
+      var hh = (location.hash || "").replace("#", "").replace(/^(sec|sc)-/, "");
+      if (inPlace && $("spop")) { if (MOVED[hh]) location.replace(MOVED[hh]); else if (HASH[hh]) show($("spop"), HASH[hh]); }
+    });
     pop.addEventListener("click", function (e) {
       var t = e.target;
       var a = t.closest("a.sp-ni");
@@ -126,8 +130,9 @@
       say(msg || "That did not work. It was put back.", "bad");
     }
     say("Saving...", "");
+    var body = new URLSearchParams(new FormData(form));        // read before the boxes are switched off (a disabled box sends nothing)
     var ctrls = form.querySelectorAll("button,input,select"); Array.prototype.forEach.call(ctrls, function (c) { c.disabled = true; });
-    fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)), redirect: "follow" })
+    fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin", body: body, redirect: "follow" })
       .then(function (r) {
         return r.text().then(function (txt) {
           Array.prototype.forEach.call(ctrls, function (c) { c.disabled = false; });

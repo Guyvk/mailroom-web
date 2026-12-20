@@ -154,7 +154,8 @@ def test_delete_everything_really_deletes_and_only_this_user(site):
 
 def test_delete_states_the_backup_date_and_needs_csrf(site):
     c = site.login("a@example.com")
-    page = c.get("/data").text
+    assert c.get("/data").headers["location"] == "/settings?page=data"      # Your data is a page of the Settings popup
+    page = c.get("/settings?page=data").text
     assert "30 days" in page and "Type delete to confirm" in page
     assert c.post("/data/delete", data={"confirm": "delete"}).status_code == 403
 

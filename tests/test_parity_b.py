@@ -52,31 +52,31 @@ def test_settings_lists_waiting_and_back_mail_with_the_mac_buttons_and_stays_pri
     came = add(site, u, mb, "b@x.org", 2, "CAME BACK ALREADY")
     _later(site, c, waits, 3)
     site.post(c, f"/m/api/messages/{came}/later", {"choice": "date", "date": (utcnow() - timedelta(days=1)).date().isoformat(), "restore": "yes"})
-    html = c.get("/settings").text
-    sec = html[html.index('id="sc-reminders"'):html.index('id="sc-handled"')]
+    html = c.get("/m/today").text
+    sec = html[html.index('id="list-reminders"'):html.index('id="list-handled"')]
     assert "WAITS FOR TOMORROW" in sec and "CAME BACK ALREADY" in sec
     assert "Bring it back" in sec and ">Clear<" in sec and "Already back in the digest" in sec
     assert "in 3 days" in sec and "came back " in sec and "put off " in sec
-    assert "1 waiting" in html
+    assert "Reminders <b>1</b>" in html
     assert sec.index("WAITS FOR TOMORROW") < sec.index("Already back in the digest") < sec.index("CAME BACK ALREADY")
-    assert "WAITS FOR TOMORROW" not in site.login("other@example.com").get("/settings").text
+    assert "WAITS FOR TOMORROW" not in site.login("other@example.com").get("/m/today").text
 
 
 def test_settings_empty_states_use_the_mac_words(site):
     c = site.login("owner@example.com")
-    html = c.get("/settings").text
-    assert "No contact has a date on it." in html and "Nothing is put off. Press" in html and "0 waiting" in html
+    html = c.get("/m/today").text
+    assert "No contact has a date on it." in html and "Nothing is put off. Press" in html and "Reminders <b>0</b>" in html
 
 
 def test_settings_people_rows_have_open_mail_and_done_and_say_how_late(site):
     c = site.login("owner@example.com")
     u, mb = make_mailbox(site)
     cid = site.post(c, "/m/api/contacts/new", {"name": "Ann Lee", "email": "ann@x.org", "follow_up": "2020-01-02"}).json()["id"]
-    html = c.get("/settings").text
-    sec = html[html.index('id="sc-reminders"'):html.index('id="sc-handled"')]
+    html = c.get("/m/today").text
+    sec = html[html.index('id="list-reminders"'):html.index('id="list-handled"')]
     assert "Ann Lee" in sec and "days overdue" in sec and f'data-rem-done="{cid}"' in sec
     assert "Nothing in the archive was ever sent to this address" in sec        # no sent mail yet: the button is grey
-    assert site.login("other@example.com").get("/settings").text.count("Ann Lee") == 0
+    assert site.login("other@example.com").get("/m/today").text.count("Ann Lee") == 0
 
 
 def test_due_cards_are_the_macs_contact_and_opportunity_cards_not_mail(site):

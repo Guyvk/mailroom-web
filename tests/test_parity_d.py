@@ -15,24 +15,24 @@ def test_every_signed_in_page_is_drawn_in_the_mac_shell(site):
     c = site.login("owner@example.com")
     for path in ("/settings", "/mailboxes", "/mailboxes/new", "/data", "/help", "/contacts/import", "/feedback",
                  "/settings/technical", "/start", "/contacts", "/projects"):
-        html = c.get(path).text
-        assert 'id="mmore"' in html and 'id="tabs"' in html, path           # the Mac header, tabs and More menu
+        html = c.get(path, follow_redirects=True).text
+        assert 'id="hmenu"' in html and 'id="gearBtn"' in html and 'id="tabs"' in html, path    # the Mac header, tabs, Help menu and gear
         assert "/static/m/mac.css" in html, path
 
 
 def test_footer_links_and_feedback_button_are_styled_for_the_shell(site):
     css = (STATIC / "m" / "web.css").read_text()
     assert "footer#foot a{color:var(--muted)" in css and "footer#foot a.feedback-fab{position:fixed" in css
-    html = site.login("owner@example.com").get("/mailboxes").text
+    html = site.login("owner@example.com").get("/settings?page=mailboxes").text
     assert 'class="feedback-fab"' in html
 
 
 def test_display_section_has_the_macs_three_night_modes_and_compact_rows(site):
     html = site.login("owner@example.com").get("/settings").text
-    body = html.split('id="scb-display"')[1].split('id="sc-')[0]
+    body = html.split('id="spp-look"')[1].split('id="spp-ai"')[0]
     for value in ("light", "dark", "system"):
         assert f'name="appearance" value="{value}"' in body
-    for words in ("Night mode", "Match my system", "Compact rows", "Tighter spacing in the message list."):
+    for words in ("Night mode", "Match my device", "Compact rows", "Tighter spacing in the message list."):
         assert words in body
     js = (STATIC / "m" / "settings.js").read_text()
     assert "mr-compact" in js and "--row-pad" in js
@@ -54,8 +54,8 @@ def test_sent_lists_seven_days_without_pulled_back_sends_and_says_what_went_wron
                    created_at=now - timedelta(days=9)),
         ])
         db.commit()
-    html = c.get("/settings").text
-    body = html.split('id="scb-sent"')[1].split('id="sc-')[0]
+    html = c.get("/m/today").text
+    body = html.split('id="list-sent"')[1].split('</details>')[0]
     assert body.count('data-sent-id=') == 3                                      # cancelled and 9-day-old rows are not here
     assert "Reply to 1 person" in body and "Reply to 2 people" in body and "Reply to 3 people" in body
     assert "Reply to 4" not in body and "Reply to 5" not in body
@@ -66,28 +66,28 @@ def test_sent_lists_seven_days_without_pulled_back_sends_and_says_what_went_wron
 
 
 def test_sent_says_nothing_has_gone_out_when_empty(site):
-    html = site.login("owner@example.com").get("/settings").text
-    body = html.split('id="scb-sent"')[1].split('id="sc-')[0]
+    html = site.login("owner@example.com").get("/m/today").text
+    body = html.split('id="list-sent"')[1].split('</details>')[0]
     assert "Nothing has gone out in the last 7 days." in body and 'id="sentNone" hidden' not in body
 
 
 def test_warnings_section_lists_a_mailbox_that_cannot_be_read(site):
     c = site.login("owner@example.com")
-    html = c.get("/settings").text
-    assert 'id="sc-warnings"' in html and "Nothing is wrong right now." in html
+    html = c.get("/settings?page=mailboxes").text
+    assert "Problem</span>" not in html and "could not be read" not in html
     u, mb = seed(site)
     with site.factory() as db:
         from mailroom_web.models import Mailbox
         db.get(Mailbox, mb).last_error = "Login failed."
         db.commit()
-    body = c.get("/settings").text.split('id="scb-warnings"')[1].split('id="sc-')[0]
-    assert "could not be read" in body and "Login failed." not in body and "check the details" in body and "Nothing is wrong right now." not in body
+    body = c.get("/settings?page=mailboxes").text.split('id="spp-mailboxes"')[1].split('id="spp-digest"')[0]
+    assert "Problem</span>" in body and "Login failed." not in body and "check the details" in body
 
 
 def test_handled_section_counts_and_can_show_everything_again(site):
     c = site.login("owner@example.com")
     seed(site)
-    body = c.get("/settings").text.split('id="scb-handled"')[1].split('id="sc-')[0]
+    body = c.get("/m/today").text.split('id="list-handled"')[1].split('</details>')[0]
     assert "<dt>Handled</dt><dd>1 conversation</dd>" in body
     assert "<dt>Never need a reply</dt><dd>1 sender</dd>" in body
     assert 'id="showAgain"' in body and "Show them all again" in body

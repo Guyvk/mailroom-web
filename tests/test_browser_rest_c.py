@@ -152,8 +152,7 @@ def test_appearance_is_light_unless_chosen_and_system_is_followed(chromium, live
         assert page.evaluate("document.documentElement.getAttribute('data-appearance')") == "dark"
         page.emulate_media(color_scheme="light")         # followed while the page is open
         page.wait_for_function("() => document.documentElement.getAttribute('data-appearance') === 'light'")
-        page.goto(live.url + "/settings")
-        page.locator("[data-flip=display]").click()
+        page.goto(live.url + "/settings?page=look")
         assert page.locator("#appearance input[value=system]").is_checked()
         page.locator("#appearance input[value=dark]").check()
         assert page.evaluate("document.documentElement.getAttribute('data-appearance')") == "dark"

@@ -19,7 +19,7 @@ def site_():
 def test_feedback_button_is_on_every_signed_in_screen_and_knows_where_you_came_from():
     s = site_()
     c = s.login("a@example.com")
-    for path in ("/", "/mailboxes", "/settings", "/help", "/data"):
+    for path in ("/", "/mailboxes/new", "/settings", "/help", "/data/changes"):    # /mailboxes and /data now open the Settings popup
         page = c.get(path).text
         assert 'class="feedback-fab"' in page and f"from={path}" in page, path
     assert 'class="feedback-fab"' not in s.client().get("/login").text      # nobody signed in

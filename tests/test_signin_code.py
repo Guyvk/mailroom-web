@@ -50,7 +50,7 @@ def test_code_signs_in_the_browser_that_asked_and_kills_the_link(site):
     c, code, token, _ = ask(site)
     r = code_post(site, c, code)
     assert r.status_code == 303
-    assert c.get("/mailboxes").status_code == 200                  # really signed in
+    assert c.get("/mailboxes", follow_redirects=True).status_code == 200                  # really signed in
     assert users(site) == ["a@example.com"]
     other = site.client()                                          # the link is dead too
     r2 = site.post(other, "/auth/verify", {"token": token})
@@ -63,7 +63,7 @@ def test_link_opened_elsewhere_leaves_the_code_alive_once(site):
     assert site.post(site.client(), "/auth/verify", {"token": token}).status_code == 303
     cookie = c.cookies.get("mr_code")
     assert code_post(site, c, code).status_code == 303
-    assert c.get("/mailboxes").status_code == 200
+    assert c.get("/mailboxes", follow_redirects=True).status_code == 200
     again = site.client()
     again.cookies.set("mr_code", cookie, path="/auth")
     assert code_post(site, again, code).status_code == 400            # spent for good

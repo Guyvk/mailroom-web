@@ -1502,7 +1502,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def m_pipeline(request: Request, user=Depends(require_user), db=Depends(get_db)):
         # The archived list sits under the board (it used to be a section of Settings); plain values only.
         scope = TenantScope(db, user, settings, secretbox)
-        stage_names = {st.key: st.name for d in scope.board_defs() for st in d.stages}
+        stage_names = {st["key"]: st["name"] for d in scope.board_defs() for st in d["stages"]}
         archived = scope.archived_projects()
         return render(request, "m/pipeline.html", user=user, view="pipeline", archived=archived, stage_names=stage_names,
                       contact_names=scope.project_contact_names(), open_list=request.query_params.get("list", ""))
@@ -1883,7 +1883,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 "words": {k: g(f"w_{k}") for k in prefs_mod.WORD_KEYS},
                 "tab_order": [k for _, _, k in sorted(order)],
                 "tab_hidden": [k for k in ("crm", "pipeline") if g(f"hide_{k}") == "yes"],
-                **({"start_tab": g("start_tab")} if g("start_tab") else {}),
+                **({"start_tab": g("start_tab")} if g("start_tab") and g("start_tab") != scope.prefs().get("start_tab") else {}),
                 **({"second_language": "nl" if g("second_language") == "nl" else ""} if scope.start_lean() and "second_language" in f else {}),
             })
         wd = g("waiting_days").strip()
@@ -2053,8 +2053,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             "apps": f"{len(api_tokens)}" + (f", {len(conflicts)} to settle" if conflicts else ""),
         }
         bad = {"mailboxes": bool(problems), "apps": bool(conflicts)}
+        # Connected apps stays hidden for an account made after simple start until it uses the Mac connector (b7, rule 32);
+        # a deep link (?page=apps, ?apps=1) or a refused save on that page still shows it.
+        show_apps = (scope.mac_tools_on() or page == "apps" or request.query_params.get("apps") == "1"
+                     or request.query_params.get("tokens") == "full" or refused_section == "apps")
         pages = [{"id": i, "title": t, "adv": adv, "status": status_line[i], "bad": bad.get(i, False)}
-                 for i, t, adv in SETTINGS_PAGES]
+                 for i, t, adv in SETTINGS_PAGES if i != "apps" or show_apps]
         return render(request, "settings/_fragment.html" if request.query_params.get("fragment") == "1" else "m/settings.html",
                       status=status, user=scope.user, view="settings", zones=zones,
                       replies_off=request.query_params.get("replies") == "off",

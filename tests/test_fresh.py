@@ -191,7 +191,7 @@ def test_pages_show_checked_ago_and_months_read(site):
         m.last_attempt_at = m.last_sync_at
         m.months_read = 3
         db.commit()
-    for url in ("/mailboxes", "/"):
+    for url in ("/settings?page=mailboxes", "/"):
         page = c.get(url).text
         assert "checked 3 minutes ago" in page and "3 of 12 months read" in page, url
 

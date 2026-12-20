@@ -406,14 +406,14 @@ def test_post_routes_need_csrf():
 def test_ai_error_is_a_fixed_code_and_no_free_text_is_reflected():
     site, c, mid, http, _ = setup()
     r = save_key(site, c, key="x" * 3)
-    assert r.headers["location"] == "/settings?ai_error=bad_key"
-    assert "does not look like an API key" in c.get("/settings?ai_error=bad_key").text
-    evil = c.get("/settings?ai_error=%3Cb%3EPay+us+now%3C%2Fb%3E").text
-    assert "Pay us now" not in evil and 'role="alert"' not in evil.split("My own AI")[0].split("Which AI")[0]
+    assert r.headers["location"] == "/settings?page=ai&ai_error=bad_key"
+    assert "does not look like an API key" in c.get("/settings?page=ai&ai_error=bad_key").text
+    evil = c.get("/settings?page=ai&ai_error=%3Cb%3EPay+us+now%3C%2Fb%3E").text
+    assert "Pay us now" not in evil and 'role="alert"' not in evil.split('id="spMain"')[1].split("My own AI")[0].split("Which AI")[0]
     http.fail = ProviderHttpError(429)
-    assert save_key(site, c).headers["location"] == "/settings?ai_error=rate"
+    assert save_key(site, c).headers["location"] == "/settings?page=ai&ai_error=rate"
     http.fail = ProviderHttpError(401)
-    assert save_key(site, c).headers["location"] == "/settings?ai_error=key_rejected"
+    assert save_key(site, c).headers["location"] == "/settings?page=ai&ai_error=key_rejected"
 
 
 def test_label_shows_the_real_monthly_limit_even_with_own_key():
@@ -429,8 +429,8 @@ def test_key_checks_and_own_drafts_are_rate_limited_per_user():
     for _ in range(10):
         assert "ai_error" not in save_key(site, c).headers["location"]
     n = len(http.calls)
-    assert save_key(site, c).headers["location"] == "/settings?ai_error=slow_down"
-    assert site.post(c, "/settings/ai/test").headers["location"] == "/settings?ai_error=slow_down"
+    assert save_key(site, c).headers["location"] == "/settings?page=ai&ai_error=slow_down"
+    assert site.post(c, "/settings/ai/test").headers["location"] == "/settings?page=ai&ai_error=slow_down"
     assert len(http.calls) == n                                           # no provider call when throttled
     cb = site.login("b@example.com")
     assert "ai_error" not in save_key(site, cb).headers["location"]       # per user
@@ -444,7 +444,7 @@ def test_key_checks_and_own_drafts_are_rate_limited_per_user():
 def test_invalid_source_applies_nothing():
     site, c, mid, http, _ = setup(turn_on=False)
     r = site.post(c, "/settings/ai", {"ai_enabled": "yes", "ai_source": "own"})
-    assert r.headers["location"] == "/settings?ai_error=no_key"
+    assert r.headers["location"] == "/settings?page=ai&ai_error=no_key"
     with site.factory() as db:
         assert db.scalar(select(User)).ai_enabled is False
 

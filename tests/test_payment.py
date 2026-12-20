@@ -237,7 +237,7 @@ def test_no_lemon_squeezy_settings_or_routes_are_left():
 
 def test_nothing_is_locked_while_payment_is_off(site):
     c = site.login("a@example.com")
-    assert c.get("/").status_code == 200 and c.get("/mailboxes").status_code == 200
+    assert c.get("/").status_code == 200 and c.get("/mailboxes", follow_redirects=True).status_code == 200
 
 
 def test_unpaid_account_sees_only_unlock_data_legal_and_logout():

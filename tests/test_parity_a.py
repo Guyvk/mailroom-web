@@ -143,8 +143,8 @@ def test_every_signed_in_page_has_the_mac_top_bar_and_none_the_old_one(site):
         assert r.status_code == 200, path
         html = r.text
         bar = _bar(html)
-        assert "Digest" in bar and "Settings" in bar and "Today" not in bar and "Projects<" not in bar, path
-        assert 'id="mmore"' in html and 'href="/mailboxes"' in html and "/feedback?from=" in html, path
+        assert "Digest" in bar and 'id="gearBtn"' in html and "Today" not in bar and "Projects<" not in bar, path
+        assert 'id="hmenu"' in html and 'id="gearBtn"' in html and "/feedback?from=" in html, path
         assert "Track as project" not in html and "Track as opportunity" not in html and "Wrong pile" not in html, path
     # signed-out pages and the legal pages keep their plain frame
     anon = site.client()
@@ -227,7 +227,7 @@ def test_due_cards_cover_messages_contacts_and_projects_and_stay_private(site):
 
 def test_card_script_is_on_every_m_page_but_not_for_the_demo_and_stays_safe(site):
     c = site.login("owner@example.com")
-    for path in ("/m/today", "/m/crm", "/m/pipeline", "/settings", "/mailboxes"):
+    for path in ("/m/today", "/m/crm", "/m/pipeline", "/settings"):
         assert "/static/m/reminders.js" in c.get(path).text and 'data-cards="1"' in c.get(path).text
     rj = (ROOT / "static/m/reminders.js").read_text()
     for part in ("Open mail", "Done", "New date", "Show card", "/m/api/due", "toast rem"):

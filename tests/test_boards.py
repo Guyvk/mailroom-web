@@ -201,7 +201,7 @@ def test_boards_are_in_the_export_and_in_delete_everything(site):
 def test_the_settings_page_lists_boards_and_saves_them(site):
     c = site.login("owner@example.com")
     page = c.get("/settings").text
-    assert "Pipelines" in page and 'name="stage_name"' in page
+    assert "Your own pipelines" in page and 'name="stage_name"' in page
     r = post(site, c, "/settings/boards", {"name": "Clients"})
     assert r.status_code == 303 and "board_undo=" in r.headers["location"]
     assert "Undo that change" in c.get(r.headers["location"]).text

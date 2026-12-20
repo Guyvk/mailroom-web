@@ -10,15 +10,28 @@ SECTIONS = ("reminders", "handled", "archived", "tags", "fields", "display", "mo
             "sent", "categories", "corrections", "imports", "data")
 
 
-def test_needs_sign_in_and_has_every_section_folded_with_the_mac_classes(site):
+# Where each old Settings section lives now: (page of the popup, or the Digest/Pipeline list, and a marker in it)
+NEW_PLACES = {"reminders": ("today", 'id="list-reminders"'), "handled": ("today", 'id="list-handled"'),
+              "archived": ("pipeline", 'id="list-archived"'), "tags": ("spp-contacts", 'id="tagroot"'),
+              "fields": ("spp-contacts", 'id="fieldroot"'), "display": ("spp-look", 'id="appearance"'),
+              "morning": ("spp-morning", 'id="morning_enabled"'), "mailboxes": ("spp-mailboxes", "Add a mailbox"),
+              "ai": ("spp-ai", 'id="ai_enabled"'), "apps": ("spp-apps", 'id="token_name"'),
+              "sent": ("today", 'id="list-sent"'), "categories": ("spp-digest", 'id="catroot"'),
+              "corrections": ("spp-digest", "Sender rules"), "imports": ("spp-contacts", "Import contacts or opportunities"),
+              "data": ("spp-data", "Download my data")}
+
+
+def test_needs_sign_in_and_has_every_section_at_its_new_place(site):
     assert site.client().get("/settings", follow_redirects=False).status_code == 303
     from .helpers import old_account
     c = old_account(site, "owner@example.com")      # an account made before simple start has every section (b7)
     html = c.get("/settings").text
+    today, pipe = c.get("/m/today").text, c.get("/m/pipeline").text
     for sid in SECTIONS:
-        assert f'id="sc-{sid}"' in html and f'id="nav-{sid}"' in html, sid
-    assert 'class="card sec"' in html and "card sec expanded" not in html.split('class="setwrap"')[1]     # nothing open the first time
-    for needle in ('class="setnav"', 'class="setnavh"', 'class="sechead"', 'id="setAll"', 'id="setNone"', "/static/m/settings.js"):
+        where, mark = NEW_PLACES[sid]
+        page = {"today": today, "pipeline": pipe}.get(where) or html.split(f'id="{where}"')[1].split("</section>")[0]
+        assert mark in page, sid
+    for needle in ('class="sp-nav"', 'id="spop"', 'role="dialog"', "/static/m/settings.js"):
         assert needle in html
     assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
 
@@ -57,9 +70,9 @@ def test_demo_gets_403(site):
 
 
 def test_settings_script_has_no_inline_style_and_remembers_folding_in_the_browser():
-    js = (ROOT / "mailroom_web/static/m/settings.js").read_text()
+    js = (ROOT / "mailroom_web/static/m/settings.js").read_text() + (ROOT / "mailroom_web/static/m/popup.js").read_text()
     assert "style=" not in js and "innerHTML" not in js
-    assert "localStorage" in js and "mr-settings-open" in js
+    assert "localStorage" in js        # (the old per-browser memory of which cards were folded is gone: there are no cards)
 
 
 def test_nothing_secret_on_the_page(site):
@@ -72,4 +85,4 @@ def test_nothing_secret_on_the_page(site):
 def test_script_detects_timezone_and_opens_old_sec_anchors():
     js = (ROOT / "mailroom_web/static/m/settings.js").read_text()
     assert "data-detect-zone" in js and "resolvedOptions" in js
-    assert '(sec|sc)-' in js            # /settings#sec-imports (old links) opens the Imports card
+    assert '(sec|sc)-' in (ROOT / "mailroom_web/static/m/popup.js").read_text()   # /settings#sec-imports (old links) opens the Contacts page
