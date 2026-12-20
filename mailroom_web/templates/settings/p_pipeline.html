@@ -1,0 +1,19 @@
+<p class="d">Your own pipelines. Each board has its own stages (2 to 12; the last one is where finished work goes) and its own outcomes for that last stage. Type a new name to rename, change the number to reorder, empty a name to take a stage out. A stage that still holds cards can't be taken out. Everything here can be undone.{% if board_undo %} <form method="post" action="/settings/boards/edits/{{ board_undo }}/undo" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit">Undo that change</button></form>{% endif %}</p>
+{% for d in board_defs %}
+<form method="post" action="/settings/boards/{{ d.id }}/save" class="card boardform">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="cf"><label for="bn-{{ d.id }}">Board name</label><input id="bn-{{ d.id }}" name="name" maxlength="60" value="{{ d.name }}" required></div>
+  <h4>Stages <span class="hint show">order, then name; the last one is final</span></h4>
+  {% for s in d.stages %}<div class="srow"><input type="hidden" name="stage_key" value="{{ s.key }}"><label class="sr" for="so-{{ d.id }}-{{ loop.index }}">Order of {{ s.name }}</label><input id="so-{{ d.id }}-{{ loop.index }}" name="stage_order" value="{{ loop.index }}" size="3" inputmode="numeric"><label class="sr" for="sn-{{ d.id }}-{{ loop.index }}">Stage name</label><input id="sn-{{ d.id }}-{{ loop.index }}" name="stage_name" maxlength="40" value="{{ s.name }}">{% if s.final %}<span class="swho">final</span>{% endif %}</div>{% endfor %}
+  <div class="srow"><input type="hidden" name="stage_key" value=""><label class="sr" for="sn-{{ d.id }}-new">New stage</label><label class="sr" for="so-{{ d.id }}-new">Order of the new stage</label><input id="so-{{ d.id }}-new" name="stage_order" value="" size="3" inputmode="numeric" placeholder="#"><input id="sn-{{ d.id }}-new" name="stage_name" maxlength="40" placeholder="Add a stage"></div>
+  <h4>Outcomes of the final stage</h4>
+  {% for o in d.outcomes %}<div class="srow"><input type="hidden" name="outcome_key" value="{{ o.key }}"><label class="sr" for="on-{{ d.id }}-{{ loop.index }}">Outcome name</label><input id="on-{{ d.id }}-{{ loop.index }}" name="outcome_name" maxlength="40" value="{{ o.name }}"></div>{% endfor %}
+  <div class="srow"><input type="hidden" name="outcome_key" value=""><label class="sr" for="on-{{ d.id }}-new">New outcome</label><input id="on-{{ d.id }}-new" name="outcome_name" maxlength="40" placeholder="Add an outcome"></div>
+  <p><button class="btn primary" type="submit">Save board</button> <span class="hint show">{{ board_counts.get(d.id, 0) }} live</span></p>
+</form>
+{% if board_defs|length > 1 %}<form method="post" action="/settings/boards/{{ d.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit" aria-label="Delete the board {{ d.name }}">Delete board &ldquo;{{ d.name }}&rdquo;</button> <span class="hint show">Only an empty board can be deleted.</span></form>{% endif %}
+{% endfor %}
+<form method="post" action="/settings/boards"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="cf"><label for="bn-new">New board</label><input id="bn-new" name="name" maxlength="60" placeholder="Job hunt, Fundraising, Clients"></div>
+  <p><button class="btn primary" type="submit">Add board</button></p>
+</form>

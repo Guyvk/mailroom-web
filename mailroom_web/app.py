@@ -10,7 +10,7 @@ import time
 from datetime import timedelta
 from fastapi.responses import Response
 from urllib.parse import unquote
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from pathlib import Path
 
 from jinja2 import pass_context
@@ -351,7 +351,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 with session_factory() as ndb:
                     nscope = TenantScope(ndb, user, settings, secretbox)
                     ctx["nav_counts"] = nscope.nav_counts()
-                    ctx["no_mailboxes"] = not nscope.mailboxes()
+                    nboxes = nscope.mailboxes()
+                    ctx["no_mailboxes"] = not nboxes
+                    ctx["mailbox_problem"] = any(m.last_error for m in nboxes)      # the red dot on the gear
                     npr = nscope.prefs()
                     ctx["nav_tabs"] = prefs_mod.tabs(npr)
                     own = npr.get("words", {})
@@ -372,9 +374,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # b2: a refused save in Settings shows the page again with the message on top and what was typed still there.
     # JSON callers (X-CSRF-Token header or Accept: json: the page scripts) and every other path keep the JSON answer.
-    SETTINGS_SECTIONS = (("/settings/intake", "intake"), ("/settings/boards", "boards"), ("/settings/prefs", "rhythm"),
+    SETTINGS_SECTIONS = (("/settings/intake", "form"), ("/settings/boards", "pipeline"), ("/settings/prefs", "words"),
                          ("/settings/tokens", "apps"), ("/settings/conflicts", "apps"), ("/settings/ai", "ai"),
-                         ("/settings/password", "login"), ("/settings/welcome", "welcome"), ("/settings", "morning"))
+                         ("/settings/password", "account"), ("/settings/welcome", "form"), ("/settings/support", "data"),
+                         ("/settings", "morning"))
     UNTYPED = re.compile(r"pass|current|secret|key|token|csrf|again|^new$", re.I)
 
     async def _settings_refused(request, exc):
@@ -384,6 +387,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                 or request.headers.get("x-csrf-token") or "json" in request.headers.get("accept", "").lower()):
             return None
         section = next(sec for pre, sec in SETTINGS_SECTIONS if path == pre or path.startswith(pre + "/"))
+        if path == "/settings/prefs" and getattr(request.state, "typed", {}).get("part") == ["rhythm"]:
+            section = "morning"              # the waiting-days part of the prefs form lives on the Morning mail page
+        if path == "/settings" and "timezone" in getattr(request.state, "typed", {}) and "morning_time" not in getattr(request.state, "typed", {}):
+            section = "account"
         try:
             with session_factory() as db:
                 user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
@@ -806,13 +813,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(409, "Only mail you received can be handled or put off.")
         return msg.id                                   # any received mail: Handled and Remind me are on every row
 
+    def _digest_lists(request, scope):
+        """What Settings used to hold: Reminders, Handled and Sent, now lists on the Digest (plain values, no mail text)."""
+        journal = [] if scope.user.is_demo else scope.outbox_journal(50)
+        sent_rows = [o for o in journal if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)]
+        return {"rem": today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
+                "handled": scope.handled_rows(), "never": scope.sender_rule_rows(), "sent_rows": sent_rows,
+                "welcome_names": {} if scope.user.is_demo else scope.welcome_names(journal),
+                "sent_bad": sum(1 for o in sent_rows if o.status in ("failed", "uncertain"))}
+
     @app.get("/m/today")
     def m_today(request: Request, user=Depends(require_user), db=Depends(get_db)):
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         return render(request, "m/today.html", user=user, view="today",
-                      start_steps=scope.start_card() if not user.is_demo else None)
+                      start_steps=scope.start_card() if not user.is_demo else None,
+                      lists=_digest_lists(request, scope), open_list=request.query_params.get("list", ""))
 
     @app.get("/m/api/digest/status")
     def m_api_digest_status(scope=Depends(scope_for)):
@@ -1490,8 +1507,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- carbon copy 3: the Pipeline board and the opportunity panel (slice 40) ---
     @app.get("/m/pipeline")
-    def m_pipeline(request: Request, user=Depends(require_user)):
-        return render(request, "m/pipeline.html", user=user, view="pipeline")
+    def m_pipeline(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        # The archived list sits under the board (it used to be a section of Settings); plain values only.
+        scope = TenantScope(db, user, settings, secretbox)
+        stage_names = {st["key"]: st["name"] for d in scope.board_defs() for st in d["stages"]}
+        archived = scope.archived_projects()
+        return render(request, "m/pipeline.html", user=user, view="pipeline", archived=archived, stage_names=stage_names,
+                      contact_names=scope.project_contact_names(), open_list=request.query_params.get("list", ""))
 
     @app.get("/m/api/pipeline")
     def m_api_pipeline(board: str = "", opp: str = "", scope=Depends(scope_for)):
@@ -1669,10 +1691,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.get("/mailboxes")
     def mailboxes_page(request: Request, scope=Depends(scope_for)):
-        boxes = scope.mailboxes()
-        counts = {b.id: scope.message_count(b.id) for b in boxes}
-        return render(request, "mailboxes.html", user=scope.user, boxes=boxes, counts=counts,
-                      replies_off=request.query_params.get("replies") == "off")
+        q = request.query_params
+        return RedirectResponse(_settings_url("mailboxes", **{k: q.get(k) for k in ("saved", "replies", "removed", "syncing")}),
+                                status_code=303)
 
     @app.get("/mailboxes/new")
     def mailbox_new(request: Request, scope=Depends(scope_for)):
@@ -1783,18 +1804,18 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         try:
             row, raw = scope.create_token(name)
         except TokenLimitReached:
-            return RedirectResponse("/settings?tokens=full", status_code=303)
+            return RedirectResponse("/settings?page=apps&tokens=full", status_code=303)
         return render(request, "token_created.html", user=scope.user, token=raw, token_name=row.name)
 
     @app.post("/settings/tokens/{token_id}/revoke")
     def token_revoke(token_id: int, scope=Depends(scope_for)):
         scope.revoke_token(token_id)
-        return RedirectResponse("/settings?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=apps&saved=1", status_code=303)
 
     @app.post("/settings/conflicts/{conflict_id}/resolve")
     def conflict_resolve(conflict_id: int, which: str = Form(""), scope=Depends(scope_for)):
         syncapi.resolve_conflict(scope, conflict_id, which)
-        return RedirectResponse("/settings?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=apps&saved=1", status_code=303)
 
     def _undone_run(request, scope):
         rid = _id_param(request, "undone")
@@ -1832,7 +1853,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/settings/boards")
     def board_new(name: str = Form(""), scope=Depends(scope_for)):
         b, e = scope.create_board(name)
-        return RedirectResponse(f"/settings?board={b.id}&board_undo={e.id}", status_code=303)
+        return RedirectResponse(f"/settings?page=pipeline&board={b.id}&board_undo={e.id}", status_code=303)
 
     @app.post("/settings/boards/{board_id}/save")
     def board_save(board_id: int, name: str = Form(""), stage_key: list[str] = Form([]),
@@ -1840,51 +1861,60 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                    outcome_key: list[str] = Form([]), outcome_name: list[str] = Form([]),
                    scope=Depends(scope_for)):
         e = scope.save_board(board_id, name, _rows(stage_key, stage_name, stage_order), _rows(outcome_key, outcome_name))
-        return RedirectResponse(f"/settings?board={board_id}&board_undo={e.id}", status_code=303)
+        return RedirectResponse(f"/settings?page=pipeline&board={board_id}&board_undo={e.id}", status_code=303)
 
     @app.post("/settings/boards/{board_id}/delete")
     def board_delete(board_id: int, scope=Depends(scope_for)):
         e = scope.delete_board(board_id)
-        return RedirectResponse(f"/settings?board=1&board_undo={e.id}", status_code=303)
+        return RedirectResponse(f"/settings?page=pipeline&board=1&board_undo={e.id}", status_code=303)
 
     @app.post("/settings/boards/edits/{edit_id}/undo")
     def board_undo(edit_id: int, scope=Depends(scope_for)):
         scope.undo_board_edit(edit_id)
-        return RedirectResponse("/settings?board=1&saved=1", status_code=303)
+        return RedirectResponse("/settings?page=pipeline&board=1&saved=1", status_code=303)
 
     @app.post("/settings/prefs")
     async def settings_prefs(request: Request, scope=Depends(scope_for)):
+        """Words and tabs (part=words) and the waiting rhythm (part=rhythm) are two pages of the popup; each saves
+        only its own keys, so what the other page holds is never touched (rule 32). No part: both, as before."""
         f = await request.form()
         g = lambda k: str(f.get(k, ""))[:400]
         num = lambda x: str(x)[:6].isascii() and str(x)[:6].isdecimal() and len(str(x)) <= 6
-        order = []
-        for k in prefs_mod.TABS:
-            raw = g(f"order_{k}").strip()
-            order.append((int(raw) if num(raw) else 99, prefs_mod.TABS.index(k), k))
-        wd = g("waiting_days").strip()
-        try:
-            if wd and not num(wd):
-                raise prefs_mod.PrefError("Waiting days is a number from 1 to 90.")
-            scope.set_prefs({
+        part = g("part") if g("part") in ("words", "rhythm") else ""
+        changes = {}
+        if part in ("", "words"):
+            order = []
+            for k in prefs_mod.TABS:
+                raw = g(f"order_{k}").strip()
+                order.append((int(raw) if num(raw) else 99, prefs_mod.TABS.index(k), k))
+            changes.update({
                 "words": {k: g(f"w_{k}") for k in prefs_mod.WORD_KEYS},
                 "tab_order": [k for _, _, k in sorted(order)],
                 "tab_hidden": [k for k in ("crm", "pipeline") if g(f"hide_{k}") == "yes"],
-                "start_tab": g("start_tab"),
-                "waiting_days": int(wd) if wd else None,
-                "morning_days": sorted({int(x) for x in f.getlist("mday")[:7] if num(x) and int(x) <= 6}),
-                "vip": [a for a in str(f.get("vip", ""))[:6000].replace(",", "\n").split() if a][:60],
-                **({"second_language": "nl" if g("second_language") == "nl" else ""} if scope.start_lean() else {}),
-                "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox")[:20] if num(x)]
-                if len(f.getlist("needs_mailbox")) != len(scope.mailboxes()) else [],
+                **({"start_tab": g("start_tab")} if g("start_tab") and g("start_tab") != scope.prefs().get("start_tab") else {}),
+                **({"second_language": "nl" if g("second_language") == "nl" else ""} if scope.start_lean() and "second_language" in f else {}),
             })
+        wd = g("waiting_days").strip()
+        try:
+            if part in ("", "rhythm"):
+                if wd and not num(wd):
+                    raise prefs_mod.PrefError("Waiting days is a number from 1 to 90.")
+                changes.update({
+                    "waiting_days": int(wd) if wd else None,
+                    "morning_days": sorted({int(x) for x in f.getlist("mday")[:7] if num(x) and int(x) <= 6}),
+                    "vip": [a for a in str(f.get("vip", ""))[:6000].replace(",", "\n").split() if a][:60],
+                    "needs_mailboxes": [int(x) for x in f.getlist("needs_mailbox")[:20] if num(x)]
+                    if len(f.getlist("needs_mailbox")) != len(scope.mailboxes()) else [],
+                })
+            scope.set_prefs(changes)
         except prefs_mod.PrefError as e:
             raise HTTPException(400, str(e))
-        return RedirectResponse("/settings?prefs=1", status_code=303)
+        return RedirectResponse("/settings?page=" + ("morning" if part == "rhythm" else "words") + "&prefs=1&saved=1", status_code=303)
 
     @app.post("/settings/prefs/reset")
     def settings_prefs_reset(scope=Depends(scope_for)):
         scope.reset_prefs()
-        return RedirectResponse("/settings?prefs=1", status_code=303)
+        return RedirectResponse("/settings?page=words&prefs=1&saved=1", status_code=303)
 
     # --- starter packs (slice 47) ---
     def _pack_ids(form):
@@ -1969,6 +1999,33 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def settings_page(request: Request, scope=Depends(scope_for)):
         return _settings_view(request, scope)
 
+    # The settings popup: the pages in list order (General first, then the folded Advanced group).
+    SETTINGS_PAGES = (("account", "Account", False), ("mailboxes", "Mailboxes", False), ("digest", "Digest", False),
+                      ("morning", "Morning mail", False), ("look", "Look", False), ("ai", "AI", False),
+                      ("form", "Contact form", False), ("data", "Your data", True), ("contacts", "Contacts", True),
+                      ("pipeline", "Pipeline", True), ("words", "Words and tabs", True), ("apps", "Connected apps", True))
+    SETTINGS_PAGE_IDS = {p[0] for p in SETTINGS_PAGES}
+    # Old addresses and flags land on the right page: the flags redirected to /settings today, the section names
+    # of the old accordion (#sec-... and #ai in the address are read by the page script from the same table).
+    OLD_FLAG_PAGE = (("board", "pipeline"), ("board_undo", "pipeline"), ("prefs", "words"), ("password", "account"),
+                     ("intake", "form"), ("welcome", "form"), ("tokens", "apps"), ("apps", "apps"), ("ai_error", "ai"),
+                     ("undone", "contacts"))
+
+    def _settings_open_page(request, refused_section=""):
+        want = request.query_params.get("page", "")
+        if want in SETTINGS_PAGE_IDS:
+            return want, True
+        if refused_section in SETTINGS_PAGE_IDS:
+            return refused_section, True
+        for flag, page in OLD_FLAG_PAGE:
+            if request.query_params.get(flag):
+                return page, True
+        return "account", False
+
+    def _settings_url(page, **flags):
+        q = {"page": page, **{k: v for k, v in flags.items() if v not in (None, "")}}
+        return "/settings?" + urlencode(q)
+
     def _settings_view(request, scope, status=200, welcome_form=None, welcome_error="", welcome_note="",
                        refused="", refused_section="", typed=None, typed_action=""):
         zones = list(morning.COMMON_ZONES)
@@ -1976,34 +2033,65 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             zones.insert(0, scope.user.timezone)
         used, limit = scope.ai_usage(utcnow())
         intake_info = scope.intake_state()
-        return render(request, "m/settings.html", status=status, user=scope.user, view="settings", zones=zones,
+        page, explicit = _settings_open_page(request, refused_section)
+        if welcome_form is not None or welcome_error or welcome_note:
+            page, explicit = "form", True
+        mailboxes = scope.mailboxes()
+        prefs = scope.prefs()
+        tags = scope.contact_tags()
+        board_defs = scope.board_defs()
+        conflicts = syncapi.open_conflicts(scope)
+        api_tokens = scope.tokens()
+        own = scope.own_ai_state()
+        welcome = welcome_form or scope.welcome_state()
+        problems = [m for m in mailboxes if m.last_error]
+        words_changed = bool(any(prefs["words"].values()) or prefs["tab_hidden"] or prefs.get("start_tab") not in ("", "today", None))
+        status_line = {
+            "account": scope.user.email,
+            "mailboxes": (f"{len(mailboxes)}" if mailboxes else "none yet") + (f", {len(problems)} with a problem" if problems else ""),
+            "digest": (lambda n: f"{n} " + ("bucket" if n == 1 else "buckets"))(len(scope.categories())),
+            "morning": ("on, " + scope.user.morning_time) if scope.user.morning_enabled else "off",
+            "look": "this browser",
+            "ai": "off" if not scope.user.ai_enabled else "drafts on",
+            "form": "on" if intake_info["enabled"] else "off",
+            "data": "support access " + ("on" if scope.support_status()["on"] else "off"),
+            "contacts": f"{len(tags)} tags",
+            "pipeline": f"{len(board_defs)} " + ("board" if len(board_defs) == 1 else "boards"),
+            "words": "changed" if words_changed else "standard",
+            "apps": f"{len(api_tokens)}" + (f", {len(conflicts)} to settle" if conflicts else ""),
+        }
+        bad = {"mailboxes": bool(problems), "apps": bool(conflicts)}
+        show_apps = True                   # 20 Dec 2026 (owner): Connected apps is always in the Settings list
+        pages = [{"id": i, "title": t, "adv": adv, "status": status_line[i], "bad": bad.get(i, False)}
+                 for i, t, adv in SETTINGS_PAGES if i != "apps" or show_apps]
+        return render(request, "settings/_fragment.html" if request.query_params.get("fragment") == "1" else "m/settings.html",
+                      status=status, user=scope.user, view="settings", zones=zones,
+                      replies_off=request.query_params.get("replies") == "off",
+                      pages=pages, page=page, page_explicit=explicit, page_adv=any(p["adv"] and p["id"] == page for p in pages),
                       welcome_error=welcome_error, welcome_note=welcome_note,
                       refused=refused, typed_json=json.dumps(typed or {}), typed_action=typed_action,
-                      ai_used=used, ai_limit=limit, own_ai=scope.own_ai_state(), mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
+                      ai_used=used, ai_limit=limit, own_ai=own, mailroom_ai=ai is not None, ai_error=ai_mod.ERROR_TEXT.get(request.query_params.get("ai_error", ""), ""), mailroom_limit=settings.ai_monthly_limit, ai_sort_limit=settings.ai_sort_monthly_limit,
                       ai_sort_used=scope.ai_sort_usage(utcnow())[0], ai_sort_unoffered=scope.ai_sort_unoffered(),
-                      ai_providers=ai_mod.PROVIDERS, api_tokens=scope.tokens(),
-                      show_apps=True,                  # 20 Dec 2026: Connected apps is always in the Settings list
+                      ai_providers=ai_mod.PROVIDERS, api_tokens=api_tokens,
                       show_lang=scope.start_lean(),
-                      conflicts=syncapi.open_conflicts(scope), import_runs=scope.import_runs(),
+                      conflicts=conflicts, import_runs=scope.import_runs(),
                       undone=_undone_run(request, scope),
-                      rem=today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
-                      handled=scope.handled_rows(), never=scope.sender_rule_rows(),
-                      archived=scope.archived_projects(), contact_names=scope.project_contact_names(), tags=scope.contact_tags(),
-                      mailboxes=scope.mailboxes(), outbox=scope.outbox_journal(), welcome=welcome_form or scope.welcome_state(),
-                      sent_rows=[o for o in scope.outbox_journal(50) if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)],
-                      welcome_names=scope.welcome_names(scope.outbox_journal()),
+                      never=scope.sender_rule_rows(), tags=tags,
+                      mailboxes=mailboxes, mb_counts={m.id: scope.message_count(m.id) for m in mailboxes},
+                      welcome=welcome, welcome_names={},
                       corrections=scope.correction_rows(),
-                      board_defs=scope.board_defs(), board_counts=scope.board_counts(),
+                      board_defs=board_defs, board_counts=scope.board_counts(),
                       board_undo=_board_undo(request, scope),
                       intake=intake_info, intake_qr=intake_mod.qr_svg(intake_info["link"]) if intake_info["link"] else "",
-                      prefs=scope.prefs(), tab_rows=prefs_mod.tabs({**scope.prefs(), "tab_hidden": []}),
-                      default_waiting_days=settings.waiting_days, prefs_saved=request.query_params.get("prefs") == "1",
+                      prefs=prefs, tab_rows=prefs_mod.tabs({**prefs, "tab_hidden": []}),
+                      default_waiting_days=settings.waiting_days,
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
                       password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
-                      open_section=refused_section or ("login" if request.query_params.get("password") else "rhythm" if request.query_params.get("prefs") else "apps" if request.query_params.get("tokens") == "full" else (
-                          "intake" if request.query_params.get("intake") else "welcome" if (request.query_params.get("welcome") or welcome_form or welcome_error) else "boards" if request.query_params.get("board") else (
-                              "imports" if request.query_params.get("undone") else ""))),
+                      support=scope.support_status(), access_log=scope.access_log(),
+                      payment_on=settings.payment_required, backup_days=settings.backup_days,
+                      gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"),
+                      data_error=refused if refused_section == "data" else "", data_typed=(typed or {}).get("confirm", [""])[0] if typed else "",
                       tokens_full=request.query_params.get("tokens") == "full",
                       saved=request.query_params.get("saved") == "1")
 
@@ -2011,8 +2099,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # how your data is protected.
     @app.get("/settings/technical")
     def technical_page(request: Request, scope=Depends(scope_for)):
-        return render(request, "technical.html", user=scope.user, support=scope.support_status(),
-                      access_log=scope.access_log(), saved=request.query_params.get("saved") == "1")
+        return RedirectResponse(_settings_url("data", saved=request.query_params.get("saved")), status_code=303)
 
     @app.post("/settings/password")
     def password_save(request: Request, current: str = Form(""), new: str = Form(""), again: str | None = Form(None),
@@ -2020,7 +2107,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         """Set, change or remove the optional account password. Errors travel as fixed codes."""
         token = request.cookies.get(auth.SESSION_COOKIE)
         if not password_tries.allow(("change", scope.user.id), 10, utcnow()):
-            return RedirectResponse("/settings?password=tries", status_code=303)
+            return RedirectResponse("/settings?page=account&password=tries", status_code=303)
         email = scope.user.email
         try:
             if remove == "yes":
@@ -2028,27 +2115,32 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             else:
                 auth.set_password(db, scope.user, new, new if again is None else again, current, token)
         except auth.PasswordRefused as e:
-            return RedirectResponse("/settings?password=" + e.code, status_code=303)
+            return RedirectResponse("/settings?page=account&password=" + e.code, status_code=303)
         try:
             auth.password_notice(settings, mailer, email, removed=remove == "yes")
         except Exception as e:                 # the change stands; only the notice failed
             log.error("password notice failed error_type=%s", type(e).__name__)
-        return RedirectResponse("/settings?password=" + ("removed" if remove == "yes" else "set"), status_code=303)
+        return RedirectResponse("/settings?page=account&password=" + ("removed" if remove == "yes" else "set"), status_code=303)
 
     @app.post("/settings/support")
     def support_switch(on: str = Form(""), scope=Depends(scope_for)):
         scope.set_support_access(on == "yes")
-        return RedirectResponse("/settings/technical?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=data&saved=1", status_code=303)
 
     @app.post("/settings")
-    def settings_save(request: Request, morning_enabled: str = Form(""),
-                      morning_time: str = Form("08:00"), timezone: str = Form("UTC"),
-                      scope=Depends(scope_for)):
+    def settings_save(request: Request, morning_enabled: str | None = Form(None),
+                      morning_time: str | None = Form(None), timezone: str | None = Form(None),
+                      morning_form: str = Form(""), scope=Depends(scope_for)):
+        """The morning mail (Morning mail page: yes/no and time) and the time zone (Account page) are two pages;
+        a value that is not in the request keeps what is stored (rule 32)."""
+        u = scope.user
         try:
-            scope.update_morning(morning_enabled == "yes", morning_time.strip(), timezone.strip())
+            scope.update_morning(morning_enabled == "yes" if (morning_form or morning_enabled is not None) else u.morning_enabled,
+                                 u.morning_time if morning_time is None else morning_time.strip(),
+                                 u.timezone if timezone is None else timezone.strip())
         except ValueError:
             raise HTTPException(400, "Pick a time like 08:00 and a timezone from the list.")
-        return RedirectResponse("/settings?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=" + ("account" if morning_time is None and not morning_form and morning_enabled is None else "morning") + "&saved=1", status_code=303)
 
     @app.post("/settings/intake")
     def settings_intake(intake_enabled: str = Form(""), display_name: str = Form(""), intro: str = Form(""),
@@ -2057,7 +2149,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             scope.set_intake(intake_enabled == "yes", display_name, intro, auto_add == "yes")
         except intake_mod.IntakeError as e:
             raise HTTPException(400, str(e))
-        return RedirectResponse("/settings?intake=1&saved=1", status_code=303)
+        return RedirectResponse("/settings?page=form&intake=1&saved=1", status_code=303)
 
     def _welcome_refused(request, scope, e, enabled, mailbox_id, subject, body, labels, urls):
         """A refused save or test: the page again, with what was typed still in the boxes and the reason on top."""
@@ -2073,7 +2165,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         except welcome_mod.WelcomeError as e:
             return _welcome_refused(request, scope, e, welcome_enabled == "yes", mailbox_id, subject, body,
                                     link_label, link_url)
-        return RedirectResponse("/settings?welcome=1&saved=1", status_code=303)
+        return RedirectResponse("/settings?page=form&welcome=1&saved=1", status_code=303)
 
     @app.post("/settings/welcome/test")
     def settings_welcome_test(request: Request, welcome_enabled: str = Form(""), mailbox_id: str = Form(""),
@@ -2095,7 +2187,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             scope.regenerate_intake()
         except intake_mod.IntakeError as e:
             raise HTTPException(400, str(e))
-        return RedirectResponse("/settings?intake=1&saved=1", status_code=303)
+        return RedirectResponse("/settings?page=form&intake=1&saved=1", status_code=303)
 
     # --- "Let's stay in contact": the public form (slice 57, invariant 29) ---------------------------
     intake_ip = intake_mod.Limiter()
@@ -2166,14 +2258,14 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             try:
                 scope.set_ai_source(ai_source == "own")
             except ai_mod.AiError as e:
-                return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
+                return RedirectResponse("/settings?page=ai&ai_error=" + (e.code or "unreachable"), status_code=303)
         scope.set_ai(ai_enabled == "yes")
-        return RedirectResponse("/settings?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=ai&saved=1", status_code=303)
 
     @app.post("/settings/ai/sort")
     def settings_ai_sort(ai_sort: str = Form(""), scope=Depends(scope_for)):
         scope.set_ai_sort(ai_sort == "yes")
-        return RedirectResponse("/settings?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=ai&saved=1", status_code=303)
 
     # Bring your own AI (slice 61). The key is checked with the provider, kept encrypted and never shown
     # again; errors are fixed wording (no provider text, no key). Demo accounts are refused by demo_guard.
@@ -2181,13 +2273,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         try:
             fn()
         except ai_mod.AiError as e:
-            return RedirectResponse("/settings?ai_error=" + (e.code or "unreachable"), status_code=303)
+            return RedirectResponse("/settings?page=ai&ai_error=" + (e.code or "unreachable"), status_code=303)
         except HTTPException:
             raise
         except Exception as e:
             log.warning("own ai failed error_type=%s", type(e).__name__)
-            return RedirectResponse("/settings?ai_error=unreachable", status_code=303)
-        return RedirectResponse("/settings?saved=1", status_code=303)
+            return RedirectResponse("/settings?page=ai&ai_error=unreachable", status_code=303)
+        return RedirectResponse("/settings?page=ai&saved=1", status_code=303)
 
     @app.post("/settings/ai/key")
     def settings_ai_key(provider: str = Form(""), api_key: str = Form(""), scope=Depends(scope_for)):
@@ -2204,7 +2296,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/settings/ai/key/remove")
     def settings_ai_key_remove(scope=Depends(scope_for)):
         scope.remove_own_key()
-        return RedirectResponse("/settings?saved=1", status_code=303)
+        return RedirectResponse("/settings?page=ai&saved=1", status_code=303)
 
     # The unsubscribe link in each morning mail: opening it changes nothing,
     # the button on the page does (a POST, so mail scanners cannot trigger it).
@@ -2552,8 +2644,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             "Content-Disposition": 'attachment; filename="mailroom-data.zip"'})
 
     @app.get("/data")
-    def data_page(request: Request, scope=Depends(scope_for)):
-        return _data_view(request, scope)
+    def data_page(request: Request, scope=Depends(scope_for), db=Depends(get_db)):
+        # Your data is a page of the settings popup. A locked account (rule 13) has no popup: it keeps the plain page.
+        if scope.user.is_demo or (settings.payment_required and not payments.is_unlocked(db, settings, scope.user)):
+            return _data_view(request, scope)
+        return RedirectResponse(_settings_url("data", saved=request.query_params.get("saved")), status_code=303)
 
     def _data_view(request, scope, status=200, error="", typed=""):
         gone = utcnow() + timedelta(days=settings.backup_days)
@@ -2576,7 +2671,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/data/monthly")
     def data_monthly(monthly: str = Form(""), scope=Depends(scope_for)):
         scope.set_export_monthly(monthly == "yes")
-        return RedirectResponse("/data", status_code=303)
+        if settings.payment_required and not payments.is_unlocked(scope.db, settings, scope.user):
+            return RedirectResponse("/data", status_code=303)     # a locked account keeps the plain Your data page (rule 13)
+        return RedirectResponse("/settings?page=data&saved=1", status_code=303)
 
     @app.get("/data/changes")
     def data_changes(request: Request, scope=Depends(scope_for)):
@@ -2585,7 +2682,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/data/delete")
     def data_delete(request: Request, confirm: str = Form(""), scope=Depends(scope_for)):
         if confirm.strip().lower() != "delete":
-            return _data_view(request, scope, status=400, error="Type the word delete to confirm.", typed=confirm[:40])
+            msg = "Type the word delete to confirm."
+            if settings.payment_required and not payments.is_unlocked(scope.db, settings, scope.user):
+                return _data_view(request, scope, status=400, error=msg, typed=confirm[:40])
+            return _settings_view(request, scope, status=400, refused=msg, refused_section="data",
+                                  typed={"confirm": [confirm[:40]]}, typed_action="/data/delete")
         scope.delete_everything()
         resp = render(request, "deleted.html", user=None, backup_days=settings.backup_days,
                       gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"))

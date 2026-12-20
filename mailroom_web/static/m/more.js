@@ -1,6 +1,6 @@
+/* The header: the Help menu (Esc and a click outside close it) and, for the demo, the light/dark switch. */
 (function () {
-  var d = document.getElementById("mmore");
-  if (!d) return;
+  var d = document.getElementById("hmenu");
   var toggle = document.getElementById("theme-toggle");
   if (toggle) toggle.addEventListener("click", function () {
     var root = document.documentElement;
@@ -9,11 +9,7 @@
     root.setAttribute("data-appearance", next);
     try { localStorage.setItem("mr-theme", next); } catch (e) {}
   });
-  var close = document.getElementById("mmoreClose");
-  if (close) {
-    close.hidden = false;
-    close.addEventListener("click", function () { d.open = false; });
-  }
+  if (!d) return;
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && d.open) { d.open = false; d.querySelector("summary").focus(); }
   });

@@ -1,6 +1,6 @@
 """Your own words everywhere (slice 64). Pure text functions: no database, no logging, no mailbox.
 
-A user's words (Settings > Words, tabs and rhythm: contact/contacts, project/projects) replace the default words
+A user's words (Settings > Words and tabs: contact/contacts, project/projects) replace the default words
 in every piece of fixed interface text: templates, the page scripts and the plain error lines. One function
 (`Rewriter.text`) does it for all three, so no screen has its own copy of the rule.
 

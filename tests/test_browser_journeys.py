@@ -225,13 +225,20 @@ class Walk:
         assert not self.blocked, f"the browser blocked or broke something on {where}: {self.blocked}"
 
     def more(self, name):
-        """Open a place that sits under More. On a desktop the top bar holds only Today, Contacts, Projects
-        and Settings (the Mac shell, slice 35); Settings and Projects are tabs there, the rest is under More."""
+        """Open a place that used to sit under More. Now: Settings is the gear in the header, Help is the Help menu,
+        Your data and Mailboxes are pages of the settings popup, Admin is the link under its list."""
         page = self.page
-        if self.phone or name not in ("Projects", "Settings"):
+        if name == "Settings":
+            page.locator(".tabs a.gear").click()
+        elif name == "Help":
             page.locator(".tabs summary").click()
             page.wait_for_timeout(450)                   # presses right after a sheet opens are ignored
-            page.locator(".tabs .panel").get_by_role("link", name=name, exact=True).click()
+            page.locator(".tabs .panel").get_by_role("link", name="Help pages", exact=True).click()
+        elif name == "Your data":
+            self.go("/settings?page=data")
+        elif name == "Admin":
+            self.go("/settings?page=account")
+            page.locator("#spNav").get_by_role("link", name="Admin", exact=True).click()
         else:
             page.locator(".tabs").get_by_role("link", name=name, exact=True).click()
 
@@ -394,7 +401,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     page.get_by_role("heading", name="Admin").wait_for()
     w.snap("admin")
     w.go("/mailboxes")
-    page.get_by_role("link", name="Edit Work").click()
+    page.get_by_role("button", name="Edit", exact=True).click()
     w.snap("mailbox-edit")
     w.go("/no-such-page")
     w.snap("not-found")

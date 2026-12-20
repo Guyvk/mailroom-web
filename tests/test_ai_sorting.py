@@ -109,7 +109,7 @@ def test_off_by_default_nothing_is_sent():
     assert user(site).ai_sort_enabled is False
     assert run(site, ai)["asked"] == 0 and ai.calls == []
     page = c.get("/settings").text
-    assert "Let AI sort what my rules don" in page and '<option value="no" selected>Off</option>' in page.split('id="ai_sort"')[1]
+    assert "Let AI sort what my rules don" in page and "checked" not in page.split('id="ai_sort"')[1].split(">")[0]    # the switch is off
     site.post(c, "/settings/ai/sort", {"ai_sort": "yes"})
     assert user(site).ai_sort_enabled is True and run(site, ai)["asked"] == 1
     site.post(c, "/settings/ai/sort", {"ai_sort": "no"})

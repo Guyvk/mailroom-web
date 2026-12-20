@@ -71,7 +71,7 @@ def main(argv=None, session_factory=None, settings=None):
                 accesslog.record(db, "cli_token_create", "system", user_id=user.id)
                 db.commit()
             except TokenLimitReached:
-                print(f"That account already has {MAX_TOKENS} tokens. Revoke one in Settings first.", file=sys.stderr)
+                print(f"That account already has {MAX_TOKENS} tokens. Revoke one in Settings > Connected apps first.", file=sys.stderr)
                 return 1
             print(raw)
             return 0

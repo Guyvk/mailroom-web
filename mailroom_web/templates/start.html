@@ -22,5 +22,5 @@
 {% if runs %}<section class="card"><h2>Added before</h2>
 {% for r in runs %}<div class="srow"><span>{{ r.pack_ids }}</span> <span class="hint show">{{ r.created_at|day }}</span>
 {% if r.undone_at %}<span>Undone</span>{% else %}<form method="post" action="/start/runs/{{ r.id }}/undo" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Undo</button></form>{% endif %}</div>{% endfor %}</section>{% endif %}
-<p><a href="/settings">Back to Settings</a></p>
+<p><a href="/getting-started">Back to Getting started</a></p>
 {% endblock %}

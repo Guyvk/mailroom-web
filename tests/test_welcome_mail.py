@@ -102,7 +102,7 @@ def test_welcome_goes_to_the_typed_address_only_and_is_filed_in_sent(site):
     (row,) = box(site)
     assert row.status == "sent" and row.filed is True and row.body_text == "" and row.to_json == "[]" and row.subject == ""
     assert entries(site)[0].welcome == "sent"
-    page = c.get("/settings").text
+    page = c.get("/m/today").text
     assert "Welcome mail to Ada Lovelace" in page
 
 
@@ -292,7 +292,7 @@ def test_tenants_are_separate(site):
     tr = FakeTransport()
     run_worker(site, tr)
     assert len(tr.sent) == 2 and {p["from_address"] for p, _, _ in tr.sent} == {"me@example.com", "b@example.com"}
-    assert "Welcome mail to Ada Lovelace" in ca.get("/settings").text
+    assert "Welcome mail to Ada Lovelace" in ca.get("/m/today").text
 
 
 # --- export, delete, hygiene -------------------------------------------------------------------------

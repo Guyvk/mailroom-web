@@ -220,7 +220,7 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
     @app.post("/import/runs/{run_id}/undo")
     def import_undo(run_id: int, scope=Depends(scope_for)):
         run = scope.undo_import(run_id)
-        return RedirectResponse(f"/settings?undone={run.id}#sec-imports", status_code=303)
+        return RedirectResponse(f"/settings?page=contacts&undone={run.id}", status_code=303)
 
     # --- CardDAV (read-only) -----------------------------------------------------------------
     def dav_records(url, user, password):

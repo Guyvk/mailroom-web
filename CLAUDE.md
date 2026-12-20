@@ -85,10 +85,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    The one-click link in an invite mail (`/auth/welcome`, owner decision 18 Dec) lives 14 days: it can only create the
    invited address's account, never sign in an existing one, and asks first in a browser signed in as someone else. Sessions
    are server-side rows, cookie HttpOnly, SameSite=Lax, Secure on https. **Optional password (owner decision 18 Dec):** set only by a
-   signed-in user under Settings, Logging in; stored as a salted scrypt hash, never logged, shown or exported; 10+ characters; tries are limited
+   signed-in user under Settings > Account; stored as a salted scrypt hash, never logged, shown or exported; 10+ characters; tries are limited
    per address and per IP; unknown address, no password and wrong password get one answer; it never creates an account (the address was proven
    first). Changing or removing it needs the current password or a sign-in less than 30 minutes old, ends all other sessions and mails a
-   notice. The email link always keeps working. Settings > Logging in (top of Settings) asks for one box with Show. Tests: `tests/test_password.py`.
+   notice. The email link always keeps working. Settings > Account (the first page of Settings) asks for one box with Show. Tests: `tests/test_password.py`.
 8. **Mailbox failures stay local.** One mailbox failing never affects another;
    a failed sync stores nothing but its own `last_error`.
 9. **Limits:** max 6 mailboxes per user (server-side); stored mail deleted after 12 months.
@@ -220,7 +220,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     a name-only match is NEVER merged on its own (it goes to "might be the same person": Keep both is the default); existing
     values are never overwritten unless the user ticks "replace" for that field (never for "check again"); a contact the user
     removed ("Not a contact") is not brought back; every imported contact carries "Imported from <source>, <date>". The whole
-    import is undone from the toast or Settings > Imports for 30 days: it removes exactly what it created and restores what it
+    import is undone from the toast or Settings > Contacts > Imports for 30 days: it removes exactly what it created and restores what it
     filled, and anything edited since is kept and listed. 10 imports a day per user; nothing from a file is logged (counts
     only); imported contacts never count as "waiting on you". CardDAV is read-only: only PROPFIND, REPORT and GET leave through
     `GuardedDav`, private hosts are refused on every hop, the app password is encrypted like a mailbox password and never shown.
@@ -258,8 +258,8 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     import, sync API and undo of a card edit only add tags while there is room. Tags and fields are in the export and in delete-everything;
     demo accounts get 403. Not synced through the sync API (invariant 25 stays contacts and projects). Tests: `tests/test_tags.py`.
 
-29. **The intake form is narrow.** "Let's stay in contact" (`intake.py`, `intakescope.py`, `GET/POST /hi/<token>`, Settings > Let's stay in
-    contact) is OFF until the user switches it on (a name people will see is required first). The private link `/hi/<32 random characters>` is
+29. **The intake form is narrow.** "Let's stay in contact" (`intake.py`, `intakescope.py`, `GET/POST /hi/<token>`, Settings > Contact
+    form) is OFF until the user switches it on (a name people will see is required first). The private link `/hi/<32 random characters>` is
     stored hashed (lookup) and encrypted (so the owner can see it again), never in clear; regenerate kills the old link at once; off, unknown,
     locked and demo accounts all answer the same plain 404; `intake.lookup` (link token -> its user) is the only system-level lookup, after
     which everything goes through `TenantScope`. The page is public, `noindex`, and shows the guest only the owner's chosen name and one-line
@@ -287,7 +287,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Open). On arrival a possible duplicate is worked out once and stored as an id (`dup_contact_id`): a visible contact of the same user
     with the same email (any of its addresses), the same phone (last 9 digits) or the same full name (2+ words); shown as "Might
     already be in your CRM". Nothing is added, merged or filled without the user's press (`/m/api/people/<id>/add|merge|not-same`, each
-    with its undo route), except that Settings > Let's stay in contact > "Add new people straight away" (off by default) adds an entry
+    with its undo route), except that Settings > Contact form > "Add new people straight away" (off by default) adds an entry
     that arrives with no possible duplicate; a possible duplicate always waits. Add makes a contact (source `intake`, not counted in the
     50-a-day hand-made cap) with the catch-up day as its follow-up (an ordinary reminder), the note "Added themselves through Let's stay
     in contact on <date>" plus their note, and web addresses in their note moved to links; undo = `discard_contact` (same limits as a
@@ -304,7 +304,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     links that do not fit on a new contact stay in its note. Only https:// and www. addresses become links (www. needs a word boundary;
     http:// stays in the note). Dismissed entries are deleted by the worker 30 days after the press (a third party's details with no contact). Collected rows stay (export, delete-everything). No entry text is logged.
     Tests: `tests/test_intake.py`, `tests/test_intake_people.py`.
-    **The welcome mail (slice 59), the ONE automatic send (owner-authorised amendment of invariants 1 and 5):** Settings > Welcome mail
+    **The welcome mail (slice 59), the ONE automatic send (owner-authorised amendment of invariants 1 and 5):** Settings > Contact form > Welcome mail
     (`welcome.py`, `welcomescope.py`, `WelcomeSetting`) is OFF until the user switches it on, which needs a subject, a message and a
     mailbox of theirs that can send (an SMTP server and a login that is an address; else the switch says why it cannot). The user
     writes the template (subject up to 150, message up to 3000 characters, plain text, their own links typed in, `{first_name}` filled
@@ -322,7 +322,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     and demo; the worker skips locked users). `sender.py` is still the only place that sends: the worker hands the row to SMTP by the
     same guarded UPDATE (queued -> sending), at most once; a crash ends `uncertain`, a refusal `failed`, never retried; the content is
     wiped when the row is final; a copy is filed in Sent by the one APPEND like a reply (a failed APPEND never causes a resend); the
-    entry carries a mark (`welcome`: queued, sent, failed, uncertain, skipped, cancelled); Settings > Sent shows "Welcome mail to <name>" with
+    entry carries a mark (`welcome`: queued, sent, failed, uncertain, skipped, cancelled); the Sent list on the Digest shows "Welcome mail to <name>" with
     the time (the name is read from the entry, so no new content is stored). A failure is one quiet log line (class name only) and
     that mark. Welcome settings and the count of welcomed addresses are in the export (never the hashes), settings and log hashes are
     removed by delete-everything. Neither module imports IMAP/SMTP code or logs. **Slice 69 (the Mac's welcome, carbon copy):** the message takes `{first_name}` and `{name}` (the whole name, only when every word looks like a name, else the first name or "there"), plus up to 10 links (label + `https://`/`mailto:` address, sealed `links_json`) added under it as `[label](url)` lines, which go out twice from that one string: text with the address beside the words and an HTML part with real anchors (`sender.render_html`: escape first; only http, https, mailto become an href; no link, no second part). **Send me a test** queues one outbox row (kind `welcome`, no entry) to the sending mailbox's own address only, not saved, not a welcome (no log row, not in the daily cap), at most 10 an hour. A refused save re-shows Settings with everything typed still in the boxes. Tests: `tests/test_welcome_mail.py`, `tests/test_phone_form.py`.
@@ -355,7 +355,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     (a value can only really be sealed while a data key exists); the migrations use no live model list.
     Operator CLI tools that open an account (`tokens create`, `setupfile`, `encrypt_existing`) write that account's staff
     access log (actor `system`); the public intake form opens the owner's key per guest request.
-    `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Technical settings,
+    `rotate.py --kek` re-wraps all DEKs all-or-nothing. Support access (`User.support_until`, Settings > Your data (Support access),
     off by default, 24 h, logged) and the staff access log (`access_log`, `accesslog.py`, fixed codes and ids only, shown
     under Your data, "Mailroom staff access: none") are the only ways staff touch content; the other is a feedback
     screenshot the user ticked to attach, and a picture chosen without the tick is never stored (owner decision, point b14:
@@ -366,7 +366,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     to work while the user is away. Tests: `tests/test_encryption.py`; TOMs: `docs/legal/TOMS.md`.
 
 31. **Your own words are rewritten only in fixed text (slice 64).** `words.py` (`Rewriter`, pure text, no database, no
-    logging) puts the user's words (Settings > Words: contact/contacts, project/projects; a missing plural is the word + s)
+    logging) puts the user's words (Settings > Words and tabs: contact/contacts, project/projects; a missing plural is the word + s)
     in place of Contact(s), CRM, Project(s), Opportunity/ies and Pipeline in templates (a Jinja extension rewrites static
     template text and `{% %}` strings at compile time, never a `{{ value }}`), in the page scripts (`/static/m/*.js` is served
     per user, private and uncached, string literals only; a lone word the source marks `/*w*/` is wording) and in plain
@@ -397,7 +397,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   (`/mailboxes/new` opens the form for the address it signed in with). Its first sign-in marks it "new" in the existing prefs row
   (`prefs.start`, `startscope.py`; no migration): the morning mail is OFF until it answers yes on the Getting started card (asked once;
   time zone from the browser cookie while the zone is untouched), its starter set leaves Music industry out (it comes with the Music &
-  creative set), and the card (skippable at every step, `/getting-started`, linked from Settings and Help) shows what is done from real
+  creative set), and the card (skippable at every step, `/getting-started`, linked from Help) shows what is done from real
   state. An account without that mark (every older account) sees none of it (rule 32; `tests/test_simple_start.py`). A work address is
   looked up once (`domainlookup.py`, rule 10's spirit): only the domain goes to two fixed hosts, no redirects, 2 s, never a host the
   domain controls, no private names, any failure gives today's form; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
@@ -429,6 +429,15 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   sender who is not in the CRM opens the dialog in its "add a new contact" face, Add makes both (nothing saved before Add); one
   opportunity can be deleted (Undo); several possible duplicates share one box; import preview ticks "Keep both" rows and says how many
   repeated rows were combined; Connected apps is always in the Settings list. Tests: `tests/test_browser_persona_fixes.py` (`-m browser`).
+- **One settings popup (20 Dec 2026, `docs/settings-popup/`).** The gear in the header opens Settings over the page you are on
+  (`popup.js` fetches `/settings?fragment=1`); `/settings` draws the same popup in place and works without JavaScript (every page is
+  in the HTML, only the open one is shown; list items are real links to `/settings?page=<id>`). Pages: Account, Mailboxes, Digest,
+  Morning mail, Look, AI, Contact form, then the folded Advanced group: Your data, Contacts, Pipeline, Words and tabs, Connected apps
+  (one small template each in `templates/settings/`). Old flags (`?board=`, `?prefs=`, `?password=`, `?intake=`, `?welcome=`, `?tokens=`,
+  `?apps=`, `?ai_error=`, `?undone=`), the `#sec-...` and `#ai` anchors, `/settings/technical`, `/mailboxes` and `/data` still land on the
+  right page. Reminders, Handled and Sent are lists on the Digest, Archived is under the Pipeline board, Start again is on Getting started.
+  The More menu is gone; a stored tab order that holds "settings" stays stored and is just not drawn. Forms that hold half of a stored
+  thing post only their half (`/settings/prefs` takes `part=words|rhythm`, `/settings` keeps the values it was not sent): rule 32.
 - Portable SQL only (SQLite dev/tests, Postgres production). No SQLite-only functions.
 - Dates are timezone-aware UTC (`UTCDateTime` type refuses naive values).
 - Tests inject a fake IMAP (`tests/fakeimap.py`), a memory mailer and a stub

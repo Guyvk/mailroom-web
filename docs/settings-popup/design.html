@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mailroom menu redesign</title>
+<meta name="claude:search" content="A working mock of one settings popup for the Mailroom web app, replacing its long Settings page, the More menu and the loose pages. Each of the 12 settings pages has a feedback strip to mark it General or Advanced, approve or reject it and leave a note. A list shows where every current section and menu item went, with counts before and after.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Layout idea: a quiet feedback strip (violet, dashed) on top of a framed, working mock of Mailroom
+   (its own tokens, light and dark); the "where it went" list and one overall note underneath. */
+:root,.stage[data-look="light"]{
+  color-scheme:light;
+  --bg:#f8f9ff;--surface-lowest:#eff4ff;--surface:#ffffff;--surface-high:#f4f7ff;--surface-highest:#e5eeff;
+  --border:#e2e8f0;--border-strong:#c6c6cd;--btn-line:#94a3b8;--btn-line-hover:#475569;--btn-fill:#ffffff;
+  --ink:#0f172a;--muted:#5b6b82;--muted-bright:#334155;
+  --primary:#0f172a;--on-primary:#ffffff;--primary-hover:#1e293b;
+  --accent:#2563eb;--accent-bright:#1d4ed8;--accent-fill:rgba(37,99,235,.10);--focus-ring:rgba(37,99,235,.22);
+  --error:#ba1a1a;--error-fill:rgba(186,26,26,.09);--warn:#92400e;--warn-fill:rgba(202,138,4,.16);
+  --tick-off:#cbd5e1;--header-bg:rgba(248,249,255,.92);--scrim:rgba(15,23,42,.45);--float:rgba(255,255,255,.97);
+  /* feedback chrome: never used inside the product mock except for small "moved" marks */
+  --fb:#6d28d9;--fb-fill:rgba(109,40,217,.07);--fb-line:rgba(109,40,217,.45);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0d1420;--surface-lowest:#0a1019;--surface:#131c2b;--surface-high:#1a2537;--surface-highest:#223146;
+    --border:#243247;--border-strong:#33455f;--btn-line:#3d5170;--btn-line-hover:#6b83a6;--btn-fill:#16202f;
+    --ink:#eaf1ff;--muted:#8fa3bd;--muted-bright:#c3d2e6;
+    --primary:#ffffff;--on-primary:#0d1420;--primary-hover:#e2e2e2;
+    --accent:#5b8dff;--accent-bright:#8ab0ff;--accent-fill:rgba(91,141,255,.16);--focus-ring:rgba(91,141,255,.30);
+    --error:#ffb4ab;--error-fill:rgba(255,180,171,.12);--warn:#f5c563;--warn-fill:rgba(245,197,99,.16);
+    --tick-off:#31435c;--header-bg:rgba(13,20,32,.9);--scrim:rgba(4,8,14,.72);--float:rgba(19,28,43,.97);
+    --fb:#c4b0ff;--fb-fill:rgba(196,176,255,.10);--fb-line:rgba(196,176,255,.5);
+  }
+}
+:root[data-theme="dark"],.stage[data-look="dark"]{
+  color-scheme:dark;
+  --bg:#0d1420;--surface-lowest:#0a1019;--surface:#131c2b;--surface-high:#1a2537;--surface-highest:#223146;
+  --border:#243247;--border-strong:#33455f;--btn-line:#3d5170;--btn-line-hover:#6b83a6;--btn-fill:#16202f;
+  --ink:#eaf1ff;--muted:#8fa3bd;--muted-bright:#c3d2e6;
+  --primary:#ffffff;--on-primary:#0d1420;--primary-hover:#e2e2e2;
+  --accent:#5b8dff;--accent-bright:#8ab0ff;--accent-fill:rgba(91,141,255,.16);--focus-ring:rgba(91,141,255,.30);
+  --error:#ffb4ab;--error-fill:rgba(255,180,171,.12);--warn:#f5c563;--warn-fill:rgba(245,197,99,.16);
+  --tick-off:#31435c;--header-bg:rgba(13,20,32,.9);--scrim:rgba(4,8,14,.72);--float:rgba(19,28,43,.97);
+  --fb:#c4b0ff;--fb-fill:rgba(196,176,255,.10);--fb-line:rgba(196,176,255,.5);
+}
+:root{
+  --font-display:'Geist','Inter',-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;
+  --font-body:'Geist','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  --r:4px;--r-md:6px;--r-lg:8px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--font-body);letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fbx :focus-visible{outline-color:var(--fb)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px 48px}
+.grow{flex:1 1 auto}
+
+/* ---------- feedback chrome (not Mailroom) ---------- */
+.top{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:12px 0 10px}
+.top h1{font:600 16px/1.3 var(--font-display);letter-spacing:-.02em;margin:0}
+.state{font-size:12px;color:var(--muted);min-height:18px}
+.state.bad{color:var(--warn)}
+.fbtag{font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fb)}
+.seg{display:inline-flex;border:1px solid var(--fb-line);border-radius:var(--r);overflow:hidden;flex:none}
+.seg button{border:0;background:transparent;padding:6px 11px;font-size:13px;font-weight:500;color:var(--muted-bright);min-height:32px}
+.seg button+button{border-left:1px solid var(--fb-line)}
+.seg button[aria-pressed="true"]{background:var(--fb);color:var(--bg);font-weight:600}
+.seg.plain{border-color:var(--btn-line)}
+.seg.plain button+button{border-left-color:var(--btn-line)}
+.seg.plain button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.strip{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px}
+.strip-in{border:1px dashed var(--fb-line);background:var(--fb-fill);border-radius:var(--r-lg);padding:9px 12px;
+  display:grid;grid-template-columns:auto auto auto minmax(160px,1fr);gap:8px 12px;align-items:center}
+.who{display:flex;align-items:center;gap:6px;min-width:0}
+.who b{font-size:14px;font-weight:600;white-space:nowrap}
+.who .n{font-size:12px;color:var(--muted);white-space:nowrap}
+.step{border:1px solid var(--fb-line);background:transparent;border-radius:var(--r);width:30px;height:30px;padding:0;color:var(--fb);font-size:16px;line-height:1;flex:none}
+.note{width:100%;min-height:34px;resize:none;overflow:hidden;border:1px solid var(--fb-line);border-radius:var(--r);
+  background:var(--surface);padding:6px 10px;font-size:14px;line-height:1.45;display:block}
+.note::placeholder{color:var(--muted)}
+.was{grid-column:1/-1;font-size:12px;color:var(--muted);margin:0}
+.was b{font-weight:600;color:var(--muted-bright)}
+.sect{margin:28px 0 0}
+.sect h2{font:600 16px/1.3 var(--font-display);letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:0 0 4px;padding:0;list-style:none}
+.counts li{border:1px solid var(--border);border-radius:var(--r);background:var(--surface);padding:9px 12px;font-size:13px;color:var(--muted)}
+.counts b{display:block;font:600 17px/1.35 var(--font-body);color:var(--ink);font-variant-numeric:tabular-nums}
+.counts s{text-decoration:none;color:var(--muted);font-weight:400}
+.mapgrid{columns:2 430px;column-gap:28px}
+.mapg{break-inside:avoid}
+.mapg h3{font:600 12px/1.3 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;padding-top:14px}
+.maprow{display:grid;grid-template-columns:minmax(0,10fr) minmax(0,13fr);gap:2px 12px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;align-items:baseline}
+.maprow .f{color:var(--ink);font-weight:500}
+.maprow .t{color:var(--muted);min-width:0}
+.maprow .t button{border:0;background:none;padding:0;color:var(--accent);font-weight:500;text-align:left}
+.maprow .t button:hover{text-decoration:underline}
+.maprow .k{color:var(--ink);font-weight:500}
+.overall{width:100%;min-height:96px;resize:vertical;border:1px solid var(--fb-line);border-radius:var(--r-lg);background:var(--surface);padding:10px 12px;font-size:14px;line-height:1.5;display:block}
+@media (max-width:860px){
+  .strip-in{grid-template-columns:auto minmax(0,1fr)}
+  .strip-in .who,.strip-in .notew{grid-column:1/-1}
+  .strip-in .seg{justify-self:start}
+}
+@media (max-width:700px){
+  .strip{position:static}
+  .seg button{min-height:44px;padding:6px 10px}
+  .who{flex-wrap:wrap}
+  .who .fbtag{flex:1 0 100%}
+  .step{width:44px;height:44px}
+  .note,.overall{font-size:16px;min-height:44px}
+  .maprow{grid-template-columns:minmax(0,1fr)}
+  .maprow .t button{min-height:32px}
+  #viewSeg{display:none}
+}
+
+/* ---------- the mock: Mailroom ---------- */
+.stage{position:relative;height:740px;border:1px solid var(--border-strong);border-radius:var(--r-lg);overflow:hidden;
+  background:var(--bg);color:var(--ink);font-size:14px}
+.mh{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;min-height:60px;padding:12px 24px;background:var(--header-bg);border-bottom:1px solid var(--border);position:relative;z-index:2}
+.logo{font:700 22px/1 var(--font-display);letter-spacing:-.04em}
+.logo span{color:var(--accent)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:1px solid transparent;background:none;border-radius:var(--r);padding:7px 15px;font:500 14px/1 var(--font-body);color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab.on{background:var(--surface-highest);border-color:var(--border);color:var(--primary);font-weight:600}
+.tab b{font:600 12px/1 var(--font-mono);letter-spacing:.04em;color:var(--muted)}
+.tab.on b{color:var(--accent)}
+.tab .tn{font:600 12px/1 var(--font-body);padding:2px 8px;border-radius:999px;background:var(--accent-fill);color:var(--ink);letter-spacing:0}
+.ico{position:relative;border:1px solid transparent;background:none;border-radius:var(--r);width:36px;height:36px;padding:0;display:inline-grid;place-items:center;color:var(--muted)}
+.ico:hover,.ico[aria-expanded="true"]{color:var(--ink);background:var(--surface-highest);border-color:var(--border)}
+.ico .pip{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--error);box-shadow:0 0 0 2px var(--bg)}
+.pop{position:absolute;right:24px;top:54px;z-index:25;min-width:230px;display:grid;gap:2px;padding:8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pop button{display:flex;align-items:center;min-height:40px;padding:0 12px;border:0;border-radius:var(--r);background:none;font-size:14px;font-weight:500;text-align:left}
+.pop button:hover{background:var(--surface-high)}
+.mview{padding:26px 24px;max-width:1040px;margin:0 auto}
+.lede{font:600 26px/1.2 var(--font-display);letter-spacing:-.02em;margin:0 0 14px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--btn-line);background:var(--surface);border-radius:var(--r);padding:8px 11px;font-size:14px;line-height:1;white-space:nowrap}
+.pill i,.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.pill b{font:600 12px/1 var(--font-mono);color:var(--muted)}
+.lists{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:8px 0 14px;font-size:13px}
+.lnk{border:0;background:none;padding:0;color:var(--accent);font-weight:500;text-align:left}
+.lnk:hover{text-decoration:underline}
+.lists .lnk{color:var(--muted-bright)}
+.moved{font:600 12px/1 var(--font-mono);letter-spacing:.04em;color:var(--fb);border:1px dashed var(--fb-line);border-radius:var(--r);padding:2px 5px;margin-left:4px;white-space:nowrap}
+.msg{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:15px 17px;margin-bottom:8px}
+.stage.dense .msg{padding:8px 17px}
+.av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--surface-highest);color:var(--muted-bright);font:600 12px/1 var(--font-mono)}
+.msg .m{min-width:0;flex:1}
+.msg .w{font-weight:600}
+.msg .a{color:var(--muted);font-size:13px;margin-left:6px}
+.msg .s{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.col{background:var(--surface-lowest);border:1px solid var(--border);border-radius:var(--r);padding:10px;min-height:150px}
+.col h4{font:600 12px/1.3 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.pc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:9px 11px;margin-bottom:6px;font-size:13px;font-weight:500}
+.vhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.vhead .lede{margin:0}
+.mtoast{position:absolute;left:16px;top:72px;z-index:60;background:var(--float);border:1px solid var(--accent);border-radius:var(--r);padding:9px 14px;font-size:13px;font-weight:500;max-width:calc(100% - 32px)}
+
+.btn{font:500 14px/1 var(--font-body);padding:9px 16px;border-radius:var(--r);border:1px solid var(--btn-line);background:var(--btn-fill);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px}
+.btn:hover:not(:disabled){border-color:var(--btn-line-hover);background:var(--surface-highest)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:600}
+.btn.primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn.sm{font-size:13px;padding:6px 12px;min-height:30px}
+.btn.danger{border-color:var(--error);color:var(--error)}
+.btn.danger:hover:not(:disabled){background:var(--error-fill)}
+.btn:disabled{opacity:.4;cursor:default}
+.fixb{background:var(--btn-fill);border:1px solid var(--btn-line);border-radius:var(--r);color:var(--muted);padding:4px 9px;font:500 12px/1.5 var(--font-mono);letter-spacing:.04em;text-transform:uppercase}
+.fixb:hover{border-color:var(--btn-line-hover);color:var(--ink)}
+.tag{font:600 12px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:var(--r);background:var(--surface-highest);color:var(--muted)}
+.tag.red{background:var(--error-fill);color:var(--error)}
+
+/* the popup: PD's shape (tabs left, pane scrolls), Mailroom's tokens */
+.ov{position:absolute;inset:0;z-index:20;background:var(--scrim);display:flex;justify-content:center;padding:22px 16px}
+.modal{width:100%;max-width:1040px;display:flex;flex-direction:column;min-height:0;background:var(--bg);border:1px solid var(--border-strong);border-radius:var(--r-lg);overflow:hidden}
+.set-h{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border);flex:none}
+.set-h h2{font:600 18px/1.3 var(--font-display);letter-spacing:-.02em;margin:0;flex:1}
+.back{display:none}
+.set-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;padding:14px 18px;flex:1;min-height:0}
+.set-nav{align-self:start;max-height:100%;overflow:auto;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:8px;display:flex;flex-direction:column;gap:2px}
+.ni{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 6px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:var(--r);padding:7px 9px}
+.ni b{font-size:13.5px;font-weight:600;color:var(--ink);grid-column:1}
+.ni span{font-size:12px;color:var(--muted);line-height:1.4;grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni span.bad{color:var(--error)}
+.ni .mk{grid-column:2;grid-row:1/3;font:600 12px/1 var(--font-mono);color:var(--fb);min-width:12px;text-align:center}
+.ni:hover{background:var(--surface-high)}
+.ni.on{background:var(--accent-fill);border-color:var(--accent)}
+.ni.on b{color:var(--accent-bright)}
+.ni.flash{outline:2px dashed var(--fb);outline-offset:-2px}
+.advb{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);margin-top:6px;padding:11px 9px 7px;
+  font:600 12px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.advb:hover{color:var(--ink)}
+.advb .c{flex:1;text-align:right;letter-spacing:0}
+.advb .ch{width:10px;text-align:center}
+.advg{display:flex;flex-direction:column;gap:2px}
+.navfoot{border-top:1px solid var(--border);margin-top:6px;padding:9px 9px 3px;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.set-main{min-width:0;min-height:0;overflow:auto;padding-bottom:8px}
+.set-sec{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.set-sec-h{display:flex;align-items:baseline;gap:9px;padding:13px 16px;border-bottom:1px solid var(--border)}
+.set-sec-h .t{font:600 17px/1.3 var(--font-display);letter-spacing:-.02em;flex:none}
+.set-sec-h .p{font-size:12px;color:var(--muted);flex:1;text-align:right}
+.set-sec-b{padding:14px 16px 16px}
+.d{font-size:13px;color:var(--muted);margin:0 0 11px;line-height:1.5;max-width:64ch}
+.sub{display:flex;align-items:baseline;gap:9px;margin:20px 0 10px;padding-top:15px;border-top:1px solid var(--border);font-size:14px;font-weight:600}
+.set-sec-b>.sub:first-child{margin-top:0;padding-top:0;border-top:0}
+.sub .p{flex:1;text-align:right;font-size:12px;font-weight:400;color:var(--muted)}
+.cf{margin:0 0 12px;max-width:440px}
+.cf>label,.lb{display:block;font:600 12px/1.3 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
+.stage input[type=text],.stage input[type=password],.stage input[type=email],.stage input[type=time],.stage input[type=number],.stage select,.stage textarea{
+  width:100%;min-width:0;padding:8px 11px;border:1px solid var(--border-strong);border-radius:var(--r);background:var(--surface-lowest);color:var(--ink);font:400 14px/1.4 var(--font-body)}
+.stage input:focus,.stage select:focus,.stage textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
+.stage textarea{resize:vertical;display:block}
+.stage input[type=color]{width:34px;height:34px;padding:2px;border:1px solid var(--border-strong);border-radius:var(--r);background:var(--surface);flex:none}
+.stage input[type=checkbox],.stage input[type=radio]{accent-color:var(--accent);margin:0}
+.opt{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border);cursor:pointer}
+.opt:first-child,.d+.opt,.sub+.opt{border-top:0;padding-top:0}
+.opt .t{font-size:14px;font-weight:500;min-width:0}
+.opt .dd{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.stage input.sw{appearance:none;-webkit-appearance:none;width:40px;height:24px;border-radius:12px;background:var(--tick-off);border:1px solid var(--btn-line);position:relative;flex:none;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--surface);border:1px solid var(--btn-line)}
+.sw:checked{background:var(--accent);border-color:var(--accent)}
+.sw:checked::after{left:18px;border-color:transparent;background:#fff}
+.srow{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.srow:last-child{border-bottom:0}
+.srow .ssub{flex:1 1 140px;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.srow .swho,.srow .swhen{font:400 12px/1.5 var(--font-mono);color:var(--muted)}
+.srow input[type=text]{flex:1 1 140px;width:auto}
+.srow select{flex:0 1 150px;width:auto}
+.sdrop{flex:none;background:none;border:0;padding:0 6px;font-size:18px;line-height:1;color:var(--muted);border-radius:var(--r);min-width:28px;min-height:28px}
+.sdrop:hover{color:var(--ink)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted-bright);cursor:pointer;white-space:nowrap}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+.addrow input[type=text],.addrow input[type=email],.addrow input[type=password]{flex:1 1 170px;width:auto}
+.addrow select{flex:0 1 190px;width:auto}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 0}
+.fold{border:1px solid var(--border);border-radius:var(--r);background:var(--surface-lowest);margin:0 0 8px}
+.fold>summary{display:flex;align-items:center;gap:9px;padding:10px 12px;cursor:pointer;list-style:none;font-size:14px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary b{font-weight:600}
+.fold>summary .p{flex:1;text-align:right;font-size:12px;color:var(--muted)}
+.fold>summary::after{content:"+";color:var(--muted);width:12px;text-align:center}
+.fold[open]>summary::after{content:"\2212"}
+.foldb{padding:2px 12px 12px;display:grid;gap:8px}
+.foldb .d{margin:0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input[type=text]{flex:1 1 150px;width:auto}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);border-radius:var(--r);padding:6px 10px;font-size:13px;cursor:pointer;background:var(--surface)}
+.pick{display:inline-flex;flex-wrap:wrap;border:1px solid var(--btn-line);border-radius:var(--r);overflow:hidden}
+.pick label{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;font-size:14px;cursor:pointer;border-right:1px solid var(--btn-line)}
+.pick label:last-child{border-right:0}
+.pick label:has(input:checked){background:var(--accent-fill);color:var(--accent-bright);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:8px}
+.panel{border:1px solid var(--border);border-radius:var(--r);background:var(--surface-lowest);padding:12px;margin:8px 0}
+.diff{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:13px}
+.diff th,.diff td{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid var(--border);font-weight:400;overflow-wrap:anywhere}
+.diff thead th{font:600 12px/1.3 var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.qr{width:108px;height:108px;background:#fff;border:1px solid var(--border-strong);border-radius:var(--r);padding:6px;display:block;margin:8px 0}
+.err{color:var(--error);font-size:13px}
+
+/* phone: the popup becomes a full sheet, first the list, then one page */
+.stage.phone{max-width:390px;margin-inline:auto;height:700px}
+.stage.phone .mh{padding:8px 10px;gap:4px 6px}
+.stage.phone .logo{font-size:20px;padding-left:4px}
+.stage.phone .tabs{order:5;flex:1 0 100%;gap:2px}
+.stage.phone .tab{padding:0 9px;min-height:44px}
+.stage.phone .ico{width:44px;height:44px}
+.stage.phone .pop{right:10px;top:50px}
+.stage.phone .pop button{min-height:44px}
+.stage.phone .mview{padding:16px 12px}
+.stage.phone .lede{font-size:22px}
+.stage.phone .board{grid-template-columns:minmax(0,1fr)}
+.stage.phone .col{min-height:0}
+.stage.phone .ov{padding:0}
+.stage.phone .modal{max-width:none;border:0;border-radius:0}
+.stage.phone .set-h{padding:6px 10px}
+.stage.phone .set-layout{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+.stage.phone .modal[data-level="list"] .set-main,.stage.phone .modal[data-level="page"] .set-nav{display:none}
+.stage.phone .modal[data-level="page"] .back{display:inline-flex}
+.stage.phone .set-nav{border:0;border-radius:0;align-self:stretch;padding:6px 10px;background:transparent}
+.stage.phone .ni{min-height:54px;padding:6px 10px;border-radius:0;border-width:0 0 1px;border-color:var(--border)}
+.stage.phone .ni.on{background:none;border-color:var(--border)}
+.stage.phone .ni.on b{color:var(--ink)}
+.stage.phone .ni b{font-size:15px}
+.stage.phone .ni .mk{grid-row:1/3}
+.stage.phone .ni::after{content:"\203A";grid-column:3;grid-row:1/3;color:var(--muted);font-size:18px;padding-left:6px}
+.stage.phone .ni{grid-template-columns:minmax(0,1fr) auto auto}
+.stage.phone .advb{min-height:48px;margin-top:0;border-top:0}
+.stage.phone .set-main{padding:10px}
+.stage.phone .set-sec-b{padding:12px}
+.stage.phone input[type=text],.stage.phone input[type=password],.stage.phone input[type=email],.stage.phone input[type=time],.stage.phone input[type=number],.stage.phone select,.stage.phone textarea{font-size:16px;min-height:44px}
+.stage.phone .btn,.stage.phone .fixb,.stage.phone .sdrop,.stage.phone .lnk,.stage.phone .chk,.stage.phone .days label,.stage.phone .pick label,.stage.phone .fold>summary{min-height:44px}
+.stage.phone .fixb,.stage.phone .sdrop{min-width:44px}
+.stage.phone .lnk{display:inline-flex;align-items:center}
+.stage.phone .opt{min-height:44px}
+.stage.phone input[type=color]{width:44px;height:44px}
+.stage.phone .mtoast{top:auto;bottom:12px}
+.stage.phone .cf{max-width:none}
+.stage.phone .srow{gap:6px 8px}
+.stage.phone .srow input[type=text]{flex:1 1 60px}
+.stage.phone .trow input[type=text]{flex-basis:calc(100% - 60px)}
+.stage.phone .trow select{flex:1 1 90px}
+.stage.phone .msg .a{display:block;margin-left:0}
+@media (max-width:700px){.stage.phone{max-width:none;height:660px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top fbx">
+    <h1>Mailroom menu redesign</h1>
+    <span class="state"><span class="fbtag" style="text-transform:none;letter-spacing:0">Violet</span> is feedback. The rest is the mock.</span>
+    <span class="grow"></span>
+    <div class="seg plain" id="viewSeg" role="group" aria-label="Preview size">
+      <button type="button" data-viewmode="desktop" aria-pressed="true">Desktop</button><button type="button" data-viewmode="phone" aria-pressed="false">Phone</button>
+    </div>
+    <span class="state" id="state" role="status" aria-live="polite">Feedback saves by itself</span>
+  </div>
+
+  <div class="strip fbx">
+    <section class="strip-in" aria-label="Your feedback on this settings page">
+      <div class="who">
+        <span class="fbtag">Feedback</span>
+        <button type="button" class="step" id="prevBtn" aria-label="Previous page">&lsaquo;</button>
+        <b id="fbTitle">Account</b>
+        <button type="button" class="step" id="nextBtn" aria-label="Next page">&rsaquo;</button>
+        <span class="n" id="fbCount">1 of 12</span>
+      </div>
+      <div class="seg" id="segPlace" role="group" aria-label="Where this page goes">
+        <button type="button" data-place="general" aria-pressed="true">General</button><button type="button" data-place="advanced" aria-pressed="false">Advanced</button>
+      </div>
+      <div class="seg" id="segVerdict" role="group" aria-label="Your verdict on this page">
+        <button type="button" data-verdict="ok" aria-pressed="false">OK</button><button type="button" data-verdict="no" aria-pressed="false">Not this</button>
+      </div>
+      <div class="notew">
+        <label class="sr" for="fbNote" id="fbNoteLabel">Note on this page</label>
+        <textarea class="note" id="fbNote" rows="1" maxlength="4000" placeholder="Note on this page (optional)"></textarea>
+      </div>
+      <p class="was" id="fbWas"></p>
+    </section>
+  </div>
+
+  <!-- ================= the mock ================= -->
+  <div class="stage" id="stage" aria-label="Mock of Mailroom with the new settings popup">
+    <div class="mh">
+      <div class="logo">The <span>Mailroom</span></div>
+      <nav class="tabs" id="tabs" aria-label="Mailroom tabs">
+        <button type="button" class="tab on" data-view="digest">Digest</button>
+        <button type="button" class="tab" data-view="crm">CRM <b>128</b> <span class="tn">1 new</span></button>
+        <button type="button" class="tab" data-view="pipeline">Pipeline <b>6</b></button>
+      </nav>
+      <span class="grow"></span>
+      <button type="button" class="tab" id="helpBtn" aria-expanded="false" aria-controls="helpPop">Help</button>
+      <button type="button" class="ico" id="gearBtn" aria-label="Settings (one mailbox has a problem)" title="Settings">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <i class="pip" id="gearPip"></i>
+      </button>
+    </div>
+    <div class="pop" id="helpPop" hidden>
+      <button type="button" data-say="Opens Getting started. The starters (was: Start again) are a step there.">Getting started</button>
+      <button type="button" data-say="Opens the Help page, as today.">Help pages</button>
+      <button type="button" data-say="Opens the Feedback form, as today.">Send feedback</button>
+    </div>
+
+    <div class="mview" id="view-digest">
+      <p class="lede">3 people are waiting</p>
+      <div class="pills">
+        <span class="pill"><i style="background:#2563eb"></i>Needs you <b>3</b></span>
+        <span class="pill"><i style="background:#0ea5e9"></i>Clients <b>5</b></span>
+        <span class="pill"><i style="background:#f59e0b"></i>Bookings <b>2</b></span>
+        <span class="pill"><i style="background:#10b981"></i>Invoices <b>1</b></span>
+        <span class="pill"><i style="background:#a78bfa"></i>Newsletters <b>12</b></span>
+        <span class="pill"><i style="background:#94a3b8"></i>Everything else <b>7</b></span>
+      </div>
+      <div class="lists">
+        <button type="button" class="lnk" data-say="Opens the Reminders list: people and mail you put off.">Reminders 3</button>
+        <button type="button" class="lnk" data-say="Opens the Handled list, with Show them all again.">Handled 14</button>
+        <button type="button" class="lnk" data-say="Opens Sent: the last 7 days, and what did not go.">Sent</button>
+        <span class="moved" title="Feedback mark, not part of Mailroom">moved here</span>
+      </div>
+      <div class="msg"><span class="av">NJ</span><div class="m"><span class="w">Noor Jansen</span><span class="a">noor@example.com</span><div class="s">Re: Dates for March. Could you confirm the 14th before Friday?</div></div></div>
+      <div class="msg"><span class="av">TR</span><div class="m"><span class="w">Tomás Ribeiro</span><span class="a">tomas@studio.example.com</span><div class="s">Contract draft. Two small changes on page 3, see attached.</div></div></div>
+      <div class="msg"><span class="av">IC</span><div class="m"><span class="w">Ines Carvalho</span><span class="a">ines@venue.example.com</span><div class="s">Load-in times. Doors are at 20:00, sound check from 16:30.</div></div></div>
+      <div class="msg"><span class="av">BK</span><div class="m"><span class="w">Bram de Koning</span><span class="a">bram@example.com</span><div class="s">Invoice 2026-118. Paid this morning, thanks.</div></div></div>
+    </div>
+    <div class="mview" id="view-crm" hidden>
+      <div class="vhead"><p class="lede">Contacts</p><span class="grow"></span>
+        <button type="button" class="btn primary" data-say="Opens the new contact form (the phone page Add contact is the same form).">+ New contact</button><span class="moved" title="Feedback mark, not part of Mailroom">Add contact lives here</span></div>
+      <div class="msg"><span class="av">NJ</span><div class="m"><span class="w">Noor Jansen</span><span class="a">Press</span><div class="s">noor@example.com</div></div></div>
+      <div class="msg"><span class="av">IC</span><div class="m"><span class="w">Ines Carvalho</span><span class="a">Venue</span><div class="s">ines@venue.example.com</div></div></div>
+      <div class="msg"><span class="av">TR</span><div class="m"><span class="w">Tomás Ribeiro</span><span class="a">Agent</span><div class="s">tomas@studio.example.com</div></div></div>
+    </div>
+    <div class="mview" id="view-pipeline" hidden>
+      <div class="board">
+        <div class="col"><h4>Lead</h4><div class="pc">Spring showcase</div><div class="pc">Radio session</div></div>
+        <div class="col"><h4>Talking</h4><div class="pc">Summer festival</div><div class="pc">Club night, Porto</div><div class="pc">Label meeting</div></div>
+        <div class="col"><h4>Done</h4><div class="pc">Winter residency</div></div>
+      </div>
+      <div class="lists"><button type="button" class="lnk" data-say="Opens the archived opportunities, each with Back on the board.">Archived 2</button><span class="moved" title="Feedback mark, not part of Mailroom">moved here</span></div>
+    </div>
+
+    <div class="ov" id="ov">
+      <div class="modal" id="modal" role="dialog" aria-labelledby="setTitle" data-level="list">
+        <div class="set-h">
+          <button type="button" class="btn sm back" id="backBtn" aria-label="Back to all settings">&lsaquo; All</button>
+          <h2 id="setTitle">Settings</h2>
+          <button type="button" class="btn sm" id="doneBtn">Done</button>
+        </div>
+        <div class="set-layout">
+          <nav class="set-nav" id="setNav" aria-label="Settings pages"></nav>
+          <div class="set-main" id="setMain" tabindex="0" aria-label="Settings page"></div>
+        </div>
+      </div>
+    </div>
+    <div class="mtoast" id="mtoast" role="status" hidden></div>
+  </div>
+
+  <section class="sect fbx" aria-labelledby="mapH">
+    <h2 id="mapH">Where everything went</h2>
+    <ul class="counts" id="counts"></ul>
+    <div class="mapgrid" id="mapGrid"></div>
+  </section>
+
+  <section class="sect fbx" aria-labelledby="ovH">
+    <h2 id="ovH"><label for="overall">Overall note</label></h2>
+    <textarea class="overall" id="overall" maxlength="8000" placeholder="Anything about the whole menu"></textarea>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =====================================================================
+   DATA, easy to edit.
+   PAGES: the pages of the new settings popup, in menu order.
+     place = the proposed start: "general" or "advanced" (feedback can flip it)
+     was   = today's items that now live on this page
+   ===================================================================== */
+const PAGES = [
+  {id:"account",   title:"Account",        place:"general",  was:["Logging in","Log out","Timezone"]},
+  {id:"mailboxes", title:"Mailboxes",      place:"general",  was:["Mailboxes (section and 3 pages)","Warnings"]},
+  {id:"digest",    title:"Digest",         place:"general",  was:["Buckets","Bucket corrections","Handled: its switch and the never-reply senders"]},
+  {id:"morning",   title:"Morning mail",   place:"general",  was:["Morning mail","Rhythm (who counts as waiting)"]},
+  {id:"look",      title:"Look",           place:"general",  was:["Display","Switch light or dark"]},
+  {id:"ai",        title:"AI",             place:"general",  was:["AI drafts (drafts, sorting, own key)"]},
+  {id:"data",      title:"Your data",      place:"advanced", was:["Your data (section and page)","Technical settings"]},
+  {id:"contacts",  title:"Contacts",       place:"advanced", was:["Disciplines and tags","Contact fields","Imports"]},
+  {id:"pipeline",  title:"Pipeline",       place:"advanced", was:["Pipelines"]},
+  {id:"form",      title:"Contact form",   place:"general",  was:["Let's stay in contact","Welcome mail"]},
+  {id:"words",     title:"Words and tabs", place:"advanced", was:["Words, tabs and rhythm (words, tabs, reply language)"]},
+  {id:"apps",      title:"Connected apps", place:"advanced", was:["Connected apps"]}
+];
+
+/* MAP: every item of today and where it is now.
+     g  = where it is today: "sec" (the 22 Settings sections), "extra" (also on the Settings page),
+          "more" (the More menu), "loose" (pages of their own)
+     to = "page" (+ id of a PAGES entry), "work" (where the work happens), "keep" (stays a page), "head" (header)
+     where / what = plain words for the new place */
+const MAP = [
+  {g:"sec", from:"Logging in",              to:"page", id:"account"},
+  {g:"sec", from:"Reminders",               to:"work", where:"Digest", what:"Reminders list, under the buckets"},
+  {g:"sec", from:"Handled",                 to:"work", where:"Digest", what:"Handled list, under the buckets. Its switch: Settings, Digest"},
+  {g:"sec", from:"Archived projects",       to:"work", where:"Pipeline", what:"Archived list, under the board"},
+  {g:"sec", from:"Pipelines",               to:"page", id:"pipeline"},
+  {g:"sec", from:"Disciplines and tags",    to:"page", id:"contacts", what:"Tags"},
+  {g:"sec", from:"Contact fields",          to:"page", id:"contacts", what:"Fields"},
+  {g:"sec", from:"Morning mail",            to:"page", id:"morning"},
+  {g:"sec", from:"Mailboxes",               to:"page", id:"mailboxes"},
+  {g:"sec", from:"Display",                 to:"page", id:"look"},
+  {g:"sec", from:"Words, tabs and rhythm",  to:"page", id:"words", what:"the rhythm part: Morning mail"},
+  {g:"sec", from:"Start again",             to:"keep", where:"Getting started", what:"a step on that page, opened from Help"},
+  {g:"sec", from:"Sent",                    to:"work", where:"Digest", what:"Sent list, under the buckets"},
+  {g:"sec", from:"Warnings",                to:"page", id:"mailboxes", what:"on the mailbox itself, red dot on the gear"},
+  {g:"sec", from:"Let's stay in contact",   to:"page", id:"form"},
+  {g:"sec", from:"Welcome mail",            to:"page", id:"form", what:"Welcome mail"},
+  {g:"sec", from:"AI drafts",               to:"page", id:"ai"},
+  {g:"sec", from:"Connected apps",          to:"page", id:"apps"},
+  {g:"sec", from:"Buckets",                 to:"page", id:"digest"},
+  {g:"sec", from:"Bucket corrections",      to:"page", id:"digest", what:"Sender rules"},
+  {g:"sec", from:"Imports",                 to:"page", id:"contacts", what:"Imports"},
+  {g:"sec", from:"Your data",               to:"page", id:"data"},
+  {g:"extra", from:"Log out button",        to:"page", id:"account"},
+  {g:"extra", from:"Technical settings link", to:"page", id:"data", what:"Support access"},
+  {g:"more", from:"Settings",               to:"head", where:"Gear in the header", what:"opens the popup"},
+  {g:"more", from:"Add contact",            to:"work", where:"CRM", what:"+ New contact, as today"},
+  {g:"more", from:"Mailboxes",              to:"page", id:"mailboxes"},
+  {g:"more", from:"Your data",              to:"page", id:"data"},
+  {g:"more", from:"Help",                   to:"keep", where:"Help", what:"in the header"},
+  {g:"more", from:"Admin",                  to:"keep", where:"Admin", what:"link under the settings list, admins only"},
+  {g:"more", from:"Feedback",               to:"keep", where:"Feedback", what:"under Help, and the Feedback button on every page"},
+  {g:"more", from:"Switch light or dark",   to:"page", id:"look"},
+  {g:"more", from:"Log out",                to:"page", id:"account"},
+  {g:"loose", from:"Mailboxes",             to:"page", id:"mailboxes"},
+  {g:"loose", from:"Add a mailbox",         to:"page", id:"mailboxes", what:"Add a mailbox"},
+  {g:"loose", from:"Edit mailbox",          to:"page", id:"mailboxes", what:"Edit, on the row"},
+  {g:"loose", from:"Your data",             to:"page", id:"data"},
+  {g:"loose", from:"Technical settings",    to:"page", id:"data", what:"Support access"},
+  {g:"loose", from:"Start (starters)",      to:"keep", where:"Getting started", what:"merged into it"},
+  {g:"loose", from:"Getting started",       to:"keep", where:"Getting started", what:"under Help"},
+  {g:"loose", from:"Help",                  to:"keep", where:"Help", what:"in the header"},
+  {g:"loose", from:"Feedback",              to:"keep", where:"Feedback", what:"under Help"},
+  {g:"loose", from:"Reply status",          to:"keep", where:"Reply status", what:"unchanged, shows after sending"},
+  {g:"loose", from:"Admin",                 to:"keep", where:"Admin", what:"admins only"}
+];
+const GROUPS = [
+  ["sec","Settings sections"], ["extra","Also on the Settings page"], ["more","More menu"], ["loose","Pages of their own"]
+];
+const HEADER_BEFORE = "4 tabs + More";
+const HEADER_AFTER  = "3 tabs, Help, gear";
+
+/* =====================================================================
+   The mock pages. Static markup written here, invented sample data only.
+   ===================================================================== */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sub = (t,p,pid) => `<div class="sub"><span>${t}</span>${p!==undefined?`<span class="p"${pid?` id="${pid}"`:""}>${p}</span>`:""}</div>`;
+const sw  = (id,t,d,on) => `<label class="opt" for="${id}"><span class="t">${t}${d?`<span class="dd">${d}</span>`:""}</span><input class="sw" type="checkbox" role="switch" id="${id}"${on?" checked":""}></label>`;
+const cf  = (id,l,ctl) => `<div class="cf"><label for="${id}">${l}</label>${ctl}</div>`;
+const inp = (id,v,ph,type) => `<input id="${id}" type="${type||"text"}" value="${v||""}"${ph?` placeholder="${ph}"`:""}>`;
+const sel = (id,opts,cur,aria) => `<select id="${id}"${aria?` aria-label="${aria}"`:""}>${opts.map(o=>`<option${o===cur?" selected":""}>${o}</option>`).join("")}</select>`;
+const lnk = (t,say) => `<button type="button" class="lnk" data-say="${say}">${t}</button>`;
+const xbtn = what => `<button type="button" class="sdrop" data-del aria-label="Remove ${what}">&times;</button>`;
+const updown = what => `<button type="button" class="fixb" data-move="up" aria-label="Move ${what} up">Up</button><button type="button" class="fixb" data-move="down" aria-label="Move ${what} down">Down</button>`;
+
+let uid = 0;
+const ROW = {
+  rule:    t => `<div class="srow" data-row><span class="ssub">${esc(t)}</span>${xbtn("rule")}</div>`,
+  sender:  (a,w,d) => `<div class="srow" data-row><span class="ssub">${esc(a)}</span><span class="swho">${w}</span><span class="swhen">${d}</span>${xbtn("this rule")}</div>`,
+  tag:     (n,c) => `<div class="srow trow" data-row><input type="color" value="${c||"#38bdf8"}" aria-label="Colour of ${esc(n)}"><input type="text" value="${esc(n)}" aria-label="Tag name" id="tg${++uid}">${updown(esc(n))}<select aria-label="Merge ${esc(n)} into" id="tm${uid}"><option>Merge into…</option><option>Press</option><option>Venue</option><option>Festival</option></select><button type="button" class="fixb" data-del>Delete</button></div>`,
+  field:   (n,k) => `<div class="srow" data-row><input type="text" value="${esc(n)}" aria-label="Field label" id="fl${++uid}"><span class="swho">${esc(k||"Text")}</span>${updown(esc(n))}<label class="chk"><input type="checkbox" id="fc${uid}"> Column in the CRM</label><button type="button" class="fixb" data-del>Delete</button></div>`,
+  stage:   n => `<div class="srow" data-row>${updown(esc(n))}<input type="text" value="${esc(n)}" aria-label="Stage name" id="st${++uid}"><span class="swho" data-final></span>${xbtn("stage "+esc(n))}</div>`,
+  outcome: n => `<div class="srow" data-row><input type="text" value="${esc(n)}" aria-label="Outcome name" id="oc${++uid}">${xbtn("outcome "+esc(n))}</div>`,
+  token:   n => `<div class="srow" data-row><span class="ssub">${esc(n)}</span><span class="swho">made just now</span><span class="swhen">never used</span><button type="button" class="btn sm" data-del>Revoke</button></div>`
+};
+const RULE_KINDS = ["Sender is","Sender's domain is","Sent to","Subject has","Preview has","Sender has tag","Is a mailing list","Mailbox is"];
+
+function bucket(k,name,color,note,rules,kind){
+  const meta = kind==="needs" ? "set by Mailroom" : kind==="rest" ? "always last" : rules.length+(rules.length===1?" rule":" rules");
+  return `<details class="fold" data-row${kind?" data-fixed":""} data-bucket>
+    <summary><i class="dot" style="background:${color}"></i><b>${name}</b><span class="p">${meta}</span></summary>
+    <div class="foldb">
+      <div class="tools"><input type="color" id="bc-${k}" value="${color}" aria-label="Colour of ${name}"><input type="text" id="bn-${k}" value="${name}" aria-label="Name of the bucket">
+        ${kind?"":updown(name)}${kind==="needs"?"":`<label class="chk"><input type="checkbox" id="bh-${k}"> Hide on the Digest</label>`}${kind?"":`<button type="button" class="fixb" data-del>Delete</button>`}</div>
+      <input type="text" id="bo-${k}" value="${note}" placeholder="Short note" aria-label="Short note">
+      ${kind==="needs" ? `<p class="d">People who know you and wait for your answer. No rules.</p>`
+        : kind==="rest" ? `<p class="d">Whatever no bucket claimed. No rules.</p>`
+        : `<div id="br-${k}">${rules.map(ROW.rule).join("")}</div>
+           <div class="addrow">${sel("bk-"+k,RULE_KINDS,"Sender is","Kind of rule")}<input type="text" id="bv-${k}" placeholder="name@example.com" aria-label="Value"><button type="button" class="btn sm" data-add="br-${k}" data-tpl="rule" data-from="bv-${k}" data-pre="bk-${k}">Add rule</button></div>`}
+    </div></details>`;
+}
+function mailbox(k,name,addr,stateHtml,bad){
+  return `<div class="srow"${bad?' style="border-bottom:0"':""}>
+      <span class="ssub">${name} <span class="swho">${addr}</span></span>${stateHtml}
+      ${bad?"":`<button type="button" class="btn sm" data-say="Checking ${name} now.">Sync now</button>`}
+      <button type="button" class="btn sm" data-show="mbe-${k}" aria-expanded="false">${bad?"Fix":"Edit"}</button>
+    </div>
+    <div class="panel" id="mbe-${k}" hidden>
+      ${cf("mbn-"+k,"Name",inp("mbn-"+k,name))}
+      ${cf("mbu-"+k,"Email address",inp("mbu-"+k,addr,"","email"))}
+      ${cf("mbp-"+k,"App password",inp("mbp-"+k,"","Set (16 characters). Leave empty to keep it.","password"))}
+      <details class="fold"><summary><b>Servers</b><span class="p">filled in for you</span></summary><div class="foldb">
+        <div class="two"><div><label class="lb" for="mbi-${k}">Incoming (IMAP)</label>${inp("mbi-"+k,"imap.example.com")}</div><div><label class="lb" for="mbip-${k}">Port</label>${inp("mbip-"+k,"993")}</div></div>
+        <div class="two"><div><label class="lb" for="mbs-${k}">Outgoing (SMTP)</label>${inp("mbs-"+k,"smtp.example.com")}</div><div><label class="lb" for="mbsp-${k}">Port</label>${inp("mbsp-"+k,"587")}</div></div>
+      </div></details>
+      <div class="acts"><button type="button" class="btn primary sm" data-say="Saved. The login is checked first.">Save</button><button type="button" class="btn sm" data-say="The connection works.">Test connection</button><span class="grow"></span><button type="button" class="btn danger sm" data-say="Mock: nothing was removed. Your real mailbox is never touched.">Remove this mailbox</button></div>
+    </div>`;
+}
+function board(k,name,stages,outcomes,live,open){
+  return `<details class="fold" data-board${open?" open":""}>
+    <summary><b>${name}</b><span class="p">${stages.length} stages, ${live} live</span></summary>
+    <div class="foldb">
+      <div><label class="lb" for="bdn-${k}">Board name</label>${inp("bdn-"+k,name)}</div>
+      <div><span class="lb">Stages</span><div id="bds-${k}" data-finals>${stages.map(ROW.stage).join("")}</div>
+        <div class="addrow"><input type="text" id="bdsn-${k}" placeholder="Add a stage" aria-label="New stage"><button type="button" class="btn sm" data-add="bds-${k}" data-tpl="stage" data-from="bdsn-${k}">Add stage</button></div></div>
+      <div><span class="lb">Outcomes of the last stage</span><div id="bdo-${k}">${outcomes.map(ROW.outcome).join("")}</div>
+        <div class="addrow"><input type="text" id="bdon-${k}" placeholder="Add an outcome" aria-label="New outcome"><button type="button" class="btn sm" data-add="bdo-${k}" data-tpl="outcome" data-from="bdon-${k}">Add outcome</button></div></div>
+      <div class="acts"><button type="button" class="btn sm" ${live?"disabled":""} data-del-board>Delete board</button>${live?`<span class="d" style="margin:0">Only an empty board can be deleted.</span>`:""}</div>
+    </div></details>`;
+}
+const ZONES = ["Europe/Lisbon","Europe/Amsterdam","Europe/London","America/New_York","Asia/Tokyo"];
+
+const BODY = {
+account: () => `
+  ${sub("Email")}
+  <p class="d"><b style="color:var(--ink)">sam@example.com</b>. You can always log in with a link we mail you.</p>
+  ${sub("Password","not set","pwState")}
+  <p class="d">Optional. Setting or changing it logs out your other devices.</p>
+  <div class="cf"><label for="pwNew">Password (at least 10 characters)</label>
+    <div class="addrow" style="margin:0"><input type="password" id="pwNew" autocomplete="off"><button type="button" class="btn sm" id="pwShow" aria-pressed="false">Show</button></div></div>
+  <div class="acts"><button type="button" class="btn primary" id="pwSet">Set password</button></div>
+  ${sub("Timezone")}
+  ${cf("tz","All times in Mailroom",sel("tz",ZONES,"Europe/Lisbon"))}
+  ${sub("This device")}
+  <div class="acts"><button type="button" class="btn" data-say="Mock: you would be logged out here.">Log out</button></div>`,
+
+mailboxes: () => `
+  <p class="d">Read-only: Mailroom never marks, moves or deletes your mail. It only sends replies you press Send on.</p>
+  ${mailbox("work","Work","sam@example.com",`<span class="swhen">checked 4 min ago</span>`,false)}
+  ${mailbox("studio","Studio","hello@studio.example.com",`<span class="tag red">Problem</span><span class="err">The password was refused.</span>`,true)}
+  ${sub("Add a mailbox","2 of 5 used")}
+  <div class="addrow" style="margin-top:0"><input type="email" id="mbNew" placeholder="you@example.com" aria-label="Your email address"><button type="button" class="btn primary" data-say="Next: the app password for this address, here in the popup.">Continue</button></div>
+  <div class="acts" style="margin-top:10px"><span class="d" style="margin:0">Or pick:</span>${["Gmail","Outlook","iCloud","Fastmail","Other"].map(p=>`<button type="button" class="btn sm" data-say="${p}: the steps show here, in the popup.">${p}</button>`).join("")}</div>`,
+
+digest: () => `
+  <p class="d">Buckets sort your mail. The first one that matches wins. Nothing in your mailbox is touched.</p>
+  <div id="buckets">
+  ${bucket("needs","Needs you","#2563eb","","", "needs")}
+  ${bucket("clients","Clients","#0ea5e9","People who pay me",["Sender's domain is studio.example.com","Sender has tag Agent","Subject has contract"])}
+  ${bucket("bookings","Bookings","#f59e0b","",["Subject has booking","Sender has tag Venue"])}
+  ${bucket("invoices","Invoices","#10b981","",["Subject has invoice"])}
+  ${bucket("news","Newsletters","#a78bfa","",["Is a mailing list yes"])}
+  ${bucket("rest","Everything else","#94a3b8","","", "rest")}
+  </div>
+  <div class="addrow"><input type="text" id="bkNew" placeholder="New bucket, for example Press" aria-label="Name of the new bucket"><input type="color" id="bkNewC" value="#38bdf8" aria-label="Colour of the new bucket"><button type="button" class="btn" data-say="Bucket added. Undo">Add bucket</button></div>
+  ${sub("Sender rules","5")}
+  <p class="d">Senders you moved yourself, or marked as never needing a reply. &times; puts one back.</p>
+  <div>${ROW.sender("press@example.com","goes in Clients","12 Dec")}${ROW.sender("orders@shop.example.com","goes in Invoices","9 Dec")}${ROW.sender("ines@venue.example.com","goes in Bookings","2 Dec")}${ROW.sender("noreply@tickets.example.com","never needs a reply","3 Dec")}${ROW.sender("news@label.example.com","never needs a reply","28 Nov")}</div>
+  ${sub("Handled")}
+  ${sw("showDone","Keep handled mail in the Digest","Struck through, not gone.",false)}`,
+
+morning: () => `
+  ${sw("mmOn","Send me the morning mail","The people waiting on you longest. Nothing is sent when nobody waits.",true)}
+  <div style="height:10px"></div>
+  ${cf("mmTime","Time (Europe/Lisbon)",inp("mmTime","07:30","","time"))}
+  <div class="cf"><span class="lb" id="mmDaysL">Days</span><div class="days" role="group" aria-labelledby="mmDaysL">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d,i)=>`<label><input type="checkbox" id="md${i}"${i<5?" checked":""}> ${d}</label>`).join("")}</div></div>
+  ${sub("Who counts as waiting")}
+  ${cf("waitDays","Waiting for up to (days)",inp("waitDays","","14","number"))}
+  ${cf("vip","Always waiting, however old (one address per line)",`<textarea id="vip" rows="3">noor@example.com</textarea>`)}
+  <div class="cf"><span class="lb" id="nmL">Count mail from</span><div class="days" role="group" aria-labelledby="nmL"><label><input type="checkbox" id="nm1" checked> Work</label><label><input type="checkbox" id="nm2" checked> Studio</label></div></div>`,
+
+look: () => `
+  <div class="cf" style="max-width:none"><span class="lb" id="lookL">Colours</span>
+    <div class="pick" role="radiogroup" aria-labelledby="lookL">
+      <label><input type="radio" name="look" value="light" id="lk1"> Light</label>
+      <label><input type="radio" name="look" value="dark" id="lk2"> Dark</label>
+      <label><input type="radio" name="look" value="" id="lk3" checked> Match my device</label>
+    </div></div>
+  ${sw("dense","Compact rows","Tighter message list.",false)}`,
+
+ai: () => `
+  <p class="d">Off until you switch it on. A draft is never sent as mail until you press Send. ${lnk("How Mailroom uses AI","Opens the help page about AI.")}</p>
+  ${sw("aiOn","AI drafts","A first draft when you press the button on a reply.",false)}
+  ${sw("aiSort","AI sorting","Files mail your rules don't catch. Your rules always win.",false)}
+  <div style="height:10px"></div>
+  ${cf("aiSrc","Which AI",sel("aiSrc",["Mailroom's AI (30 drafts a month)","My own key (no monthly limit)"],"Mailroom's AI (30 drafts a month)"))}
+  <p class="d">0 of 30 drafts used this month.</p>
+  ${sub("My own key","none saved","keyState")}
+  <p class="d">Your own account at Anthropic or OpenAI. The key is kept encrypted and never shown again.</p>
+  <div id="keySaved" hidden>
+    <div class="srow"><span class="ssub">Anthropic</span><span class="swho">key …4f2a</span><span class="swhen">in use</span></div>
+    ${cf("aiModel","Model",sel("aiModel",["claude-sonnet-5-5","claude-haiku-5-5","claude-opus-5-5"],"claude-sonnet-5-5"))}
+    <div class="acts" style="margin-bottom:12px"><button type="button" class="btn sm" data-say="The key works.">Test the key</button><button type="button" class="btn sm" id="keyRemove">Remove my key</button></div>
+  </div>
+  ${cf("aiProv","Provider",sel("aiProv",["Anthropic","OpenAI"],"Anthropic"))}
+  ${cf("aiKey","API key",inp("aiKey","","Paste your key","password"))}
+  <div class="acts"><button type="button" class="btn primary" id="keySave">Check and save key</button></div>`,
+
+data: () => `
+  ${sub("Download")}
+  <p class="d">One zip: contacts, opportunities, reminders, rules and the conversation list.</p>
+  <div class="acts" style="margin-bottom:12px"><button type="button" class="btn primary" data-say="Mock: the zip would download here.">Download my data</button></div>
+  ${sw("monthly","Monthly export","A download link by mail, every month.",false)}
+  ${sub("Your mailboxes")}
+  <p class="d">Mailroom only reads. The only changes are the replies you sent. ${lnk("See the list","Opens the list of what Mailroom changed in your mailboxes.")}</p>
+  ${sub("Support access","off","supState")}
+  <p class="d" id="supText">Staff cannot see your account. You can let support look for 24 hours; it ends by itself.</p>
+  <div class="acts"><button type="button" class="btn" id="supBtn">Let support look for 24 hours</button></div>
+  <p class="d" style="margin-top:10px">Staff access so far: none. ${lnk("How your data is protected","Opens the security page.")}</p>
+  ${sub("Delete everything")}
+  <p class="d">Deletes your account and all Mailroom stored. Your real mailboxes are not touched.</p>
+  <div class="addrow" style="margin-top:0;max-width:440px"><input type="text" id="delConfirm" placeholder="Type delete to confirm" aria-label="Type delete to confirm" autocomplete="off"><button type="button" class="btn danger" id="delBtn" disabled>Delete everything</button></div>`,
+
+contacts: () => `
+  ${sub("Tags","","tagCount")}
+  <p class="d">Tags filter the CRM and the Pipeline. Rename, merge or delete one and every contact follows.</p>
+  <div id="tagList">${ROW.tag("Press","#0ea5e9")}${ROW.tag("Venue","#f59e0b")}${ROW.tag("Festival","#10b981")}${ROW.tag("Label","#a78bfa")}${ROW.tag("Agent","#ef4444")}</div>
+  <div class="addrow"><input type="text" id="tagNew" placeholder="New tag, for example Radio" aria-label="Name of the new tag"><button type="button" class="btn" data-add="tagList" data-tpl="tag" data-from="tagNew">Add tag</button></div>
+  ${sub("Fields","","fieldCount")}
+  <p class="d">Extra fields on a contact card: text, a date, a link, a phone number or your own choices.</p>
+  <div id="fieldList">${ROW.field("Birthday","Date")}${ROW.field("Instagram","Web link")}</div>
+  <div class="addrow"><input type="text" id="fieldNew" placeholder="New field, for example City" aria-label="Label of the new field">${sel("fieldKind",["Text","Date","Web link","Phone","Choice"],"Text","Kind of field")}<button type="button" class="btn" data-add="fieldList" data-tpl="field" data-from="fieldNew" data-extra="fieldKind">Add field</button></div>
+  ${sub("Imports","2")}
+  <p class="d">You can undo a whole import for 30 days. What you changed since stays.</p>
+  <div><div class="srow" data-row><span class="ssub">Festival list.csv</span><span class="swho">42 added, 3 filled in</span><span class="swhen">2 days ago</span><button type="button" class="btn sm" data-say="Import undone.">Undo</button></div>
+  <div class="srow" data-row><span class="ssub">Old address book</span><span class="swho">118 added</span><span class="swhen">3 weeks ago</span><button type="button" class="btn sm" data-say="Import undone.">Undo</button></div></div>
+  <div class="acts" style="margin-top:10px"><button type="button" class="btn" data-say="Opens the import page, as today.">Import contacts or opportunities</button></div>`,
+
+pipeline: () => `
+  <p class="d">Each board has 2 to 12 stages. The last stage is where finished work ends.</p>
+  <div id="boards">
+  ${board("gigs","Gigs",["Lead","Talking","Offer sent","Confirmed","Done"],["Played","Cancelled"],6,true)}
+  ${board("press","Press",["Idea","Pitched","Published"],["Published","No"],0,false)}
+  </div>
+  <div class="addrow"><input type="text" id="bdNew" placeholder="New board: Job hunt, Fundraising, Clients" aria-label="Name of the new board"><button type="button" class="btn" data-say="Board added. Undo">Add board</button></div>`,
+
+form: () => `
+  <p class="d">A private page or QR code where someone you meet leaves their details. They wait in your CRM.</p>
+  ${sw("formOn","The form","Off until you switch it on.",false)}
+  ${sw("formAuto","Add new people straight away","Off: they wait for your OK first.",false)}
+  <div style="height:10px"></div>
+  ${cf("formName","Your name, as people see it",inp("formName","Sam Okafor"))}
+  ${cf("formIntro","One line to say hello (optional)",inp("formIntro","","Good to meet you. Leave your details and I will write."))}
+  <div id="formLink" hidden>
+    ${cf("formUrl","Your private link",`<input type="text" id="formUrl" readonly value="https://mailroom.example.com/hi/k3v9-sample">`)}
+    <svg class="qr" id="qr" viewBox="0 0 21 21" role="img" aria-label="QR code of your private link (sample)"></svg>
+    <div class="acts"><button type="button" class="btn sm" data-say="Opens the form on your phone.">Open on my phone</button><button type="button" class="btn sm" data-say="New link made. The old link and QR code stopped working.">Make a new link</button></div>
+  </div>
+  ${sub("Welcome mail","off","welState")}
+  <p class="d">One short hello from your own mailbox, once per person. The only mail sent without you pressing Send.</p>
+  ${sw("welOn","Send a welcome mail","At most 30 a day. A copy lands in your Sent folder.",false)}
+  <div style="height:10px"></div>
+  ${cf("welFrom","Send it from",sel("welFrom",["Work (sam@example.com)","Studio (hello@studio.example.com), cannot send"],"Work (sam@example.com)"))}
+  ${cf("welSub","Subject",inp("welSub","Good to meet you"))}
+  ${cf("welBody","Message. {first_name} becomes their first name.",`<textarea id="welBody" rows="5">Hi {first_name},\n\nGood to meet you today. Here is how to reach me.\n\nSam</textarea>`)}
+  <div class="cf"><span class="lb">Links under the message</span>
+    <div class="addrow" style="margin:0 0 6px"><input type="text" id="wl1" value="Website" aria-label="Link label" style="flex:0 1 130px"><input type="text" id="wu1" value="https://sam.example.com" aria-label="Link address"></div>
+    <div class="addrow" style="margin:0"><input type="text" id="wl2" placeholder="Label" aria-label="Link label" style="flex:0 1 130px"><input type="text" id="wu2" placeholder="https://" aria-label="Link address"></div></div>
+  <div class="acts"><button type="button" class="btn" data-say="Test sent to sam@example.com only.">Send me a test</button><span class="d" style="margin:0">0 people welcomed so far.</span></div>`,
+
+words: () => `
+  ${sub("Words")}
+  <p class="d">What Mailroom calls things. Leave a box empty to keep the standard word.</p>
+  ${cf("wContacts","Contacts (plural)",inp("wContacts","","People, Clients"))}
+  ${cf("wContact","Contact (one)",inp("wContact","","Contact"))}
+  ${cf("wProjects","Opportunities (plural)",inp("wProjects","","Deals, Applications, Cases"))}
+  ${cf("wProject","Opportunity (one)",inp("wProject","","Opportunity"))}
+  ${sub("Tabs")}
+  <div id="tabRows">
+    <div class="srow" data-row data-tab="digest">${updown("Digest")}<span class="ssub">Digest</span></div>
+    <div class="srow" data-row data-tab="crm">${updown("CRM")}<span class="ssub">CRM</span><label class="chk"><input type="checkbox" id="hideCrm" data-hide="crm"> Hide</label></div>
+    <div class="srow" data-row data-tab="pipeline">${updown("Pipeline")}<span class="ssub">Pipeline</span><label class="chk"><input type="checkbox" id="hidePipe" data-hide="pipeline"> Hide</label></div>
+  </div>
+  <div style="height:10px"></div>
+  ${cf("startTab","Start on",sel("startTab",["Digest","CRM","Pipeline"],"Digest"))}
+  ${sub("Replies")}
+  ${cf("lang2","Second language for reply openings",sel("lang2",["None","Dutch"],"None"))}
+  <div class="acts"><button type="button" class="btn" id="wordsReset">Back to the standard</button></div>`,
+
+apps: () => `
+  <p class="d">Another app can send and read your contacts and opportunities. It can never read or send your mail.</p>
+  <div id="tokList"><div class="srow" data-row><span class="ssub">Booking sheet</span><span class="swho">made 3 weeks ago</span><span class="swhen">used yesterday</span><button type="button" class="btn sm" data-del>Revoke</button></div></div>
+  <div class="addrow"><input type="text" id="tokNew" placeholder="Name of the app" aria-label="Name of the app"><button type="button" class="btn primary" data-add="tokList" data-tpl="token" data-from="tokNew">Make a token</button></div>
+  <p class="d" style="margin-top:8px">Up to 5. A token is shown once.</p>
+  <div id="conflicts">
+  ${sub("To settle","1")}
+  <p class="d">Changed here and in the other app. Your version is kept until you choose.</p>
+  <div class="panel" data-row>
+    <b>Noor Jansen</b> <span class="swho" style="font:400 12px/1.5 var(--font-mono);color:var(--muted)">contact, from Booking sheet</span>
+    <table class="diff"><thead><tr><th scope="col">What</th><th scope="col">Here</th><th scope="col">Other app</th></tr></thead>
+      <tbody><tr><th scope="row">Phone</th><td>+31 20 555 0142</td><td>+31 20 555 0199</td></tr><tr><th scope="row">Company</th><td>Jansen Press</td><td>-</td></tr></tbody></table>
+    <div class="acts"><button type="button" class="btn sm" data-settle>Keep mine</button><button type="button" class="btn sm" data-settle>Use theirs</button></div>
+  </div></div>`
+};
+
+/* the small status line per page, read from the mock's own state */
+const $ = id => document.getElementById(id);
+const STATUS = {
+  account:   () => "sam@example.com",
+  mailboxes: () => "2, 1 problem",
+  digest:    () => document.querySelectorAll("#buckets [data-bucket]").length + " buckets",
+  morning:   () => $("mmOn").checked ? "on, " + ($("mmTime").value || "07:30") : "off",
+  look:      () => ({light:"light",dark:"dark","":"matches device"})[(document.querySelector('input[name="look"]:checked')||{}).value || ""],
+  ai:        () => $("aiOn").checked ? "drafts on" : "off",
+  data:      () => "support access " + (supportOn ? "on" : "off"),
+  contacts:  () => document.querySelectorAll("#tagList [data-row]").length + " tags, " + document.querySelectorAll("#fieldList [data-row]").length + " fields",
+  pipeline:  () => { const n = document.querySelectorAll("#boards [data-board]").length; return n + (n === 1 ? " board" : " boards"); },
+  form:      () => $("formOn").checked ? "on" : "off",
+  words:     () => ["wContacts","wContact","wProjects","wProject"].some(i => $(i).value.trim()) || $("hideCrm").checked || $("hidePipe").checked ? "changed" : "standard",
+  apps:      () => { const n = document.querySelectorAll("#tokList [data-row]").length, c = document.querySelectorAll("#conflicts .panel").length; return n + (c ? ", " + c + " to settle" : ""); }
+};
+let supportOn = false;
+/* boxes that only feed a button next to them: changing one saves nothing by itself */
+const NO_SAVE = /^(delConfirm|pwNew|aiKey|aiProv|mbNew|bkNew|bkNewC|bdNew|fieldKind|bk-.*|mb[nupis]p?-.*)$/;
+
+/* =====================================================================
+   Feedback state and storage
+   ===================================================================== */
+const FIELDS = ["place","verdict","note"];
+const VALID = { place:v => v === "general" || v === "advanced", verdict:v => v === "" || v === "ok" || v === "no", note:v => typeof v === "string" };
+const FB = {};
+PAGES.forEach(p => { FB[p.id] = mk(p.title, {place:p.place, verdict:"", note:""}); });
+FB.overall = mk("Overall", {note:""});
+function mk(title, vals){ return Object.assign({title:title, dirty:new Set(), savedAt:0, loaded:false, busy:false, again:false, failed:false, tries:0, timer:null, retry:null}, vals); }
+
+const LS_KEY = "mailroom-menu-feedback-v1";
+let lsOK = true, db = null, dbState = "connecting", everSaved = false;
+function lsLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {};
+    Object.keys(o).forEach(id => {
+      const s = FB[id], v = o[id]; if (!s || !v || !Array.isArray(v.fields)) return;
+      v.fields.forEach(f => { if (f in s && FIELDS.includes(f) && VALID[f](v[f])) { s[f] = v[f]; s.dirty.add(f); } });
+    });
+  } catch (e) { lsOK = false; }
+}
+function lsStore(){
+  try {
+    const o = {};
+    Object.keys(FB).forEach(id => { const s = FB[id]; if (s.dirty.size) { o[id] = {fields:[...s.dirty]}; s.dirty.forEach(f => { o[id][f] = s[f]; }); } });
+    localStorage.setItem(LS_KEY, JSON.stringify(o)); lsOK = true;
+  } catch (e) { lsOK = false; }
+}
+function docOf(id){
+  const s = FB[id], d = {title:s.title};
+  if (id !== "overall") { d.place = s.place; d.verdict = s.verdict; }
+  d.note = s.note; d.updatedAt = new Date().toISOString();
+  return d;
+}
+/* a real change by the person: remember it, mirror it locally, then write (notes wait 600 ms) */
+function changed(id, field, value, debounce){
+  const s = FB[id]; if (s[field] === value) return;
+  s[field] = value; s.dirty.add(field); s.failed = false; s.tries = 0;
+  lsStore();
+  clearTimeout(s.timer); s.timer = null;
+  if (debounce) s.timer = setTimeout(() => { s.timer = null; push(id); }, 600); else push(id);
+  paintState();
+}
+function flush(id){ const s = FB[id]; if (s && s.timer) { clearTimeout(s.timer); s.timer = null; push(id); } }
+async function push(id){
+  const s = FB[id];
+  if (!db) { paintState(); return; }              /* stays dirty and in localStorage; sent when the database connects */
+  if (s.busy) { s.again = true; return; }         /* one write at a time per doc */
+  if (!s.dirty.size) return;
+  s.busy = true; clearTimeout(s.retry); paintState();
+  try {
+    const ref = db.doc("feedback/" + id);
+    if (!s.loaded) { const snap = await ref.get(); if (snap && snap.exists && applyRemote(id, snap.data())) paintAll(); s.loaded = true; }
+    const sent = {}; s.dirty.forEach(f => { sent[f] = s[f]; });
+    const payload = docOf(id);
+    await ref.set(payload);
+    Object.keys(sent).forEach(f => { if (s[f] === sent[f]) s.dirty.delete(f); });
+    s.savedAt = Date.parse(payload.updatedAt); s.failed = false; s.tries = 0; everSaved = true;
+    lsStore();
+  } catch (e) {
+    s.failed = true; s.tries++;
+    if (s.tries < 4) s.retry = setTimeout(() => push(id), 4000 * s.tries);
+  }
+  s.busy = false;
+  if (s.again) { s.again = false; push(id); }
+  paintState();
+}
+/* what someone else (or another tab) saved: never over a field being edited or not yet saved */
+function applyRemote(id, d){
+  const s = FB[id]; if (!s || !d) return false;
+  const at = Date.parse(d.updatedAt || "") || 0;
+  if (s.savedAt && at && at < s.savedAt) return false;
+  let any = false;
+  FIELDS.forEach(f => {
+    if (!(f in s) || s.dirty.has(f) || !VALID[f](d[f])) return;
+    if (f === "note" && noteFocusedFor(id)) return;
+    if (s[f] !== d[f]) { s[f] = d[f]; any = true; }
+  });
+  return any;
+}
+function noteFocusedFor(id){
+  const a = document.activeElement;
+  return id === "overall" ? a === $("overall") : (a === $("fbNote") && cur === id);
+}
+function paintState(){
+  const el = $("state"); let t, bad = false;
+  const ids = Object.keys(FB), dirty = ids.some(i => FB[i].dirty.size), busy = ids.some(i => FB[i].busy), failed = ids.some(i => FB[i].failed);
+  const kept = lsOK ? "Kept in this browser." : "Copy your notes before you close this page.";
+  if (dbState === "none") { t = "Not connected, so nothing is saved online. " + kept; bad = true; }
+  else if (failed) { t = "Saving did not work. " + kept; bad = true; }
+  else if (busy) t = "Saving…";
+  else if (dirty && dbState === "connecting") t = "Connecting… " + kept;
+  else if (dirty) t = "Saving…";
+  else if (everSaved) t = "Saved";
+  else t = "Feedback saves by itself";
+  el.textContent = t; el.classList.toggle("bad", bad);
+}
+async function connect(){
+  try { db = (window.claude && window.claude.use) ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  dbState = db ? "ready" : "none"; paintState();
+  if (!db) return;
+  const pending = () => Object.keys(FB).forEach(id => { if (FB[id].dirty.size && !FB[id].timer) push(id); });
+  let subscribed = false;
+  try {
+    const col = db.collection("feedback");
+    if (col && typeof col.onSnapshot === "function") {
+      col.onSnapshot(snap => {
+        try {
+          let any = false;
+          (snap.docs || []).forEach(d => { const id = String(d.id).split("/").pop(); if (applyRemote(id, d.data())) any = true; });
+          Object.keys(FB).forEach(id => { FB[id].loaded = true; });
+          if (any) paintAll();
+        } catch (e) {}
+      });
+      subscribed = true;
+    }
+  } catch (e) {}
+  if (!subscribed) {
+    await Promise.all(Object.keys(FB).map(async id => {
+      try { const snap = await db.doc("feedback/" + id).get(); if (snap && snap.exists) applyRemote(id, snap.data()); FB[id].loaded = true; } catch (e) {}
+    }));
+    paintAll();
+  }
+  pending();
+}
+
+/* =====================================================================
+   The mock popup
+   ===================================================================== */
+const stage = $("stage"), ov = $("ov"), modal = $("modal"), nav = $("setNav"), main = $("setMain");
+let cur = PAGES[0].id, advOpen = false, phoneWanted = false;
+const narrow = window.matchMedia("(max-width:700px)");
+const page = id => PAGES.find(p => p.id === id);
+const order = () => PAGES.filter(p => FB[p.id].place === "general").concat(PAGES.filter(p => FB[p.id].place === "advanced"));
+
+function buildPages(){
+  main.innerHTML = PAGES.map(p => `<section class="set-sec" id="sec-${p.id}" aria-labelledby="sect-${p.id}" hidden>
+    <div class="set-sec-h"><span class="t" id="sect-${p.id}">${p.title}</span><span class="p" id="secp-${p.id}"></span></div>
+    <div class="set-sec-b">${BODY[p.id]()}</div></section>`).join("");
+  drawQr(); markFinals();
+}
+function navItem(p){
+  const s = FB[p.id], mk = s.verdict === "ok" ? "\u2713" : s.verdict === "no" ? "\u2715" : (s.note ? "\u2022" : "");
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "ni" + (p.id === cur ? " on" : ""); b.dataset.page = p.id;
+  if (p.id === cur) b.setAttribute("aria-current", "page");
+  const t = document.createElement("b"); t.textContent = p.title;
+  const st = document.createElement("span"); st.textContent = STATUS[p.id](); if (p.id === "mailboxes") st.className = "bad";
+  const m = document.createElement("i"); m.className = "mk"; m.textContent = mk; m.style.fontStyle = "normal";
+  if (mk) m.title = "Your feedback: " + (s.verdict === "ok" ? "OK" : s.verdict === "no" ? "Not this" : "note");
+  b.append(t, st, m);
+  return b;
+}
+function paintNav(flashId){
+  const hadFocus = nav.contains(document.activeElement) ? document.activeElement.dataset.page || (document.activeElement.id === "advBtn" ? "#adv" : "") : "";
+  const gen = PAGES.filter(p => FB[p.id].place === "general"), adv = PAGES.filter(p => FB[p.id].place === "advanced");
+  const open = advOpen || adv.some(p => p.id === cur);
+  nav.textContent = "";
+  gen.forEach(p => nav.appendChild(navItem(p)));
+  if (adv.length) {
+    const ab = document.createElement("button");
+    ab.type = "button"; ab.className = "advb"; ab.id = "advBtn"; ab.setAttribute("aria-expanded", String(open)); ab.setAttribute("aria-controls", "advGroup");
+    const l = document.createElement("span"); l.textContent = "Advanced";
+    const c = document.createElement("span"); c.className = "c"; c.textContent = String(adv.length);
+    const ch = document.createElement("span"); ch.className = "ch"; ch.textContent = open ? "\u2212" : "+"; ch.setAttribute("aria-hidden", "true");
+    ab.append(l, c, ch); nav.appendChild(ab);
+    const g = document.createElement("div"); g.className = "advg"; g.id = "advGroup"; g.hidden = !open;
+    adv.forEach(p => g.appendChild(navItem(p))); nav.appendChild(g);
+  }
+  const foot = document.createElement("div"); foot.className = "navfoot";
+  const ad = document.createElement("button"); ad.type = "button"; ad.className = "lnk"; ad.textContent = "Admin"; ad.dataset.say = "Opens the Admin page, as today.";
+  const an = document.createElement("span"); an.textContent = "only admins see this";
+  foot.append(ad, an); nav.appendChild(foot);
+  if (flashId) { const f = nav.querySelector('[data-page="' + flashId + '"]'); if (f) { f.classList.add("flash"); setTimeout(() => f.classList.remove("flash"), 1400); } }
+  if (hadFocus) { const f = hadFocus === "#adv" ? $("advBtn") : nav.querySelector('[data-page="' + hadFocus + '"]'); if (f) f.focus(); }
+}
+function paintStatus(){
+  PAGES.forEach(p => {
+    const t = STATUS[p.id](); $("secp-" + p.id).textContent = t;
+    const b = nav.querySelector('[data-page="' + p.id + '"] span'); if (b) b.textContent = t;
+  });
+}
+function show(id, opts){
+  opts = opts || {};
+  if (id !== cur) flush(cur);
+  cur = id;
+  PAGES.forEach(p => { $("sec-" + p.id).hidden = p.id !== id; });
+  main.scrollTop = 0;
+  if (opts.level) modal.dataset.level = opts.level;
+  paintNav(); paintStatus(); paintStrip();
+}
+function openSet(focus){
+  ov.hidden = false; $("gearBtn").setAttribute("aria-expanded", "true");
+  if (focus) { const b = nav.querySelector(".ni.on") || nav.querySelector(".ni"); if (b && !stage.classList.contains("phone")) b.focus(); else $("doneBtn").focus(); }
+}
+function closeSet(){
+  if (ov.hidden) return;
+  const inside = ov.contains(document.activeElement);
+  ov.hidden = true; $("gearBtn").setAttribute("aria-expanded", "false"); modal.dataset.level = "list";
+  if (inside) $("gearBtn").focus();
+}
+let toastT = null;
+function say(text){
+  const t = $("mtoast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function markFinals(){
+  document.querySelectorAll("[data-finals]").forEach(list => {
+    const rows = list.querySelectorAll("[data-row]");
+    rows.forEach((r, i) => { const f = r.querySelector("[data-final]"); if (f) f.textContent = i === rows.length - 1 ? "last" : ""; });
+  });
+  const tc = $("tagCount"), fc = $("fieldCount");
+  if (tc) tc.textContent = String(document.querySelectorAll("#tagList [data-row]").length);
+  if (fc) fc.textContent = document.querySelectorAll("#fieldList [data-row]").length + " of 10";
+}
+function drawQr(){
+  const q = $("qr"); if (!q) return;
+  let h = "", seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const eye = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7" fill="#000"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#000"/>`;
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+    if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) continue;
+    if (rnd() > .52) h += `<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>`;
+  }
+  q.innerHTML = h + eye(0,0) + eye(14,0) + eye(0,14);
+}
+function setPhone(){
+  const on = narrow.matches || phoneWanted;
+  stage.classList.toggle("phone", on);
+  document.querySelectorAll("[data-viewmode]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.viewmode === "phone") === phoneWanted)));
+  if (on && !ov.hidden && modal.dataset.level !== "page") modal.dataset.level = "list";
+}
+
+/* ---- events inside the mock ---- */
+stage.addEventListener("click", e => {
+  const t = e.target.closest("button, [data-say]"); if (!t || !stage.contains(t)) return;
+  if (t.dataset.view) {
+    document.querySelectorAll("#tabs .tab").forEach(b => b.classList.toggle("on", b === t));
+    ["digest","crm","pipeline"].forEach(v => { $("view-" + v).hidden = v !== t.dataset.view; });
+    return;
+  }
+  if (t.id === "gearBtn") { if (ov.hidden) openSet(true); else closeSet(); return; }
+  if (t.id === "helpBtn") { const p = $("helpPop"); p.hidden = !p.hidden; t.setAttribute("aria-expanded", String(!p.hidden)); return; }
+  if (t.id === "doneBtn") { closeSet(); return; }
+  if (t.id === "backBtn") { modal.dataset.level = "list"; const b = nav.querySelector(".ni.on"); if (b) b.focus(); return; }
+  if (t.id === "advBtn") { advOpen = t.getAttribute("aria-expanded") !== "true"; if (!advOpen && FB[cur].place === "advanced") { /* the open page is in it: it stays open */ advOpen = true; } paintNav(); $("advBtn") && $("advBtn").focus(); return; }
+  if (t.dataset.page) { show(t.dataset.page, {level:"page"}); if (stage.classList.contains("phone")) $("backBtn").focus(); return; }
+  if (t.dataset.show) { const p = $(t.dataset.show); p.hidden = !p.hidden; t.setAttribute("aria-expanded", String(!p.hidden)); return; }
+  if (t.hasAttribute("data-del")) { const r = t.closest("[data-row]"); if (r) { r.remove(); say("Removed. Undo"); markFinals(); paintStatus(); } return; }
+  if (t.hasAttribute("data-del-board")) { t.closest("[data-board]").remove(); say("Board deleted. Undo"); paintStatus(); return; }
+  if (t.hasAttribute("data-settle")) { $("conflicts").hidden = true; $("conflicts").querySelector(".panel").remove(); say("Settled."); paintStatus(); return; }
+  if (t.dataset.move) {
+    const r = t.closest("[data-row]"), sib = t.dataset.move === "up" ? r.previousElementSibling : r.nextElementSibling;
+    if (sib && sib.hasAttribute("data-row") && !sib.hasAttribute("data-fixed")) { if (t.dataset.move === "up") r.parentNode.insertBefore(r, sib); else r.parentNode.insertBefore(sib, r); markFinals(); syncTabs(); t.focus(); }
+    return;
+  }
+  if (t.dataset.add) {
+    const from = $(t.dataset.from), v = from.value.trim();
+    if (!v) { say("Type a name first."); from.focus(); return; }
+    const list = $(t.dataset.add), tpl = t.dataset.tpl;
+    const text = t.dataset.pre ? $(t.dataset.pre).value + " " + v : v;
+    const html = tpl === "field" ? ROW.field(v, $(t.dataset.extra).value) : ROW[tpl](text);
+    const rows = list.querySelectorAll("[data-row]");
+    if (tpl === "stage" && rows.length) rows[rows.length - 1].insertAdjacentHTML("beforebegin", html); else list.insertAdjacentHTML("beforeend", html);
+    from.value = ""; say("Added. Undo"); markFinals(); paintStatus(); return;
+  }
+  if (t.id === "pwShow") { const i = $("pwNew"), on = i.type === "password"; i.type = on ? "text" : "password"; t.textContent = on ? "Hide" : "Show"; t.setAttribute("aria-pressed", String(on)); return; }
+  if (t.id === "pwSet") { if ($("pwNew").value.length < 10) { say("At least 10 characters."); $("pwNew").focus(); return; } $("pwNew").value = ""; $("pwState").textContent = "set"; t.textContent = "Change password"; say("Password set. Your other devices are logged out."); return; }
+  if (t.id === "keySave") { if (!$("aiKey").value.trim()) { say("Paste your key first."); $("aiKey").focus(); return; } $("aiKey").value = ""; $("keySaved").hidden = false; $("keyState").textContent = "Anthropic, in use"; say("Key checked and saved."); return; }
+  if (t.id === "keyRemove") { $("keySaved").hidden = true; $("keyState").textContent = "none saved"; $("aiSort").checked = false; say("Key removed. AI sorting is off."); return; }
+  if (t.id === "supBtn") {
+    supportOn = !supportOn;
+    $("supState").textContent = supportOn ? "on for 24 hours" : "off";
+    $("supText").textContent = supportOn ? "Support can look at your account until tomorrow, 14:05. Every look is listed here." : "Staff cannot see your account. You can let support look for 24 hours; it ends by itself.";
+    t.textContent = supportOn ? "End support access now" : "Let support look for 24 hours"; paintStatus(); return;
+  }
+  if (t.id === "delBtn") { say("Mock: nothing was deleted."); return; }
+  if (t.id === "wordsReset") { ["wContacts","wContact","wProjects","wProject"].forEach(i => { $(i).value = ""; }); $("hideCrm").checked = $("hidePipe").checked = false; syncTabs(); paintStatus(); say("Back to the standard. Undo"); return; }
+  if (t.dataset.say) { say(t.dataset.say); return; }
+});
+ov.addEventListener("mousedown", e => { if (e.target === ov) closeSet(); });
+document.addEventListener("click", e => {
+  if ($("helpPop").hidden || e.target.closest("#helpBtn")) return;
+  $("helpPop").hidden = true; $("helpBtn").setAttribute("aria-expanded", "false");
+});
+function syncTabs(){
+  const tabs = $("tabs"); if (!$("tabRows")) return;
+  $("tabRows").querySelectorAll("[data-tab]").forEach(r => { const b = tabs.querySelector('[data-view="' + r.dataset.tab + '"]'); if (b) tabs.appendChild(b); });
+  [["crm","hideCrm"],["pipeline","hidePipe"]].forEach(x => { tabs.querySelector('[data-view="' + x[0] + '"]').hidden = $(x[1]).checked; });
+}
+main.addEventListener("change", e => {
+  const t = e.target;
+  if (t.name === "look") { if (t.value) stage.dataset.look = t.value; else delete stage.dataset.look; }
+  if (t.id === "dense") stage.classList.toggle("dense", t.checked);
+  if (t.id === "formOn") $("formLink").hidden = !t.checked;
+  if (t.id === "welOn") $("welState").textContent = t.checked ? "on" : "off";
+  if (t.dataset.hide) syncTabs();
+  paintStatus();
+  if (!NO_SAVE.test(t.id) && !main.querySelector('[data-from="' + t.id + '"]')) say("Saved.");
+});
+main.addEventListener("input", e => {
+  if (e.target.id === "delConfirm") $("delBtn").disabled = e.target.value.trim().toLowerCase() !== "delete";
+});
+nav.addEventListener("keydown", e => {
+  if (!["ArrowDown","ArrowUp","Home","End"].includes(e.key)) return;
+  const items = [...nav.querySelectorAll("button")].filter(b => b.offsetParent !== null), i = items.indexOf(document.activeElement);
+  if (i < 0) return; e.preventDefault();
+  const n = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+  items[n].focus();
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("helpPop").hidden) { $("helpPop").hidden = true; $("helpBtn").setAttribute("aria-expanded", "false"); $("helpBtn").focus(); return; }
+  if (e.target.closest && e.target.closest(".fbx")) return;      /* Esc in a feedback field is not for the mock */
+  closeSet();
+});
+document.addEventListener("submit", e => e.preventDefault(), true);
+
+/* =====================================================================
+   The feedback strip, the list and the overall note
+   ===================================================================== */
+function grow(el){ el.style.height = "auto"; el.style.height = Math.max(34, el.scrollHeight + 2) + "px"; }
+function paintStrip(){
+  const p = page(cur), s = FB[cur], o = order();
+  $("fbTitle").textContent = p.title;
+  $("fbCount").textContent = (o.indexOf(p) + 1) + " of " + o.length;
+  document.querySelectorAll("#segPlace button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.place === s.place)));
+  document.querySelectorAll("#segVerdict button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.verdict === s.verdict)));
+  const n = $("fbNote");
+  if (!(document.activeElement === n && n.dataset.forPage === cur)) { n.value = s.note; n.dataset.forPage = cur; grow(n); }
+  $("fbNoteLabel").textContent = "Note on " + p.title;
+  const w = $("fbWas"); w.textContent = "";
+  const b = document.createElement("b"); b.textContent = "Holds from today: ";
+  w.append(b, document.createTextNode(p.was.join(" · ")));
+}
+function paintMap(){
+  const by = g => MAP.filter(m => m.g === g);
+  const uniq = to => new Set(MAP.filter(m => m.to === to).map(m => m.where + (to === "work" ? "|" + m.what : ""))).size;
+  const gen = PAGES.filter(p => FB[p.id].place === "general").length;
+  const counts = [
+    [by("sec").length + " + " + by("extra").length, String(PAGES.length), "Settings sections and loose links, now pages (" + gen + " General, " + (PAGES.length - gen) + " Advanced)"],
+    [String(by("more").length), "0", "Entries in the More menu"],
+    [String(by("loose").length), String(uniq("keep")), "Pages of their own"],
+    ["", String(uniq("work")), "Lists and actions moved out of the menus, to where the work is"],
+    [HEADER_BEFORE, HEADER_AFTER, "Header"]
+  ];
+  const ul = $("counts"); ul.textContent = "";
+  counts.forEach(c => {
+    const li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("s");
+    if (c[0]) { s.textContent = c[0] + "  \u2192  "; b.appendChild(s); }
+    b.appendChild(document.createTextNode(c[1])); li.append(b, document.createTextNode(c[2])); ul.appendChild(li);
+  });
+  const grid = $("mapGrid"); grid.textContent = "";
+  GROUPS.forEach(g => {
+    const box = document.createElement("div"); box.className = "mapg";
+    const h = document.createElement("h3"); h.textContent = g[1] + " (" + by(g[0]).length + ")"; box.appendChild(h);
+    by(g[0]).forEach(m => {
+      const r = document.createElement("div"); r.className = "maprow";
+      const f = document.createElement("span"); f.className = "f"; f.textContent = m.from;
+      const t = document.createElement("span"); t.className = "t";
+      if (m.to === "page") {
+        const p = page(m.id), bt = document.createElement("button"); bt.type = "button"; bt.dataset.goto = m.id;
+        bt.textContent = "Settings, " + p.title;
+        t.append(bt, document.createTextNode((m.what ? " (" + m.what + ")" : "") + (FB[m.id].place === "advanced" ? " · Advanced" : "")));
+      } else {
+        const k = document.createElement("span"); k.className = "k"; k.textContent = m.where;
+        t.append(k, document.createTextNode(m.what ? ": " + m.what : ""));
+      }
+      r.append(f, t); box.appendChild(r);
+    });
+    grid.appendChild(box);
+  });
+}
+function paintOverall(){ const o = $("overall"); if (document.activeElement !== o && !FB.overall.dirty.has("note")) o.value = FB.overall.note; else if (!o.value && FB.overall.note) o.value = FB.overall.note; }
+function paintAll(){ paintNav(); paintStatus(); paintStrip(); paintMap(); paintOverall(); paintState(); }
+
+function step(d){
+  const o = order(), i = o.indexOf(page(cur)), n = o[(i + d + o.length) % o.length];
+  if (ov.hidden) openSet(false);
+  show(n.id, {level:"page"});
+}
+$("prevBtn").addEventListener("click", () => step(-1));
+$("nextBtn").addEventListener("click", () => step(1));
+$("segPlace").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || FB[cur].place === b.dataset.place) return;
+  changed(cur, "place", b.dataset.place);
+  if (ov.hidden) openSet(false);
+  paintNav(cur); paintStrip(); paintMap();
+});
+$("segVerdict").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  changed(cur, "verdict", FB[cur].verdict === b.dataset.verdict ? "" : b.dataset.verdict);
+  paintNav(); paintStrip();
+});
+$("fbNote").addEventListener("input", e => { const id = e.target.dataset.forPage || cur; grow(e.target); const had = !!FB[id].note; changed(id, "note", e.target.value, true); if (had !== !!FB[id].note) paintNav(); });
+$("fbNote").addEventListener("blur", e => flush(e.target.dataset.forPage || cur));
+$("overall").addEventListener("input", e => changed("overall", "note", e.target.value, true));
+$("overall").addEventListener("blur", () => flush("overall"));
+$("mapGrid").addEventListener("click", e => {
+  const b = e.target.closest("[data-goto]"); if (!b) return;
+  if (ov.hidden) openSet(false);
+  show(b.dataset.goto, {level:"page"});
+  stage.scrollIntoView({block:"nearest"});
+});
+$("viewSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; phoneWanted = b.dataset.viewmode === "phone"; setPhone(); });
+if (narrow.addEventListener) narrow.addEventListener("change", setPhone); else if (narrow.addListener) narrow.addListener(setPhone);
+window.addEventListener("pagehide", () => Object.keys(FB).forEach(flush));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") Object.keys(FB).forEach(flush); });
+
+/* ---- start: draw everything first, the database comes when it comes ---- */
+lsLoad();
+buildPages();
+setPhone();
+show(cur, {level: "list"});
+paintMap(); paintOverall(); paintState();
+connect();
+})();
+</script>
+</body>
+</html>

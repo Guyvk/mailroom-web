@@ -1,34 +1,12 @@
-/* Settings: folded section cards like the Mac's renderSettings (nothing open the first time; the open ones are
-   remembered per browser). Row buttons with data-post POST to the /m/api undo routes and reload. */
+/* Settings popup: the small behaviours inside its pages (show a password, the x buttons that post to the /m/api undo
+   routes, light/dark, compact rows, the time zone guess). Opening, closing and page switching are popup.js. */
 (function () {
   "use strict";
-  var KEY = "mr-settings-open";
   var $ = function (id) { return document.getElementById(id); };
-  var cards = Array.prototype.slice.call(document.querySelectorAll(".card.sec"));
   var csrf = document.body.getAttribute("data-csrf") || "";
 
-  function store(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* private window */ } }
-  function load() { try { var v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-  function setOpen(id, on) {
-    var c = $("sc-" + id); if (!c) return;
-    c.classList.toggle("expanded", on);
-    var h = c.querySelector(".sechead"); if (h) h.setAttribute("aria-expanded", on ? "true" : "false");
-    var l = $("nav-" + id); if (l) l.classList.toggle("on", on);
-  }
-  function remember() { store(cards.filter(function (c) { return c.classList.contains("expanded"); }).map(function (c) { return c.id.slice(3); })); }
-  function ids() { return cards.map(function (c) { return c.id.slice(3); }); }
-
-  var want = load(), hash = (location.hash || "").replace("#", "").replace(/^(sec|sc)-/, ""), pre = document.getElementById("view-settings").getAttribute("data-open");
-  want.forEach(function (id) { setOpen(id, true); });
-  if (hash && $("sc-" + hash)) setOpen(hash, true);
-  if (pre && $("sc-" + pre)) {
-    setOpen(pre, true);
-    var pc = $("sc-" + pre), hd = document.querySelector("header");   /* a save lands on its own section, not the top */
-    window.scrollTo(0, Math.max(0, pc.getBoundingClientRect().top + window.scrollY - ((hd ? hd.offsetHeight : 0) + 12)));
-  }
-
   /* A refused save comes back with what was typed (names and values, never passwords): put it back. */
-  var view = $("view-settings"), typedRaw = view && view.getAttribute("data-typed");
+  var view = $("spop"), typedRaw = view && view.getAttribute("data-typed");
   if (typedRaw) {
     try {
       var typed = JSON.parse(typedRaw), act = view.getAttribute("data-typed-action");
@@ -46,28 +24,17 @@
     } catch (e) { /* the page still shows the message */ }
   }
 
-  document.addEventListener("click", function (e) {
+  if (window.__mrSettingsClick) document.removeEventListener("click", window.__mrSettingsClick);
+  window.__mrSettingsClick = function (e) {
     var t = e.target;
-    var sh = t.closest("[data-show]");
+    var sh = t.closest("#spop [data-show]");
     if (sh) {
       var box = $(sh.getAttribute("data-show")), on = box.type === "password";
       box.type = on ? "text" : "password"; sh.textContent = on ? "Hide" : "Show"; sh.setAttribute("aria-pressed", on ? "true" : "false");
       return;
     }
-    var f = t.closest("[data-flip]");
-    if (f) { var id = f.getAttribute("data-flip"); setOpen(id, !$("sc-" + id).classList.contains("expanded")); remember(); return; }
-    var g = t.closest("[data-go]");
-    if (g) {
-      var go = g.getAttribute("data-go");
-      ids().forEach(function (i) { setOpen(i, i === go); });
-      remember();
-      var top = $("sc-" + go).getBoundingClientRect().top + window.scrollY - (document.querySelector("header").offsetHeight + 12);
-      window.scrollTo(0, Math.max(0, top));
-      return;
-    }
-    if (t.closest("#setAll")) { ids().forEach(function (i) { setOpen(i, true); }); remember(); return; }
-    if (t.closest("#setNone")) { ids().forEach(function (i) { setOpen(i, false); }); remember(); return; }
     var p = t.closest("[data-post]");
+    if (p && !p.closest("#spop, #lists, #archList")) p = null;
     if (p) {
       p.disabled = true;
       var body = new URLSearchParams(); body.set("csrf_token", csrf);
@@ -87,13 +54,26 @@
         })
         .catch(function () { p.disabled = false; toast("That did not work", "Try again.", null, true); });
     }
-  });
+  };
+  document.addEventListener("click", window.__mrSettingsClick);
 
   var zone = $("timezone");                   // first time (still UTC): preselect the browser's zone
   if (zone && zone.getAttribute("data-detect-zone") === "UTC") {
     try {
       var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       Array.prototype.forEach.call(zone.options, function (o) { if (o.value === tz) zone.value = tz; });
+      if (zone.value !== "UTC") {
+        /* Only shown, not saved yet: the Save button stays visible, and switching on the morning mail saves this
+           zone with it (as the one Settings form did before the popup). */
+        var zf = zone.closest("form"), sb = zf && zf.querySelector(".saveb");
+        if (sb) sb.classList.add("keep");
+        var mf = document.querySelector('form input[name="morning_form"]');
+        mf = mf && mf.form;
+        if (mf && !mf.querySelector('input[name="timezone"]')) {
+          var h = document.createElement("input"); h.type = "hidden"; h.name = "timezone"; h.value = zone.value; mf.appendChild(h);
+          zone.addEventListener("change", function () { h.value = zone.value; });
+        }
+      }
     } catch (e) { /* keep UTC */ }
   }
 
@@ -127,14 +107,20 @@
       r.hidden = gone; if (!gone) shown++;
     });
     var none = $("sentNone"); if (none) none.hidden = shown > 0;
-    var badge = document.querySelector("#sc-sent .secbadge"); if (badge) badge.textContent = shown ? String(shown) : "none";
+    var cnt = $("sentCount"); if (cnt) cnt.textContent = String(shown);
+    var bad = $("sentBad"), n = 0;     // a failed or uncertain send stays flagged on the line while its row is not put away
+    Array.prototype.forEach.call(document.querySelectorAll('#sentList .srow[data-bad="1"]'), function (r) { if (!r.hidden) n++; });
+    if (bad) { bad.hidden = n === 0; bad.textContent = n + " did not go"; }
   }
-  if ($("sentList")) {
+  /* The popup runs this file again each time it opens (its new elements need binding), so an element or a
+     document listener is bound only once: otherwise a press would post its undo twice. */
+  function fresh(el) { if (!el || el.__mrBound) return false; el.__mrBound = true; return true; }
+  if ($("sentList") && fresh($("sentList"))) {
     if (window.MrDates) Array.prototype.forEach.call(document.querySelectorAll("#sentList [data-iso]"), function (s) {
       var t = MrDates.fmt(s.getAttribute("data-iso"), true); if (t) s.textContent = t;
     });
     drawSent();
-    document.addEventListener("click", function (e) {
+    if (!window.__mrSentAway) document.addEventListener("click", window.__mrSentAway = function (e) {
       var b = e.target.closest("[data-sent-away]"); if (!b) return;
       var id = b.getAttribute("data-sent-away"), v = sentAway();
       if (v.indexOf(id) < 0) v.push(id);
@@ -147,8 +133,8 @@
 
   /* Handled: "Show them all again" brings back every handled conversation (each is one ordinary undo). */
   var again = $("showAgain");
-  if (again) again.addEventListener("click", function () {
-    var urls = Array.prototype.map.call(document.querySelectorAll('#scb-handled [data-post*="/rules/conversation/"]'), function (b) { return b.getAttribute("data-post"); });
+  if (fresh(again)) again.addEventListener("click", function () {
+    var urls = Array.prototype.map.call(document.querySelectorAll('#list-handled [data-post*="/rules/conversation/"]'), function (b) { return b.getAttribute("data-post"); });
     if (!urls.length) return;
     again.disabled = true;
     var chain = Promise.resolve();
@@ -164,7 +150,7 @@
 
   /* Handled: "Keep handled messages in the digest" (the Mac's PREFS.showHandled, per browser). */
   var keep = $("showDone");
-  if (keep) {
+  if (fresh(keep)) {
     try { keep.checked = localStorage.getItem("mr-show-handled") === "1"; } catch (e) { /* none */ }
     keep.addEventListener("change", function () {
       try { if (keep.checked) localStorage.setItem("mr-show-handled", "1"); else localStorage.removeItem("mr-show-handled"); } catch (e) { /* none */ }
@@ -174,7 +160,7 @@
   /* Display: the Mac's three-way night mode (light, dark, match my system, which follows the device live) and
      compact rows. Both are per browser (the theme must be known before first paint, see static/theme.js). */
   var box = $("appearance");
-  if (box) {
+  if (fresh(box)) {
     var dq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     var mode = function () { try { var t = localStorage.getItem("mr-theme"); return t === "dark" || t === "system" ? t : "light"; } catch (e) { return "light"; } };
     var paint = function () {
@@ -194,11 +180,14 @@
       try { localStorage.setItem("mr-theme", v); } catch (x) { /* none */ }
       apply(); paint();
     });
-    if (dq && dq.addEventListener) dq.addEventListener("change", function () { if (mode() === "system") { apply(); paint(); } });
+    if (dq && dq.addEventListener) {
+      if (window.__mrDq) dq.removeEventListener("change", window.__mrDq);
+      dq.addEventListener("change", window.__mrDq = function () { if (mode() === "system") { apply(); paint(); } });
+    }
     paint();
   }
   var dense = $("p_dense");
-  if (dense) {
+  if (fresh(dense)) {
     try { dense.checked = localStorage.getItem("mr-compact") === "1"; } catch (e) { /* none */ }
     dense.addEventListener("change", function () {
       try { if (dense.checked) localStorage.setItem("mr-compact", "1"); else localStorage.removeItem("mr-compact"); } catch (e) { /* none */ }

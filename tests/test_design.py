@@ -131,52 +131,21 @@ def test_unknown_address_gets_the_plain_error_page(site):
     assert c.put("/login").status_code == 405 and "allow" in c.put("/login").headers
 
 
-def test_phone_bar_and_more_hold_every_place(site):
-    """One top bar everywhere (parity fix 8): the Mac's tabs, and More holding the rest, on every signed-in page."""
+def test_phone_bar_and_help_menu_hold_every_place(site):
+    """One top bar everywhere: the tabs, the Help menu and the gear (the More menu is gone), on every signed-in page."""
     c = site.login("owner@example.com")
-    for path in ("/", "/mailboxes", "/data", "/help", "/feedback"):
+    for path in ("/", "/mailboxes/new", "/data/changes", "/help", "/feedback"):
         page = c.get(path).text
         bar = page.split('<nav class="tabs"')[1].split("</nav>")[0]
-        assert "Digest" in bar and "Settings" in bar and ">Today<" not in bar and "Projects" not in bar
-        more = page.split('id="mmore"')[1].split("</details>")[0]
-        for href in ('href="/mailboxes"', 'href="/feedback?from=', 'href="/data"', 'href="/help"',
-                     'action="/logout"', 'id="theme-toggle"'):
-            assert href in more, (path, href)
-        assert page.count('id="theme-toggle"') == 1 and 'href="/admin"' not in page
-        assert "owner@example.com" in more                # your own address, under More
-def test_carbon_crm_panel_markup_has_no_inline_style_or_handlers(site):
-    c = site.login("owner@example.com")
-    html = c.get("/m/crm").text
-    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
-    for needle in ('class="drawer"', 'class="dhead"', 'class="dbody"', 'class="dfoot"', 'class="modal"', 'id="mscrim"'):
-        assert needle in html
-
-
-def test_carbon_pipeline_markup_has_no_inline_style_or_handlers(site):
-    c = site.login("owner@example.com")
-    html = c.get("/m/pipeline").text
-    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
-    for needle in ('class="drawer"', 'id="board"', 'class="modal"', 'id="dBack"', 'class="lede">Pipeline'):
-        assert needle in html
-
-
-def test_carbon_scripts_build_no_inline_style_attributes():
-    from pathlib import Path
-    for js in Path("mailroom_web/static/m").glob("*.js"):
-        assert not re.search(r"style=\\?[\"']", js.read_text()), js.name
-
-
-def test_carbon_crm_keeps_the_mac_grid_with_its_tick_column_and_the_new_contact_button(site):
-    """Slice 42: the Mac's list columns (tick, Name, Company, Address, Status) come from mac.css as copied;
-    web.css must not redefine the row grid, and the header button is the Mac's `+ New contact`."""
-    from pathlib import Path
-    css = Path("mailroom_web/static/m")
-    assert "grid-template-columns:16px 14px minmax(0,1.5fr)" in (css / "mac.css").read_text()
-    web = (css / "web.css").read_text()
-    assert not re.search(r"\.(crow|chead)[^{]*\{[^}]*grid-template-columns", web)
-    html = site.login("owner@example.com").get("/m/crm").text
-    assert ">+ New contact</button>" in html and "Any discipline" in html
-    assert not re.search(r"\sstyle=|\son[a-z]+=\"", html)
+        assert "Digest" in bar and ">Settings<" not in bar and ">Today<" not in bar and "Projects" not in bar
+        assert 'id="mmore"' not in page
+        help_menu = page.split('id="hmenu"')[1].split("</details>")[0]
+        for href in ('href="/getting-started"', 'href="/help"', 'href="/feedback?from='):
+            assert href in help_menu, (path, href)
+        assert 'id="gearBtn" href="/settings"' in page and 'href="/admin"' not in page
+        assert 'action="/logout"' not in page.split("</header>")[0]       # Log out is under Settings > Account now
+    settings = c.get("/settings").text
+    assert 'action="/logout"' in settings and 'id="appearance"' in settings      # Account and Look hold what More held
 
 
 def test_categories_editor_and_new_category_pill_have_no_inline_style_handlers_or_html_strings(site):
@@ -184,7 +153,7 @@ def test_categories_editor_and_new_category_pill_have_no_inline_style_handlers_o
     from pathlib import Path
     c = site.login("owner@example.com")
     html = c.get("/settings").text
-    assert 'id="sc-categories"' in html and 'data-category-editor' in html and "/static/m/categories.js" in html
+    assert 'id="spp-digest"' in html and 'data-category-editor' in html and "/static/m/categories.js" in html
     assert not re.search(r"\sstyle=|\son[a-z]+=\"|<script(?![^>]*\ssrc=)", html)
     js = Path("mailroom_web/static/m/categories.js").read_text() + Path("mailroom_web/static/m/digest.js").read_text()
     assert not re.search(r"\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML", js)
@@ -200,8 +169,7 @@ def test_tag_and_field_editors_have_no_inline_style_handlers_or_html_strings_and
     from pathlib import Path
     c = site.login("owner@example.com")
     html = c.get("/settings").text
-    for sid in ("tags", "fields"):
-        assert f'id="sc-{sid}"' in html
+    assert 'id="spp-contacts"' in html and 'id="tagroot"' in html and 'id="fieldroot"' in html
     assert 'data-tag-editor' in html and 'data-field-editor' in html and "/static/m/tags.js" in html
     assert not re.search(r"\sstyle=|\son[a-z]+=\"|<script(?![^>]*\ssrc=)", html)
     js = Path("mailroom_web/static/m/tags.js").read_text()

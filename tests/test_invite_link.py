@@ -37,7 +37,7 @@ def test_one_click_makes_the_account_and_signs_in_without_a_second_mail():
     r = site.post(c, "/auth/welcome", {"token": t})
     assert r.status_code == 303 and r.headers["location"] == "/mailboxes/new"
     assert emails(site) == ["new@example.com"] and len(site.mailer.outbox) == 1
-    assert c.get("/mailboxes").status_code == 200              # really signed in
+    assert c.get("/settings?page=mailboxes").status_code == 200              # really signed in
     with site.factory() as db:
         assert db.scalar(select(InviteCode.used_at)) is not None
 

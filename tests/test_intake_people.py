@@ -321,13 +321,13 @@ def test_not_the_same_person_and_its_undo(site):
 # --- auto add ------------------------------------------------------------------------------------------------
 def test_auto_add_is_off_by_default_and_adds_only_when_switched_on(site):
     c, link = turn_on(site)
-    page = c.get("/settings").text
-    assert '<option value="no" selected>No, wait' in page
+    page = c.get("/settings?page=form").text
+    assert 'name="auto_add" value="yes" checked' not in page and 'name="auto_add" value="yes"' in page
     send(site, link)
     with site.factory() as db:
         assert db.scalars(select(Contact)).all() == []
     site.post(c, "/settings/intake", {"intake_enabled": "yes", "display_name": "Guy", "intro": "", "auto_add": "yes"})
-    assert '<option value="yes" selected>Yes' in c.get("/settings").text
+    assert 'name="auto_add" value="yes" checked' in c.get("/settings?page=form").text
     send(site, link, name="Grace Hopper", email="grace@example.org", phone="")
     with site.factory() as db:
         assert [k.name for k in db.scalars(select(Contact))] == ["Grace Hopper"]

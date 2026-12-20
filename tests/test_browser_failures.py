@@ -98,7 +98,7 @@ def test_b5_a_failed_settings_button_shows_the_usual_notice(chromium, live):  # 
     page.goto(live.url + "/settings")
     page.evaluate("""() => { const b = document.createElement('button'); b.id = 'probe'; b.type = 'button';
         b.setAttribute('data-post', '/m/api/does-not-exist/undo'); b.textContent = 'Probe';
-        document.getElementById('view-settings').appendChild(b); }""")
+        document.getElementById('spop').appendChild(b); }""")
     page.locator("#probe").click()
     page.get_by_text("That did not work").wait_for()
     assert page.get_by_text("Try again.").is_visible()
@@ -111,18 +111,17 @@ def test_b5_a_failed_settings_button_shows_the_usual_notice(chromium, live):  # 
 def test_b2_refused_save_comes_back_with_the_typed_words(chromium, live):  # noqa: F811
     _setup(live)
     ctx, page, bad = _signed_in(chromium, live)
-    page.goto(live.url + "/settings")
-    page.locator("#sc-intake .sechead").click()
-    page.locator("#intake_enabled").select_option("yes")
+    page.goto(live.url + "/settings?page=form")
+    page.locator("#intake_enabled").check()
     page.locator("#intake_intro").fill("Hello from the studio")
-    page.locator("#sc-intake form[action='/settings/intake'] button[type=submit]").click()
+    page.locator("#spp-form form[action='/settings/intake'] button[type=submit]").click()
     alert = page.locator("#settingsRefused")
     alert.wait_for()
     page.wait_for_load_state("load")
     assert "{" not in alert.inner_text() and alert.inner_text().strip()
     assert page.locator("#intake_intro").input_value() == "Hello from the studio"
-    assert page.locator("#intake_enabled").input_value() == "yes"
-    assert page.locator("#sc-intake").evaluate("e => e.classList.contains('expanded')")
+    assert page.locator("#intake_enabled").is_checked()
+    assert page.locator("#spp-form").evaluate("e => !e.hidden")
     _fits(page)
     assert not bad, bad
     ctx.close()

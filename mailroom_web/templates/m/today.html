@@ -8,9 +8,10 @@
   <p class="sub" id="sub"></p>
   <div id="failed"></div>
   <div class="pills" id="pills"></div>
+  {% include "m/_lists.html" %}
   <div id="list"></div>
 </section>
 {# The card sits below the Needs you people: digest.js moves it there once the rows are drawn. #}
 {% include "_start_card.html" %}
 {% endblock %}
-{% block scripts %}<script src="/static/m/digest.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/m/settings.js"></script><script src="/static/m/digest.js"></script>{% endblock %}

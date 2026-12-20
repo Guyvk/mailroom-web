@@ -151,7 +151,7 @@ def test_web_edit_after_push_is_a_conflict_not_overwritten(site):
     with site.factory() as db:
         assert db.get(Contact, cid).job_title == "Web title" and db.get(Project, pid).title == "Deal (web)"
     page = c.get("/settings").text
-    assert "Differences to settle" in page and "Mac title" in page and "Web title" in page and "Deal (mac)" in page
+    assert "To settle" in page and "Mac title" in page and "Web title" in page and "Deal (mac)" in page
     with site.factory() as db:
         cc = first(db, SyncConflict, kind="contact").id
         pc = first(db, SyncConflict, kind="project").id

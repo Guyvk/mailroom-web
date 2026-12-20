@@ -829,7 +829,7 @@
       '<div class="tagpick" role="group" aria-label="Your tags">' + (chips || '<span class="hint">No tags yet.</span>') + "</div>" +
       '<div class="tagnew"><input id="f_tags_new" maxlength="40" autocomplete="off" placeholder="New tag" aria-label="New tag">' +
       '<button type="button" class="btn" data-act="add-tag">Add</button></div>' +
-      '<div class="hint">Press a tag to switch it on or off. Rename, recolour or merge tags in Settings.</div></div>';
+      '<div class="hint">Press a tag to switch it on or off. Rename, recolour or merge tags in Settings > Contacts.</div></div>';
   }
   function setTags(list) {
     var v = list.join(", ");

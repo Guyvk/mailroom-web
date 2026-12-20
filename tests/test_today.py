@@ -165,7 +165,7 @@ def test_rendered_forms_carry_a_csrf_token(site):
     for url in ("/", "/piles/newsletters"):
         page = c.get(url).text
         tokens = re.findall(r'name="csrf_token" value="([^"]*)"', page)
-        assert len(tokens) >= 2 and all(tokens), url
+        assert len(tokens) >= 1 and all(tokens), url
     site.post(c, f"/messages/{m}/later", {"choice": "tomorrow"})
     page = c.get(f"/?later=1").text
     assert all(re.findall(r'name="csrf_token" value="([^"]*)"', page))

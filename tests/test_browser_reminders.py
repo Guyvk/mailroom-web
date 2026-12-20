@@ -74,9 +74,8 @@ def test_reminders_on_a_phone(chromium, live):  # noqa: F811
         page.wait_for_function("() => !document.querySelector('.msg .subj') || ![...document.querySelectorAll('.msg .subj')].some(e => e.textContent.includes('Quote for the catalogue'))")
 
         # Settings lists it, Mac words and buttons
-        page.goto(live.url + "/settings#reminders")
-        sec = page.locator("#sc-reminders")
-        sec.locator(".sechead").click() if "expanded" not in (sec.get_attribute("class") or "") else None
+        page.goto(live.url + "/m/today?list=reminders")      # Reminders is a list on the Digest now
+        sec = page.locator("#list-reminders")
         assert sec.get_by_text("Quote for the catalogue").is_visible()
         assert [t.lower() for t in sec.locator(".remgroup").all_inner_texts()] == ["people", "mail"]
         assert sec.get_by_role("button", name="Bring it back").count() == 1
@@ -90,8 +89,8 @@ def test_reminders_on_a_phone(chromium, live):  # noqa: F811
         page.locator(".toast.ok .tbtn", has_text="Undo").click()
         page.wait_for_load_state("load")
         page.wait_for_timeout(600)
-        page.goto(live.url + "/settings#reminders")
-        sec = page.locator("#sc-reminders")
+        page.goto(live.url + "/m/today?list=reminders")
+        sec = page.locator("#list-reminders")
         assert sec.get_by_text("Quote for the catalogue").count() == 1
 
         # a search still finds what is put off, and its button reads Until 15 <month>

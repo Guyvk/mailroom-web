@@ -1,4 +1,5 @@
 (function () {
+  document.documentElement.classList.add("js");     // the pages show their Save buttons only while this is missing
   // Light, dark, or the same as the device, resolved here before first paint to one attribute.
   // Like the Mac, light is the default: the design is a light one, and someone who never touched
   // the setting sees it. "system" is a choice that is stored (mr-theme = system) and then followed

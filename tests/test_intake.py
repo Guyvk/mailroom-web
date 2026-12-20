@@ -95,8 +95,8 @@ def test_error_page_keeps_what_was_typed(site):
 # --- the page and the link ---------------------------------------------------------------------------
 def test_off_until_switched_on_and_page_shows_only_name_and_intro(site):
     c = site.login("owner@example.com")
-    page = c.get("/settings").text
-    assert "stay in contact" in page and '<option value="no" selected>Off' in page
+    page = c.get("/settings?page=form").text
+    assert "stay in contact" in page and 'id="intake_enabled" name="intake_enabled" value="yes"' in page and 'id="intake_enabled" name="intake_enabled" value="yes" checked' not in page
     with site.factory() as db:
         assert db.scalar(select(IntakeSetting)) is None
     c2, link = turn_on(site)
@@ -341,10 +341,10 @@ def test_unreadable_link_shows_make_a_new_link_not_a_500(site):
         row = db.scalar(select(IntakeSetting))
         row.token_enc = site.box.encrypt("x", row.user_id + 999)                  # wrong owner: cannot be decrypted
         db.commit()
-    r = c.get("/settings")
-    assert r.status_code == 200 and "Make a new link" in r.text and "<svg" not in r.text.split('id="sc-intake"')[1].split("</div>")[0]
+    r = c.get("/settings?page=form")
+    assert r.status_code == 200 and "Make a new link" in r.text and "<svg" not in r.text.split('id="spp-form"')[1].split("</div>")[0]
     assert site.post(c, "/settings/intake/regenerate").status_code == 303
-    assert "/hi/" in c.get("/settings").text
+    assert "/hi/" in c.get("/settings?page=form").text
 
 
 def test_key_rotation_reencrypts_the_intake_link(tmp_path):
