@@ -3,11 +3,11 @@
  "people": [
   {
    "id": "rosa",
-   "verdict": "Gets as far as the first Digest alone, then the Needs you pile shows the wrong people.",
-   "would_come_back": "maybe",
+   "verdict": "Reaches the first Digest alone, but two confusing screens (app password, then Getting started) and the wrong people under Needs you would make her give up.",
+   "would_come_back": "no",
    "screens_to_first_digest": 5,
    "typed_to_first_digest": 2,
-   "story": "Rosa opens the invite mail, taps the link and lands on a Yahoo connect form with her address filled in. She does not know what an app password is, but the red line after her wrong try tells her. After Connect the Digest shows a Getting started card with four steps and words like Buckets. Under it Needs you lists three people she has already answered, while the choir chair, a member asking about her fee and the hall that wants a confirmation sit in People.",
+   "story": "Rosa opens the invite mail, taps the link and lands on a Yahoo connect form with her address filled in. She does not know what an app password is, but the red line after her wrong try tells her. After Connect the Digest shows a Getting started card with four steps and words like Buckets. Under it Needs you lists three people she has already answered, while the choir chair, a member asking about her fee and the hall that wants a confirmation sit in People. Typed things: the app password twice (the first one wrong on purpose); the address was already filled in.",
    "quotes": [
     "(invented) What is an app password? Why can't I just use mine?",
     "(invented) It says three people need me, but I already wrote back to those."
@@ -19,7 +19,7 @@
    "would_come_back": "maybe",
    "screens_to_first_digest": 5,
    "typed_to_first_digest": 2,
-   "story": "Tom logs in, pastes the Gmail password as Google shows it (with spaces) and is refused, then types it without spaces and is in. The Digest says '2 threads need you', but those are a thank-you and a finished job. His three quote requests are under People, whose note says they do not wait on a reply. He finds them by scrolling, answers one with Send now, and turns another into a card on the Pipeline in three taps. Reminders and Handled with Undo feel quick. He would try once more tomorrow only if the quotes show up where he looks first.",
+   "story": "Tom logs in, pastes the Gmail password as Google shows it (with spaces) and is refused, then types it without spaces and is in. The Digest says '2 threads need you', but those are a thank-you and a finished job. His three quote requests are under People, whose note says they do not wait on a reply. He finds them by scrolling, answers one with Send now, and turns another into a card on the Pipeline in three taps. Reminders and Handled with Undo feel quick. He would try once more tomorrow only if the quotes show up where he looks first. Typed things: the app password twice (once with Google's spaces, once without).",
    "quotes": [
     "(invented) It says 'does not wait on a reply'. That is a customer asking for a price!",
     "(invented) Why did it refuse the password Google gave me?"
@@ -28,10 +28,10 @@
   {
    "id": "ines",
    "verdict": "Finds her way around alone and likes it; the main promise (who is waiting) is wrong for her new clients.",
-   "would_come_back": "maybe",
-   "screens_to_first_digest": 6,
-   "typed_to_first_digest": 4,
-   "story": "Ines connects three Gmail mailboxes in a row and meets the Digest with a Getting started card. She applies the Music & creative starter after seeing exactly what it adds, builds a Commissions category with a subject rule (new categories land above People, so it works at once), and finds the contact form, QR code and welcome mail quick to set up. The four guests arrive as New people with sensible duplicate hints. Her commission requests from new clients sit under People and the morning mail names a client she already answered. She cannot delete a test card (only archive), and the side panel on the Pipeline does not close when she clicks away.",
+   "would_come_back": "yes",
+   "screens_to_first_digest": 4,
+   "typed_to_first_digest": 1,
+   "story": "Ines connects three Gmail mailboxes in a row and meets the Digest with a Getting started card. She applies the Music & creative starter after seeing exactly what it adds, builds a Commissions category with a subject rule (new categories land above People, so it works at once), and finds the contact form, QR code and welcome mail quick to set up. The four guests arrive as New people with sensible duplicate hints. Her commission requests from new clients sit under People and the morning mail names a client she already answered. She cannot delete a test card (only archive), and the side panel on the Pipeline does not close when she clicks away. Counting from the invite mail to the first Digest (first mailbox): 4 screens and 1 typed thing; the two extra Gmail mailboxes added 4 screens and 4 typed things (an address and a password each).",
    "quotes": [
     "(invented) Nice. But why is the gallery's commission not under Needs you?",
     "(invented) I made a test card and now I can't delete it."
@@ -43,10 +43,22 @@
    "would_come_back": "maybe",
    "screens_to_first_digest": 5,
    "typed_to_first_digest": 4,
-   "story": "Marcus connects his own domain with the IMAP form, tests a wrong password and gets a clear sentence. His 300-row HubSpot CSV is read correctly with accents; the preview does not say that 20 repeated rows were folded together and leaves two same-name people out although the box says Keep both. Search finds names, companies and words in notes but not 'muller' for Müller. Bulk Confirm, Merge, Not a contact, export and undo-the-import all behave. What stops him: the proposal from his biggest prospect is under People while two finished threads sit in Needs you, and he cannot make a rule for it.",
+   "story": "Marcus connects his own domain with the IMAP form, tests a wrong password and gets a clear sentence. His 300-row HubSpot CSV is read correctly with accents; the preview does not say that 20 repeated rows were folded together and leaves two same-name people out although the box says Keep both. Search finds names, companies and words in notes but not 'muller' for Müller. Bulk Confirm, Merge, Not a contact, export and undo-the-import all behave. What stops him: the proposal from his biggest prospect is under People while two finished threads sit in Needs you, and he cannot make a rule for it. Typed things: server name, password, a wrong password to test, the right one again.",
    "quotes": [
     "(invented) HubSpot never lost a person when I imported. Why did two of mine vanish here?",
     "(invented) If it can't tell me which proposal is waiting, I can't pay fifty euros for it."
+   ]
+  },
+  {
+   "id": "aisha",
+   "verdict": "Trusts the privacy pages, which match what she saw; the keyboard shortcuts she looks for do not exist.",
+   "would_come_back": "maybe",
+   "screens_to_first_digest": 4,
+   "typed_to_first_digest": 2,
+   "story": "Aisha reads the security and AI pages before anything else and finds the app does what they say: read-only log, password never shown again, staff access listed, a full export and a delete that names the day the backups go. She connects her own domain with the keyboard alone at 125% zoom without sideways scrolling and with a visible focus ring. What she misses: shortcuts (the old page had them, the new Digest ignores j k r e l and no page mentions them), a way to reach the row buttons without 31 Tab presses, and focus that stays put after Handled. The Needs you pile also holds a thank-you she already answered. Typed things: password and mail server (the address was filled in).",
+   "quotes": [
+    "(invented) The security page and the app say the same thing. That's rare.",
+    "(invented) I press j and nothing happens. Where are the shortcuts?"
    ]
   }
  ],
@@ -56,42 +68,42 @@
    "person": "rosa",
    "status": "pass",
    "note": "Read the home page on a phone: the promise (open one page, know who needs you), what it does, price, FAQ. No 'coming soon' text anywhere. Words Rosa does not know: Digest, CRM, Pipeline, categories, list mail, app password.",
-   "screenshot": "rosa-home-0.png"
+   "screenshot": ""
   },
   {
    "check": "site-home-4",
    "person": "rosa",
    "status": "pass",
    "note": "All 25 site pages checked at 390 px: no sideways scrolling; hero, buttons and text fit.",
-   "screenshot": "rosa-home-1.png"
+   "screenshot": ""
   },
   {
    "check": "demo-1",
    "person": "rosa",
    "status": "pass",
    "note": "Demo started from /demo with one press, no sign-up. Digest filled with made-up mail.",
-   "screenshot": "rosa-02-demo-digest2.png"
+   "screenshot": ""
   },
   {
    "check": "demo-2",
    "person": "rosa",
    "status": "pass",
    "note": "Opened a message, pressed Handled (row left, Undo toast), Remind me (date picker with Tomorrow/Saturday/In a week), wrote a reply: review box then the line 'This is the demo: a reply goes nowhere.' Small flaw: the 'Done' toast from Handled sat on top of the Remind-me box and hid its Cancel button on a phone.",
-   "screenshot": "rosa-02-remind.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-02-remind.jpg"
   },
   {
    "check": "login-2",
    "person": "rosa",
    "status": "pass",
    "note": "One tap on the link in the invite mail created the account and opened Add a mailbox with her address already filled in and Yahoo recognised.",
-   "screenshot": "rosa-01-welcome-link.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-01-welcome-link.jpg"
   },
   {
    "check": "mailboxes-2",
    "person": "rosa",
    "status": "pass",
    "note": "Yahoo with a wrong password: plain red line 'The server did not accept that username and password. Yahoo Mail needs an app password, not your everyday password. Make a new one and paste it here.' The password box is emptied, so she must paste again.",
-   "screenshot": "rosa-01-wrong-pw.png"
+   "screenshot": ""
   },
   {
    "check": "first-1",
@@ -105,42 +117,42 @@
    "person": "rosa",
    "status": "pass",
    "note": "Digest on a 390 px iPhone: headline, pile chips, rows with five buttons each, reply in place. Readable. Small: the sticky pile title is see-through, text shows through behind it; the Feedback bubble covers the last button of the row at the bottom.",
-   "screenshot": "rosa-01-digest-scrolled.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-01-digest-scrolled.jpg"
   },
   {
    "check": "message-2",
    "person": "rosa",
    "status": "pass",
    "note": "On the message page Reply takes her back to the Digest with the message opened and a reply box in place (quick openings Acknowledge, Yes will do, Need more, Not now).",
-   "screenshot": "rosa-02-jan-reply.png"
+   "screenshot": ""
   },
   {
    "check": "message-4",
    "person": "rosa",
    "status": "pass",
    "note": "Review box 'Send this reply?' shows To, From, Subject and the whole text; says it goes in 30 seconds.",
-   "screenshot": "rosa-01-review.png"
+   "screenshot": ""
   },
   {
    "check": "message-5",
    "person": "rosa",
    "status": "pass",
    "note": "After Send it a notice 'Sending to ... Undo send / Send now' appeared; left alone it went out once after about 30 s (one SMTP message in the fake server).",
-   "screenshot": "rosa-02-after-send-undo.png"
+   "screenshot": ""
   },
   {
    "check": "mailboxes-1",
    "person": "rosa",
    "status": "pass",
    "note": "Judged iCloud text: 'More help' lists 3 steps (account.apple.com, App-Specific Passwords, plus button, name Mailroom). Small gap: does not say Apple needs two-step sign-in switched on first; the Yahoo steps 'Generate an app password: Mailroom.' read oddly.",
-   "screenshot": "rosa-02-icloud-help.png"
+   "screenshot": ""
   },
   {
    "check": "mailboxes-4",
    "person": "rosa",
    "status": "pass",
    "note": "After Connect: toast 'Connected. Reading your mail, this can take a minute.' and a 'Reading your mail' block that refreshes itself. On a phone that block is below the Getting started card, off screen.",
-   "screenshot": "rosa-02-after-connect.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-02-after-connect.jpg"
   },
   {
    "check": "site-faq-1",
@@ -161,42 +173,42 @@
    "person": "tom",
    "status": "pass",
    "note": "Microsoft page (shown with a stand-in Microsoft sign-in switched on): says no password is needed, you sign in on Microsoft's page, Mailroom never sees the Microsoft password, work accounts may need IT approval. Clear. The real Microsoft sign-in was not followed (fake server).",
-   "screenshot": "tom-01-microsoft.png"
+   "screenshot": ""
   },
   {
    "check": "mailboxes-4",
    "person": "tom",
    "status": "pass",
    "note": "Right after Connect the Digest shows 'Reading your mail. Your first mailbox is being read. This page refreshes by itself.' and 'Reading your mail: starting now... usually within a minute'. It is below the Getting started card, so Tom has to scroll to see it.",
-   "screenshot": "tom-01-syncing.png"
+   "screenshot": ""
   },
   {
    "check": "mailboxes-5",
    "person": "tom",
    "status": "pass",
    "note": "Renamed the Gmail mailbox to Business (Edit, Advanced, Name) and it shows in the list. Remove this mailbox asks first: 'Remove this mailbox and the mail Mailroom stored from it? Your real mailbox is not touched.' (cancelled, nothing removed).",
-   "screenshot": "tom-02-remove.png"
+   "screenshot": ""
   },
   {
    "check": "first-1",
    "person": "tom",
    "status": "pass",
    "note": "A new account with no mailbox: the Digest shows a Getting started card whose first step is 'Connect a mailbox' with a Connect button. Clear.",
-   "screenshot": "tom-02-empty-digest.png"
+   "screenshot": ""
   },
   {
    "check": "login-3",
    "person": "tom",
    "status": "pass",
    "note": "An address with no invite asks for a sign-in link like any other (same answer), the mail arrives, the link opens 'Start the free beta: Your email address is confirmed. Type your start key' with a link 'No start key? Start the free beta.' A way forward, not a dead end.",
-   "screenshot": "tom-03-no-invite.png"
+   "screenshot": ""
   },
   {
    "check": "login-4",
    "person": "tom",
    "status": "pass",
    "note": "Logged in again with the 6-digit code from the sign-in mail: worked in the same browser. A wrong code gave 'That code did not work. Check it and try again.' The link part and the optional password were checked by Aisha.",
-   "screenshot": "tom-02-wrong-code.png"
+   "screenshot": ""
   },
   {
    "check": "login-5",
@@ -210,49 +222,49 @@
    "person": "tom",
    "status": "fail",
    "note": "Tom's three quote requests (new customers who wrote for the first time: bathroom, kitchen tap, boiler) were filed under People, whose own note says 'Mail from people that does not wait on a reply'. Needs you held Sandra (a thank-you) and Rob (answered). Seen again from a clean start with Rosa's data. Steps: connect a mailbox where the owner has never written to the sender; look at the Digest.",
-   "screenshot": "tom-01-opp-from-digest.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-opp-from-digest.jpg"
   },
   {
    "check": "digest-4",
    "person": "tom",
    "status": "pass",
    "note": "Each row shows the sender's name and address, the mailbox, an UNREAD tag, the day, and a Wrong bucket? button.",
-   "screenshot": "tom-01-opp-from-digest.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-opp-from-digest.jpg"
   },
   {
    "check": "digest-5",
    "person": "tom",
    "status": "pass",
    "note": "Handled took the row away (6 to 5 rows) and Undo in the notice brought it back.",
-   "screenshot": "tom-01-handled.png"
+   "screenshot": ""
   },
   {
    "check": "digest-6",
    "person": "tom",
    "status": "pass",
    "note": "Remind me opens a box: Tomorrow / Saturday / In a week or a calendar, and says when it comes back ('Monday 21 December, at 07:00'). It needs a second press on Remind me; the row left the Digest and Undo brought it back.",
-   "screenshot": "tom-01-remind-done.png"
+   "screenshot": ""
   },
   {
    "check": "digest-7",
    "person": "tom",
    "status": "pass",
    "note": "+ CRM opens a New contact form already filled with name and address; Save adds the person. + Opp on someone not yet in the CRM says 'Not in the CRM yet: press + CRM on the message first, then + Opp.' After that + Opp opens a New opportunity form with the subject as title and the contact selected; Add put a card on the Pipeline. Works, but it is two steps for a busy man.",
-   "screenshot": "tom-01-opp-dialog.png"
+   "screenshot": ""
   },
   {
    "check": "message-1",
    "person": "tom",
    "status": "fail",
    "note": "The mail text had a web address (a photo link). On the message page it is plain text, not a link, so it cannot be tapped. The time shows only as '5 days ago, Tue' with no clock time, so the time zone could not be judged. Steps: open any message that contains https://...",
-   "screenshot": "tom-01-msg-hendriks.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-msg-hendriks.jpg"
   },
   {
    "check": "message-5",
    "person": "tom",
    "status": "pass",
    "note": "After Send it a notice 'Sending to ... Undo send / Send now'. Undo send: 'Not sent', nothing went out after 33 s. A second reply with Send now went out at once (one SMTP message to the right person).",
-   "screenshot": "tom-02-undo-toast.png"
+   "screenshot": ""
   },
   {
    "check": "message-6",
@@ -266,49 +278,49 @@
    "person": "tom",
    "status": "pass",
    "note": "Digest on a 412 px Android phone: fits, no sideways scroll.",
-   "screenshot": "tom-01-opp-from-digest.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-opp-from-digest.jpg"
   },
   {
    "check": "phone-rest-2",
    "person": "tom",
    "status": "pass",
    "note": "CRM on the phone: list with Search, + New contact, filters, Export links. Small: names and addresses are cut off with '...' (Mevrouw..., hendriks.fa...), and 'Shuffle' is an unclear word.",
-   "screenshot": "tom-02-crm-list.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-02-crm-list.jpg"
   },
   {
    "check": "phone-rest-3",
    "person": "tom",
    "status": "pass",
    "note": "Pipeline on the phone: a list of stages with the card, Open mail and Move to... (no drag needed). Fits.",
-   "screenshot": "tom-01-pipeline.png"
+   "screenshot": ""
   },
   {
    "check": "mailboxes-1",
    "person": "ines",
    "status": "pass",
    "note": "Gmail form: three short steps on the form (turn on 2-Step Verification, press the button and name it Mailroom, paste the 16 letters) and a 'More help with Gmail' block with links to Google's own pages and the line 'Spaces do not matter.' Enough to do alone for a person who knows apps. Connected three Gmail mailboxes in a row without trouble (judged on our screens only; Google's pages cannot be seen here).",
-   "screenshot": "ines-02-gmail-help.png"
+   "screenshot": ""
   },
   {
    "check": "first-3",
    "person": "ines",
    "status": "pass",
    "note": "Getting started > Starter sets > Music & creative > 'Show me what it adds' lists 4 buckets, 4 tags and a board before saving; 'Add these' applies; 'Undo' on the same page takes it away (Digest back to 3 piles). Applied again afterwards.",
-   "screenshot": "ines-01-pack-preview.png"
+   "screenshot": ""
   },
   {
    "check": "set-1-1",
    "person": "ines",
    "status": "pass",
    "note": "The More menu holds Settings, Add contact, Mailboxes, Your data, Help and Feedback.",
-   "screenshot": "ines-01-more-menu.png"
+   "screenshot": ""
   },
   {
    "check": "digest-3",
    "person": "ines",
    "status": "pass",
    "note": "The pile chips (Needs you / People / Newsletters and the + for more) jump to that pile and the counts match the rows (People 6 = 6 rows). They scroll to a pile rather than hide the others.",
-   "screenshot": "ines-01-pill-people.png"
+   "screenshot": ""
   },
   {
    "check": "digest-9",
@@ -343,14 +355,14 @@
    "person": "ines",
    "status": "pass",
    "note": "Settings > Let's stay in contact: switched on, name and one line saved, private link shown, QR code drawn inline (one SVG), 'Make a new link' present.",
-   "screenshot": "ines-01-intake-settings.png"
+   "screenshot": ""
   },
   {
    "check": "set-4-2",
    "person": "ines",
    "status": "pass",
    "note": "As a guest on a phone with no login: the form has Name, Email, Phone (+31 default with flag), Company, What you do, Where you're based, three catch-up chips plus a date, Anything else. After Add: 'Thanks, Daan, you're added. You can hand the phone back.' Four guests entered.",
-   "screenshot": "ines-01-guest-form.png"
+   "screenshot": ""
   },
   {
    "check": "set-4-3",
@@ -371,7 +383,7 @@
    "person": "ines",
    "status": "pass",
    "note": "Buckets: made a bucket 'Commissions' with the rule Subject contains commission. A new bucket lands above People, so Lotte's mail moved into it at once. Wrong bucket? on Sam's mail moved it ('Moved to Commissions, Undo'). Deleted the bucket: 'deleted. Its mail is sorted again by the other rules. UNDO', and undo brought it back.",
-   "screenshot": "ines-01-bucket-deleted.png"
+   "screenshot": ""
   },
   {
    "check": "set-5-4",
@@ -385,14 +397,14 @@
    "person": "ines",
    "status": "pass",
    "note": "Four guests arrived as New people on the CRM with a toast and a count. Add (Undo), Dismiss (Undo), Not the same person (Undo) and Merge into them (Undo) all worked. A possible duplicate is explained ('same email', 'same name').",
-   "screenshot": "ines-01-crm-new-people.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-crm-new-people.jpg"
   },
   {
    "check": "contact-1",
    "person": "ines",
    "status": "pass",
    "note": "The contact card has Name, Job title, Company, Location, Kind, Addresses with tags, Phone, Links, Tags, Reminder, Confirmed, Notes. Makes sense.",
-   "screenshot": "ines-01-contact-edit.png"
+   "screenshot": ""
   },
   {
    "check": "contact-2",
@@ -413,42 +425,42 @@
    "person": "ines",
    "status": "pass",
    "note": "The contact panel lists the pipeline card (Slow Harbour licence, Open, Send quote), 'From your mail' (seen dates, 1 from them 1 to them) and both conversations with Open links, and Not a contact at the bottom.",
-   "screenshot": "ines-01-contact-omar.png"
+   "screenshot": ""
   },
   {
    "check": "pipeline-2",
    "person": "ines",
    "status": "pass",
    "note": "Dragged a card from Open to Talking with the mouse: 'Moved. In Talking.' Undo put it back.",
-   "screenshot": "ines-01-after-drag.png"
+   "screenshot": ""
   },
   {
    "check": "pipeline-3",
    "person": "ines",
    "status": "fail",
-   "note": "Opening a card shows a side panel. Clicking outside it (empty board area, the heading, the left margin) does not close it, and Escape does not either. Only the × closes. Seen on two separate runs.",
-   "screenshot": "ines-02-card-closed.png"
+   "note": "Opening a card shows a side panel. Clicking outside it (empty board area, the heading, the left margin) does not close it, and Escape does not either. Only the × closes. Seen on two separate runs. Steps: Pipeline > click a card > click the board, the heading or the empty margin, or press Escape.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-02-card-closed.jpg"
   },
   {
    "check": "pipeline-4",
    "person": "ines",
    "status": "pass",
    "note": "+ New opportunity: title, 'With' picked from the CRM list (typed 'Pim de Boer — address'), discipline Client, next step. The card shows the contact and the colour of the discipline.",
-   "screenshot": "ines-01-pipeline-2cards.png"
+   "screenshot": ""
   },
   {
    "check": "pipeline-5",
    "person": "ines",
    "status": "fail",
-   "note": "Archive works ('Archived, off the board; on the contact card under Archived', Undo) and 'Back on the board' works (also from Settings > Archived projects). There is no way to delete a single opportunity: only an empty board can be deleted.",
-   "screenshot": "ines-01-archived-list.png"
+   "note": "Archive works ('Archived, off the board; on the contact card under Archived', Undo) and 'Back on the board' works (also from Settings > Archived projects). There is no way to delete a single opportunity: only an empty board can be deleted. Steps: Pipeline > open a card > look for Delete; Archived > open; Settings > Archived projects; CRM contact card.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-archived-list.jpg"
   },
   {
    "check": "pipeline-6",
    "person": "ines",
    "status": "pass",
    "note": "The discipline filter shows only the matching card (Client shows Portrait series, Label shows Slow Harbour).",
-   "screenshot": "ines-01-filter-client.png"
+   "screenshot": ""
   },
   {
    "check": "phone-add-1",
@@ -462,14 +474,14 @@
    "person": "ines",
    "status": "pass",
    "note": "/m/add has the link 'Your form for guests' to hand the phone over.",
-   "screenshot": "ines-01-add-bottom.png"
+   "screenshot": ""
   },
   {
    "check": "phone-add-4",
    "person": "ines",
    "status": "pass",
    "note": "Typed Pim de Boer with 0612345678 on a phone set to Europe/Amsterdam: the country starts on NL and the phone is stored as +31612345678 (also for the guest Daan).",
-   "screenshot": "ines-01-added.png"
+   "screenshot": ""
   },
   {
    "check": "phone-add-5",
@@ -483,7 +495,7 @@
    "person": "ines",
    "status": "pass",
    "note": "Adding the same email again: 'That address already belongs to a contact', form kept.",
-   "screenshot": "ines-02-duplicate.png"
+   "screenshot": ""
   },
   {
    "check": "phone-rest-4",
@@ -504,14 +516,14 @@
    "person": "ines",
    "status": "pass",
    "note": "Time zone was already Europe/Amsterdam (taken from the browser). Dark mode: Settings > Display > Dark gives a navy Digest, readable; Light brings it back.",
-   "screenshot": "ines-01-dark.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-dark.jpg"
   },
   {
    "check": "set-3-3",
    "person": "ines",
    "status": "pass",
    "note": "Own words: Contacts to People and Contact to Person changed the tab, the page text and the button ('+ New person'); hid the Pipeline tab; 'Back to the standard' put everything back.",
-   "screenshot": "ines-01-words.png"
+   "screenshot": ""
   },
   {
    "check": "site-more-1",
@@ -532,7 +544,7 @@
    "person": "marcus",
    "status": "pass",
    "note": "The site's own screenshots (Digest, CRM, Pipeline) show the same layout, tabs and row buttons as the app today (Digest / CRM / Pipeline / Settings, + CRM, Mail, Remind me, + Opp, Wrong bucket?, Handled).",
-   "screenshot": "site-digest-desktop.png"
+   "screenshot": ""
   },
   {
    "check": "site-price-1",
@@ -546,7 +558,7 @@
    "person": "marcus",
    "status": "pass",
    "note": "There is no buy button on /pricing/; every button there is 'Start the free beta' (to the sign-up form on the page) or 'Try the demo'. Honest while sales are closed. But inside the demo the bar's 'Buy Mailroom' button opens the log-in page, which is not a place to buy anything.",
-   "screenshot": "marcus-01-buy.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-buy.jpg"
   },
   {
    "check": "site-price-3",
@@ -559,7 +571,7 @@
    "check": "site-more-2",
    "person": "marcus",
    "status": "fail",
-   "note": "Links on /simple-crm-for-freelancers/, /who-have-i-not-replied-to/ and /project-pipeline-for-freelancers/ are all alive, but /who-have-i-not-replied-to/ says Needs you holds conversations 'that you have not answered' and that 'When you answer in any mail app, the conversation leaves the list'. In the app, answered conversations stayed in Needs you and new people who wait were not in it (see problem 1).",
+   "note": "Links on /simple-crm-for-freelancers/, /who-have-i-not-replied-to/ and /project-pipeline-for-freelancers/ are all alive, but /who-have-i-not-replied-to/ says Needs you holds conversations 'that you have not answered' and that 'When you answer in any mail app, the conversation leaves the list'. In the app, answered conversations stayed in Needs you and new people who wait were not in it (see problem 1). The app's own help page (Why is this person waiting on me?) agrees with the app, not with the site: 'Writing back does not end it by itself. Press Handled when you are done.' Steps: read /who-have-i-not-replied-to/, then connect a mailbox that has an answered conversation and open the Digest.",
    "screenshot": ""
   },
   {
@@ -574,56 +586,56 @@
    "person": "marcus",
    "status": "pass",
    "note": "Own domain: the form asks for password, optional name, IMAP server and port, username (prefilled), optional SMTP. Test connection with a wrong password: 'The server did not accept that username and password. Use your full email address as the username and check the password. If your provider offers app passwords, use one of those. Tested as typed; nothing was saved.' With the right one it connected. A wrong server name was not tried.",
-   "screenshot": "marcus-03-test-wrong.png"
+   "screenshot": ""
   },
   {
    "check": "demo-3",
    "person": "marcus",
    "status": "pass",
    "note": "Demo CRM (12 contacts) and Pipeline (8 live opportunities) open and work. Settings, Mailboxes, Add contact and Your data answer 'Not allowed: This is the demo, so this part is switched off. The real Mailroom does this for you.' with a Back to the start button. A little cold, but polite.",
-   "screenshot": "marcus-03-demo-settings.png"
+   "screenshot": ""
   },
   {
    "check": "demo-4",
    "person": "marcus",
    "status": "pass",
    "note": "More > Leave the demo lands on the log-in page; /m/today then goes to log-in; only the csrf and time-zone cookies are left.",
-   "screenshot": "marcus-01-demo-more.png"
+   "screenshot": ""
   },
   {
    "check": "import-1",
    "person": "marcus",
    "status": "pass",
    "note": "CSV of 300 rows (HubSpot-style headers, accents, O'Neill, 20 repeated rows): all seven columns were matched correctly, accents and the apostrophe survived into the list. Result 280 contacts (repeated rows combined). Two rows with the same name as an existing contact were left out (see problems).",
-   "screenshot": "marcus-01-import-preview.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-import-preview.jpg"
   },
   {
    "check": "import-2",
    "person": "marcus",
    "status": "pass",
    "note": "vCard with 3 cards: preview said 1 new, 1 matches by email (fills organisation and phone), 1 might be the same person. After Import: Åsa added, Fiona filled in; the 'might be' person was not added.",
-   "screenshot": "marcus-01-vcard-preview.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-vcard-preview.jpg"
   },
   {
    "check": "import-3",
    "person": "marcus",
    "status": "pass",
    "note": "Pasted list with three formats (Name <email>, a bare email, tab-separated row with phone) gave '3 new' with accents kept (Hélène, Björn Åkesson); all three added.",
-   "screenshot": "marcus-02-paste-preview.png"
+   "screenshot": ""
   },
   {
    "check": "import-4",
    "person": "marcus",
    "status": "pass",
    "note": "Settings > Imports lists each import with Undo; undoing the 278-contact CSV import removed them (CRM 283 to 18). The ones he had touched since (confirmed, merged, restored) stayed, as the text says.",
-   "screenshot": "marcus-01-import-undone.png"
+   "screenshot": ""
   },
   {
    "check": "crm-2",
    "person": "marcus",
    "status": "pass",
    "note": "Search finds a name, a company (Nordlicht) and a word that is only in a note (Lisbon, 71 of 280). Small flaw: it is not accent-blind: 'Zoë' finds 56 but 'zoe' 17, 'müller' 49 but 'muller' 21, \"O'Neill\" 58 but 'oneill' 25 (the extra hits on the unaccented words are email addresses only).",
-   "screenshot": "marcus-01-search-lisbon.png"
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-search-lisbon.jpg"
   },
   {
    "check": "crm-3",
@@ -658,7 +670,7 @@
    "person": "marcus",
    "status": "pass",
    "note": "Not a contact asks first ('Remove 2 contacts? ... Mailroom will not add their addresses again'), then lists them under Show > Not a contact (restorable); 'Restore contact' (and the toast's Undo) bring them back.",
-   "screenshot": "marcus-01-restorable.png"
+   "screenshot": ""
   },
   {
    "check": "set-1-2",
@@ -679,7 +691,7 @@
    "person": "marcus",
    "status": "pass",
    "note": "After the mailbox password was changed at the 'provider', the Digest, Mailboxes and Settings > Warnings all said in plain words: 'marcus@... could not be read. The server did not accept that username and password... Open Mailboxes and enter the password again.' with a Fix it link.",
-   "screenshot": "marcus-01-warn-digest.png"
+   "screenshot": ""
   },
   {
    "check": "set-6-3",
@@ -700,7 +712,7 @@
    "person": "marcus",
    "status": "pass",
    "note": "Settings > Technical settings: 'Let Mailroom support see my account for 24 hours' turned on ('On until 21 December 2026, 15:12 UTC') and the access log line appeared; 'End support access now' ended it and logged that too.",
-   "screenshot": "marcus-01-support-on.png"
+   "screenshot": ""
   },
   {
    "check": "set-5-1",
@@ -721,14 +733,182 @@
    "person": "marcus",
    "status": "pass",
    "note": "With AI off the reply box simply has no AI button and no hint; Settings > AI drafts explains it. Clear enough, not announced.",
-   "screenshot": "marcus-01-reply-ai-off.png"
+   "screenshot": ""
   },
   {
    "check": "message-1",
    "person": "marcus",
    "status": "fail",
-   "note": "Second sighting: a message holding https://docs.example.com/... shows the address as plain text, not a link.",
-   "screenshot": "marcus-01-reply-ai-off.png"
+   "note": "Second sighting: a message holding https://docs.example.com/... shows the address as plain text, not a link. Steps: open a message whose text contains https://... (Digest > Mail) and try to click the address.",
+   "screenshot": ""
+  },
+  {
+   "check": "login-2",
+   "person": "aisha",
+   "status": "pass",
+   "note": "The invite link created the account and opened Add a mailbox for her address in one click. Connected an own-domain mailbox by keyboard only (Tab to the password, type, Tab to the server, Enter).",
+   "screenshot": ""
+  },
+  {
+   "check": "login-4",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Optional password: Settings > Logging in, 10+ characters, 'Password set' and a notice mail ('Your Mailroom password was set'). Logged out (More > Log out), then 'Use my password' logged in; a wrong password stayed on the log-in page; then the e-mailed link also logged in again. The 6-digit code was tried by Tom.",
+   "screenshot": ""
+  },
+  {
+   "check": "digest-8",
+   "person": "aisha",
+   "status": "fail",
+   "note": "Pressing j, k, r, e, l, ? and Escape on the Digest does nothing: no row is selected, no reply box, no help. These keys are listed only in the old Digest page template; neither the Digest nor Help mentions any shortcut. Tabbing works and the focus ring is visible, but the first Handled button is 31 Tab presses down, and after pressing Handled with Enter the focus falls back to the top of the page. Steps: open the Digest, press j, k, r, e, l and ? one after the other; then Tab to the first Handled button.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/aisha-01-focus-handled.jpg"
+  },
+  {
+   "check": "site-faq-2",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Compared /security/ with what the app does: reads only (the fake server log shows EXAMINE and BODY.PEEK only), three writes (reply, Sent copy, welcome mail), password shown only as 'Set (14 characters)', log-in link and code lifetimes as in the mail ('expires in 4 hours', 'code works for 10 minutes'), staff access listed under Your data, export zip includes boards, categories, tags, fields, preferences and form entries as the page says, delete gives the 30-day backup date. Hosting in Switzerland and backups could not be checked here. Small gap: the app's own Your data page lists fewer things in the export than the zip holds.",
+   "screenshot": ""
+  },
+  {
+   "check": "site-faq-3",
+   "person": "aisha",
+   "status": "pass",
+   "note": "/how-mailroom-uses-ai/ is clear and complete: two uses (draft, sorting), both off until switched on, exactly what is sent, what is removed first, where it goes, limits, how to switch off. Not checked in the app: the draft button and the provider key check (blocked here).",
+   "screenshot": ""
+  },
+  {
+   "check": "help-1",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Opened all 17 links on Help (getting started, six provider pages, connection errors, why waiting, export, delete, limits, connected apps, security, AI, contact): all 200, none dead inside. The provider pages are short but enough; /help/why-waiting says Writing back does not end Needs you, which disagrees with the site.",
+   "screenshot": ""
+  },
+  {
+   "check": "help-2",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Help > Write to us: a box, 'Send', then 'Thank you. Your message was sent. A person reads it and answers by email from support@mailroom.studio. You will not get an automatic reply.' One mail to support with Reply-To the person's own address.",
+   "screenshot": ""
+  },
+  {
+   "check": "help-3",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Feedback: a picture chosen without the tick is refused with 'You chose a picture but did not tick the box...' and the typed note kept; with the tick it was sent ('Thank you. We read every note.') and one mail went to support (no picture in the mail).",
+   "screenshot": ""
+  },
+  {
+   "check": "data-1",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Your data says Mailroom keeps headers and a short preview only, passwords encrypted, no staff screen; what she saw agrees: full text is read live ('Read live from your mailbox just now'), the mailbox page shows 'Set (14 characters)' and never the password, staff access 'none'. The export list on this page is shorter than what the zip holds.",
+   "screenshot": ""
+  },
+  {
+   "check": "data-2",
+   "person": "aisha",
+   "status": "pass",
+   "note": "'Download my data' gave mailroom-data.zip with 22 files (contacts CSV/vCard/JSON, projects, boards, categories, tags, fields, reminders, preferences, form entries, conversations (headers) and a README). The mailbox password is not in it.",
+   "screenshot": ""
+  },
+  {
+   "check": "data-3",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Typing 'dele' was refused; typing 'delete' and pressing Delete everything showed 'Everything is deleted... Backups are gone by 19 January 2027 (30 days)'. Afterwards /m/today goes to log-in and the old password no longer works.",
+   "screenshot": ""
+  },
+  {
+   "check": "login-5",
+   "person": "aisha",
+   "status": "pass",
+   "note": "Logged out, /m/today goes to /login?next=/m/today (and /m/crm for Tom).",
+   "screenshot": ""
+  },
+  {
+   "check": "site-more-4",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Footer on every site page: product pages, guides, 'for you' pages, compare pages, support@ mailto, Terms (app), Privacy (site) and Livro de Reclamações (external, not opened here). Opened the legal pages in the app (/terms, /privacy, /dpa, /subprocessors, /security) and the site privacy page: all 200 with real text.",
+   "screenshot": ""
+  },
+  {
+   "check": "first-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "/start (Getting started > Starter sets > Choose): nine starters with one line each, 'Show me what it adds', a preview, 'Add these', 'Back to Settings'. Followed it alone without help. The page text still says 'buckets'.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-1-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "Settings > Archived projects lists the archived card with 'Open' and 'Back on the board'; the same list is reachable from the Pipeline's Archived button.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-archived-list.jpg"
+  },
+  {
+   "check": "set-6-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "Settings > Sent lists what went out in the last 7 days, newest first ('Welcome mail to Daan Meijer, today 15:44', 'Test welcome mail to yourself') with an x to tidy the list; a person with nothing sent sees 'Nothing has gone out in the last 7 days.'",
+   "screenshot": ""
+  },
+  {
+   "check": "site-more-4",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Footer on every site page: product pages, guides, 'for you' pages, compare pages, support@ mailto, Terms (app), Privacy (site) and Livro de Reclamações (external, not opened here). Opened the legal pages in the app (/terms, /privacy, /dpa, /subprocessors, /security) and the site privacy page: all 200 with real text.",
+   "screenshot": ""
+  },
+  {
+   "check": "first-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "/start (Getting started > Starter sets > Choose): nine starters with one line each, 'Show me what it adds', a preview, 'Add these', 'Back to Settings'. Followed it alone without help. The page text still says 'buckets'.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-1-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "Settings > Archived projects lists the archived card with 'Open' and 'Back on the board'; the same list is reachable from the Pipeline's Archived button.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-archived-list.jpg"
+  },
+  {
+   "check": "set-6-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "Settings > Sent lists what went out in the last 7 days, newest first ('Welcome mail to Daan Meijer, today 15:44', 'Test welcome mail to yourself') with an x to tidy the list; a person with nothing sent sees 'Nothing has gone out in the last 7 days.'",
+   "screenshot": ""
+  },
+  {
+   "check": "digest-2",
+   "person": "rosa",
+   "status": "fail",
+   "note": "Needs you held Sofie, Marijke and Piet (all already answered); Jan (budget for Friday), Els (fee question) and the hall (needs a confirmation by Wednesday) were under People. Same result on a second run from a clean start. Steps: connect a mailbox where some senders were never written to and some were answered, open the Digest, compare Needs you and People.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-01-digest-scrolled.jpg"
+  },
+  {
+   "check": "digest-2",
+   "person": "ines",
+   "status": "fail",
+   "note": "Needs you held Tess and Omar (both answered); the commission, booking and licence requests from new people were under People. Steps: connect three mailboxes, open the Digest.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-dark.jpg"
+  },
+  {
+   "check": "digest-2",
+   "person": "marcus",
+   "status": "fail",
+   "note": "Needs you held Søren (contract draft, answered) and Fiona (overdue invoice, answered); the proposal and the intro call from new people were under People. Steps: connect the mailbox, open the Digest.",
+   "screenshot": ""
+  },
+  {
+   "check": "digest-2",
+   "person": "aisha",
+   "status": "fail",
+   "note": "Needs you held one thread: Anna's thank-you for an update, already answered; the grant questions, the volunteers and the donation receipt were not in it. Steps: connect a mailbox where some senders were never written to and some were answered, open the Digest, compare Needs you and People.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/aisha-01-focus-handled.jpg"
   }
  ],
  "problems": [
@@ -738,13 +918,15 @@
    "who": [
     "rosa",
     "tom",
-    "ines"
+    "ines",
+    "marcus",
+    "aisha"
    ],
-   "what_they_saw": "Needs you only takes mail from an address the owner has written to before. So (1) people who write for the first time (Tom's three quote requests, Rosa's choir chair, member and hall, Ines's commission and booking requests) land under People, whose own note says 'Mail from people that does not wait on a reply'; and (2) people the owner already answered (a reply is in the Sent folder, written after their mail) stay in Needs you: Rosa saw Sofie, Marijke and Piet, Tom saw Sandra and Rob, Ines saw Omar and Tess. The headline ('3 threads need you'), the pile and the morning mail ('2 people are waiting on you ... waiting 18 days' for a thread Ines had answered) all show the wrong people. The site page 'Who haven't I replied to?' promises the opposite: 'that you have not answered' and 'When you answer in any mail app, the conversation leaves the list'. The owner cannot fix it with a rule: the Needs you pile 'has no rules'.",
+   "what_they_saw": "Needs you only takes mail from an address the owner has written to before. So (1) people who write for the first time (Tom's three quote requests, Rosa's choir chair, member and hall, Ines's commission and booking requests) land under People, whose own note says 'Mail from people that does not wait on a reply'; and (2) people the owner already answered (a reply is in the Sent folder, written after their mail) stay in Needs you: Rosa saw Sofie, Marijke and Piet, Tom saw Sandra and Rob, Ines saw Omar and Tess, Marcus saw Søren and Fiona while his prospect's proposal sat under People, Aisha saw a thank-you from Anna. The headline ('3 threads need you'), the pile and the morning mail ('2 people are waiting on you ... waiting 18 days' for a thread Ines had answered) all show the wrong people. The app's own help page (Help > Why is this person waiting on me?) says this is how it works: 'you have written to that address before' and 'Writing back does not end it by itself. Press Handled when you are done.' The site page 'Who haven't I replied to?' promises the opposite: 'that you have not answered' and 'When you answer in any mail app, the conversation leaves the list'. The owner cannot fix it with a rule: the Needs you pile 'has no rules'.",
    "steps": "Connect a mailbox where the owner has never written to some senders and has already answered others (Inbox mail from new people, Sent folder replies to others). Open the Digest and compare Needs you with People. Seen with three different made-up people, and again from a clean start with Rosa's mail (same result both times).",
    "seen_twice": true,
    "suggestion": "Decide by the conversation, not by the address: Needs you = last message is from a person and nobody on the owner's side answered after it (any mailbox, any app), whether or not they wrote to that person before. Drop answered threads from the pile and from the morning mail. Keep 'written to before' only to tell people from bulk mail.",
-   "screenshot": "tom-01-opp-from-digest.png",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-opp-from-digest.jpg",
    "rank": 1
   },
   {
@@ -757,7 +939,7 @@
    "steps": "Open any message that has https://... in it (Digest, Mail).",
    "seen_twice": true,
    "suggestion": "Turn http/https addresses in the live-read text into safe links that open in a new tab (rel noopener), and show the date and clock time in the person's own time zone next to the relative time.",
-   "screenshot": "tom-01-msg-hendriks.png",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-msg-hendriks.jpg",
    "rank": 2
   },
   {
@@ -770,7 +952,7 @@
    "steps": "Connect a first mailbox on a phone; look at the Digest.",
    "seen_twice": true,
    "suggestion": "Show the Digest first and fold the card into a one-line bar ('Finish setting up: 3 steps'). Say 'piles' or 'groups' instead of buckets everywhere on first screens.",
-   "screenshot": "rosa-02-after-connect.png",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-02-after-connect.jpg",
    "rank": 3
   },
   {
@@ -783,8 +965,21 @@
    "steps": "Import a file (CSV or vCard) with a person whose name matches an existing contact but not the email. Press Import without touching that row. Seen with the CSV and again with the vCard.",
    "seen_twice": true,
    "suggestion": "Tick the box by default when the choice says Keep both, or show 'Not imported unless you tick this'.",
-   "screenshot": "marcus-01-vcard-preview.png",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-vcard-preview.jpg",
    "rank": 4
+  },
+  {
+   "title": "Keyboard shortcuts do not work on the Digest and nothing says so",
+   "severity": "hurts",
+   "who": [
+    "aisha"
+   ],
+   "what_they_saw": "j, k, r, e, l, ? and Escape do nothing. The only place that lists them is the old Digest template. A keyboard user needs 31 Tab presses to reach the first row's Handled button, and after pressing it focus falls back to the top of the page.",
+   "steps": "Digest: press j, then r, then ?. Or Tab through the first row.",
+   "seen_twice": true,
+   "suggestion": "Either bring j/k/r/e/l back on the new Digest (and list them in Help), or remove the old promise; add a 'skip to the first message' link and keep focus on the next row after Handled.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/aisha-01-focus-handled.jpg",
+   "rank": 5
   },
   {
    "title": "Google's app password is refused when pasted with its spaces",
@@ -797,7 +992,7 @@
    "seen_twice": true,
    "suggestion": "Remove spaces from app passwords for Gmail, iCloud and Yahoo before testing the login (harmless, and Google's own page shows them with spaces).",
    "screenshot": "",
-   "rank": 5
+   "rank": 6
   },
   {
    "title": "+ Opp on a mail from someone who is not in the CRM yet is a dead stop",
@@ -809,8 +1004,8 @@
    "steps": "Digest: press + Opp on a customer's mail you have not added yet.",
    "seen_twice": true,
    "suggestion": "Let + Opp create the contact quietly (or offer 'Add them and make the opportunity') in one step.",
-   "screenshot": "tom-01-opp-from-digest.png",
-   "rank": 6
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-01-opp-from-digest.jpg",
+   "rank": 7
   },
   {
    "title": "On a phone the CRM list cuts off names and addresses",
@@ -822,8 +1017,8 @@
    "steps": "Open CRM on a 412 px phone.",
    "seen_twice": true,
    "suggestion": "Stack name and address on two lines on narrow screens.",
-   "screenshot": "tom-02-crm-list.png",
-   "rank": 7
+   "screenshot": "docs/personas/walkthrough-2026-12-20/tom-02-crm-list.jpg",
+   "rank": 8
   },
   {
    "title": "Provider button text sits at the top edge of its button",
@@ -835,8 +1030,8 @@
    "steps": "Open Add a mailbox for a Yahoo or iCloud address on a 390 px phone.",
    "seen_twice": true,
    "suggestion": "Centre the text vertically, the (opens in a new tab) hint is probably inside the button.",
-   "screenshot": "rosa-01-welcome-link.png",
-   "rank": 8
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-01-welcome-link.jpg",
+   "rank": 9
   },
   {
    "title": "A 'Done' notice from Handled covers the Cancel button of the Remind me box",
@@ -848,8 +1043,8 @@
    "steps": "Demo: Handled on a row, then Remind me on the next one (390 px).",
    "seen_twice": false,
    "suggestion": "Close the Handled notice when another box opens, or move notices to the top.",
-   "screenshot": "rosa-02-remind.png",
-   "rank": 9
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-02-remind.jpg",
+   "rank": 10
   },
   {
    "title": "The card panel on the Pipeline does not close when you click outside it or press Escape",
@@ -861,8 +1056,8 @@
    "steps": "Pipeline > click a card > click outside / press Escape (twice, two runs).",
    "seen_twice": true,
    "suggestion": "Close on outside click and on Escape, the way the other boxes do.",
-   "screenshot": "ines-02-card-closed.png",
-   "rank": 10
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-02-card-closed.jpg",
+   "rank": 11
   },
   {
    "title": "A single opportunity can be archived but never deleted",
@@ -874,8 +1069,8 @@
    "steps": "Create a card, open it, look for Delete (card panel, Edit, Settings).",
    "seen_twice": true,
    "suggestion": "Add Delete (with the usual Undo) on an archived card.",
-   "screenshot": "ines-01-archived-list.png",
-   "rank": 11
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-archived-list.jpg",
+   "rank": 12
   },
   {
    "title": "The Getting started card still asks about the morning mail after it was switched on",
@@ -887,8 +1082,8 @@
    "steps": "Settings > Morning mail on > Digest.",
    "seen_twice": true,
    "suggestion": "Mark the step done from the real setting; put the days next to the switch.",
-   "screenshot": "ines-01-dark.png",
-   "rank": 12
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-dark.jpg",
+   "rank": 13
   },
   {
    "title": "Import preview does not say what happened to repeated rows",
@@ -900,8 +1095,8 @@
    "steps": "Import a CSV where the same email appears twice.",
    "seen_twice": false,
    "suggestion": "Add a line 'N rows repeated an address and were combined'.",
-   "screenshot": "marcus-01-import-preview.png",
-   "rank": 13
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-import-preview.jpg",
+   "rank": 14
   },
   {
    "title": "CRM search ignores accents the wrong way round",
@@ -913,8 +1108,8 @@
    "steps": "CRM search: compare 'müller' (49 hits) with 'muller' (21 hits).",
    "seen_twice": true,
    "suggestion": "Match names without accents and without apostrophes.",
-   "screenshot": "marcus-01-search-lisbon.png",
-   "rank": 14
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-search-lisbon.jpg",
+   "rank": 15
   },
   {
    "title": "'Buy Mailroom' in the demo opens the log-in page",
@@ -926,21 +1121,61 @@
    "steps": "Demo > Buy Mailroom.",
    "seen_twice": true,
    "suggestion": "Say 'Start the free beta' while sales are closed, and point it at the sign-up on the site.",
-   "screenshot": "marcus-01-buy.png",
-   "rank": 15
+   "screenshot": "docs/personas/walkthrough-2026-12-20/marcus-01-buy.jpg",
+   "rank": 16
   },
   {
-   "title": "Connected apps (tokens) cannot be found from Settings",
+   "title": "Connected apps (tokens) are not in the Settings list",
    "severity": "small",
    "who": [
     "marcus"
    ],
-   "what_they_saw": "The panel is only shown at /settings?apps=1; it is not in the Settings list.",
+   "what_they_saw": "The panel only shows at /settings?apps=1. The Settings list has no entry for it; Help names it ('Connect another app (Settings > Connected apps)').",
    "steps": "Settings > look for Connected apps.",
    "seen_twice": false,
-   "suggestion": "Add it to the list in Settings, or link it from Help.",
+   "suggestion": "Add it to the Settings list.",
    "screenshot": "",
-   "rank": 16
+   "rank": 17
+  },
+  {
+   "title": "The site says 'categories', the app says 'buckets' and 'piles'",
+   "severity": "small",
+   "who": [
+    "rosa",
+    "ines"
+   ],
+   "what_they_saw": "The site talks about your own categories. In the app the same thing is called buckets (Settings > Buckets, Getting started: 'Buckets and tags', Wrong bucket?) and piles in places. Rosa does not know either word; Ines needed a moment to connect them.",
+   "steps": "Read the home page, then Settings and Getting started in the app.",
+   "seen_twice": true,
+   "suggestion": "Pick one word for both, in plain language (for example 'groups'), and use it in the site, Getting started, Settings and Help.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-02-after-connect.jpg",
+   "rank": 18
+  },
+  {
+   "title": "On the CRM, two possible duplicates open two pop-ups in a row on top of a toast",
+   "severity": "small",
+   "who": [
+    "ines"
+   ],
+   "what_they_saw": "Opening the CRM with new people waiting shows a toast ('4 new people'), then a box 'Already in your CRM?' for the first duplicate, then another for the second, before the list can be used.",
+   "steps": "Let four people fill in the guest form (two of them possible duplicates), then open the CRM.",
+   "seen_twice": true,
+   "suggestion": "Show the duplicates inside the New people list only, or one box for all of them.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/ines-01-crm-new-people.jpg",
+   "rank": 19
+  },
+  {
+   "title": "On a phone the Feedback bubble and the see-through pile title cover row text and buttons",
+   "severity": "small",
+   "who": [
+    "rosa"
+   ],
+   "what_they_saw": "The pile title that sticks to the top is see-through, so row text shows through behind it. The round Feedback bubble sits on top of the last button of the row at the bottom of the screen.",
+   "steps": "Digest on a 390 px phone, scroll.",
+   "seen_twice": true,
+   "suggestion": "Give the sticky title a solid background; keep the Feedback bubble out of the content area.",
+   "screenshot": "docs/personas/walkthrough-2026-12-20/rosa-01-digest-scrolled.jpg",
+   "rank": 20
   }
  ]
 }
