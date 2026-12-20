@@ -36,6 +36,18 @@
     "(invented) Nice. But why is the gallery's commission not under Needs you?",
     "(invented) I made a test card and now I can't delete it."
    ]
+  },
+  {
+   "id": "marcus",
+   "verdict": "The tool is solid for a power user (import, search, merge, export, undo all work), but the main promise and a few import details need fixing before he pays EUR 50.",
+   "would_come_back": "maybe",
+   "screens_to_first_digest": 5,
+   "typed_to_first_digest": 4,
+   "story": "Marcus connects his own domain with the IMAP form, tests a wrong password and gets a clear sentence. His 300-row HubSpot CSV is read correctly with accents; the preview does not say that 20 repeated rows were folded together and leaves two same-name people out although the box says Keep both. Search finds names, companies and words in notes but not 'muller' for Müller. Bulk Confirm, Merge, Not a contact, export and undo-the-import all behave. What stops him: the proposal from his biggest prospect is under People while two finished threads sit in Needs you, and he cannot make a rule for it.",
+   "quotes": [
+    "(invented) HubSpot never lost a person when I imported. Why did two of mine vanish here?",
+    "(invented) If it can't tell me which proposal is waiting, I can't pay fifty euros for it."
+   ]
   }
  ],
  "answers": [
@@ -507,6 +519,216 @@
    "status": "pass",
    "note": "/lets-stay-in-contact/ against the real form: fields (name, email or phone, company, what you do, where based, catch-up chips Next week / In a month / In 3 months or a date, note, project), New people on the CRM, Add / Merge into them / Not the same person / Dismiss with Undo, welcome mail with its test, new link kills the old one, QR from the server: all as described. Not checked: 'undo for 5 minutes' in its FAQ (the app's own Undo toast was seen only for seconds).",
    "screenshot": ""
+  },
+  {
+   "check": "site-home-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Followed the header menu (Morning view, CRM, Pipeline, Contact form, Pricing, Privacy & security, Try the demo, Log in, Start the free beta) and the footer on the laptop; 25 site pages and every internal link answered 200; the demo and log-in links go to the app. The sign-up form posts to a PHP page that does not run here and was not submitted (rule).",
+   "screenshot": ""
+  },
+  {
+   "check": "site-home-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "The site's own screenshots (Digest, CRM, Pipeline) show the same layout, tabs and row buttons as the app today (Digest / CRM / Pipeline / Settings, + CRM, Mail, Remind me, + Opp, Wrong bucket?, Handled).",
+   "screenshot": "site-digest-desktop.png"
+  },
+  {
+   "check": "site-price-1",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Pricing says EUR 50 once plus VAT, up to 6 mailboxes, 12 months, 14-day refund. In the app Mailboxes says '1 OF 6 USED'. The '100 AI drafts a month' line could not be checked: in this lab the AI panel says 'Mailroom's AI is not available yet'.",
+   "screenshot": ""
+  },
+  {
+   "check": "site-price-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "There is no buy button on /pricing/; every button there is 'Start the free beta' (to the sign-up form on the page) or 'Try the demo'. Honest while sales are closed. But inside the demo the bar's 'Buy Mailroom' button opens the log-in page, which is not a place to buy anything.",
+   "screenshot": "marcus-01-buy.png"
+  },
+  {
+   "check": "site-price-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Refund ('ask within 14 days ... support@mailroom.studio'), seller ('Stripe ... merchant of record. You buy from Mailroom by GvK, in Portugal') and the company line with VAT number in every footer are all there.",
+   "screenshot": ""
+  },
+  {
+   "check": "site-more-2",
+   "person": "marcus",
+   "status": "fail",
+   "note": "Links on /simple-crm-for-freelancers/, /who-have-i-not-replied-to/ and /project-pipeline-for-freelancers/ are all alive, but /who-have-i-not-replied-to/ says Needs you holds conversations 'that you have not answered' and that 'When you answer in any mail app, the conversation leaves the list'. In the app, answered conversations stayed in Needs you and new people who wait were not in it (see problem 1).",
+   "screenshot": ""
+  },
+  {
+   "check": "site-more-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "/compare/, /compare/folk/ and /compare/streak/ are balanced: each says who should pick the other tool, uses the makers' public claims with a date, and admits what Mailroom lacks (no team, no enrichment, no sequences). Marcus misses a HubSpot page after ten years of it, although the home page lists HubSpot export files as importable.",
+   "screenshot": ""
+  },
+  {
+   "check": "mailboxes-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Own domain: the form asks for password, optional name, IMAP server and port, username (prefilled), optional SMTP. Test connection with a wrong password: 'The server did not accept that username and password. Use your full email address as the username and check the password. If your provider offers app passwords, use one of those. Tested as typed; nothing was saved.' With the right one it connected. A wrong server name was not tried.",
+   "screenshot": "marcus-03-test-wrong.png"
+  },
+  {
+   "check": "demo-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Demo CRM (12 contacts) and Pipeline (8 live opportunities) open and work. Settings, Mailboxes, Add contact and Your data answer 'Not allowed: This is the demo, so this part is switched off. The real Mailroom does this for you.' with a Back to the start button. A little cold, but polite.",
+   "screenshot": "marcus-03-demo-settings.png"
+  },
+  {
+   "check": "demo-4",
+   "person": "marcus",
+   "status": "pass",
+   "note": "More > Leave the demo lands on the log-in page; /m/today then goes to log-in; only the csrf and time-zone cookies are left.",
+   "screenshot": "marcus-01-demo-more.png"
+  },
+  {
+   "check": "import-1",
+   "person": "marcus",
+   "status": "pass",
+   "note": "CSV of 300 rows (HubSpot-style headers, accents, O'Neill, 20 repeated rows): all seven columns were matched correctly, accents and the apostrophe survived into the list. Result 280 contacts (repeated rows combined). Two rows with the same name as an existing contact were left out (see problems).",
+   "screenshot": "marcus-01-import-preview.png"
+  },
+  {
+   "check": "import-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "vCard with 3 cards: preview said 1 new, 1 matches by email (fills organisation and phone), 1 might be the same person. After Import: Åsa added, Fiona filled in; the 'might be' person was not added.",
+   "screenshot": "marcus-01-vcard-preview.png"
+  },
+  {
+   "check": "import-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Pasted list with three formats (Name <email>, a bare email, tab-separated row with phone) gave '3 new' with accents kept (Hélène, Björn Åkesson); all three added.",
+   "screenshot": "marcus-02-paste-preview.png"
+  },
+  {
+   "check": "import-4",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Settings > Imports lists each import with Undo; undoing the 278-contact CSV import removed them (CRM 283 to 18). The ones he had touched since (confirmed, merged, restored) stayed, as the text says.",
+   "screenshot": "marcus-01-import-undone.png"
+  },
+  {
+   "check": "crm-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Search finds a name, a company (Nordlicht) and a word that is only in a note (Lisbon, 71 of 280). Small flaw: it is not accent-blind: 'Zoë' finds 56 but 'zoe' 17, 'müller' 49 but 'muller' 21, \"O'Neill\" 58 but 'oneill' 25 (the extra hits on the unaccented words are email addresses only).",
+   "screenshot": "marcus-01-search-lisbon.png"
+  },
+  {
+   "check": "crm-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Column headers sort (Name, Company, Address, both directions); the Show filter has Imported (278), New this week, Merged, Has a reminder, Confirmed and others; a discipline filter sits beside it.",
+   "screenshot": ""
+  },
+  {
+   "check": "crm-5",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Ticked three rows: a bar offers Confirm, Unconfirm, Tag, Merge, Not a contact, Clear. Confirm 3 then Undo went 3 to 6 to 3 confirmed. Merge 3 asks which record to keep, then Undo restored all rows (280). Confirming is slow to show (counter updated after about 2 s).",
+   "screenshot": ""
+  },
+  {
+   "check": "crm-6",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Export as CSV gives 280 rows with a header (name, kind, email, other_emails, organisation, job_title, phone, links, location, tags, notes, follow_up, dates, counts) and accents intact (file starts with a BOM so Excel reads it); Export as vCard gives 280 cards. Hidden contacts are included with a 'hidden' column.",
+   "screenshot": ""
+  },
+  {
+   "check": "contact-5",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Merged three contacts into one from the bulk bar after being told which record is kept ('nothing is discarded'); Undo within 30 s brought all three back.",
+   "screenshot": ""
+  },
+  {
+   "check": "contact-6",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Not a contact asks first ('Remove 2 contacts? ... Mailroom will not add their addresses again'), then lists them under Show > Not a contact (restorable); 'Restore contact' (and the toast's Undo) bring them back.",
+   "screenshot": "marcus-01-restorable.png"
+  },
+  {
+   "check": "set-1-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Settings > Reminders: 1 waiting; a mail put off with Remind me is listed under MAIL, contact dates under PEOPLE, with plain explanations.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-1-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Settings > Handled: '1 conversation', the Proposal mail listed as done today with a × to bring it back, plus a switch to keep handled mail in the Digest.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-6-2",
+   "person": "marcus",
+   "status": "pass",
+   "note": "After the mailbox password was changed at the 'provider', the Digest, Mailboxes and Settings > Warnings all said in plain words: 'marcus@... could not be read. The server did not accept that username and password... Open Mailboxes and enter the password again.' with a Fix it link.",
+   "screenshot": "marcus-01-warn-digest.png"
+  },
+  {
+   "check": "set-6-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Settings > Imports lists the three imports (pasted list, vCard, CSV) with counts, time and Undo.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-6-4",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Connected apps: name it, Make a token: shown once ('Copy it now... Mailroom keeps only a fingerprint'); the list then shows 'Mac sync, made just now, never used' with Revoke, which removed it at once (no question asked). The panel is only reachable through /settings?apps=1: it is not in the Settings list.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-6-5",
+   "person": "marcus",
+   "status": "pass",
+   "note": "Settings > Technical settings: 'Let Mailroom support see my account for 24 hours' turned on ('On until 21 December 2026, 15:12 UTC') and the access log line appeared; 'End support access now' ended it and logged that too.",
+   "screenshot": "marcus-01-support-on.png"
+  },
+  {
+   "check": "set-5-1",
+   "person": "marcus",
+   "status": "pass",
+   "note": "AI drafts panel: Off/On switch, 'Which AI', link 'How Mailroom uses AI', plain explanation (newest message only, private details removed, never sent on its own). In this lab it says 'Mailroom's AI is not available yet. You can already use your own AI below.' Could not be tried: a key check goes to the AI provider.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-5-2",
+   "person": "marcus",
+   "status": "skip",
+   "note": "AI sorting needs Mailroom's AI or the person's own AI key, and a key is checked against the provider's own server, which is blocked here. The panel only says 'Sorting needs Mailroom's AI or your own AI key.' Text read, switch not tried.",
+   "screenshot": ""
+  },
+  {
+   "check": "message-3",
+   "person": "marcus",
+   "status": "pass",
+   "note": "With AI off the reply box simply has no AI button and no hint; Settings > AI drafts explains it. Clear enough, not announced.",
+   "screenshot": "marcus-01-reply-ai-off.png"
+  },
+  {
+   "check": "message-1",
+   "person": "marcus",
+   "status": "fail",
+   "note": "Second sighting: a message holding https://docs.example.com/... shows the address as plain text, not a link.",
+   "screenshot": "marcus-01-reply-ai-off.png"
   }
  ],
  "problems": [
@@ -552,6 +774,19 @@
    "rank": 3
   },
   {
+   "title": "Import preview says 'Keep both' but leaves the person out",
+   "severity": "hurts",
+   "who": [
+    "marcus"
+   ],
+   "what_they_saw": "In the import preview a person who 'might be the same person' has an unticked box next to a drop-down that reads 'Keep both'. Pressing Import does not add them. In the CSV two such people were silently not imported; the vCard one the same.",
+   "steps": "Import a file (CSV or vCard) with a person whose name matches an existing contact but not the email. Press Import without touching that row. Seen with the CSV and again with the vCard.",
+   "seen_twice": true,
+   "suggestion": "Tick the box by default when the choice says Keep both, or show 'Not imported unless you tick this'.",
+   "screenshot": "marcus-01-vcard-preview.png",
+   "rank": 4
+  },
+  {
    "title": "Google's app password is refused when pasted with its spaces",
    "severity": "small",
    "who": [
@@ -562,7 +797,7 @@
    "seen_twice": true,
    "suggestion": "Remove spaces from app passwords for Gmail, iCloud and Yahoo before testing the login (harmless, and Google's own page shows them with spaces).",
    "screenshot": "",
-   "rank": 4
+   "rank": 5
   },
   {
    "title": "+ Opp on a mail from someone who is not in the CRM yet is a dead stop",
@@ -575,7 +810,7 @@
    "seen_twice": true,
    "suggestion": "Let + Opp create the contact quietly (or offer 'Add them and make the opportunity') in one step.",
    "screenshot": "tom-01-opp-from-digest.png",
-   "rank": 5
+   "rank": 6
   },
   {
    "title": "On a phone the CRM list cuts off names and addresses",
@@ -588,7 +823,7 @@
    "seen_twice": true,
    "suggestion": "Stack name and address on two lines on narrow screens.",
    "screenshot": "tom-02-crm-list.png",
-   "rank": 6
+   "rank": 7
   },
   {
    "title": "Provider button text sits at the top edge of its button",
@@ -601,7 +836,7 @@
    "seen_twice": true,
    "suggestion": "Centre the text vertically, the (opens in a new tab) hint is probably inside the button.",
    "screenshot": "rosa-01-welcome-link.png",
-   "rank": 7
+   "rank": 8
   },
   {
    "title": "A 'Done' notice from Handled covers the Cancel button of the Remind me box",
@@ -614,7 +849,7 @@
    "seen_twice": false,
    "suggestion": "Close the Handled notice when another box opens, or move notices to the top.",
    "screenshot": "rosa-02-remind.png",
-   "rank": 8
+   "rank": 9
   },
   {
    "title": "The card panel on the Pipeline does not close when you click outside it or press Escape",
@@ -627,7 +862,7 @@
    "seen_twice": true,
    "suggestion": "Close on outside click and on Escape, the way the other boxes do.",
    "screenshot": "ines-02-card-closed.png",
-   "rank": 9
+   "rank": 10
   },
   {
    "title": "A single opportunity can be archived but never deleted",
@@ -640,7 +875,7 @@
    "seen_twice": true,
    "suggestion": "Add Delete (with the usual Undo) on an archived card.",
    "screenshot": "ines-01-archived-list.png",
-   "rank": 10
+   "rank": 11
   },
   {
    "title": "The Getting started card still asks about the morning mail after it was switched on",
@@ -653,7 +888,59 @@
    "seen_twice": true,
    "suggestion": "Mark the step done from the real setting; put the days next to the switch.",
    "screenshot": "ines-01-dark.png",
-   "rank": 11
+   "rank": 12
+  },
+  {
+   "title": "Import preview does not say what happened to repeated rows",
+   "severity": "small",
+   "who": [
+    "marcus"
+   ],
+   "what_they_saw": "A 300-row CSV with 20 rows repeating an email gave '278 new, 2 might be the same person' and 280 contacts. Nothing says 20 rows were combined.",
+   "steps": "Import a CSV where the same email appears twice.",
+   "seen_twice": false,
+   "suggestion": "Add a line 'N rows repeated an address and were combined'.",
+   "screenshot": "marcus-01-import-preview.png",
+   "rank": 13
+  },
+  {
+   "title": "CRM search ignores accents the wrong way round",
+   "severity": "small",
+   "who": [
+    "marcus"
+   ],
+   "what_they_saw": "Typing 'muller', 'zoe' or 'oneill' does not find Müller, Zoë or O'Neill by name (only by address); the accented spelling does.",
+   "steps": "CRM search: compare 'müller' (49 hits) with 'muller' (21 hits).",
+   "seen_twice": true,
+   "suggestion": "Match names without accents and without apostrophes.",
+   "screenshot": "marcus-01-search-lisbon.png",
+   "rank": 14
+  },
+  {
+   "title": "'Buy Mailroom' in the demo opens the log-in page",
+   "severity": "small",
+   "who": [
+    "marcus"
+   ],
+   "what_they_saw": "The demo bar has a dark Buy Mailroom button. Sales are not open; it opens 'Log in to Mailroom'.",
+   "steps": "Demo > Buy Mailroom.",
+   "seen_twice": true,
+   "suggestion": "Say 'Start the free beta' while sales are closed, and point it at the sign-up on the site.",
+   "screenshot": "marcus-01-buy.png",
+   "rank": 15
+  },
+  {
+   "title": "Connected apps (tokens) cannot be found from Settings",
+   "severity": "small",
+   "who": [
+    "marcus"
+   ],
+   "what_they_saw": "The panel is only shown at /settings?apps=1; it is not in the Settings list.",
+   "steps": "Settings > look for Connected apps.",
+   "seen_twice": false,
+   "suggestion": "Add it to the list in Settings, or link it from Help.",
+   "screenshot": "",
+   "rank": 16
   }
  ]
 }
