@@ -1,0 +1,369 @@
+{
+ "commit": "6347834b644add516d296e936495a66f6deb7485",
+ "people": [
+  {
+   "id": "rosa",
+   "verdict": "Gets as far as the first Digest alone, then the Needs you pile shows the wrong people.",
+   "would_come_back": "maybe",
+   "screens_to_first_digest": 5,
+   "typed_to_first_digest": 2,
+   "story": "Rosa opens the invite mail, taps the link and lands on a Yahoo connect form with her address filled in. She does not know what an app password is, but the red line after her wrong try tells her. After Connect the Digest shows a Getting started card with four steps and words like Buckets. Under it Needs you lists three people she has already answered, while the choir chair, a member asking about her fee and the hall that wants a confirmation sit in People.",
+   "quotes": [
+    "(invented) What is an app password? Why can't I just use mine?",
+    "(invented) It says three people need me, but I already wrote back to those."
+   ]
+  },
+  {
+   "id": "tom",
+   "verdict": "Gets connected fast, but his unanswered quotes are hidden in the wrong pile.",
+   "would_come_back": "maybe",
+   "screens_to_first_digest": 5,
+   "typed_to_first_digest": 2,
+   "story": "Tom logs in, pastes the Gmail password as Google shows it (with spaces) and is refused, then types it without spaces and is in. The Digest says '2 threads need you', but those are a thank-you and a finished job. His three quote requests are under People, whose note says they do not wait on a reply. He finds them by scrolling, answers one with Send now, and turns another into a card on the Pipeline in three taps. Reminders and Handled with Undo feel quick. He would try once more tomorrow only if the quotes show up where he looks first.",
+   "quotes": [
+    "(invented) It says 'does not wait on a reply'. That is a customer asking for a price!",
+    "(invented) Why did it refuse the password Google gave me?"
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "check": "site-home-1",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Read the home page on a phone: the promise (open one page, know who needs you), what it does, price, FAQ. No 'coming soon' text anywhere. Words Rosa does not know: Digest, CRM, Pipeline, categories, list mail, app password.",
+   "screenshot": "rosa-home-0.png"
+  },
+  {
+   "check": "site-home-4",
+   "person": "rosa",
+   "status": "pass",
+   "note": "All 25 site pages checked at 390 px: no sideways scrolling; hero, buttons and text fit.",
+   "screenshot": "rosa-home-1.png"
+  },
+  {
+   "check": "demo-1",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Demo started from /demo with one press, no sign-up. Digest filled with made-up mail.",
+   "screenshot": "rosa-02-demo-digest2.png"
+  },
+  {
+   "check": "demo-2",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Opened a message, pressed Handled (row left, Undo toast), Remind me (date picker with Tomorrow/Saturday/In a week), wrote a reply: review box then the line 'This is the demo: a reply goes nowhere.' Small flaw: the 'Done' toast from Handled sat on top of the Remind-me box and hid its Cancel button on a phone.",
+   "screenshot": "rosa-02-remind.png"
+  },
+  {
+   "check": "login-2",
+   "person": "rosa",
+   "status": "pass",
+   "note": "One tap on the link in the invite mail created the account and opened Add a mailbox with her address already filled in and Yahoo recognised.",
+   "screenshot": "rosa-01-welcome-link.png"
+  },
+  {
+   "check": "mailboxes-2",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Yahoo with a wrong password: plain red line 'The server did not accept that username and password. Yahoo Mail needs an app password, not your everyday password. Make a new one and paste it here.' The password box is emptied, so she must paste again.",
+   "screenshot": "rosa-01-wrong-pw.png"
+  },
+  {
+   "check": "first-1",
+   "person": "rosa",
+   "status": "skip",
+   "note": "Not looked at for Rosa: the invite link goes straight to Add a mailbox, so she never meets an empty Digest. Checked by Tom.",
+   "screenshot": ""
+  },
+  {
+   "check": "phone-rest-1",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Digest on a 390 px iPhone: headline, pile chips, rows with five buttons each, reply in place. Readable. Small: the sticky pile title is see-through, text shows through behind it; the Feedback bubble covers the last button of the row at the bottom.",
+   "screenshot": "rosa-01-digest-scrolled.png"
+  },
+  {
+   "check": "message-2",
+   "person": "rosa",
+   "status": "pass",
+   "note": "On the message page Reply takes her back to the Digest with the message opened and a reply box in place (quick openings Acknowledge, Yes will do, Need more, Not now).",
+   "screenshot": "rosa-02-jan-reply.png"
+  },
+  {
+   "check": "message-4",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Review box 'Send this reply?' shows To, From, Subject and the whole text; says it goes in 30 seconds.",
+   "screenshot": "rosa-01-review.png"
+  },
+  {
+   "check": "message-5",
+   "person": "rosa",
+   "status": "pass",
+   "note": "After Send it a notice 'Sending to ... Undo send / Send now' appeared; left alone it went out once after about 30 s (one SMTP message in the fake server).",
+   "screenshot": "rosa-02-after-send-undo.png"
+  },
+  {
+   "check": "mailboxes-1",
+   "person": "rosa",
+   "status": "pass",
+   "note": "Judged iCloud text: 'More help' lists 3 steps (account.apple.com, App-Specific Passwords, plus button, name Mailroom). Small gap: does not say Apple needs two-step sign-in switched on first; the Yahoo steps 'Generate an app password: Mailroom.' read oddly.",
+   "screenshot": "rosa-02-icloud-help.png"
+  },
+  {
+   "check": "mailboxes-4",
+   "person": "rosa",
+   "status": "pass",
+   "note": "After Connect: toast 'Connected. Reading your mail, this can take a minute.' and a 'Reading your mail' block that refreshes itself. On a phone that block is below the Getting started card, off screen.",
+   "screenshot": "rosa-02-after-connect.png"
+  },
+  {
+   "check": "site-faq-1",
+   "person": "tom",
+   "status": "pass",
+   "note": "Checked the FAQ claims against the app: Gmail/Yahoo/iCloud connect with an app password (yes), Hotmail with a Microsoft sign-in (yes, page exists), 'reads without marking read' (the fake server log shows only EXAMINE and BODY.PEEK fetches), 'no reply until you press Send, 30 seconds undo' (yes). The Needs-you rule in the FAQ ('from an address you have written to before') is also what the app does, which is the problem, see the problem list.",
+   "screenshot": ""
+  },
+  {
+   "check": "mailboxes-2",
+   "person": "tom",
+   "status": "pass",
+   "note": "Gmail wrong password: 'The server did not accept that username and password. Gmail needs an app password (the 16 letters Google shows you), not your everyday Google password...' Clear. Risk: Tom pasted the password the way Google shows it, in four groups with spaces, and Mailroom refused it. Whether real Gmail accepts spaces could not be tested here (fake server compares exactly), but Mailroom does not remove spaces itself.",
+   "screenshot": ""
+  },
+  {
+   "check": "mailboxes-3",
+   "person": "tom",
+   "status": "pass",
+   "note": "Microsoft page (shown with a stand-in Microsoft sign-in switched on): says no password is needed, you sign in on Microsoft's page, Mailroom never sees the Microsoft password, work accounts may need IT approval. Clear. The real Microsoft sign-in was not followed (fake server).",
+   "screenshot": "tom-01-microsoft.png"
+  },
+  {
+   "check": "mailboxes-4",
+   "person": "tom",
+   "status": "pass",
+   "note": "Right after Connect the Digest shows 'Reading your mail. Your first mailbox is being read. This page refreshes by itself.' and 'Reading your mail: starting now... usually within a minute'. It is below the Getting started card, so Tom has to scroll to see it.",
+   "screenshot": "tom-01-syncing.png"
+  },
+  {
+   "check": "mailboxes-5",
+   "person": "tom",
+   "status": "pass",
+   "note": "Renamed the Gmail mailbox to Business (Edit, Advanced, Name) and it shows in the list. Remove this mailbox asks first: 'Remove this mailbox and the mail Mailroom stored from it? Your real mailbox is not touched.' (cancelled, nothing removed).",
+   "screenshot": "tom-02-remove.png"
+  },
+  {
+   "check": "first-1",
+   "person": "tom",
+   "status": "pass",
+   "note": "A new account with no mailbox: the Digest shows a Getting started card whose first step is 'Connect a mailbox' with a Connect button. Clear.",
+   "screenshot": "tom-02-empty-digest.png"
+  },
+  {
+   "check": "login-3",
+   "person": "tom",
+   "status": "pass",
+   "note": "An address with no invite asks for a sign-in link like any other (same answer), the mail arrives, the link opens 'Start the free beta: Your email address is confirmed. Type your start key' with a link 'No start key? Start the free beta.' A way forward, not a dead end.",
+   "screenshot": "tom-03-no-invite.png"
+  },
+  {
+   "check": "login-4",
+   "person": "tom",
+   "status": "pass",
+   "note": "Logged in again with the 6-digit code from the sign-in mail: worked in the same browser. A wrong code gave 'That code did not work. Check it and try again.' The link part and the optional password were checked by Aisha.",
+   "screenshot": "tom-02-wrong-code.png"
+  },
+  {
+   "check": "login-5",
+   "person": "tom",
+   "status": "pass",
+   "note": "Logged out, /m/crm goes to /login?next=/m/crm.",
+   "screenshot": ""
+  },
+  {
+   "check": "digest-2",
+   "person": "tom",
+   "status": "fail",
+   "note": "Tom's three quote requests (new customers who wrote for the first time: bathroom, kitchen tap, boiler) were filed under People, whose own note says 'Mail from people that does not wait on a reply'. Needs you held Sandra (a thank-you) and Rob (answered). Seen again from a clean start with Rosa's data. Steps: connect a mailbox where the owner has never written to the sender; look at the Digest.",
+   "screenshot": "tom-01-opp-from-digest.png"
+  },
+  {
+   "check": "digest-4",
+   "person": "tom",
+   "status": "pass",
+   "note": "Each row shows the sender's name and address, the mailbox, an UNREAD tag, the day, and a Wrong bucket? button.",
+   "screenshot": "tom-01-opp-from-digest.png"
+  },
+  {
+   "check": "digest-5",
+   "person": "tom",
+   "status": "pass",
+   "note": "Handled took the row away (6 to 5 rows) and Undo in the notice brought it back.",
+   "screenshot": "tom-01-handled.png"
+  },
+  {
+   "check": "digest-6",
+   "person": "tom",
+   "status": "pass",
+   "note": "Remind me opens a box: Tomorrow / Saturday / In a week or a calendar, and says when it comes back ('Monday 21 December, at 07:00'). It needs a second press on Remind me; the row left the Digest and Undo brought it back.",
+   "screenshot": "tom-01-remind-done.png"
+  },
+  {
+   "check": "digest-7",
+   "person": "tom",
+   "status": "pass",
+   "note": "+ CRM opens a New contact form already filled with name and address; Save adds the person. + Opp on someone not yet in the CRM says 'Not in the CRM yet: press + CRM on the message first, then + Opp.' After that + Opp opens a New opportunity form with the subject as title and the contact selected; Add put a card on the Pipeline. Works, but it is two steps for a busy man.",
+   "screenshot": "tom-01-opp-dialog.png"
+  },
+  {
+   "check": "message-1",
+   "person": "tom",
+   "status": "fail",
+   "note": "The mail text had a web address (a photo link). On the message page it is plain text, not a link, so it cannot be tapped. The time shows only as '5 days ago, Tue' with no clock time, so the time zone could not be judged. Steps: open any message that contains https://...",
+   "screenshot": "tom-01-msg-hendriks.png"
+  },
+  {
+   "check": "message-5",
+   "person": "tom",
+   "status": "pass",
+   "note": "After Send it a notice 'Sending to ... Undo send / Send now'. Undo send: 'Not sent', nothing went out after 33 s. A second reply with Send now went out at once (one SMTP message to the right person).",
+   "screenshot": "tom-02-undo-toast.png"
+  },
+  {
+   "check": "message-6",
+   "person": "tom",
+   "status": "pass",
+   "note": "Fake server log over the whole session: only LOGIN, EXAMINE, SEARCH, FETCH (BODY.PEEK) and LOGOUT. No STORE, APPEND, COPY, EXPUNGE or DELETE on the mailbox. One sent reply gave one copy for the Sent folder, the undone one none. Limit: the copy goes through a stand-in for the Sent filing step, so the real APPEND was not seen on the fake IMAP server.",
+   "screenshot": ""
+  },
+  {
+   "check": "phone-rest-1",
+   "person": "tom",
+   "status": "pass",
+   "note": "Digest on a 412 px Android phone: fits, no sideways scroll.",
+   "screenshot": "tom-01-opp-from-digest.png"
+  },
+  {
+   "check": "phone-rest-2",
+   "person": "tom",
+   "status": "pass",
+   "note": "CRM on the phone: list with Search, + New contact, filters, Export links. Small: names and addresses are cut off with '...' (Mevrouw..., hendriks.fa...), and 'Shuffle' is an unclear word.",
+   "screenshot": "tom-02-crm-list.png"
+  },
+  {
+   "check": "phone-rest-3",
+   "person": "tom",
+   "status": "pass",
+   "note": "Pipeline on the phone: a list of stages with the card, Open mail and Move to... (no drag needed). Fits.",
+   "screenshot": "tom-01-pipeline.png"
+  }
+ ],
+ "problems": [
+  {
+   "title": "The Needs you pile is built the wrong way round for new people",
+   "severity": "blocks",
+   "who": [
+    "rosa",
+    "tom"
+   ],
+   "what_they_saw": "People who wrote for the first time (quote requests, a hall asking for confirmation, a member asking about a fee) sit under People, whose note says 'Mail from people that does not wait on a reply'. Needs you shows people the owner already answered or thanked. The headline then says '2 threads need you' or '3 threads need you' and counts the wrong ones.",
+   "steps": "Connect a mailbox where the owner has never written to the sender (Tom: 3 quote requests; Rosa: 3 questions). Open the Digest. Compare Needs you with People. Run twice from a clean start, same result both times.",
+   "seen_twice": true,
+   "suggestion": "Put a person's mail in Needs you when the last mail in the conversation is theirs and the owner has not replied, whether or not the owner wrote to them before. Take a thread out of Needs you once the owner has replied (or marked it Handled). Keep the 'written to before' rule only as a hint for newsletters.",
+   "screenshot": "tom-01-opp-from-digest.png",
+   "rank": 1
+  },
+  {
+   "title": "A web address in a message cannot be tapped, and the message shows no clock time",
+   "severity": "hurts",
+   "who": [
+    "tom"
+   ],
+   "what_they_saw": "Opened a quote request that held a photo link. The address is plain text. The date line says '5 days ago, Tue' and never a time, so nobody can check the time zone.",
+   "steps": "Open any message that has https://... in it (Digest, Mail).",
+   "seen_twice": true,
+   "suggestion": "Turn http/https addresses in the live-read text into safe links that open in a new tab (rel noopener), and show the date and clock time in the person's own time zone next to the relative time.",
+   "screenshot": "tom-01-msg-hendriks.png",
+   "rank": 2
+  },
+  {
+   "title": "Getting started card pushes the people who wait below the first screen, and uses words like Buckets",
+   "severity": "hurts",
+   "who": [
+    "rosa"
+   ],
+   "what_they_saw": "After Connect, the first screen is the Getting started card: Morning mail, Starter sets ('Buckets and tags'), A password. The headline and the people who need her are further down. Rosa does not know 'buckets' or 'starter sets'.",
+   "steps": "Connect a first mailbox on a phone; look at the Digest.",
+   "seen_twice": true,
+   "suggestion": "Show the Digest first and fold the card into a one-line bar ('Finish setting up: 3 steps'). Say 'piles' or 'groups' instead of buckets everywhere on first screens.",
+   "screenshot": "rosa-02-after-connect.png",
+   "rank": 3
+  },
+  {
+   "title": "Google's app password is refused when pasted with its spaces",
+   "severity": "small",
+   "who": [
+    "tom"
+   ],
+   "what_they_saw": "Google shows the 16 letters in four groups of four. Pasted as shown, the form said the server did not accept the password. Without spaces it worked. Whether the real Gmail would accept the spaces could not be tested here.",
+   "steps": "Gmail form: paste 'abcd efgh ijkl mnop'.",
+   "seen_twice": true,
+   "suggestion": "Remove spaces from app passwords for Gmail, iCloud and Yahoo before testing the login (harmless, and Google's own page shows them with spaces).",
+   "screenshot": "",
+   "rank": 4
+  },
+  {
+   "title": "+ Opp on a mail from someone who is not in the CRM yet is a dead stop",
+   "severity": "small",
+   "who": [
+    "tom"
+   ],
+   "what_they_saw": "A notice says 'Not in the CRM yet. Press + CRM on the message first, then + Opp.' The + CRM press then opens a full New contact form.",
+   "steps": "Digest: press + Opp on a customer's mail you have not added yet.",
+   "seen_twice": true,
+   "suggestion": "Let + Opp create the contact quietly (or offer 'Add them and make the opportunity') in one step.",
+   "screenshot": "tom-01-opp-from-digest.png",
+   "rank": 5
+  },
+  {
+   "title": "On a phone the CRM list cuts off names and addresses",
+   "severity": "small",
+   "who": [
+    "tom"
+   ],
+   "what_they_saw": "The list shows 'Mevrouw...', 'hendriks.fa...', 'Rob Jans...'.",
+   "steps": "Open CRM on a 412 px phone.",
+   "seen_twice": true,
+   "suggestion": "Stack name and address on two lines on narrow screens.",
+   "screenshot": "tom-02-crm-list.png",
+   "rank": 6
+  },
+  {
+   "title": "Provider button text sits at the top edge of its button",
+   "severity": "small",
+   "who": [
+    "rosa"
+   ],
+   "what_they_saw": "'Open Yahoo's app password page' and 'Open Apple's app password page' have the words stuck to the top border of the box, the line below is empty.",
+   "steps": "Open Add a mailbox for a Yahoo or iCloud address on a 390 px phone.",
+   "seen_twice": true,
+   "suggestion": "Centre the text vertically, the (opens in a new tab) hint is probably inside the button.",
+   "screenshot": "rosa-01-welcome-link.png",
+   "rank": 7
+  },
+  {
+   "title": "A 'Done' notice from Handled covers the Cancel button of the Remind me box",
+   "severity": "small",
+   "who": [
+    "rosa"
+   ],
+   "what_they_saw": "In the demo on a phone, pressing Handled and then Remind me leaves the Done/Undo notice on top of the date box, hiding Cancel.",
+   "steps": "Demo: Handled on a row, then Remind me on the next one (390 px).",
+   "seen_twice": false,
+   "suggestion": "Close the Handled notice when another box opens, or move notices to the top.",
+   "screenshot": "rosa-02-remind.png",
+   "rank": 8
+  }
+ ]
+}
