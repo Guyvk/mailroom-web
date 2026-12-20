@@ -2,7 +2,6 @@
 {% block title %}Digest - Mailroom{% endblock %}
 {% block hslot %}{% if not user.is_demo %}<label class="sr" for="mq">Search</label><input type="search" id="mq" class="hsearch" placeholder="Search…" aria-label="Search"><button class="btn" id="fetchBtn" type="button">Fetch new mail</button>{% else %}<label class="sr" for="mq">Search</label><input type="search" id="mq" class="hsearch" placeholder="Search…" aria-label="Search">{% endif %}{% endblock %}
 {% block content %}
-{% include "_start_card.html" %}
 <section class="view on" id="view-digest">
   <p class="lede" id="lede"></p>
   <p class="sub" id="sub"></p>
@@ -10,5 +9,7 @@
   <div class="pills" id="pills"></div>
   <div id="list"></div>
 </section>
+{# The card sits below the Needs you people: digest.js moves it there once the rows are drawn. #}
+{% include "_start_card.html" %}
 {% endblock %}
 {% block scripts %}<script src="/static/m/digest.js"></script>{% endblock %}

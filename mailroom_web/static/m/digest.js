@@ -1245,6 +1245,13 @@
     return t;
   }
 
+  /* The Getting started card (a1) sits below the Needs you people, never above them (persona report, 20 Dec 2026). */
+  var startCard = document.querySelector(".start-card");
+  function placeStartCard(list) {
+    if (!startCard) return;
+    var nb = document.getElementById("b-needsyou");
+    list.insertBefore(startCard, nb ? nb.nextSibling : list.firstChild);
+  }
   function buckets() {
     var list = document.getElementById("list");
     list.textContent = "";
@@ -1267,6 +1274,7 @@
       groups(items).forEach(function (g) { s.appendChild(thread(g)); });
       list.appendChild(s);
     });
+    placeStartCard(list);
     var lh = query ? laterHits() : [];
     if (lh.length) {                       /* a search also finds what you put off; Remind me there offers Bring it back now */
       any = true;

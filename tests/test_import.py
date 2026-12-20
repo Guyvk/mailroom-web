@@ -857,3 +857,15 @@ def test_a_bad_port_in_the_server_address_is_a_plain_error():
     send = carddav.default_transport("u", "p", allow_private=True)
     with pytest.raises(carddav.DavError):
         send("PROPFIND", "https://host:abc/", {}, b"")
+
+
+def test_keep_both_is_imported_by_default_and_repeated_rows_are_counted(site):
+    c = site.login("owner@example.com")
+    add_contact(site, c, "Pat Doe", "pat@old.org")
+    t = token_of(upload(site, c, "/import/file",
+                        b"Name,Email\nPat Doe,pat.doe@new.org\nNew One,new@x.org\nNew One,new@x.org\nNew One,new@x.org\n", "p.csv"))
+    prev = map_and_preview(site, c, t)
+    assert "2 rows repeated an address and were combined" in prev.text
+    assert len(re.findall(r'name="keep" value="\d+" checked', prev.text)) == 2        # the maybe row is ticked too
+    confirm(site, c, t)                                                                  # untouched: Keep both is imported
+    assert sorted(c_.name for c_ in contacts(site)) == ["New One", "Pat Doe", "Pat Doe"]

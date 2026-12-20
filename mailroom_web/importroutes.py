@@ -30,8 +30,8 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
                     sources=SOURCES)
 
     def to_preview(scope, kind, label, records, no_replace=False):
-        records, _ = importer.dedupe_in_file(records) if kind == "contacts" else (records, 0)
-        token = scope.create_draft(kind=kind, label=label, records=records, no_replace=no_replace)
+        records, combined = importer.dedupe_in_file(records) if kind == "contacts" else (records, 0)
+        token = scope.create_draft(kind=kind, label=label, records=records, no_replace=no_replace, combined=combined)
         return RedirectResponse(f"/import/{token}", status_code=303)
 
     async def read_upload(upload: UploadFile):
@@ -139,6 +139,7 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
             v = str(form.get(f"col_{c}", ""))
             mapping.append(v if v in allowed else "")
         table = importer.Table(s["headers"], s["rows"], d.source_label)
+        combined = 0
         if d.kind == "projects":
             records = importer.project_records(table, mapping)
             if "title" not in mapping:
@@ -153,10 +154,10 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
                             sheet=i, headers=s["headers"], sample=s["rows"][:3], n_rows=len(s["rows"]),
                             guess=mapping, preset=s.get("preset", ""), fields=importer.CONTACT_FIELDS,
                             labels=importer.FIELD_LABELS, error="Choose at least a name or an email column.")
-            records, _ = importer.dedupe_in_file(records)
+            records, combined = importer.dedupe_in_file(records)
         label = d.source_label + (f" ({s['name']})" if len(sheets) > 1 else "")
         d.source_label = label[:200]
-        scope.draft_to_preview(d, records)
+        scope.draft_to_preview(d, records, combined)
         return RedirectResponse(f"/import/{token}", status_code=303)
 
     # --- preview and confirm ---------------------------------------------------------------
@@ -165,6 +166,10 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
     def preview(request, scope, d, token, error=""):
         records = json.loads(d.records_json)
         plan = scope.import_plan(records, d.kind)
+        try:
+            combined = int(((json.loads(d.rows_json or "[]") or [{}])[0] or {}).get("combined", 0)) if d.stage == "preview" else 0
+        except (ValueError, TypeError, AttributeError, IndexError):
+            combined = 0
         counts = {"new": 0, "match": 0, "maybe": 0, "skip": 0}
         for p in plan:
             counts[p["status"]] += 1
@@ -178,7 +183,7 @@ def register(app, *, scope_for, render, settings, google, dav_transport):
                               if has})
         return page(request, scope, "import_preview.html", status=400 if error else 200, d=d, token=token,
                     records=records[:SHOW], plan=plan[:SHOW], n_more=max(0, len(records) - SHOW),
-                    counts=counts, reasons=reasons, cands=cands, labels=importer.FIELD_LABELS,
+                    counts=counts, combined=combined, reasons=reasons, cands=cands, labels=importer.FIELD_LABELS,
                     replace_fields=fill_fields, stage_names=importer.projects_mod.STAGE_NAMES,
                     error=error)
 

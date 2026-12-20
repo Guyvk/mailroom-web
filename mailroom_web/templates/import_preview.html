@@ -8,6 +8,7 @@
 {% else %}
 <p class="sub">From {{ d.source_label }}: <b>{{ counts.new }}</b> new{% if counts.match %}, <b>{{ counts.match }}</b> match someone you have (by email): their empty fields are filled{% endif %}{% if counts.maybe %}, <b>{{ counts.maybe }}</b> might be the same person (same name, no shared email): you decide{% endif %}{% if counts.skip %}, <b>{{ counts.skip }}</b> skipped ({% for r, n in reasons.items() %}{{ n }}: {{ r }}{% if not loop.last %}; {% endif %}{% endfor %}){% endif %}.</p>
 {% endif %}
+{% if combined %}<p class="hint">{{ combined }} {{ 'row repeated an address and was' if combined == 1 else 'rows repeated an address and were' }} combined with the first one.</p>{% endif %}
 <form method="post" action="/import/{{ token }}/confirm">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if d.kind == 'contacts' and replace_fields and not d.no_replace %}
@@ -22,13 +23,13 @@
     {% set p = plan[loop.index0] %}
     <li class="row">
       <div class="who"><label>
-        <input type="checkbox" name="keep" value="{{ p.idx }}" {% if p.status != 'skip' and not (p.status == 'maybe') %}checked{% endif %} {% if p.status == 'skip' %}disabled{% endif %}>
+        <input type="checkbox" name="keep" value="{{ p.idx }}" {% if p.status != 'skip' %}checked{% endif %} {% if p.status == 'skip' %}disabled{% endif %}>
         {% if d.kind == 'projects' %}<strong>{{ rec.title or '(no title)' }}</strong>{% else %}<strong>{{ rec.name or rec.emails[0] or '(no name)' }}</strong> <span class="addr">{{ rec.emails|join(', ') }}</span>{% endif %}
       </label></div>
       <div class="age label">
         {% if p.status == 'skip' %}Skipped: {{ p.reason }}
         {% elif p.status == 'match' %}Matches {{ cands[p.contact_id].name or cands[p.contact_id].email }}{% if p.fills %}: fills {% for f, has in p.fills %}{{ labels.get(f, f)|lower }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
-        {% elif p.status == 'maybe' %}Might be {{ cands[p.candidates[0]].name }}
+        {% elif p.status == 'maybe' %}Might be {{ cands[p.candidates[0]].name }}. Imported as a new person unless you change the choice or untick the box
         {% elif d.kind == 'projects' %}{{ stage_names.get(rec.stage, 'Open') }}{% if rec.contact_name or rec.contact_email %} &middot; {{ rec.contact_name or rec.contact_email }}{% endif %}
         {% else %}New{% endif %}
       </div>
