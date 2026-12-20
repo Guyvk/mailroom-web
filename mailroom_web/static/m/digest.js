@@ -452,10 +452,40 @@
   }
 
   /* ---- actions ---- */
+  /* Keyboard: the first message gets the focus from the skip link, and after Handled the focus goes to the next row
+     (or the one before it), not back to the top of the page. */
+  function focusRow(msg) {
+    if (!msg) return false;
+    msg.setAttribute("tabindex", "-1");
+    msg.focus();
+    return true;
+  }
+  var skipLink = document.getElementById("skipmsg");
+  if (skipLink) skipLink.addEventListener("click", function (ev) {
+    var first = document.querySelector("#list .msg");
+    if (!first) return;                         /* nothing drawn yet: the link falls back to the list itself */
+    ev.preventDefault();
+    focusRow(first);
+    try { first.scrollIntoView({ block: "start" }); } catch (e) { /* old browser */ }
+  });
+  function nextRowId(headId) {
+    var all = [].map.call(document.querySelectorAll("#list .msg"), function (n) { return n.id; });
+    var at = all.indexOf("m" + headId);
+    return at < 0 ? { after: [], before: [] } : { after: all.slice(at + 1), before: all.slice(0, at).reverse() };
+  }
+  function focusAfterDone(near) {
+    var gone = function (id) { var n = document.getElementById(id); return !n || n.classList.contains("done"); };
+    var pick = near.after.concat(near.before).filter(function (id) { return !gone(id); })[0];
+    if (!focusRow(pick && document.getElementById(pick))) {
+      var h = document.querySelector("#list .bhead h2"); if (h) { h.setAttribute("tabindex", "-1"); h.focus(); }
+    }
+  }
   function markDone(ids, headId) {
+    var near = nextRowId(headId);
     post("/m/api/messages/" + headId + "/done").then(function (r) {
       ids.forEach(function (i) { doneIds[i] = true; });
       render();
+      focusAfterDone(near);
       toast("ok", "Done", "It leaves the digest. Mailroom changes nothing in your mailbox.",
         [["Undo", function () {
           post(r.undo).then(function () { ids.forEach(function (i) { delete doneIds[i]; }); load(); }).catch(failed);

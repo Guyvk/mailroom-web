@@ -292,26 +292,11 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
         "the first three people and their buttons must show without scrolling"
     w.snap("today")
 
-    if size == "desktop":                               # keys kept on a real keyboard
-        page.keyboard.press("Tab")
-        assert page.evaluate("() => document.activeElement.className") == "skip"
-        page.get_by_role("heading", name="Digest").click()      # keys do not fire while a link has the focus
-        page.keyboard.press("j")
-        assert page.locator("[data-row].current").count() == 1
-        page.keyboard.press("l")
-        assert page.evaluate("() => document.activeElement.textContent") == "Tomorrow"
-        w.snap("keys-later-open")
-        page.keyboard.press("l")                         # the same key closes it again
-        assert page.locator("details.sheet[open]").count() == 0
-        page.keyboard.press("l")
-        page.keyboard.press("Escape")
-        assert page.locator("details.sheet[open]").count() == 0
-        page.keyboard.press("?")
-        page.get_by_role("dialog", name="Keyboard help").wait_for()
-        page.keyboard.press("Escape")
-        page.keyboard.press("j"); page.keyboard.press("r")
-        page.wait_for_url("**/reply")
-        w.go("/")
+    # The Mac has no Digest shortcuts, so none are promised (20 Dec 2026): the first Tab stop is the skip link.
+    page.keyboard.press("Tab")
+    assert page.evaluate("() => document.activeElement.className") == "skip"
+    assert page.get_by_role("dialog", name="Keyboard help").count() == 0
+    w.go("/")
 
     # --- Later, with undo on the message ---
     row = rows.filter(has_text="Lunch next week?")

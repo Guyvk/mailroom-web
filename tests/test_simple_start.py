@@ -537,3 +537,35 @@ def test_a13_the_gate_and_the_limit_are_unchanged():
     with s.factory() as db:
         assert db.scalar(select(User).where(User.email == "kim.test@example.com")) is None      # no key, no account
     assert s.settings.waitlist_invites_per_day == 50 and s.settings.signup_mode == "invite"
+
+
+def test_getting_started_morning_step_is_done_when_the_morning_mail_is_on(site):
+    from sqlalchemy import select
+    from mailroom_web.models import User
+    from mailroom_web.tenant import TenantScope
+    c = site.login("nora.test@gmail.com")
+    with site.factory() as db:
+        user = db.scalar(select(User).where(User.email == "nora.test@gmail.com"))
+        scope = TenantScope(db, user, site.settings, site.box)
+        step = next(s for s in scope.start_steps() if s["id"] == "morning")
+        assert step["done"] is False
+        user.morning_enabled = True
+        db.commit()
+        step = next(s for s in scope.start_steps() if s["id"] == "morning")
+        assert step["done"] is True
+
+
+def test_getting_started_card_is_after_the_needs_you_rows_in_the_scripted_page():
+    import pathlib
+    js = pathlib.Path("mailroom_web/static/m/digest.js").read_text()
+    assert 'list.insertBefore(startCard, nb ? nb.nextSibling : list.firstChild)' in js
+    t = pathlib.Path("mailroom_web/templates/m/today.html").read_text()
+    assert t.index('id="view-digest"') < t.index("_start_card.html")        # never above the Digest
+
+
+def test_no_template_promises_digest_shortcuts_and_the_digest_has_a_skip_link(site):
+    c = site.login("nora.test@gmail.com")
+    for path in ("/", "/m/today", "/help"):
+        page = c.get(path).text
+        assert "Keys: j and k" not in page and 'aria-label="Keyboard help"' not in page, path
+    assert 'id="skipmsg"' in c.get("/m/today").text

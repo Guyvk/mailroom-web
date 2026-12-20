@@ -76,10 +76,5 @@
 <p class="quiet">Everything else: {{ summary }}.</p>
 {% endif %}
 <p class="hint freshness">{% for b in boxes %}{{ b.label }}: {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% else %}not checked yet{% endif %}{% if b.last_sync_at and b.months_read < months_target %}, {{ b.months_read }} of {{ months_target }} months read{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
-<p class="hint keys-hint">Keys: j and k move, r replies, e is done, l is later, / opens the buckets, ? shows help, Escape closes.</p>
-<div id="help" class="card help" hidden role="dialog" aria-label="Keyboard help">
-  <strong>Keys</strong>
-  <ul class="links"><li><kbd>j</kbd> <kbd>k</kbd> next, previous</li><li><kbd>r</kbd> reply</li><li><kbd>e</kbd> done</li><li><kbd>l</kbd> later</li><li><kbd>/</kbd> buckets</li><li><kbd>?</kbd> this help</li><li><kbd>Esc</kbd> close</li></ul>
-</div>
 {% endif %}
 {% endblock %}

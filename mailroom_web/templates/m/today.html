@@ -1,6 +1,7 @@
 {% extends "m/base.html" %}
 {% block title %}Digest - Mailroom{% endblock %}
 {% block hslot %}{% if not user.is_demo %}<label class="sr" for="mq">Search</label><input type="search" id="mq" class="hsearch" placeholder="Search…" aria-label="Search"><button class="btn" id="fetchBtn" type="button">Fetch new mail</button>{% else %}<label class="sr" for="mq">Search</label><input type="search" id="mq" class="hsearch" placeholder="Search…" aria-label="Search">{% endif %}{% endblock %}
+{% block skip %}<a class="skiplink" id="skipmsg" href="#list">Skip to the first message</a>{% endblock %}
 {% block content %}
 <section class="view on" id="view-digest">
   <p class="lede" id="lede"></p>
