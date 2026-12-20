@@ -745,7 +745,7 @@
       (o.conversations && o.conversations.length ? '<div class="fsec">Conversations</div>' + convLines(o) : "") +
       '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(fmtDay(o.closed)) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(fmtDay(o.created))) +
       '</span><span class="sp"></span>' + mailLink(o) + "</div>" +
-      '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button></div>';
+      '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button>' + '<button type="button" class="oppdel" data-act="delete" title="Delete this one opportunity. Undo stays on screen for a while.">Delete opportunity</button></div>';
   }
   function inp(key, value, attrs) {
     return '<input data-ofield="' + key + '" value="' + esc(value) + '" ' + (attrs || "") + (FAILED[key] ? ' class="bad"' : "") + ">";
@@ -782,7 +782,7 @@
     if (o.conversations && o.conversations.length) h += '<label class="ol">Conversations</label>' + convLines(o);
     h += '<div class="oact"><span class="at">' + (closed ? "Closed " + esc(fmtDay(o.closed)) + (o.outcome ? " · " + esc(outcomeLabel(o.outcome)) : "") : "Since " + esc(fmtDay(o.created))) +
       '</span><span class="sp"></span>' + mailLink(o) + "</div>";
-    h += '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button></div>';
+    h += '<button type="button" class="oppdel" data-act="archive" title="Take it off the board. It stays on the contact card under Archived, with its notes.">Archive opportunity</button>' + '<button type="button" class="oppdel" data-act="delete" title="Delete this one opportunity. Undo stays on screen for a while.">Delete opportunity</button></div>';
     return h;
   }
   function oppArchivedView(o, c) {
@@ -793,7 +793,8 @@
       rr("Next step", o.next_step) + rr("When", o.due) +
       (o.notes ? '<label class="ol">Notes</label><div class="oro onotes">' + esc(o.notes) + "</div>" : "") +
       '<div class="oact"><span class="at">Since ' + esc(fmtDay(o.created)) + '</span><span class="sp"></span>' + mailLink(o) +
-      '<button type="button" class="btn primary" data-act="unarchive" title="Back on the board, at the bottom of ' + esc(stageLabel(o.stage)) + '">Back on the board</button></div></div>';
+      '<button type="button" class="btn primary" data-act="unarchive" title="Back on the board, at the bottom of ' + esc(stageLabel(o.stage)) + '">Back on the board</button></div>' +
+      '<button type="button" class="oppdel" data-act="delete" title="Delete this one opportunity. Undo stays on screen for a while.">Delete opportunity</button></div>';
   }
   function drawOpp() {
     var o = detail;
@@ -894,6 +895,22 @@
     }).catch(function (e) { failed(e, on ? "Not archived" : "Not brought back"); });
   }
 
+  /* One opportunity can be deleted, from its card and from an archived card. Ask first; Undo brings it back. */
+  function askDelete() {
+    var id = OPP, o = detail;
+    if (!id || !o) return;
+    askModal("Delete this opportunity?", (o.title || "(unnamed)") + "\nIt leaves the board and the contact card. Undo is offered right after.",
+      [{ label: "Keep it", safe: true }, { label: "Delete", cls: "danger", fn: function () {
+        post("/m/api/projects/" + id + "/delete").then(function (r) {
+          closeOpp(true);
+          toast("ok", "Deleted", (o.title || "(unnamed)") + "\nGone from the board.", [["Undo", function () {
+            post(r.undo).then(refresh).catch(function (e) { failed(e, "Not brought back"); refresh(); });
+          }]], 15000);
+          return refresh();
+        }).catch(function (e) { failed(e, "Not deleted"); });
+      } }]);
+  }
+
   /* ---- events ---- */
   /* Clicking outside the panel saves what you typed and closes it, like the Mac. Both the press and the click
      must be outside (the panel redraws on blur, which can detach the element that was pressed). */
@@ -901,7 +918,8 @@
   function outsidePanel(t) {
     if (!t || !t.closest || !t.isConnected) return false;
     if (!$("panel").classList.contains("on")) return false;
-    return !t.closest("#panel, #modal, #mscrim, #toasts, .moveto, [data-modal], .menu, .mmore, header");
+    /* the header's own links and buttons are not "outside"; its plain title and empty space are */
+    return !t.closest("#panel, #modal, #mscrim, #toasts, .moveto, [data-modal], .menu, .mmore, header a, header button, header summary, header input, header label, header select, .mpanel");
   }
   document.addEventListener("pointerdown", function (e) { DOWN_OUTSIDE = outsidePanel(e.target); }, true);
   document.addEventListener("click", function (e) {
@@ -973,6 +991,7 @@
       else if (act === "card-cancel") { CEDIT = false; drawCard(CDATA); }
       else if (act === "archive") archive(true);
       else if (act === "unarchive") archive(false);
+      else if (act === "delete") askDelete();
       return;
     }
     if (t.closest(".pact") || t.closest(".moveto")) return;

@@ -91,7 +91,7 @@
   function toast(kind, title, text, actions, node, opts) {
     opts = opts || {};
     var host = document.getElementById("toasts"), iv = null;
-    var t = el("div", "toast " + kind);
+    var t = el("div", "toast " + kind + (opts.countdown ? " keep" : ""));   /* a send's countdown is never closed for you */
     var tt = el("div", "tt", title);
     var x = btn("tclose", "×", "Dismiss", function () { drop(); });
     x.setAttribute("aria-label", "Dismiss");
@@ -127,6 +127,11 @@
     if (!opts.sticky) setTimeout(drop, opts.ms || TOAST_MS);
     return { drop: drop };
   }
+  /* A Done / Undo notice must never sit on top of another box (Remind me, Wrong bucket, a dialog): it closes when
+     one opens. Problems stay, and so does the countdown of a reply that can still be undone. */
+  function closeNotices() {
+    [].forEach.call(document.querySelectorAll("#toasts .toast:not(.bad):not(.keep) .tclose"), function (b) { b.click(); });
+  }
   /* ---- the Mac's in-page dialog (the page's #modal), built with textContent only ---- */
   function closeModal() {
     document.getElementById("mscrim").classList.remove("on");
@@ -134,6 +139,7 @@
   }
   var modalActions = [];
   function askModal(title, body, actions) {
+    closeNotices();
     modalActions = actions;
     var modal = document.getElementById("modal"), foot = document.getElementById("mFoot"), mb = document.getElementById("mBody");
     document.getElementById("mTitle").textContent = title;
@@ -603,6 +609,7 @@
     return p;
   }
   function remindSheet(row) {
+    closeNotices();
     /* The Mac's REMIND_HOUR: it comes back at 07:00, so today can still be picked until then. */
     var todayIso = todayOf(), tomorrowIso = ymd(dayMs(todayIso) + 86400000), lastIso = ymd(dayMs(todayIso) + 366 * 86400000);
     var firstIso = (window.MrDates && MrDates.nowHour && MrDates.nowHour() < 7) ? todayIso : tomorrowIso;
@@ -702,6 +709,7 @@
   /* The Mac's "Where does it belong?" picker: every bucket except the one it is in (Needs you included), and how
      far the correction reaches: everything from this address, from this domain, or just this message. */
   function fixMenu(r, host) {
+    closeNotices();
     var old = host.querySelector(".fix");
     if (old) { old.parentNode.removeChild(old); return; }
     var here = bucketIdOf(r), name = "fixscope" + r.id;

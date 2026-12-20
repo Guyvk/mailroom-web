@@ -252,3 +252,11 @@ footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;displ
   .crow .xc,.crow .rm{grid-column:3 / -1}
   .crow .st{max-width:96px;flex-wrap:wrap;justify-content:flex-end}
 }
+
+/* Phone (20 Dec 2026): nothing may sit on top of row text or buttons. The sticky pile title is solid, and the Feedback
+   button leaves the content: it is an ordinary link at the end of the page, not a bubble floating over it. */
+@media (max-width:899px){
+  .bhead{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+  footer#foot a.feedback-fab{position:static;display:inline-flex;margin:8px 10px 8px 0;box-shadow:none}
+  footer#foot{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}

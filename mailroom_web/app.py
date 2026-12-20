@@ -1603,7 +1603,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/m/api/projects/{project_id}/delete")
     def m_api_project_delete(project_id: int, scope=Depends(scope_for)):
-        """Only the Undo on "On the board" uses this (an opportunity that existed for seconds). Itself undoable."""
+        """Delete one opportunity (from its card or an archived card), and the Undo on "On the board". Itself undoable."""
         e = scope.delete_project(project_id)
         return JSONResponse({"undo": f"/m/api/projects/edits/{e.id}/undo"})
 
