@@ -322,7 +322,7 @@
     if (D.later) {
       sub.appendChild(document.createTextNode(" "));
       bold(sub, D.later + " put off");
-      sub.appendChild(document.createTextNode(" until a morning you picked, listed under Settings \u2192 Reminders."));
+      sub.appendChild(document.createTextNode(" until a morning you picked, listed under Reminders, below the buckets."));
     }
   }
   /* Jump to a bucket. Un-hides it first: asking to go somewhere and landing nowhere because it was hidden is a
@@ -381,7 +381,7 @@
     var old = document.getElementById("catform");
     if (old) { old.parentNode.removeChild(old); if (!after) return; }
     var f = el("form", "fix on catnew"); f.id = "catform";
-    f.appendChild(el("div", "fl", "A new bucket. It sorts mail by the rules you add in Settings > Buckets."));
+    f.appendChild(el("div", "fl", "A new bucket. It sorts mail by the rules you add in Settings > Digest."));
     var inp = el("input", "catname"); inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Name, for example Clients";
     inp.setAttribute("aria-label", "Bucket name");
     f.appendChild(inp);
@@ -413,7 +413,7 @@
           go.disabled = false;
           if (!x.ok) { err.textContent = x.error || "That did not work. Your text is still here."; return; }
           if (f.parentNode) f.parentNode.removeChild(f);
-          toast("ok", "Bucket added", "\u201c" + name + "\u201d is empty until you add rules in Settings > Buckets, or move a sender into it.",
+          toast("ok", "Bucket added", "\u201c" + name + "\u201d is empty until you add rules in Settings > Digest, or move a sender into it.",
             [["Undo", function () { post(x.undo).then(load).catch(failed); }]]);
           if (after) after(x.id);
           load();
@@ -975,7 +975,7 @@
     readAttempts().forEach(function (a) {
       toast("bad", a.failed ? "This reply was not sent" : "This reply may not have been sent",
         (a.subject ? a.subject + "\n" : "") + "To " + (a.to || "") + (a.failed ? "\n\n" + a.failed : "")
-          + "\n\nYour words were kept. Check Settings \u2192 Sent before sending it again.",
+          + "\n\nYour words were kept. Check Sent, under the buckets, before sending it again.",
         [["Show the text", function () { showAttempt(a.id); }, true], ["Discard", function () { clearAttempt(a.id); }]], null, { sticky: true });
     });
   }
@@ -1008,7 +1008,7 @@
         ["Send now", function () { sendNow(r, x); }]], null,
         { ms: (secs + 6) * 1000, countdown: secs,
           countdownText: function (n) { return "From " + x.from + "\n" + x.subject + "\nGoes in " + n + (n === 1 ? " second." : " seconds."); },
-          countdownDone: "It goes out now. Settings > Sent shows what happened." });
+          countdownDone: "It goes out now. Sent, under the buckets, shows what happened." });
     }).catch(function () {
       settle();
       failAttempt(attempt, "Could not reach Mailroom.");
@@ -1018,7 +1018,7 @@
   }
   function undoSend(r, x, body, ccs) {
     postJ(x.undo).then(function (u) {
-      if (!u.ok) { toast("bad", "Too late", "It has already gone out. Settings > Sent shows it."); return; }
+      if (!u.ok) { toast("bad", "Too late", "It has already gone out. Sent, under the buckets, shows it."); return; }
       delete doneIds[r.id]; RESTORE[r.id] = { body: body, cc: ccs };
       load().then(function () { reopen(r.id); });
       toast("ok", "Not sent", "Pulled back. Your reply is in the box again.");
@@ -1026,7 +1026,7 @@
   }
   function sendNow(r, x) {
     postJ(x.send_now).then(function (u) {
-      if (!u.ok) { toast("warn", "Not sent now", "It was already on its way. Settings > Sent shows what happened."); return; }
+      if (!u.ok) { toast("warn", "Not sent now", "It was already on its way. Sent, under the buckets, shows what happened."); return; }
       toast("ok", "Sending", "It is being handed to your mail server now.");
     }).catch(failed);
   }

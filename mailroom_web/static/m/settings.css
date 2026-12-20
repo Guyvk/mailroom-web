@@ -129,3 +129,8 @@ html.js .saveb{display:none}
 .dlist[open]>summary{color:var(--ink)}
 .dlbody{border:1px solid var(--border);border-radius:var(--r-lg,8px);background:var(--surface);padding:14px 16px;margin:6px 0 8px;font-size:14px}
 .dlbody .d{font-size:13px;color:var(--muted);margin:0 0 11px;line-height:1.5;max-width:70ch}
+@media (max-width:899px){
+  header .hright{order:1;margin-left:auto}
+  header .tabs{order:2;flex:1 0 100%}
+  header .hslot{order:3}
+}

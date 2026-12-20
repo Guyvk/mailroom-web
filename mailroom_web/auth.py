@@ -554,4 +554,4 @@ def password_notice(settings: Settings, mailer: Mailer, email: str, removed: boo
                 f"A password was just {what} your Mailroom account, and your other devices were logged out.\n\n"
                 "If this was you, there is nothing to do.\n\n"
                 f"If it was not you: log in with an email link at {settings.base_url}/login and set a new "
-                "password under Settings > Logging in. That logs everyone else out.\n")
+                "password under Settings > Account. That logs everyone else out.\n")

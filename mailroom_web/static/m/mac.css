@@ -1202,7 +1202,8 @@ button.tag.red:hover{border-color:var(--error)}
 
 .rto{font-family:var(--font-mono);font-size:11px;color:var(--muted);
   margin-left:auto;text-align:right;line-height:1.6}
-.msg.done{opacity:.42}
+.msg.done{opacity:1}
+.msg.done .av,.msg.done .mid{opacity:.42}   /* a handled message fades; its buttons (Wrong bucket? among them) stay as readable as on any row */
 .msg.done .subj{text-decoration:line-through;text-decoration-color:var(--muted)}
 /* The buttons were a column beside the message, with the date and time
    sitting between them and the text. One row of buttons, then the date
