@@ -1,0 +1,53 @@
+<p class="d">Read-only: Mailroom never marks, moves or deletes your mail. It only sends replies you press Send on. <span>{{ mailboxes|length }} of {{ limit }} used.</span></p>
+{% if replies_off %}<p class="hint show" role="status">Saved. Replies are off for now: the outgoing (sending) server did not accept the login. Reading your mail works.</p>{% endif %}
+{% if not mailboxes %}<p class="hint show">No mailboxes yet. Add one to start.</p>{% endif %}
+{% for m in mailboxes %}
+<div class="mbrow{% if m.last_error %} bad{% endif %}" id="mb-{{ m.id }}">
+  <div class="srow">
+    <span class="ssub"><b>{{ m.label }}</b> <span class="swho">{{ m.username }}</span></span>
+    {% if m.last_error %}<span class="tag red">Problem</span>{% elif m.last_sync_at %}<span class="swhen">checked {{ m.last_sync_at|ago }}</span>{% elif m.sync_requested or not m.last_attempt_at %}<span class="swhen">waiting for first sync</span>{% else %}<span class="swhen">not synced yet</span>{% endif %}
+    <form method="post" action="/mailboxes/{{ m.id }}/sync" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit" aria-label="Sync {{ m.label }} now">Sync now</button></form>
+    <button class="btn sm" type="button" data-show-panel="mbe-{{ m.id }}" aria-expanded="false" aria-controls="mbe-{{ m.id }}">{{ 'Fix' if m.last_error else 'Edit' }}</button>
+  </div>
+  {% if m.last_error %}<p class="error">{{ m|mbproblem }}</p>
+  {% if m.auth_type == 'microsoft' and ms_enabled %}<form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ m.id }}"><button class="btn sm" type="submit">Sign in with Microsoft again</button></form>{% endif %}{% endif %}
+  <p class="d">{% if m.auth_type == 'microsoft' %}Signed in with Microsoft. {% endif %}{{ mb_counts[m.id] }} messages stored.{% if m.last_sync_at and m.months_read < months_target %} {{ m.months_read }} of {{ months_target }} months read. Older mail is still coming in.{% endif %}</p>
+  <div class="sp-panel" id="mbe-{{ m.id }}" hidden>
+    {% if m.auth_type == 'microsoft' %}
+    <p class="d">This mailbox is signed in with Microsoft ({{ m.username }}). Mailroom holds no password for it.</p>
+    <form method="post" action="/mailboxes/{{ m.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="imap_host" value="{{ m.imap_host }}"><input type="hidden" name="imap_port" value="{{ m.imap_port }}">
+      <input type="hidden" name="username" value="{{ m.username }}">
+      <input type="hidden" name="smtp_host" value="{{ m.smtp_host }}"><input type="hidden" name="smtp_port" value="{{ m.smtp_port }}">
+      <div class="cf"><label for="mbn-{{ m.id }}">Name</label><input id="mbn-{{ m.id }}" name="label" value="{{ m.label }}" maxlength="100"></div>
+      <p><button class="btn primary sm" type="submit">Save name</button></p>
+    </form>
+    {% else %}
+    <form method="post" action="/mailboxes/{{ m.id }}" data-mbform>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="mailbox_id" value="{{ m.id }}">
+      <div class="cf"><label for="mbn-{{ m.id }}">Name</label><input id="mbn-{{ m.id }}" name="label" value="{{ m.label }}" maxlength="100" placeholder="Work, Personal..."></div>
+      <div class="cf"><label for="mbu-{{ m.id }}">Email address</label><input id="mbu-{{ m.id }}" name="username" value="{{ m.username }}" required autocomplete="off"></div>
+      <div class="cf"><label for="mbp-{{ m.id }}">App password</label><input id="mbp-{{ m.id }}" name="password" type="password" autocomplete="new-password" placeholder="Set ({{ m.password_len }} characters). Leave empty to keep it."></div>
+      <details class="fold"><summary><b>Servers</b> <span class="p">filled in for you</span></summary><div class="foldb">
+        <div class="two"><div class="cf"><label for="mbi-{{ m.id }}">Incoming server (IMAP)</label><input id="mbi-{{ m.id }}" name="imap_host" value="{{ m.imap_host }}" required></div><div class="cf"><label for="mbip-{{ m.id }}">Port</label><input id="mbip-{{ m.id }}" name="imap_port" inputmode="numeric" value="{{ m.imap_port }}" required></div></div>
+        <div class="two"><div class="cf"><label for="mbs-{{ m.id }}">Outgoing server (SMTP, optional)</label><input id="mbs-{{ m.id }}" name="smtp_host" value="{{ m.smtp_host or '' }}" placeholder="smtp.example.com"></div><div class="cf"><label for="mbsp-{{ m.id }}">Port</label><input id="mbsp-{{ m.id }}" name="smtp_port" inputmode="numeric" value="{{ m.smtp_port }}"></div></div>
+        <p class="d">The outgoing server is used only to send replies you write and confirm. Uses the same username and password.</p>
+      </div></details>
+      <p class="acts"><button class="btn primary sm" type="submit">Save changes</button><button class="btn sm" type="button" data-mbtest="/mailboxes/test">Test connection</button></p>
+      <p class="d" role="status" aria-live="polite" data-mbresult></p>
+      <p class="d">Mailroom checks the login first and saves the mailbox only when incoming mail works.</p>
+    </form>
+    {% endif %}
+    <form method="post" action="/mailboxes/{{ m.id }}/delete" data-confirm="Remove this mailbox and the mail Mailroom stored from it? Your real mailbox is not touched.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn danger sm" type="submit">Remove this mailbox</button>
+    </form>
+  </div>
+</div>
+{% endfor %}
+<h4 class="sub">Add a mailbox <span class="p">{{ mailboxes|length }} of {{ limit }} used</span></h4>
+{% if mailboxes|length < limit %}<p><a class="btn primary" href="/mailboxes/new">Add a mailbox</a></p>
+<p class="d">Gmail, Outlook, iCloud, Fastmail or any other: the steps are on the next page.</p>
+{% else %}<p class="d">You have the most mailboxes there is room for. Remove one to add another.</p>{% endif %}

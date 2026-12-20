@@ -1,0 +1,20 @@
+<p class="d">On the days you pick, Mailroom emails you the people who have been waiting on you longest (up to 5, each with a link to the message, and a count of any more). It arrives at the time below, in your time zone, once a day at most. Nothing is sent when nobody is waiting. Someone is waiting when they wrote to you, you have not answered, and it is no more than {{ prefs.waiting_days or default_waiting_days }} days ago ({{ 'your number' if prefs.waiting_days else 'the standard' }}; change it below).</p>
+<form method="post" action="/settings" data-autosave>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="morning_form" value="1">
+  <label class="opt sw-row" for="morning_enabled"><span class="t">Send me the morning mail<span class="d">Off until you switch it on. Each mail has a one-click stop.</span></span>
+    <input class="sw" type="checkbox" role="switch" id="morning_enabled" name="morning_enabled" value="yes" data-auto {% if user.morning_enabled %}checked{% endif %}></label>
+  <div class="cf"><label for="morning_time">Time ({{ user.timezone }})</label><input id="morning_time" name="morning_time" type="time" value="{{ user.morning_time }}" required></div>
+  <p class="saveb"><button class="btn primary" type="submit">Save</button></p>
+  <p class="spstate" role="status"></p>
+</form>
+<h4 class="sub">Days and who counts as waiting</h4>
+<form method="post" action="/settings/prefs">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="part" value="rhythm">
+  <div class="cf"><span class="lb" id="mdL">Days</span><div class="days" role="group" aria-labelledby="mdL">{% for n, d in [(0,'Mon'),(1,'Tue'),(2,'Wed'),(3,'Thu'),(4,'Fri'),(5,'Sat'),(6,'Sun')] %}<label><input type="checkbox" name="mday" value="{{ n }}" {% if n in prefs.morning_days %}checked{% endif %}> {{ d }}</label>{% endfor %}</div></div>
+  <div class="cf"><label for="waiting_days">Count someone as waiting for up to (days)</label><input id="waiting_days" name="waiting_days" inputmode="numeric" maxlength="2" value="{{ prefs.waiting_days or '' }}" placeholder="{{ default_waiting_days }}"></div>
+  <div class="cf"><label for="vip">Always count these senders as waiting on you, however old (one address per line)</label><textarea id="vip" name="vip" rows="3">{{ prefs.vip|join('\n') }}</textarea></div>
+  {% if mailboxes|length > 1 %}<div class="cf"><span class="lb" id="nmL">Count waiting mail from</span><div class="days" role="group" aria-labelledby="nmL">{% for m in mailboxes %}<label><input type="checkbox" name="needs_mailbox" value="{{ m.id }}" {% if not prefs.needs_mailboxes or m.id in prefs.needs_mailboxes %}checked{% endif %}> {{ m.label }}</label>{% endfor %}</div></div>{% endif %}
+  <p><button class="btn primary" type="submit">Save</button></p>
+</form>

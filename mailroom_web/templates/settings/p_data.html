@@ -1,0 +1,35 @@
+<h4 class="sub">Download</h4>
+<p class="d">Your mail stays in your own mailbox. Mailroom keeps only the headers of each message and a short preview, plus your own settings. One zip with your contacts (vCard, CSV and JSON, with notes and tags), your opportunities (CSV and JSON), reminders, corrections, "needs no reply" rules and the conversation list (headers only, CSV and JSON).</p>
+<p><a class="btn primary" href="/data/export.zip">Download my data</a></p>
+<form method="post" action="/data/monthly" data-autosave>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="opt sw-row" for="monthly"><span class="t">Monthly export<span class="d">A download link by mail, every month. The mail holds only a link; it works for 7 days and only after you log in.</span></span>
+    <input class="sw" type="checkbox" role="switch" id="monthly" name="monthly" value="yes" data-auto {% if user.export_monthly %}checked{% endif %}></label>
+  <p class="saveb"><button class="btn primary" type="submit">Save</button></p>
+  <p class="spstate" role="status"></p>
+</form>
+<h4 class="sub">Your mailboxes</h4>
+<p class="d">Mailroom never marks, moves or deletes anything. The only changes are replies you sent, the copy filed in Sent, and the welcome mail of your form if you switched it on. <a href="/data/changes">See the list</a>.</p>
+<h4 class="sub">Support access <span class="p">{{ 'on' if support.on else 'off' }}</span></h4>
+{% set staff = access_log|selectattr("staff")|list %}
+{% if support.on %}
+<p class="d"><b>On until {{ support.until.strftime("%d %B %Y, %H:%M") }} UTC.</b> Mailroom support can look at your account (mailbox sync state and the newest message headers) to help you. Every look is listed below. It ends by itself.</p>
+<form method="post" action="/settings/support"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="on" value="no"><button class="btn" type="submit">End support access now</button></form>
+{% else %}
+<p class="d">Off. Mailroom staff have no screen in the app that shows your mail, contacts or notes. If you need help with something only visible in your account, you can let support look for 24 hours. It ends by itself, and every look is listed below.</p>
+<form method="post" action="/settings/support"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="on" value="yes"><button class="btn" type="submit">Let Mailroom support see my account for 24 hours</button></form>
+{% endif %}
+<h4 class="sub">Mailroom staff access</h4>
+{% if not staff %}<p class="d"><b>Mailroom staff access: none.</b> Your content is encrypted with your own key; Mailroom staff have no screen, export or query that shows it.</p>{% endif %}
+{% if access_log %}<ul class="rows">{% for r in access_log %}<li class="row plain"><span>{{ r.at.strftime("%d %B %Y, %H:%M") }} UTC &middot; {{ r.words }}</span></li>{% endfor %}</ul>{% endif %}
+<details class="fold"><summary><b>How your data is protected</b></summary><div class="foldb"><p class="d">What Mailroom stores from your mail, your contacts, opportunities, notes and form entries is encrypted with a key of your own, which is itself locked by a key kept apart from the database. Copies of the database and backups made since encryption was switched on cannot be read without it; backups from before it are deleted after 30 days, and rows stored before it are sealed by a one-time step of that update. The admin page shows counts only. Mailroom works while you are away, so the keys are on the server: whoever runs it could in theory change the software to read your data. Every opening of your data by support or by the operator's maintenance tools (a sync token made for you, a setup file applied to your account, the encryption tool) is listed above. Your public "Let's stay in contact" form opens your key for each guest request, only to show your name and intro and store the entry. <a href="/security">Read the security page</a>.</p></div></details>
+<h4 class="sub">Delete everything</h4>
+{% if payment_on %}<p class="d">Deleting your account does not carry your purchase over: signing up again needs a new purchase or an invite code.</p>{% endif %}
+<p class="d">This deletes your account, your mailboxes (the saved passwords and sign-ins), everything stored from your mail, your reminders and rules. Your real mailboxes are not touched. Backups of the deleted data are gone after {{ backup_days }} days, by {{ gone_by }}.</p>
+{% if data_error %}<p class="error" role="alert">{{ data_error }}</p>{% endif %}
+<form method="post" action="/data/delete">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="cf"><label for="confirm">Type delete to confirm</label>
+  <input id="confirm" name="confirm" autocomplete="off" value="{{ data_typed }}" required></div>
+  <p><button class="btn danger" type="submit">Delete everything</button></p>
+</form>

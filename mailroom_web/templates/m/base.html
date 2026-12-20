@@ -8,6 +8,7 @@
 <script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/m/mac.css">
 <link rel="stylesheet" href="/static/m/web.css">
+{% if user and not user.is_demo %}<link rel="stylesheet" href="/static/m/settings.css">{% endif %}
 {% block styles %}{% endblock %}
 </head>
 <body data-view="{{ view }}" data-csrf="{{ csrf_token }}" data-tz="{{ tz }}" data-tz-saved="{{ tz_saved }}"{% if user and not user.is_demo %} data-cards="1"{% endif %}>
@@ -24,33 +25,32 @@
     {% if tk == 'today' %}<a class="tab{% if view == 'today' %} on{% endif %}" href="/m/today">{{ tl }}</a>
     {% elif tk == 'crm' %}<a class="tab{% if view == 'crm' %} on{% endif %}" href="{{ '/m/crm' if 'crm' in carbon_views else '/contacts' }}">{{ tl }} <b class="tc">{{ nav_counts.contacts if nav_counts else 0 }}</b>{% if nav_counts and nav_counts.people %} <b class="tn" title="New people waiting for you">{{ nav_counts.people }} new</b>{% endif %}</a>
     {% elif tk == 'pipeline' %}<a class="tab{% if view == 'pipeline' %} on{% endif %}" href="{{ '/m/pipeline' if 'pipeline' in carbon_views else '/projects' }}">{{ tl }}{% if nav_counts and nav_counts.projects %} <b class="tc">{{ nav_counts.projects }}</b>{% endif %}</a>
-    {% else %}<a class="tab{% if view == 'settings' %} on{% endif %}" href="/settings">{{ tl }}</a>{% endif %}
+    {% endif %}{# a stored tab "settings" stays stored and valid; it is no longer drawn (the gear opens Settings) #}
     {% endfor %}
     {% endif %}
   </nav>
   <div class="hslot" id="hslot">{% block hslot %}{% endblock %}</div>
   {% if user %}
-  <details class="mmore" id="mmore">
-    <summary class="tab">More</summary>
-    <div class="mpanel">
-      {% if not user.is_demo %}
-      <a href="/settings">Settings</a>
-      <a href="/m/add">Add contact</a>
-      <a href="/mailboxes">Mailboxes</a>
-      <a href="/data">Your data</a>
-      <a href="/help">Help</a>
-      {% if is_admin %}<a href="/admin">Admin</a>{% endif %}
-      <a href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>
-      {% endif %}
-      <button type="button" class="mlink" id="theme-toggle">Switch light or dark</button>
-      <p class="macct">{% if user.is_demo %}Demo account{% else %}Logged in as {{ user.email }}{% endif %}</p>
-      <form method="post" action="/logout">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="mlink">{{ 'Leave the demo' if user.is_demo else 'Log out' }}</button>
-      </form>
-      <button type="button" class="mlink" id="mmoreClose" hidden>Close</button>
-    </div>
-  </details>
+  <div class="hright">
+  {% if user.is_demo %}
+    <a class="tab" href="/help">Help</a>
+    <button type="button" class="tab" id="theme-toggle">Light or dark</button>
+    <form method="post" action="/logout" class="hform">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="tab">Leave the demo</button>
+    </form>
+  {% else %}
+    <details class="hmenu" id="hmenu">
+      <summary class="tab">Help</summary>
+      <div class="hpanel">
+        <a href="/getting-started">Getting started</a>
+        <a href="/help">Help pages</a>
+        <a href="/feedback?from={{ request.url.path|urlencode }}">Send feedback</a>
+      </div>
+    </details>
+    <a class="gear{% if mailbox_problem %} bad{% endif %}" id="gearBtn" href="/settings" title="Settings" aria-haspopup="dialog" aria-label="Settings{% if mailbox_problem %} (a mailbox has a problem){% endif %}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>{% if mailbox_problem %}<i class="pip" aria-hidden="true"></i>{% endif %}</a>
+  {% endif %}
+  </div>
   {% endif %}
 </header>
 {% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
@@ -58,6 +58,7 @@
 {% block content %}{% endblock %}
 </main>
 <footer id="foot"><a href="/help">Help</a> {% include "_legal_line.html" %}{% if user and not user.is_demo %} <a class="feedback-fab" href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>{% endif %}</footer>
+<div id="spHost"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="scrim" id="scrim"></div>
 <div class="mscrim" id="mscrim"></div>
@@ -82,6 +83,7 @@
 </aside>
 <script src="/static/dates.js"></script>
 <script src="/static/m/more.js"></script>
+{% if user and not user.is_demo %}<script src="/static/m/popup.js"></script>{% endif %}
 {% if user and not user.is_demo %}<script src="/static/m/reminders.js"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>

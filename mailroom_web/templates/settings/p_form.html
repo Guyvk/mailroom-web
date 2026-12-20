@@ -1,0 +1,49 @@
+<p class="d">A private page you can show on your phone or as a QR code. Someone you meet types their name and how to reach you, and it waits in your <a href="/m/crm">CRM</a>. It is off until you switch it on. People who open the link see only the name and the line you type below, nothing else about you.</p>
+<form method="post" action="/settings/intake">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="opt sw-row" for="intake_enabled"><span class="t">The form<span class="d">Off until you switch it on. It needs your name below.</span></span>
+    <input class="sw" type="checkbox" role="switch" id="intake_enabled" name="intake_enabled" value="yes" {% if intake.enabled %}checked{% endif %}></label>
+  <label class="opt sw-row" for="intake_auto"><span class="t">Add new people straight away<span class="d">Off: they wait for your OK first. Someone who might already be in your CRM always waits for you.</span></span>
+    <input class="sw" type="checkbox" role="switch" id="intake_auto" name="auto_add" value="yes" {% if intake.auto_add %}checked{% endif %}></label>
+  <div class="cf"><label for="intake_name">Your name, as people see it</label><input id="intake_name" name="display_name" maxlength="60" value="{{ intake.display_name }}"></div>
+  <div class="cf"><label for="intake_intro">One line to say hello (optional)</label><input id="intake_intro" name="intro" maxlength="200" value="{{ intake.intro }}"></div>
+  <p><button class="btn primary" type="submit">Save</button></p>
+</form>
+{% if intake.enabled and not intake.link %}
+<p class="error" role="alert">Your link cannot be shown any more. Make a new one.</p>
+<form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button></form>
+{% elif intake.enabled %}
+<div class="cf"><label for="intake_link">Your private link. Anyone who has it can send you their details.</label>
+<input id="intake_link" type="text" readonly value="{{ intake.link }}"></div>
+<p><a class="btn" href="{{ intake.link }}" target="_blank" rel="noopener">Open on my phone</a></p>
+<p class="d">On your phone, open <a href="/m/add">Add contact</a> and put it on your home screen: one tap opens the same form, for you to type someone in.</p>
+<div class="qrbox" role="img" aria-label="QR code for your private link">{{ intake_qr|safe }}</div>
+<p class="d">{{ intake.waiting }} waiting for you in your <a href="/m/crm">CRM</a>.</p>
+<form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button> <span class="hint show">The old link and its QR code stop working.</span></form>
+{% endif %}
+<h4 class="sub">Welcome mail <span class="p">{{ 'on' if welcome.enabled else 'off' }}</span></h4>
+<p class="d">When someone fills in your form with an email address, Mailroom can send them one short hello from your own mailbox. It is off until you switch it on. It is the only mail Mailroom ever sends without you pressing Send: one mail to the address they typed (no Cc, no attachments), once per person ever, at most 30 a day. A copy is filed in your Sent folder.</p>
+<form method="post" action="/settings/welcome">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="opt sw-row" for="welcome_enabled"><span class="t">Send a welcome mail<span class="d">It needs a mailbox that can send, a subject and a message.</span></span>
+    <input class="sw" type="checkbox" role="switch" id="welcome_enabled" name="welcome_enabled" value="yes" {% if welcome.enabled %}checked{% endif %}></label>
+  <div class="cf"><label for="welcome_mailbox">Send it from</label>
+  <select id="welcome_mailbox" name="mailbox_id"><option value="">Pick a mailbox</option>{% for m in welcome.mailboxes %}<option value="{{ m.id }}" {% if welcome.mailbox_id == m.id %}selected{% endif %}>{{ m.label }} ({{ m.username }}){% if not m.can_send %} - cannot send{% endif %}</option>{% endfor %}</select></div>
+  {% if welcome_error %}<p class="error" role="alert">{{ welcome_error }}</p>{% endif %}
+  {% if welcome_note %}<p class="hint show" role="status">{{ welcome_note }}</p>{% endif %}
+  {% if welcome.problem %}<p class="error" role="status">{{ welcome.problem }}</p>{% endif %}
+  <div class="cf"><label for="welcome_subject">Subject</label><input id="welcome_subject" name="subject" maxlength="{{ welcome.subject_max }}" value="{{ welcome.subject }}"></div>
+  <div class="cf"><label for="welcome_body">Message. Type {first_name} where their first name goes, or {name} for the whole name.</label>
+  <textarea id="welcome_body" name="body" rows="8" maxlength="{{ welcome.body_max }}">{{ welcome.body }}</textarea></div>
+  <p class="d">Your links, under the message. Each one goes out as a real link. An address starts with https:// (or mailto:).</p>
+  {% for l in welcome.links %}<div class="cf"><label class="sr" for="wl_label_{{ loop.index }}">Link label</label><input id="wl_label_{{ loop.index }}" name="link_label" maxlength="40" placeholder="Label" value="{{ l.label }}"> <label class="sr" for="wl_url_{{ loop.index }}">Link address</label><input id="wl_url_{{ loop.index }}" name="link_url" maxlength="500" placeholder="https://" value="{{ l.url }}"></div>{% endfor %}
+  {% for _ in range(3) %}<div class="cf"><label class="sr" for="wl_new_label_{{ loop.index }}">New link label</label><input id="wl_new_label_{{ loop.index }}" name="link_label" maxlength="40" placeholder="Label (for example LinkedIn)"> <label class="sr" for="wl_new_url_{{ loop.index }}">New link address</label><input id="wl_new_url_{{ loop.index }}" name="link_url" maxlength="500" placeholder="https://"></div>{% endfor %}
+  <p class="acts"><button class="btn primary" type="submit">Save</button> <button class="btn" type="submit" formaction="/settings/welcome/test">Send me a test</button></p>
+  <p class="d">A test goes only to the address of the mailbox it is sent from, and is not saved.</p>
+</form>
+{% if welcome.subject or welcome.body %}
+<p class="d">Preview, for a guest called Alex:</p>
+<div class="srow"><span class="ssub"><b>{{ welcome.preview_subject }}</b></span></div>
+<pre class="hint show">{{ welcome.preview_html|safe }}</pre>
+{% endif %}
+<p class="d">{{ welcome.welcomed }} {{ 'person' if welcome.welcomed == 1 else 'people' }} welcomed so far. Only a fingerprint of each address is kept, so nobody is welcomed twice.</p>

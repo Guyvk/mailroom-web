@@ -1,0 +1,40 @@
+{# The settings popup (one dialog: the list on the left, one page on the right). Every page is in the HTML, only the
+   open one is shown, so it works without JavaScript: the list items are real links (/settings?page=...). #}
+<div class="spov" id="spOv" data-page="{{ page }}">
+  <div class="spop" id="spop" role="dialog" aria-modal="true" aria-labelledby="spTitle" data-level="{{ 'page' if page_explicit else 'list' }}"{% if refused %} data-typed="{{ typed_json }}" data-typed-action="{{ typed_action }}"{% endif %}>
+    <div class="sp-h">
+      <a class="btn sm sp-back" id="spBack" href="/settings" aria-label="Back to all settings">&lsaquo; All</a>
+      <h2 id="spTitle">Settings</h2>
+      <a class="btn sm" id="spDone" href="/">Done</a>
+    </div>
+    <div class="sp-keep" id="spKeep" role="alert" hidden>
+      <span>You have typed something that is not saved.</span>
+      <button class="btn sm" type="button" id="spStay">Keep editing</button>
+      <button class="btn sm" type="button" id="spLeave">Close without saving</button>
+    </div>
+    <div class="sp-layout">
+      <nav class="sp-nav" id="spNav" aria-label="Settings pages">
+        {% for p in pages if not p.adv %}<a class="sp-ni{% if p.id == page %} on{% endif %}" href="/settings?page={{ p.id }}" data-page="{{ p.id }}"{% if p.id == page %} aria-current="page"{% endif %}><b>{{ p.title }}</b><span{% if p.bad %} class="bad"{% endif %}>{{ p.status }}</span></a>{% endfor %}
+        <details class="sp-adv" id="spAdv"{% if page_adv %} open{% endif %}>
+          <summary>Advanced</summary>
+          {% for p in pages if p.adv %}<a class="sp-ni{% if p.id == page %} on{% endif %}" href="/settings?page={{ p.id }}" data-page="{{ p.id }}"{% if p.id == page %} aria-current="page"{% endif %}><b>{{ p.title }}</b><span{% if p.bad %} class="bad"{% endif %}>{{ p.status }}</span></a>{% endfor %}
+        </details>
+        {% if is_admin %}<div class="sp-navfoot"><a href="/admin">Admin</a></div>{% endif %}
+      </nav>
+      <div class="sp-main" id="spMain" tabindex="0" role="region" aria-label="Settings page">
+        {% for p in pages %}
+        <section class="sp-sec" id="spp-{{ p.id }}" data-page="{{ p.id }}" aria-labelledby="spt-{{ p.id }}"{% if p.id != page %} hidden{% endif %}>
+          <div class="sp-sec-h"><h3 class="t" id="spt-{{ p.id }}">{{ p.title }}</h3><span class="p">{{ p.status }}</span></div>
+          <div class="sp-sec-b secbody">
+            {% if p.id == page %}
+            {% if refused %}<p class="error" role="alert" id="settingsRefused">{{ refused }}</p>{% endif %}
+            {% if saved %}<p class="ok sp-saved" role="status">Saved.</p>{% endif %}
+            {% endif %}
+            {% include "settings/p_" ~ p.id ~ ".html" %}
+          </div>
+        </section>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,9 @@
+<p class="d">Buckets sort your mail on the Digest. The first one from the top that matches wins. They only sort: nothing in your mailbox is touched, and everything can be undone.</p>
+<div id="catroot" data-category-editor><noscript><p class="hint show">Turn on JavaScript to edit buckets.</p></noscript></div>
+<h4 class="sub">Sender rules <span class="p">{{ corrections|length + never|length }}</span></h4>
+<p class="d">Senders you moved to another bucket, or marked as never needing a reply. &times; puts one back where your rules would have put it.</p>
+{% for r, cname in corrections %}<div class="srow"><span class="ssub">{{ r.address|correction_label }}</span><span class="swho">goes in {{ cname }}</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/pile-rules/{{ r.id }}/undo" title="Remove this correction" aria-label="Remove this correction">&times;</button></div>{% endfor %}
+{% for r in never %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">never needs a reply</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/sender/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this sender back">&times;</button></div>{% endfor %}
+{% if not corrections and not never %}<p class="hint show">No corrections yet.</p>{% endif %}
+<h4 class="sub">Handled</h4>
+<div class="opt"><input type="checkbox" id="showDone"><span class="t">Keep handled mail in the Digest <span class="d">Struck through and faded, rather than gone. The list of what you handled is on the Digest.</span></span></div>
