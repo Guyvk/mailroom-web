@@ -233,7 +233,7 @@ def test_send_me_a_test_goes_only_to_the_sending_mailbox_and_burns_nothing(site)
     with site.factory() as db:
         assert db.scalars(select(WelcomeLog)).all() == []                               # not a welcome: nobody burned
         assert db.scalars(select(Mailbox)).all()[0].id == mid
-    assert "Test welcome mail to yourself" in c.get("/settings").text
+    assert "Test welcome mail to yourself" in c.get("/m/today").text
     # nothing was saved by the test
     assert 'value="Hi {name}"' not in c.get("/settings").text
 

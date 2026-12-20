@@ -56,13 +56,13 @@ class StartMixin:
         steps = [
             dict(id="connect", title="Connect a mailbox", done=has_box, href="/mailboxes/new", cta="Connect",
                  text="Mailroom reads your mail and changes nothing in it."),
-            dict(id="morning", title="Morning mail", done=morning_done, href="/settings", cta="Settings",
+            dict(id="morning", title="Morning mail", done=morning_done, href="/settings?page=morning", cta="Settings",
                  text=("A short mail on weekdays with the people waiting longest. "
                        + ("You said yes." if st["morning"] == "yes" else "You said no." if st["morning"] == "no"
-                          else "Do you want it?" if st["new"] else "You can change it in Settings."))),
+                          else "Do you want it?" if st["new"] else "You can change it in Settings > Morning mail."))),
             dict(id="sets", title="Starter sets", done=bool(self.pack_runs()), href="/start", cta="Choose",
                  text="Buckets and tags for your kind of work. You see what they add first."),
-            dict(id="password", title="A password", done=bool(self.user.password_hash), href="/settings?password=1",
+            dict(id="password", title="A password", done=bool(self.user.password_hash), href="/settings?page=account",
                  cta="Set one", text="Optional. Log in without waiting for an email."),
         ]
         for s in steps:

@@ -8,6 +8,16 @@
   {% if no_mailboxes %}<p class="sub"><a class="btn primary" href="/mailboxes/new">Add a mailbox</a></p>{% endif %}
   <div class="boardtabs" id="boardTabs" hidden></div>
   <div class="board" id="board"></div>
+  <div class="dlists" id="archList">
+    <details class="dlist" id="list-archived"{% if open_list == 'archived' %} open{% endif %}>
+      <summary>Archived <b>{{ archived|length }}</b></summary>
+      <div class="dlbody">
+      <p class="d">Opportunities you took off the board. They stay on the contact card.</p>
+      {% for p in archived %}<div class="srow"><span class="ssub"><a href="/m/pipeline?opp={{ p.id }}">{{ p.title or '(unnamed)' }}</a>{% if contact_names and contact_names.get(p.contact_id) %} <span class="hint">{{ contact_names.get(p.contact_id) }}</span>{% endif %}</span><span class="swho">{{ stage_names.get(p.stage, p.stage) }}</span><span class="swhen">archived {{ p.updated_at|day }}</span><button class="btn" type="button" data-post="/m/api/projects/{{ p.id }}/unarchive" data-undo-title="Back on the board" data-undo-text="{{ p.title or '(unnamed)' }}{{ ' - in ' ~ stage_names.get(p.stage) if stage_names.get(p.stage) else '' }}">Back on the board</button></div>{% endfor %}
+      {% if not archived %}<p class="hint show">No archived opportunities.</p>{% endif %}
+      </div>
+    </details>
+  </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/m/pipeline.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/m/settings.js"></script><script src="/static/m/pipeline.js"></script>{% endblock %}

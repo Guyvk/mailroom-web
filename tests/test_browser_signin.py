@@ -82,8 +82,7 @@ def test_settings_logging_in_one_box_with_show(chromium, live):  # noqa: F811
     page.get_by_role("heading", name="Check your email").wait_for()
     page.goto(re.search(r"http://\S+token=[\w-]+", live.mailer.outbox[-1]["body"]).group(0))
     page.wait_for_url(lambda u: "/auth/verify" not in u)
-    page.goto(live.url + "/settings")
-    page.locator("#sc-login .sechead").click()
+    page.goto(live.url + "/settings?page=account")
     box = page.locator("#pw-new")
     box.fill("a long invented phrase")
     assert box.get_attribute("type") == "password"
@@ -92,7 +91,7 @@ def test_settings_logging_in_one_box_with_show(chromium, live):  # noqa: F811
     _no_side_scroll(page)
     page.get_by_role("button", name="Set password").click()
     page.get_by_text("Password set. You can use it the next time you log in.").wait_for()
-    assert page.locator("#sc-login.expanded").count() == 1
+    assert page.locator("#spp-account:not([hidden])").count() == 1
     _no_side_scroll(page)
     assert not bad, bad
     ctx.close()

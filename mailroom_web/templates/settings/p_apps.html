@@ -1,0 +1,24 @@
+<p class="d">Another app can send your contacts and opportunities here and read back what you change here. It gets a token that works for that and nothing else (it cannot read or send your mail). You can have up to 5. The token is shown once.</p>
+{% if tokens_full %}<p class="error" role="alert">You already have 5 tokens. Revoke one first.</p>{% endif %}
+{% for t in api_tokens %}<div class="srow"><span class="ssub">{{ t.name }}</span><span class="swho">made {{ t.created_at|ago }}</span><span class="swhen">{% if t.last_used_at %}used {{ t.last_used_at|ago }}{% else %}never used{% endif %}</span>
+  <form method="post" action="/settings/tokens/{{ t.id }}/revoke"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit" aria-label="Revoke {{ t.name }}">Revoke</button></form></div>{% endfor %}
+<form method="post" action="/settings/tokens">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="cf"><label for="token_name">Name of the app</label><input id="token_name" name="name" maxlength="100" placeholder="My other app" required></div>
+  <p><button class="btn primary" type="submit">Make a token</button></p>
+</form>
+{% if conflicts %}
+<h4 class="spsub">To settle <span class="p">{{ conflicts|length }}</span></h4>
+<p class="d">These were changed here and in the other app. Your version here is kept until you choose.</p>
+{% for c in conflicts %}
+<div class="card">
+  <p><strong>{{ c.title }}</strong> ({{ 'contact' if c.kind == 'contact' else 'opportunity' }}, from {{ c.source }})</p>
+  <table class="diff"><thead><tr><th scope="col">What</th><th scope="col">Here</th><th scope="col">The other app</th></tr></thead>
+  <tbody>{% for what, here, there in c.rows %}<tr><th scope="row">{{ what }}</th><td>{{ here or '-' }}</td><td>{{ there or '-' }}</td></tr>{% endfor %}</tbody></table>
+  <form method="post" action="/settings/conflicts/{{ c.id }}/resolve">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn sm" type="submit" name="which" value="web">Use this one (here)</button>
+    <button class="btn sm" type="submit" name="which" value="incoming">Use this one (the other app)</button>
+  </form>
+</div>
+{% endfor %}{% endif %}

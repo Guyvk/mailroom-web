@@ -86,7 +86,7 @@ def test_bad_new_passwords_are_refused(site):
     for kw, code in (({"new": "short"}, "short"), ({"new": "x" * 201}, "long"), ({"new": WHO}, "email"),
                      ({"new": PW, "again": PW + "x"}, "match")):
         r = save(site, c, **kw)
-        assert r.headers["location"] == "/settings?password=" + code
+        assert r.headers["location"] == "/settings?page=account&password=" + code
         assert auth.PASSWORD_ERRORS[code].split("'")[0] in c.get(r.headers["location"]).text
     assert stored(site) is None
 
@@ -151,7 +151,7 @@ def test_settings_has_logging_in_first_with_one_password_box_and_show(site):
     c = site.login(WHO)
     r = c.get("/settings")
     assert r.status_code == 200
-    assert r.text.index('id="sc-login"') < r.text.index('id="sc-reminders"')          # at the top
+    assert r.text.index('id="spp-account"') < r.text.index('id="spp-mailboxes"')          # at the top
     form = r.text.split('action="/settings/password"')[1].split("</form>")[0]
     assert 'id="pw-new"' in form and 'name="again"' not in form and "same password again" not in form
     assert 'data-show="pw-new"' in form and "minlength=\"10\"" in form
@@ -161,10 +161,10 @@ def test_settings_has_logging_in_first_with_one_password_box_and_show(site):
 def test_saving_one_box_stays_on_the_card_and_says_it_worked(site):
     c = site.login(WHO)
     r = site.post(c, "/settings/password", {"new": PW})            # no second box
-    assert r.status_code == 303 and r.headers["location"] == "/settings?password=set"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?page=account&password=set"
     assert stored(site)
-    page = c.get("/settings?password=set")
-    assert 'data-open="login"' in page.text
+    page = c.get("/settings?page=account&password=set")
+    assert 'id="spp-account"' in page.text and 'data-page="account" aria-labelledby="spt-account">' in page.text
     assert "Password set. You can use it the next time you log in." in page.text
     assert "Saved." not in page.text.split('id="pw-done"')[0].split('class="sub"')[-1]   # no generic Saved at the top
     assert PW not in page.text

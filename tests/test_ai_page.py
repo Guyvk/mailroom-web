@@ -111,7 +111,7 @@ def test_linked_from_the_help_index_settings_and_the_draft_button():
     c = site.login("a@example.com")
     idx = c.get("/help").text
     assert "<h2>AI</h2>" in idx and 'href="/help/ai"' in idx
-    assert 'href="/help/ai"' in c.get("/settings").text.split('id="scb-ai"', 1)[1].split('id="sc-apps"', 1)[0]
+    assert 'href="/help/ai"' in c.get("/settings?page=ai").text.split('id="spp-ai"', 1)[1].split('id="spp-form"', 1)[0]
     site, c, mid, _ai = setup()
     reply = c.get(f"/messages/{mid}/reply").text
     hint = reply.split("Draft a reply", 1)[1]

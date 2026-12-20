@@ -48,7 +48,7 @@ def test_user_b_cannot_touch_user_a_mailboxes_by_guessing_ids(site):
 def test_lists_and_digest_show_only_own_data(site):
     ca, *_ = seed(site, "a@example.com", "a@a.org")
     cb, *_ = seed(site, "b@example.com", "b@b.org")
-    page = cb.get("/mailboxes").text
+    page = cb.get("/settings?page=mailboxes").text
     assert "box-b@b.org" in page and "box-a@a.org" not in page
     pile = cb.get("/piles/people").text
     assert "secret-subject-b@b.org" in pile and "secret-subject-a@a.org" not in pile

@@ -122,10 +122,10 @@ def test_full_sign_in_creates_an_encrypted_microsoft_mailbox():
     assert code == "code-1" and verifier and verifier not in mb.password_enc
     with site.factory() as db:
         assert db.scalars(select(OAuthState)).all() == []           # spent
-    for url in ("/", "/mailboxes", f"/mailboxes/{mb.id}/edit"):
+    for url in ("/", "/settings?page=mailboxes", f"/mailboxes/{mb.id}/edit"):
         page = c.get(url).text
         assert "refresh-1" not in page and "access-" not in page
-    assert "Signed in with Microsoft" in c.get("/mailboxes").text
+    assert "Signed in with Microsoft" in c.get("/settings?page=mailboxes").text
     edit = c.get(f"/mailboxes/{mb.id}/edit").text
     assert 'name="password"' not in edit and "holds no password" in edit
 
@@ -250,7 +250,7 @@ def test_revoked_sign_in_shows_a_plain_error_and_leaks_no_token(caplog):
     with site.factory() as db:
         got = db.get(Mailbox, mb.id)
         assert "Sign in with Microsoft again" in got.last_error and got.fail_count == 1
-    page = c.get("/mailboxes").text
+    page = c.get("/settings?page=mailboxes").text
     assert "Sign in with Microsoft again" in page and 'name="mailbox_id"' in page
     text = "\n".join(r.getMessage() for r in caplog.records)
     for secret in ("refresh-1", "access-", "pat@corp.example"):

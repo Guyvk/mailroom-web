@@ -824,10 +824,10 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         if own is None and ai is None:
             raise ai_mod.AiError("AI drafts are not available yet.")
         if not self.user.ai_enabled:
-            raise ai_mod.AiError("AI drafts are switched off. Turn them on under Settings.")
+            raise ai_mod.AiError("AI drafts are switched off. Turn them on under Settings > AI.")
         if own is not None:
             if own.model not in json.loads(own.models_json or "[]"):
-                raise ai_mod.AiError("Pick a model under Settings > AI drafts first.", "bad_model")
+                raise ai_mod.AiError("Pick a model under Settings > AI first.", "bad_model")
             self._ai_throttle("draft", ai_mod.OWN_DRAFTS_PER_MINUTE, 60)
             client = self._own_provider(own, own_http)
         else:

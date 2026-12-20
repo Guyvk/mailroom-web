@@ -61,7 +61,7 @@ def test_key_pages_show_no_raw_timestamps(site):
     with site.factory() as db:
         db.scalar(select(User).where(User.email == "owner@example.com")).timezone = "Europe/Amsterdam"
         db.commit()
-    for url in ("/", "/m/today", "/m/crm", "/m/pipeline", "/contacts", "/projects", "/settings", "/start", "/data"):
+    for url in ("/", "/m/today", "/m/crm", "/m/pipeline", "/contacts", "/projects", "/settings", "/start", "/settings?page=data"):
         r = c.get(url)
         assert r.status_code == 200, url
         assert not RAW.search(r.text), url

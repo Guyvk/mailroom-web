@@ -129,7 +129,7 @@ def test_the_app_uses_a_kek_file_when_there_is_one(tmp_path):
     s.add_mailbox(c, label="ZEBRA-LABEL")
     with s.factory() as db:
         assert db.scalar(select(UserKey)).kek_id == crypto.kek_id(crypto.read_kek_file(str(p)))
-    assert "ZEBRA-LABEL" in c.get("/mailboxes").text and "ZEBRA-LABEL" not in raw_dump(s)
+    assert "ZEBRA-LABEL" in c.get("/settings?page=mailboxes").text and "ZEBRA-LABEL" not in raw_dump(s)
 
 
 # --- what the database holds -------------------------------------------------------------------------------------
@@ -198,7 +198,7 @@ def test_a_sealed_value_moved_to_another_users_row_does_not_open(site):
         a, b = conn.execute(text("SELECT id, label FROM mailboxes ORDER BY id")).all()
         conn.execute(text("UPDATE mailboxes SET label = :l WHERE id = :i"), {"l": a.label, "i": b.id})
     with pytest.raises(Exception):
-        other.get("/mailboxes")
+        other.get("/settings?page=mailboxes")
 
 
 def test_deleting_the_account_deletes_its_data_key(site):
@@ -254,10 +254,10 @@ def test_feedback_screenshot_only_with_the_tick_logged_when_opened_and_gone_afte
     assert "ZEBRA-FEEDBACK" not in dump and "\x89PNG" not in dump
     boss = s2.login("boss@example.com")
     assert "ZEBRA-FEEDBACK" not in boss.get("/admin").text
-    assert c.get("/data").text.count("Mailroom staff access: none") == 1
+    assert c.get("/settings?page=data").text.count("Mailroom staff access: none") == 1
     r = boss.get(f"/admin/feedback/{b.id}/screenshot")
     assert r.status_code == 200 and r.content == png
-    assert "opened the screenshot" in c.get("/data").text and "staff access: none" not in c.get("/data").text
+    assert "opened the screenshot" in c.get("/settings?page=data").text and "staff access: none" not in c.get("/settings?page=data").text
     with s2.factory() as db:
         db.execute(update(Feedback).values(created_at=utcnow() - timedelta(days=31)))
         assert beta.purge_screenshots(db, utcnow()) == 1
@@ -273,28 +273,31 @@ def test_support_access_is_off_by_default_logged_shown_and_ends_by_itself(site):
     with s2.factory() as db:
         uid = db.scalar(select(User.id).where(User.email == "owner@example.com"))
     assert boss.get(f"/admin/support/{uid}").status_code == 404           # off by default
-    assert "Mailroom staff access: none" in c.get("/settings/technical").text
+    assert "Mailroom staff access: none" in c.get("/settings?page=data").text
     assert s2.post(c, "/settings/support", {"on": "yes"}).status_code == 303
-    page = c.get("/settings/technical").text
+    page = c.get("/settings?page=data").text
     assert "On until" in page and "You let Mailroom support see your account" in page
     view = boss.get(f"/admin/support/{uid}")
     assert view.status_code == 200 and "ZEBRA-SUBJECT-41" in view.text
-    assert "looked at your account" in c.get("/data").text
+    assert "looked at your account" in c.get("/settings?page=data").text
     with s2.factory() as db:                    # 24 hours later it is over by itself
         db.execute(update(User).where(User.id == uid).values(support_until=utcnow() - timedelta(seconds=1)))
         db.commit()
     assert boss.get(f"/admin/support/{uid}").status_code == 404
-    assert "Off." in c.get("/settings/technical").text
+    assert "Off." in c.get("/settings?page=data").text
     other = s2.login("other@example.com")
     assert other.get(f"/admin/support/{uid}").status_code == 404           # not an admin
 
 
 def test_settings_ends_with_the_quiet_technical_settings_line(site):
+    """The quiet "Technical settings" line is gone with the long page: support access, the staff access list and how
+    the data is protected are on the Your data page of the popup, and the old address lands there."""
     c = site.login("owner@example.com")
-    page = c.get("/settings").text
-    body = page[:page.rindex("</section>")]
-    assert body.rstrip().endswith('<p class="techline"><a href="/settings/technical">Technical settings &rsaquo;</a></p>')
-    assert c.get("/settings/technical").status_code == 200
+    r = c.get("/settings/technical")
+    assert r.status_code == 303 and r.headers["location"] == "/settings?page=data"
+    page = c.get("/settings?page=data").text
+    data = page.split('id="spp-data"')[1].split("</section>")[0]
+    assert "Support access" in data and "How your data is protected" in data and "Mailroom staff access: none" in data
 
 
 # --- (e) logs ----------------------------------------------------------------------------------------------------
@@ -406,7 +409,7 @@ def test_kek_rotation_rewraps_every_data_key_all_or_nothing(tmp_path):
     assert rotate.rotate_kek(url, old, new)["changed"] == 1
     s2 = Site(database_url=url, kek_file=str(new_p), allow_dev_kek=False)
     c2 = s2.login("a@example.com")
-    assert "ROT-LABEL" in c2.get("/mailboxes").text
+    assert "ROT-LABEL" in c2.get("/settings?page=mailboxes").text
 
 
 def test_secret_rotation_without_a_kek_file_rewraps_the_derived_kek(tmp_path):
@@ -541,7 +544,7 @@ def test_command_line_tools_that_open_an_account_are_in_its_staff_log(site, caps
     assert tokens.main(["create", "--email", "owner@example.com", "--name", "Mac"],
                        session_factory=site.factory, settings=site.settings) == 0
     setupfile.run(site.factory, site.settings, "owner@example.com", {"categories": [], "tags": []}, False)
-    page = c.get("/data").text
+    page = c.get("/settings?page=data").text
     assert "sync token for your account" in page and "setup file" in page
     assert "Mailroom staff access: none" not in page
 

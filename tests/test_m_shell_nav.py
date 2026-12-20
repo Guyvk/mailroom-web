@@ -8,7 +8,7 @@ STATIC = Path(__file__).resolve().parent.parent / "mailroom_web" / "static" / "m
 
 
 def _logout_form(html):
-    m = re.search(r'<form method="post" action="/logout">(.*?)</form>', html, re.S)
+    m = re.search(r'<form method="post" action="/logout"[^>]*>(.*?)</form>', html, re.S)
     assert m, "no POST logout form"
     assert 'name="csrf_token"' in m.group(1)
 
@@ -17,20 +17,23 @@ def test_m_base_has_more_menu_with_logout_and_mailboxes(site):
     c = site.login("new@example.com")
     for path in ("/m/today", "/m/crm", "/m/pipeline", "/settings"):
         html = c.get(path).text
-        assert 'id="mmore"' in html and "More" in html
-        assert 'href="/mailboxes"' in html and 'href="/data"' in html and 'href="/help"' in html
-        assert "Logged in as new@example.com" in html
-        assert "Switch light or dark" in html
-        assert "Log out" in html
-        _logout_form(html)
-        assert "/feedback?from=" in html
+        # the More menu is gone: Help has its own menu and the gear opens Settings (mailboxes, data, log out live there)
+        assert 'id="hmenu"' in html and 'id="gearBtn"' in html and 'id="mmore"' not in html
+        assert 'href="/help"' in html and "/feedback?from=" in html
         assert 'href="/admin"' not in html          # not an admin
         assert 'id="tabs"' in html and 'id="hslot"' in html
+    html = c.get("/settings").text
+    assert 'href="/mailboxes/new"' in html and 'href="/data/export.zip"' in html
+    assert "new@example.com" in html
+    assert 'name="appearance" value="dark"' in html        # light or dark
+    assert "Log out" in html
+    _logout_form(html)
+    assert 'href="/admin"' not in html
 
 
 def test_admin_link_only_for_admins(site):
     from .conftest import Site
-    html = Site(admin_emails=("boss@example.com",)).login("boss@example.com").get("/m/today").text
+    html = Site(admin_emails=("boss@example.com",)).login("boss@example.com").get("/settings").text
     assert 'href="/admin"' in html
 
 

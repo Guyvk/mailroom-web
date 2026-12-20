@@ -1,0 +1,14 @@
+<h4 class="spsub">Tags</h4>
+<p class="d">Your own tags for contacts (also called disciplines). They filter the CRM and the Pipeline, colour the line on an opportunity card, and can sort mail on the Digest ("sender has contact tag"). Rename, merge or delete a tag and every contact follows; everything here can be undone.</p>
+<div id="tagroot" data-tag-editor><noscript><p class="hint show">Turn on JavaScript to edit tags.</p></noscript></div>
+<h4 class="spsub">Fields</h4>
+<p class="d">Up to 10 extra fields for your contacts: text, a date, a web link, a phone number or one of your own choices. They show on the contact card when you press Edit, and can be a column in the CRM. Everything here can be undone.</p>
+<div id="fieldroot" data-field-editor><noscript><p class="hint show">Turn on JavaScript to edit contact fields.</p></noscript></div>
+<h4 class="spsub">Imports <span class="p">{{ import_runs|length }}</span></h4>
+<p class="d">Contacts and opportunities you brought in. You can undo a whole import for 30 days: it removes what it added and puts back what it filled in. Anything you changed since stays.</p>
+{% if undone %}<p class="hint ok show" role="status">Undone: {{ undone.source_label }}.
+{% set kept = undone.kept_json|fromjson %}{% if kept.contacts or kept.projects or kept.fields %}Kept because you changed them since: {{ kept.contacts|length }} contacts, {{ kept.projects|length }} opportunities, {{ kept.fields|length }} filled-in fields.{% endif %}</p>{% endif %}
+{% for r in import_runs %}<div class="srow"><span class="ssub">{{ r.source_label or 'A list' }}</span><span class="swho">{{ r.n_new }} added{% if r.n_filled %}, {{ r.n_filled }} filled in{% endif %}</span><span class="swhen">{{ r.created_at|ago }}</span>
+  {% if r.undone_at %}<span class="swho">Undone</span>{% else %}<form method="post" action="/import/runs/{{ r.id }}/undo"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit" aria-label="Undo import {{ r.source_label }}">Undo</button></form>{% endif %}</div>{% endfor %}
+{% if not import_runs %}<p class="hint show">Nothing imported yet.</p>{% endif %}
+<p><a class="btn" href="/contacts/import">Import contacts or opportunities</a></p>

@@ -45,7 +45,7 @@ def test_only_listed_admins_can_open_it_and_others_get_a_404():
     boss = site.login("boss@example.com")
     r = boss.get("/admin")
     assert r.status_code == 200 and "Admin" in r.text
-    assert 'href="/admin"' in boss.get("/").text and 'href="/admin"' not in user.get("/").text
+    assert 'href="/admin"' in boss.get("/settings").text and 'href="/admin"' not in user.get("/settings").text
 
 
 def test_admin_is_indistinguishable_from_an_unknown_page_for_non_admins():

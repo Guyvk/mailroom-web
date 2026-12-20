@@ -38,10 +38,11 @@ def test_empty_user_can_add_a_mailbox_and_log_out(chromium, live, size):  # noqa
         overflow = page.evaluate("() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth")
         assert overflow <= 0, f"sideways scroll at {size}"
 
-        page.locator("#mmore summary").click()
-        panel = page.locator("#mmore .mpanel")
+        page.locator("#gearBtn").click()                  # the gear opens Settings over the page (the More menu is gone)
+        panel = page.locator("#spop")
         panel.wait_for(state="visible")
-        assert panel.get_by_role("link", name="Mailboxes").get_attribute("href") == "/mailboxes"
+        assert panel.locator("a.sp-ni[data-page=mailboxes]").get_attribute("href") == "/settings?page=mailboxes"
+        panel.locator("a.sp-ni[data-page=account]").click()     # on a phone the popup opens at its list
         logout = panel.get_by_role("button", name="Log out")
         logout.wait_for()
         logout.click()

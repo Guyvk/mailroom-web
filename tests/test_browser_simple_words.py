@@ -75,8 +75,7 @@ def test_chosen_words_fit_a_phone(chromium, live):  # noqa: F811
         page.goto(live.url + "/m/pipeline")
         page.wait_for_load_state("networkidle")
         assert page.locator(".tabs .tab").first.is_visible()
-        page.goto(live.url + "/settings")
-        page.locator("#sc-categories .sechead").click()          # Settings > Buckets
+        page.goto(live.url + "/settings?page=digest")            # Settings > Digest (the buckets)
         page.get_by_role("button", name="Add bucket").wait_for()
         _no_side_scroll(page)
         _nothing_clipped(page)

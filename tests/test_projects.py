@@ -293,7 +293,7 @@ def test_settings_archived_projects_shows_stage_names_not_codes(site):
     pid = make(site, c, "Old job")
     site.post(c, f"/projects/{pid}/move", {"stage": "talking"})
     site.post(c, f"/projects/{pid}/archive")
-    html = c.get("/settings").text
+    html = c.get("/m/pipeline").text
     block = html[html.index("Opportunities you took off the board"):]
     block = block[:block.index("</section>")] if "</section>" in block else block[:2500]
     assert "Old job" in block and "Talking" in block and ">talking<" not in block

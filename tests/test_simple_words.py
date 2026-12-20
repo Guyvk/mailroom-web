@@ -78,7 +78,7 @@ def test_pages_and_help_use_the_chosen_words(site):
     make_mailbox(site)
     bad = {}
     for path in PAGES:
-        r = c.get(path)
+        r = c.get(path, follow_redirects=True)
         if r.status_code == 200:
             found = [h for h in old_words(visible(r.text)) if h[0] != SHARED_WITH_SITE.get(path)]
             if found:
@@ -93,7 +93,7 @@ def test_pages_and_help_use_the_chosen_words(site):
     # the names themselves are there
     tabs = [t.strip() for t in visible(c.get("/m/today").text)]
     assert "Digest" in tabs and "CRM" in tabs and "Pipeline" in tabs and "Today" not in tabs and "Contacts" not in tabs
-    ok = [r.status_code for r in (c.get(p) for p in PAGES)]
+    ok = [r.status_code for r in (c.get(p, follow_redirects=True) for p in PAGES)]
     assert ok.count(200) >= len(PAGES) - 1, ok          # the list really renders pages, it is not a list of 404s
     why = " ".join(visible(c.get("/help/why-waiting").text))
     for name in ("Handled", "Remind me", "Wrong bucket?", "Needs you"):
@@ -143,7 +143,7 @@ def test_own_words_still_rewrite_the_new_default_texts(site):
     assert "Gigs" in c.get("/m/pipeline").text
     # the fixed names the owner chose are not user words: they stay, and a user's own label is never rewritten
     assert "Digest" in c.get("/m/today").text
-    assert "Today contacts" in c.get("/mailboxes").text
+    assert "Today contacts" in c.get("/mailboxes", follow_redirects=True).text
 
 
 def test_rewriter_handles_the_new_texts_with_and_without_own_words():
