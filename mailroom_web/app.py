@@ -2041,7 +2041,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         status_line = {
             "account": scope.user.email,
             "mailboxes": (f"{len(mailboxes)}" if mailboxes else "none yet") + (f", {len(problems)} with a problem" if problems else ""),
-            "digest": "buckets and senders",
+            "digest": (lambda n: f"{n} " + ("bucket" if n == 1 else "buckets"))(len(scope.categories())),
             "morning": ("on, " + scope.user.morning_time) if scope.user.morning_enabled else "off",
             "look": "this browser",
             "ai": "off" if not scope.user.ai_enabled else "drafts on",

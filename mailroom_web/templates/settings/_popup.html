@@ -16,7 +16,7 @@
       <nav class="sp-nav" id="spNav" aria-label="Settings pages">
         {% for p in pages if not p.adv %}<a class="sp-ni{% if p.id == page %} on{% endif %}" href="/settings?page={{ p.id }}" data-page="{{ p.id }}"{% if p.id == page %} aria-current="page"{% endif %}><b>{{ W(p.title) }}</b><span{% if p.bad %} class="bad"{% endif %}>{{ p.status }}</span></a>{% endfor %}
         <details class="sp-adv" id="spAdv"{% if page_adv %} open{% endif %}>
-          <summary>Advanced</summary>
+          <summary>Advanced <span class="c">{{ pages|selectattr("adv")|list|length }}</span></summary>
           {% for p in pages if p.adv %}<a class="sp-ni{% if p.id == page %} on{% endif %}" href="/settings?page={{ p.id }}" data-page="{{ p.id }}"{% if p.id == page %} aria-current="page"{% endif %}><b>{{ W(p.title) }}</b><span{% if p.bad %} class="bad"{% endif %}>{{ p.status }}</span></a>{% endfor %}
         </details>
         {% if is_admin %}<div class="sp-navfoot"><a href="/admin">Admin</a></div>{% endif %}

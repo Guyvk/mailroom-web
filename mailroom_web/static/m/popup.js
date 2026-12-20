@@ -67,6 +67,10 @@
     if (!pop.hasAttribute("tabindex")) pop.setAttribute("tabindex", "-1");
     (on || pop).focus();
 
+    // Look is kept per browser, so its status line is read here, not by the server
+    var mode = "light"; try { mode = localStorage.getItem("mr-theme") || "light"; } catch (x) { /* none */ }
+    var say = mode === "dark" ? "dark" : mode === "system" ? "matches device" : "light";
+    Array.prototype.forEach.call(pop.querySelectorAll('a.sp-ni[data-page="look"] span, #spp-look .sp-sec-h .p'), function (n) { n.textContent = say; });
     // an old address: #sec-... or #ai
     var h = (location.hash || "").replace("#", "").replace(/^(sec|sc)-/, "");
     if (inPlace && h) {
