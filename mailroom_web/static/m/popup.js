@@ -140,6 +140,9 @@
       .then(function (r) {
         return r.text().then(function (txt) {
           Array.prototype.forEach.call(ctrls, function (c) { c.disabled = false; });
+          if (r.ok && /[?&]ai_error=/.test(r.url || "")) {   // a refused AI change redirects to a normal page with the reason
+            revert(); location.href = r.url; return;
+          }
           if (r.ok) {
             ctl.setAttribute("data-prev", ctl.type === "checkbox" ? (ctl.checked ? "1" : "") : ctl.value);
             say("Saved", "ok"); return;

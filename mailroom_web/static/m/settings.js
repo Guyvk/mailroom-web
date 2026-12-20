@@ -62,6 +62,18 @@
     try {
       var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       Array.prototype.forEach.call(zone.options, function (o) { if (o.value === tz) zone.value = tz; });
+      if (zone.value !== "UTC") {
+        /* Only shown, not saved yet: the Save button stays visible, and switching on the morning mail saves this
+           zone with it (as the one Settings form did before the popup). */
+        var zf = zone.closest("form"), sb = zf && zf.querySelector(".saveb");
+        if (sb) sb.classList.add("keep");
+        var mf = document.querySelector('form input[name="morning_form"]');
+        mf = mf && mf.form;
+        if (mf && !mf.querySelector('input[name="timezone"]')) {
+          var h = document.createElement("input"); h.type = "hidden"; h.name = "timezone"; h.value = zone.value; mf.appendChild(h);
+          zone.addEventListener("change", function () { h.value = zone.value; });
+        }
+      }
     } catch (e) { /* keep UTC */ }
   }
 
@@ -100,12 +112,15 @@
     Array.prototype.forEach.call(document.querySelectorAll('#sentList .srow[data-bad="1"]'), function (r) { if (!r.hidden) n++; });
     if (bad) { bad.hidden = n === 0; bad.textContent = n + " did not go"; }
   }
-  if ($("sentList")) {
+  /* The popup runs this file again each time it opens (its new elements need binding), so an element or a
+     document listener is bound only once: otherwise a press would post its undo twice. */
+  function fresh(el) { if (!el || el.__mrBound) return false; el.__mrBound = true; return true; }
+  if ($("sentList") && fresh($("sentList"))) {
     if (window.MrDates) Array.prototype.forEach.call(document.querySelectorAll("#sentList [data-iso]"), function (s) {
       var t = MrDates.fmt(s.getAttribute("data-iso"), true); if (t) s.textContent = t;
     });
     drawSent();
-    document.addEventListener("click", function (e) {
+    if (!window.__mrSentAway) document.addEventListener("click", window.__mrSentAway = function (e) {
       var b = e.target.closest("[data-sent-away]"); if (!b) return;
       var id = b.getAttribute("data-sent-away"), v = sentAway();
       if (v.indexOf(id) < 0) v.push(id);
@@ -118,7 +133,7 @@
 
   /* Handled: "Show them all again" brings back every handled conversation (each is one ordinary undo). */
   var again = $("showAgain");
-  if (again) again.addEventListener("click", function () {
+  if (fresh(again)) again.addEventListener("click", function () {
     var urls = Array.prototype.map.call(document.querySelectorAll('#list-handled [data-post*="/rules/conversation/"]'), function (b) { return b.getAttribute("data-post"); });
     if (!urls.length) return;
     again.disabled = true;
@@ -135,7 +150,7 @@
 
   /* Handled: "Keep handled messages in the digest" (the Mac's PREFS.showHandled, per browser). */
   var keep = $("showDone");
-  if (keep) {
+  if (fresh(keep)) {
     try { keep.checked = localStorage.getItem("mr-show-handled") === "1"; } catch (e) { /* none */ }
     keep.addEventListener("change", function () {
       try { if (keep.checked) localStorage.setItem("mr-show-handled", "1"); else localStorage.removeItem("mr-show-handled"); } catch (e) { /* none */ }
@@ -145,7 +160,7 @@
   /* Display: the Mac's three-way night mode (light, dark, match my system, which follows the device live) and
      compact rows. Both are per browser (the theme must be known before first paint, see static/theme.js). */
   var box = $("appearance");
-  if (box) {
+  if (fresh(box)) {
     var dq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     var mode = function () { try { var t = localStorage.getItem("mr-theme"); return t === "dark" || t === "system" ? t : "light"; } catch (e) { return "light"; } };
     var paint = function () {
@@ -165,11 +180,14 @@
       try { localStorage.setItem("mr-theme", v); } catch (x) { /* none */ }
       apply(); paint();
     });
-    if (dq && dq.addEventListener) dq.addEventListener("change", function () { if (mode() === "system") { apply(); paint(); } });
+    if (dq && dq.addEventListener) {
+      if (window.__mrDq) dq.removeEventListener("change", window.__mrDq);
+      dq.addEventListener("change", window.__mrDq = function () { if (mode() === "system") { apply(); paint(); } });
+    }
     paint();
   }
   var dense = $("p_dense");
-  if (dense) {
+  if (fresh(dense)) {
     try { dense.checked = localStorage.getItem("mr-compact") === "1"; } catch (e) { /* none */ }
     dense.addEventListener("change", function () {
       try { if (dense.checked) localStorage.setItem("mr-compact", "1"); else localStorage.removeItem("mr-compact"); } catch (e) { /* none */ }

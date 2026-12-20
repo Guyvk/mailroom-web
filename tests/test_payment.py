@@ -259,6 +259,15 @@ def test_unpaid_account_sees_only_unlock_data_legal_and_logout():
     assert c.get("/").status_code == 303
 
 
+def test_the_monthly_export_switch_keeps_a_locked_account_on_its_data_page():
+    # Your data is reachable while locked; its monthly switch must not land on the locked Settings popup (/unlock).
+    site = paywalled()
+    c = site.login("buyer@example.com")
+    r = site.post(c, "/data/monthly", {"monthly": "yes"})
+    assert r.status_code == 303 and r.headers["location"] == "/data"
+    assert c.get("/data").status_code == 200
+
+
 def test_a_paid_order_unlocks_the_account_with_that_email_even_if_paid_first():
     site = paywalled()
     post(site, payload(PAID))                                  # paid before signing up

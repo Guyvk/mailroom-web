@@ -2666,6 +2666,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     @app.post("/data/monthly")
     def data_monthly(monthly: str = Form(""), scope=Depends(scope_for)):
         scope.set_export_monthly(monthly == "yes")
+        if settings.payment_required and not payments.is_unlocked(scope.db, settings, scope.user):
+            return RedirectResponse("/data", status_code=303)     # a locked account keeps the plain Your data page (rule 13)
         return RedirectResponse("/settings?page=data&saved=1", status_code=303)
 
     @app.get("/data/changes")

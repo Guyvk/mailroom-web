@@ -66,6 +66,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .spstate.ok{color:var(--accent-bright);font-weight:600}
 .spstate.bad{color:var(--error)}
 html.js .saveb{display:none}
+html.js .saveb.keep{display:block}
 .days{display:flex;flex-wrap:wrap;gap:6px}
 .days label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);border-radius:var(--r);padding:6px 10px;font-size:13px;cursor:pointer;background:var(--surface);text-transform:none;letter-spacing:0;font-family:var(--font-body);font-weight:400;color:var(--ink);margin:0}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 0}
