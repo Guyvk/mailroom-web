@@ -441,7 +441,7 @@ def steps():
         items = [("Start the free beta.", "Leave your address below."),
                  ("Open your email.", "It comes right away, with a link to start."),
                  ("Try it.", "Connect your own mailboxes and look around."),
-                 ("Buy it once.", "EUR 50 plus VAT, with a 14-day refund.")]
+                 ("Free for beta testers.", "No payment and no card while you test.")]
     return '<ol class="steps">' + "".join(f"<li><b>{a}</b> {b}</li>" for a, b in items) + "</ol>"
 
 
