@@ -24,6 +24,18 @@
     "(invented) It says 'does not wait on a reply'. That is a customer asking for a price!",
     "(invented) Why did it refuse the password Google gave me?"
    ]
+  },
+  {
+   "id": "ines",
+   "verdict": "Finds her way around alone and likes it; the main promise (who is waiting) is wrong for her new clients.",
+   "would_come_back": "maybe",
+   "screens_to_first_digest": 6,
+   "typed_to_first_digest": 4,
+   "story": "Ines connects three Gmail mailboxes in a row and meets the Digest with a Getting started card. She applies the Music & creative starter after seeing exactly what it adds, builds a Commissions category with a subject rule (new categories land above People, so it works at once), and finds the contact form, QR code and welcome mail quick to set up. The four guests arrive as New people with sensible duplicate hints. Her commission requests from new clients sit under People and the morning mail names a client she already answered. She cannot delete a test card (only archive), and the side panel on the Pipeline does not close when she clicks away.",
+   "quotes": [
+    "(invented) Nice. But why is the gallery's commission not under Needs you?",
+    "(invented) I made a test card and now I can't delete it."
+   ]
   }
  ],
  "answers": [
@@ -257,20 +269,259 @@
    "status": "pass",
    "note": "Pipeline on the phone: a list of stages with the card, Open mail and Move to... (no drag needed). Fits.",
    "screenshot": "tom-01-pipeline.png"
+  },
+  {
+   "check": "mailboxes-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "Gmail form: three short steps on the form (turn on 2-Step Verification, press the button and name it Mailroom, paste the 16 letters) and a 'More help with Gmail' block with links to Google's own pages and the line 'Spaces do not matter.' Enough to do alone for a person who knows apps. Connected three Gmail mailboxes in a row without trouble (judged on our screens only; Google's pages cannot be seen here).",
+   "screenshot": "ines-02-gmail-help.png"
+  },
+  {
+   "check": "first-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "Getting started > Starter sets > Music & creative > 'Show me what it adds' lists 4 buckets, 4 tags and a board before saving; 'Add these' applies; 'Undo' on the same page takes it away (Digest back to 3 piles). Applied again afterwards.",
+   "screenshot": "ines-01-pack-preview.png"
+  },
+  {
+   "check": "set-1-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "The More menu holds Settings, Add contact, Mailboxes, Your data, Help and Feedback.",
+   "screenshot": "ines-01-more-menu.png"
+  },
+  {
+   "check": "digest-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "The pile chips (Needs you / People / Newsletters and the + for more) jump to that pile and the counts match the rows (People 6 = 6 rows). They scroll to a pile rather than hide the others.",
+   "screenshot": "ines-01-pill-people.png"
+  },
+  {
+   "check": "digest-9",
+   "person": "ines",
+   "status": "pass",
+   "note": "Typed a reply, pressed Fetch new mail and waited 9 s while the worker synced: the reply box and the text stayed.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-2-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "Pipelines: renamed the stage Talking to Quote sent and saved; it shows on the Pipeline; a line 'Undo that change' appears. Second board Gigs came from the starter pack.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-2-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "Added a tag Gig: 'Tag added. UNDO' shown and the tag is in the list. (Undo was not pressed.)",
+   "screenshot": ""
+  },
+  {
+   "check": "set-2-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "Added a contact field Instagram (kind Link): 'Field added. UNDO'. (Undo was not pressed.)",
+   "screenshot": ""
+  },
+  {
+   "check": "set-4-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "Settings > Let's stay in contact: switched on, name and one line saved, private link shown, QR code drawn inline (one SVG), 'Make a new link' present.",
+   "screenshot": "ines-01-intake-settings.png"
+  },
+  {
+   "check": "set-4-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "As a guest on a phone with no login: the form has Name, Email, Phone (+31 default with flag), Company, What you do, Where you're based, three catch-up chips plus a date, Anything else. After Add: 'Thanks, Daan, you're added. You can hand the phone back.' Four guests entered.",
+   "screenshot": "ines-01-guest-form.png"
+  },
+  {
+   "check": "set-4-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "Welcome mail: wrote subject and text with {first_name}, picked a mailbox, saved. 'Send me a test' sent one mail to the mailbox's own address with 'Alex' filled in. Each of the four guests got one welcome mail ('Great to meet you, Daan' ...), including the two flagged as possible duplicates.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-4-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "'Make a new link': the old /hi/ link now answers 404, the new one 200.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-5-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "Buckets: made a bucket 'Commissions' with the rule Subject contains commission. A new bucket lands above People, so Lotte's mail moved into it at once. Wrong bucket? on Sam's mail moved it ('Moved to Commissions, Undo'). Deleted the bucket: 'deleted. Its mail is sorted again by the other rules. UNDO', and undo brought it back.",
+   "screenshot": "ines-01-bucket-deleted.png"
+  },
+  {
+   "check": "set-5-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "Settings > Bucket corrections lists 'sam@brightbrand... goes in Commissions, today' with a × to put the sender back.",
+   "screenshot": ""
+  },
+  {
+   "check": "crm-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "Four guests arrived as New people on the CRM with a toast and a count. Add (Undo), Dismiss (Undo), Not the same person (Undo) and Merge into them (Undo) all worked. A possible duplicate is explained ('same email', 'same name').",
+   "screenshot": "ines-01-crm-new-people.png"
+  },
+  {
+   "check": "contact-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "The contact card has Name, Job title, Company, Location, Kind, Addresses with tags, Phone, Links, Tags, Reminder, Confirmed, Notes. Makes sense.",
+   "screenshot": "ines-01-contact-edit.png"
+  },
+  {
+   "check": "contact-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "Edited a contact, Save gave 'Saved' with Undo; Undo took the change back.",
+   "screenshot": ""
+  },
+  {
+   "check": "contact-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "Added a second address on a contact, saved (shown), undone.",
+   "screenshot": ""
+  },
+  {
+   "check": "contact-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "The contact panel lists the pipeline card (Slow Harbour licence, Open, Send quote), 'From your mail' (seen dates, 1 from them 1 to them) and both conversations with Open links, and Not a contact at the bottom.",
+   "screenshot": "ines-01-contact-omar.png"
+  },
+  {
+   "check": "pipeline-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "Dragged a card from Open to Talking with the mouse: 'Moved. In Talking.' Undo put it back.",
+   "screenshot": "ines-01-after-drag.png"
+  },
+  {
+   "check": "pipeline-3",
+   "person": "ines",
+   "status": "fail",
+   "note": "Opening a card shows a side panel. Clicking outside it (empty board area, the heading, the left margin) does not close it, and Escape does not either. Only the × closes. Seen on two separate runs.",
+   "screenshot": "ines-02-card-closed.png"
+  },
+  {
+   "check": "pipeline-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "+ New opportunity: title, 'With' picked from the CRM list (typed 'Pim de Boer — address'), discipline Client, next step. The card shows the contact and the colour of the discipline.",
+   "screenshot": "ines-01-pipeline-2cards.png"
+  },
+  {
+   "check": "pipeline-5",
+   "person": "ines",
+   "status": "fail",
+   "note": "Archive works ('Archived, off the board; on the contact card under Archived', Undo) and 'Back on the board' works (also from Settings > Archived projects). There is no way to delete a single opportunity: only an empty board can be deleted.",
+   "screenshot": "ines-01-archived-list.png"
+  },
+  {
+   "check": "pipeline-6",
+   "person": "ines",
+   "status": "pass",
+   "note": "The discipline filter shows only the matching card (Client shows Portrait series, Label shows Slow Harbour).",
+   "screenshot": "ines-01-filter-client.png"
+  },
+  {
+   "check": "phone-add-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "/m/add has a web manifest ('Add contact', icons 192 and 512 that load), an apple-touch-icon (180) and apple-mobile-web-app-title 'Add contact'. The page <title> says 'Let's stay in touch' and the manifest uses display 'browser'. Real home-screen install was not tried.",
+   "screenshot": ""
+  },
+  {
+   "check": "phone-add-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "/m/add has the link 'Your form for guests' to hand the phone over.",
+   "screenshot": "ines-01-add-bottom.png"
+  },
+  {
+   "check": "phone-add-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "Typed Pim de Boer with 0612345678 on a phone set to Europe/Amsterdam: the country starts on NL and the phone is stored as +31612345678 (also for the guest Daan).",
+   "screenshot": "ines-01-added.png"
+  },
+  {
+   "check": "phone-add-5",
+   "person": "ines",
+   "status": "pass",
+   "note": "After Add: 'Open in my CRM' and 'Undo'; Undo says 'Taken back. Nothing was saved.'",
+   "screenshot": ""
+  },
+  {
+   "check": "phone-add-6",
+   "person": "ines",
+   "status": "pass",
+   "note": "Adding the same email again: 'That address already belongs to a contact', form kept.",
+   "screenshot": "ines-02-duplicate.png"
+  },
+  {
+   "check": "phone-rest-4",
+   "person": "ines",
+   "status": "pass",
+   "note": "The guest form has an apple-touch-icon, the title 'Add me' and noindex.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-3-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "Morning mail: set to Yes, a time and the days (Sunday added under Words, tabs and rhythm; the days are in a different panel than the on/off switch). After the time the mail 'Good morning. 2 people are waiting on you.' arrived with two links and a one-click Stop link. It lists Omar (waiting 18 days) and Tess, both already answered, and not the commission requests: same cause as problem 1. Switching off was not pressed in the lab. Note: the Getting started card still asks 'Morning mail: Do you want it?' after it was switched on in Settings.",
+   "screenshot": ""
+  },
+  {
+   "check": "set-3-2",
+   "person": "ines",
+   "status": "pass",
+   "note": "Time zone was already Europe/Amsterdam (taken from the browser). Dark mode: Settings > Display > Dark gives a navy Digest, readable; Light brings it back.",
+   "screenshot": "ines-01-dark.png"
+  },
+  {
+   "check": "set-3-3",
+   "person": "ines",
+   "status": "pass",
+   "note": "Own words: Contacts to People and Contact to Person changed the tab, the page text and the button ('+ New person'); hid the Pipeline tab; 'Back to the standard' put everything back.",
+   "screenshot": "ines-01-words.png"
+  },
+  {
+   "check": "site-more-1",
+   "person": "ines",
+   "status": "pass",
+   "note": "/lets-stay-in-contact/ against the real form: fields (name, email or phone, company, what you do, where based, catch-up chips Next week / In a month / In 3 months or a date, note, project), New people on the CRM, Add / Merge into them / Not the same person / Dismiss with Undo, welcome mail with its test, new link kills the old one, QR from the server: all as described. Not checked: 'undo for 5 minutes' in its FAQ (the app's own Undo toast was seen only for seconds).",
+   "screenshot": ""
   }
  ],
  "problems": [
   {
-   "title": "The Needs you pile is built the wrong way round for new people",
+   "title": "Needs you lists people you already answered and misses the new people who are waiting",
    "severity": "blocks",
    "who": [
     "rosa",
-    "tom"
+    "tom",
+    "ines"
    ],
-   "what_they_saw": "People who wrote for the first time (quote requests, a hall asking for confirmation, a member asking about a fee) sit under People, whose note says 'Mail from people that does not wait on a reply'. Needs you shows people the owner already answered or thanked. The headline then says '2 threads need you' or '3 threads need you' and counts the wrong ones.",
-   "steps": "Connect a mailbox where the owner has never written to the sender (Tom: 3 quote requests; Rosa: 3 questions). Open the Digest. Compare Needs you with People. Run twice from a clean start, same result both times.",
+   "what_they_saw": "Needs you only takes mail from an address the owner has written to before. So (1) people who write for the first time (Tom's three quote requests, Rosa's choir chair, member and hall, Ines's commission and booking requests) land under People, whose own note says 'Mail from people that does not wait on a reply'; and (2) people the owner already answered (a reply is in the Sent folder, written after their mail) stay in Needs you: Rosa saw Sofie, Marijke and Piet, Tom saw Sandra and Rob, Ines saw Omar and Tess. The headline ('3 threads need you'), the pile and the morning mail ('2 people are waiting on you ... waiting 18 days' for a thread Ines had answered) all show the wrong people. The site page 'Who haven't I replied to?' promises the opposite: 'that you have not answered' and 'When you answer in any mail app, the conversation leaves the list'. The owner cannot fix it with a rule: the Needs you pile 'has no rules'.",
+   "steps": "Connect a mailbox where the owner has never written to some senders and has already answered others (Inbox mail from new people, Sent folder replies to others). Open the Digest and compare Needs you with People. Seen with three different made-up people, and again from a clean start with Rosa's mail (same result both times).",
    "seen_twice": true,
-   "suggestion": "Put a person's mail in Needs you when the last mail in the conversation is theirs and the owner has not replied, whether or not the owner wrote to them before. Take a thread out of Needs you once the owner has replied (or marked it Handled). Keep the 'written to before' rule only as a hint for newsletters.",
+   "suggestion": "Decide by the conversation, not by the address: Needs you = last message is from a person and nobody on the owner's side answered after it (any mailbox, any app), whether or not they wrote to that person before. Drop answered threads from the pile and from the morning mail. Keep 'written to before' only to tell people from bulk mail.",
    "screenshot": "tom-01-opp-from-digest.png",
    "rank": 1
   },
@@ -306,7 +557,7 @@
    "who": [
     "tom"
    ],
-   "what_they_saw": "Google shows the 16 letters in four groups of four. Pasted as shown, the form said the server did not accept the password. Without spaces it worked. Whether the real Gmail would accept the spaces could not be tested here.",
+   "what_they_saw": "Google shows the 16 letters in four groups of four. Pasted as shown, the form said the server did not accept the password. Without spaces it worked. Mailroom's own help text says \"Spaces do not matter\", but the app sends the password as typed and only the fake server was available, so whether real Gmail accepts spaces could not be tested.",
    "steps": "Gmail form: paste 'abcd efgh ijkl mnop'.",
    "seen_twice": true,
    "suggestion": "Remove spaces from app passwords for Gmail, iCloud and Yahoo before testing the login (harmless, and Google's own page shows them with spaces).",
@@ -364,6 +615,45 @@
    "suggestion": "Close the Handled notice when another box opens, or move notices to the top.",
    "screenshot": "rosa-02-remind.png",
    "rank": 8
+  },
+  {
+   "title": "The card panel on the Pipeline does not close when you click outside it or press Escape",
+   "severity": "small",
+   "who": [
+    "ines"
+   ],
+   "what_they_saw": "Open a card and a side panel opens. Clicking the board, the heading or the empty margin, or pressing Escape, leaves it open; only the × closes it.",
+   "steps": "Pipeline > click a card > click outside / press Escape (twice, two runs).",
+   "seen_twice": true,
+   "suggestion": "Close on outside click and on Escape, the way the other boxes do.",
+   "screenshot": "ines-02-card-closed.png",
+   "rank": 9
+  },
+  {
+   "title": "A single opportunity can be archived but never deleted",
+   "severity": "small",
+   "who": [
+    "ines"
+   ],
+   "what_they_saw": "The card panel offers Archive opportunity only. Settings > Archived projects offers Back on the board. Only an empty board can be deleted, so a test card stays for ever.",
+   "steps": "Create a card, open it, look for Delete (card panel, Edit, Settings).",
+   "seen_twice": true,
+   "suggestion": "Add Delete (with the usual Undo) on an archived card.",
+   "screenshot": "ines-01-archived-list.png",
+   "rank": 10
+  },
+  {
+   "title": "The Getting started card still asks about the morning mail after it was switched on",
+   "severity": "small",
+   "who": [
+    "ines"
+   ],
+   "what_they_saw": "Morning mail was switched on in Settings, but on the Digest the card still says 'Morning mail: Do you want it?' with Yes / No thanks. Also the days for the morning mail are in a different Settings panel (Words, tabs and rhythm) than the on/off switch.",
+   "steps": "Settings > Morning mail on > Digest.",
+   "seen_twice": true,
+   "suggestion": "Mark the step done from the real setting; put the days next to the switch.",
+   "screenshot": "ines-01-dark.png",
+   "rank": 11
   }
  ]
 }
