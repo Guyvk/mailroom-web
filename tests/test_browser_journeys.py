@@ -439,7 +439,7 @@ def test_demo_journey(chromium, live, size, tmp_path):
     w.snap("demo-start")
     page.get_by_role("button", name="Start the demo").click()
     page.locator("[data-row]").first.wait_for()
-    assert page.get_by_role("note").get_by_role("link", name="Buy Mailroom").is_visible()
+    assert page.get_by_role("note").get_by_role("link", name="Start the free beta").is_visible()
     assert page.locator(".tabs .tab", has_text="Feedback").count() == 0
     w.snap("demo-today")
     page.locator("[data-row]").first.get_by_role("link", name="Reply").click()

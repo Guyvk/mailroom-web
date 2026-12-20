@@ -260,3 +260,9 @@ footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;displ
   footer#foot a.feedback-fab{position:static;display:inline-flex;margin:8px 10px 8px 0;box-shadow:none}
   footer#foot{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Several possible duplicates share ONE box (20 Dec 2026): each person has their own three buttons under their lines. */
+.dupitem{border-top:1px solid var(--border);padding:8px 0}
+.dupitem p{margin:4px 0}
+.dupacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.dupacts .btn{min-height:44px}
