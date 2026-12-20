@@ -48,9 +48,9 @@
 .sp-sec-h .p{font-size:12px;color:var(--muted);flex:1;text-align:right}
 .sp-sec .sp-sec-b,.sp-sec .secbody{display:block;padding:14px 16px 16px}
 .sp-sec-b .d{font-size:13px;color:var(--muted);margin:0 0 11px;line-height:1.5;max-width:64ch}
-.sp-sec-b h4.sub{display:flex;align-items:baseline;gap:9px;margin:20px 0 10px;padding-top:15px;border-top:1px solid var(--border);font:600 14px/1.4 var(--font-body);color:var(--ink)}
-.sp-sec-b>h4.sub:first-child{margin-top:0;padding-top:0;border-top:0}
-.sp-sec-b h4.sub .p{flex:1;text-align:right;font-size:12px;font-weight:400;color:var(--muted)}
+.sp-sec-b h4.spsub{display:flex;align-items:baseline;gap:9px;margin:20px 0 10px;padding-top:15px;border-top:1px solid var(--border);font:600 14px/1.4 var(--font-body);color:var(--ink)}
+.sp-sec-b>h4.spsub:first-child{margin-top:0;padding-top:0;border-top:0}
+.sp-sec-b h4.spsub .p{flex:1;text-align:right;font-size:12px;font-weight:400;color:var(--muted)}
 .sp-saved{margin:0 0 10px;font-weight:600}
 .sp-sec-b .cf{max-width:440px;margin:0 0 12px}
 .sp-sec-b .cf input:not([type=checkbox]):not([type=radio]),.sp-sec-b .cf select,.sp-sec-b .cf textarea{width:100%;box-sizing:border-box}
@@ -113,3 +113,19 @@ html.js .saveb{display:none}
   .two{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.spov *{transition:none!important;animation:none!important}}
+.sp-sec-b input[type=checkbox]:not(.sw),.sp-sec-b input[type=radio]{width:16px;height:16px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--accent);border:0;background:none;box-shadow:none}
+.sp-sec-b .opt input[type=checkbox]:not(.sw){margin-top:3px}
+@media (max-width:700px){.sp-sec-b input[type=checkbox]:not(.sw),.sp-sec-b input[type=radio]{width:20px;height:20px;min-height:0}}
+.sp-sec-b .srow input[name^="order_"],.sp-sec-b .srow input[name="stage_order"]{width:3.4em;flex:none}
+.sp-sec-b .card{border:1px solid var(--border);border-radius:var(--r);background:var(--surface-lowest,var(--bg));padding:12px 14px;margin:10px 0}
+
+/* The lists under the Digest's buckets and under the Pipeline board (they used to be Settings sections). */
+.dlists{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:flex-start;margin:8px 0 14px;font-size:13px}
+.dlist>summary{list-style:none;cursor:pointer;color:var(--muted-bright,var(--muted));font-weight:500;display:inline-flex;gap:6px;align-items:center;min-height:28px}
+.dlist>summary::-webkit-details-marker{display:none}
+.dlist>summary:hover{color:var(--ink);text-decoration:underline}
+.dlist>summary b{font:600 12px/1 var(--font-mono);color:var(--muted)}
+.dlist[open]{flex:1 1 100%;order:2}
+.dlist[open]>summary{color:var(--ink)}
+.dlbody{border:1px solid var(--border);border-radius:var(--r-lg,8px);background:var(--surface);padding:14px 16px;margin:6px 0 8px;font-size:14px}
+.dlbody .d{font-size:13px;color:var(--muted);margin:0 0 11px;line-height:1.5;max-width:70ch}

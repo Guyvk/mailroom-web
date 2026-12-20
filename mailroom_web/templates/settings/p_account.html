@@ -1,6 +1,6 @@
-<h4 class="sub">Email</h4>
+<h4 class="spsub">Email</h4>
 <p class="d"><b>{{ user.email }}</b>. You can always log in with a link we email you. If you like, set a password too: then you can log in without waiting for that mail.</p>
-<h4 class="sub">Password <span class="p">{{ 'set' if user.password_hash else 'not set' }}</span></h4>
+<h4 class="spsub">Password <span class="p">{{ 'set' if user.password_hash else 'not set' }}</span></h4>
 {% if password_error %}<p class="rnote bad" role="alert">{{ password_error }}</p>{% endif %}
 {% if password_done %}<p class="rnote ok" role="status" id="pw-done">{{ password_done }}</p>{% endif %}
 <form method="post" action="/settings/password">
@@ -19,7 +19,7 @@
   <p><button class="btn" type="submit">Remove password</button></p>
 </form>{% endif %}
 <p class="d">Setting, changing or removing it logs out your other devices, and we email you that it happened.</p>
-<h4 class="sub">Timezone</h4>
+<h4 class="spsub">Timezone</h4>
 <form method="post" action="/settings" data-autosave>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="cf"><label for="timezone">All times in Mailroom</label>
@@ -27,7 +27,7 @@
   <p class="saveb"><button class="btn primary" type="submit">Save</button></p>
   <p class="spstate" role="status"></p>
 </form>
-<h4 class="sub">This device</h4>
+<h4 class="spsub">This device</h4>
 <form method="post" action="/logout" class="logoutrow">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn" type="submit">Log out</button>

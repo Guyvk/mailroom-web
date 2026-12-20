@@ -1,0 +1,62 @@
+{# The lists that used to sit in Settings: Reminders, Handled and Sent, one line under the buckets. Each opens in place. #}
+<div class="dlists" id="lists" aria-label="Lists">
+  <details class="dlist" id="list-reminders"{% if open_list == 'reminders' %} open{% endif %}>
+    <summary>Reminders <b>{{ lists.rem.people|length + lists.rem.waiting|length }}</b></summary>
+    <div class="dlbody">
+    <p class="d">Everything you have asked to be brought back, in one place: dates you put on people, and mail you put off. Both are here because both answer the same question: what have I told myself to come back to?</p>
+    <div class="remgroup">People</div>
+    <p class="d">A date on a contact. It shows as a reminder on the left on the day, and stays there until you press Done or set another.</p>
+    {% for c in lists.rem.people %}<div class="remrow" id="rr-c{{ c.id }}">
+      <span class="rl"><a href="/m/crm?open={{ c.id }}" title="Open this contact">{{ c.name }}</a>{% if c.company %} <span class="rsub">{{ c.company }}</span>{% endif %}</span>
+      <span class="wtag{% if c.due %} due{% endif %}">{{ c.date }} &middot; {{ c.words }}</span>
+      {% if c.sent_id %}<a class="btn" href="/messages/{{ c.sent_id }}" title="{{ c.title }}">Open mail</a>{% else %}<button class="btn" type="button" disabled title="{{ c.title }}">Open mail</button>{% endif %}
+      <button class="btn" type="button" data-rem-done="{{ c.id }}" data-name="{{ c.name }}" data-date="{{ c.date }}" title="Clear the date. Only the reminder goes.">Done</button>
+    </div>{% endfor %}
+    {% if not lists.rem.people %}<p class="hint show">No contact has a date on it. Open one and set <b>Reminder</b> in the panel.</p>{% endif %}
+    <div class="remgroup">Mail</div>
+    <p class="d">A message taken out of the digest until the morning it names, and then put back <b>where it was</b>: same bucket, same order, nothing bumped to the top. Nothing is sent, nothing is marked read and no mailbox is touched: the page simply does not draw it until then.</p>
+    {% if not lists.rem.waiting and not lists.rem.landed %}<p class="hint show">Nothing is put off. Press <b>Remind me</b> on a message and pick a day.</p>{% else %}
+    {% if lists.rem.waiting %}{% for r in lists.rem.waiting %}<div class="remrow two" id="rr-m{{ r.id }}">
+      <span class="rl"><b title="{{ r.subject }}">{{ r.subject }}</b><span class="rsub">{% if r.sender %}{{ r.sender }} &middot; {% endif %}put off {{ r.at }}</span></span>
+      <span class="wtag">{{ r.date }} &middot; {{ r.words }}</span>
+      <button class="btn" type="button" data-rem-clear="{{ r.id }}" data-mid="{{ r.mid }}" data-subject="{{ r.subject }}" data-date="{{ r.date }}">Bring it back</button>
+    </div>{% endfor %}{% else %}<p class="hint show">Nothing is waiting: every reminder set has already come back.</p>{% endif %}
+    {% if lists.rem.landed %}<p class="rmdone">Already back in the digest</p>{% for r in lists.rem.landed %}<div class="remrow two" id="rr-m{{ r.id }}">
+      <span class="rl"><b title="{{ r.subject }}">{{ r.subject }}</b><span class="rsub">{% if r.sender %}{{ r.sender }} &middot; {% endif %}put off {{ r.at }}</span></span>
+      <span class="wtag">came back {{ r.date }}</span>
+      <button class="btn" type="button" data-rem-clear="{{ r.id }}" data-mid="{{ r.mid }}" data-subject="{{ r.subject }}" data-date="{{ r.date }}">Clear</button>
+    </div>{% endfor %}{% endif %}{% endif %}
+    </div>
+  </details>
+  <details class="dlist" id="list-handled"{% if open_list == 'handled' %} open{% endif %}>
+    <summary>Handled <b>{{ lists.handled|length + lists.never|length }}</b></summary>
+    <div class="dlbody">
+    <p class="d"><b>Handled</b> is what you say about a message; <b>unread</b> is what the mailbox says. A message can be read and still not dealt with, which is most of what makes an inbox feel full. Handled is stored here for the messages that are in the conversation now, so a later reply shows up as new, and your mailbox is never changed. Press &times; to bring one back.</p>
+    <dl class="kv"><dt>Handled</dt><dd>{{ lists.handled|length }} {{ 'conversation' if lists.handled|length == 1 else 'conversations' }}</dd>
+      <dt>Never need a reply</dt><dd>{{ lists.never|length }} {{ 'sender' if lists.never|length == 1 else 'senders' }}</dd></dl>
+    <div class="srow"><button class="btn" type="button" id="showAgain"{% if not lists.handled %} disabled{% endif %}>Show them all again</button></div>
+    {% for r, subject in lists.handled %}<div class="srow"><span class="ssub">{{ subject or '(conversation no longer stored)' }}</span><span class="swho">done</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/conversation/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this conversation back">&times;</button></div>{% endfor %}
+    {% for r in lists.never %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">never needs a reply</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/sender/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this sender back">&times;</button></div>{% endfor %}
+    {% if not lists.handled and not lists.never %}<p class="hint show">Nothing handled yet.</p>{% endif %}
+    {% if not user.is_demo %}<p class="d">Keep handled mail in the Digest (struck through and faded) is a switch under Settings, Digest.</p>{% endif %}
+    </div>
+  </details>
+  {% if not user.is_demo %}
+  <details class="dlist" id="list-sent"{% if open_list == 'sent' or lists.sent_bad %} open{% endif %}>
+    <summary>Sent{% if lists.sent_rows %} <b id="sentCount">{{ lists.sent_rows|length }}</b>{% endif %} <span class="tag red" id="sentBad"{% if not lists.sent_bad %} hidden{% endif %}>{{ lists.sent_bad }} did not go</span></summary>
+    <div class="dlbody">
+    <p class="d">Outgoing replies, newest first, going back 7 days: what went, and what did not. One you pulled back inside its undo window is not here; you did that on purpose. A send that failed <b>is</b>. The text of a reply is not kept once it is final, except one the mail server refused: that stays on your Digest, with Try again and Delete, for 7 days at most. The &times; puts a line away in this browser; the record of the send itself is kept.</p>
+    <div id="sentList">
+    {% for o in lists.sent_rows %}{% set unfiled = o.status == 'sent' and o.filed is sameas false %}<div class="srow" data-sent-id="{{ o.id }}" data-bad="{{ 1 if o.status in ('failed', 'uncertain') else 0 }}">
+      {% if o.status == 'failed' %}<span class="tag red">Not sent</span>{% elif o.status == 'uncertain' %}<span class="tag red">Not sure</span>{% elif unfiled %}<span class="tag later">Not in Sent</span>{% endif %}
+      <span class="ssub">{% if o.kind == 'welcome' and not o.entry_id %}Test welcome mail to yourself{% elif o.kind == 'welcome' %}Welcome mail to {{ lists.welcome_names.get(o.entry_id) or 'a new contact' }}{% else %}Reply to {{ o.to_count }} {{ 'person' if o.to_count == 1 else 'people' }}{% if o.cc_count %}, {{ o.cc_count }} in Cc{% endif %}{% endif %}</span>
+      <span class="swhen" data-iso="{{ o.created_at.isoformat() }}">{{ o.created_at|day }}</span>
+      <button class="sdrop" type="button" data-sent-away="{{ o.id }}" title="Put this line away" aria-label="Put this line away">&times;</button>
+      {% if o.status == 'failed' %}<p class="swhy">It did not go. The mail server refused it.</p>{% elif o.status == 'uncertain' %}<p class="swhy">Mailroom could not tell whether it went. It was not tried again. Check your Sent folder before you write it again.</p>{% elif unfiled %}<p class="swhy">It went (the recipient has it), but no copy could be filed in your Sent folder, so it will not appear in your mail app.</p>{% endif %}
+    </div>{% endfor %}
+    </div>
+    <p class="hint show" id="sentNone"{% if lists.sent_rows %} hidden{% endif %}>Nothing has gone out in the last 7 days.</p>
+    </div>
+  </details>
+  {% endif %}
+</div>

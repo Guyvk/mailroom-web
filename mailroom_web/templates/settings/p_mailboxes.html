@@ -47,7 +47,7 @@
   </div>
 </div>
 {% endfor %}
-<h4 class="sub">Add a mailbox <span class="p">{{ mailboxes|length }} of {{ limit }} used</span></h4>
+<h4 class="spsub">Add a mailbox <span class="p">{{ mailboxes|length }} of {{ limit }} used</span></h4>
 {% if mailboxes|length < limit %}<p><a class="btn primary" href="/mailboxes/new">Add a mailbox</a></p>
 <p class="d">Gmail, Outlook, iCloud, Fastmail or any other: the steps are on the next page.</p>
 {% else %}<p class="d">You have the most mailboxes there is room for. Remove one to add another.</p>{% endif %}

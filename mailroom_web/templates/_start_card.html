@@ -22,6 +22,6 @@
   {% endif %}{% endfor %}
   </ol>
   <form method="post" action="/getting-started/close"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ start_back or '/m/today' }}"><button class="btn" type="submit">Close this list</button>
-    <span class="hint">You can open it again from Settings or Help.</span></form>
+    <span class="hint">You can open it again from Help, under Getting started.</span></form>
 </section>
 {% endif %}

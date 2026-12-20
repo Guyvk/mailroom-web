@@ -806,13 +806,23 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(409, "Only mail you received can be handled or put off.")
         return msg.id                                   # any received mail: Handled and Remind me are on every row
 
+    def _digest_lists(request, scope):
+        """What Settings used to hold: Reminders, Handled and Sent, now lists on the Digest (plain values, no mail text)."""
+        journal = [] if scope.user.is_demo else scope.outbox_journal(50)
+        sent_rows = [o for o in journal if o.status != "cancelled" and o.created_at >= utcnow() - timedelta(days=7)]
+        return {"rem": today.reminder_lists(scope, utcnow(), _tz_of(request, scope.user)),
+                "handled": scope.handled_rows(), "never": scope.sender_rule_rows(), "sent_rows": sent_rows,
+                "welcome_names": {} if scope.user.is_demo else scope.welcome_names(journal),
+                "sent_bad": sum(1 for o in sent_rows if o.status in ("failed", "uncertain"))}
+
     @app.get("/m/today")
     def m_today(request: Request, user=Depends(require_user), db=Depends(get_db)):
         scope = TenantScope(db, user, settings, secretbox)
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         return render(request, "m/today.html", user=user, view="today",
-                      start_steps=scope.start_card() if not user.is_demo else None)
+                      start_steps=scope.start_card() if not user.is_demo else None,
+                      lists=_digest_lists(request, scope), open_list=request.query_params.get("list", ""))
 
     @app.get("/m/api/digest/status")
     def m_api_digest_status(scope=Depends(scope_for)):
@@ -1489,8 +1499,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     # --- carbon copy 3: the Pipeline board and the opportunity panel (slice 40) ---
     @app.get("/m/pipeline")
-    def m_pipeline(request: Request, user=Depends(require_user)):
-        return render(request, "m/pipeline.html", user=user, view="pipeline")
+    def m_pipeline(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        # The archived list sits under the board (it used to be a section of Settings); plain values only.
+        scope = TenantScope(db, user, settings, secretbox)
+        stage_names = {st.key: st.name for d in scope.board_defs() for st in d.stages}
+        archived = scope.archived_projects()
+        return render(request, "m/pipeline.html", user=user, view="pipeline", archived=archived, stage_names=stage_names,
+                      contact_names=scope.project_contact_names(), open_list=request.query_params.get("list", ""))
 
     @app.get("/m/api/pipeline")
     def m_api_pipeline(board: str = "", opp: str = "", scope=Depends(scope_for)):

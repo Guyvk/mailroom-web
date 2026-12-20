@@ -34,7 +34,7 @@
       return;
     }
     var p = t.closest("[data-post]");
-    if (p && !p.closest("#spop, #lists")) p = null;
+    if (p && !p.closest("#spop, #lists, #archList")) p = null;
     if (p) {
       p.disabled = true;
       var body = new URLSearchParams(); body.set("csrf_token", csrf);
@@ -95,7 +95,10 @@
       r.hidden = gone; if (!gone) shown++;
     });
     var none = $("sentNone"); if (none) none.hidden = shown > 0;
-    var badge = document.querySelector("#sc-sent .secbadge"); if (badge) badge.textContent = shown ? String(shown) : "none";
+    var cnt = $("sentCount"); if (cnt) cnt.textContent = String(shown);
+    var bad = $("sentBad"), n = 0;     // a failed or uncertain send stays flagged on the line while its row is not put away
+    Array.prototype.forEach.call(document.querySelectorAll('#sentList .srow[data-bad="1"]'), function (r) { if (!r.hidden) n++; });
+    if (bad) { bad.hidden = n === 0; bad.textContent = n + " did not go"; }
   }
   if ($("sentList")) {
     if (window.MrDates) Array.prototype.forEach.call(document.querySelectorAll("#sentList [data-iso]"), function (s) {
@@ -116,7 +119,7 @@
   /* Handled: "Show them all again" brings back every handled conversation (each is one ordinary undo). */
   var again = $("showAgain");
   if (again) again.addEventListener("click", function () {
-    var urls = Array.prototype.map.call(document.querySelectorAll('#scb-handled [data-post*="/rules/conversation/"]'), function (b) { return b.getAttribute("data-post"); });
+    var urls = Array.prototype.map.call(document.querySelectorAll('#list-handled [data-post*="/rules/conversation/"]'), function (b) { return b.getAttribute("data-post"); });
     if (!urls.length) return;
     again.disabled = true;
     var chain = Promise.resolve();

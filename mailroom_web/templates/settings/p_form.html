@@ -21,7 +21,7 @@
 <p class="d">{{ intake.waiting }} waiting for you in your <a href="/m/crm">CRM</a>.</p>
 <form method="post" action="/settings/intake/regenerate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit">Make a new link</button> <span class="hint show">The old link and its QR code stop working.</span></form>
 {% endif %}
-<h4 class="sub">Welcome mail <span class="p">{{ 'on' if welcome.enabled else 'off' }}</span></h4>
+<h4 class="spsub">Welcome mail <span class="p">{{ 'on' if welcome.enabled else 'off' }}</span></h4>
 <p class="d">When someone fills in your form with an email address, Mailroom can send them one short hello from your own mailbox. It is off until you switch it on. It is the only mail Mailroom ever sends without you pressing Send: one mail to the address they typed (no Cc, no attachments), once per person ever, at most 30 a day. A copy is filed in your Sent folder.</p>
 <form method="post" action="/settings/welcome">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
