@@ -52,7 +52,7 @@ class StartMixin:
         st = self.start_state() or {"new": False, "closed": False, "skipped": [], "morning": ""}
         skipped = set(st["skipped"])
         has_box = bool(self.mailboxes())
-        morning_done = bool(st["morning"]) or not st["new"]     # an older account already has its own morning setting
+        morning_done = bool(st["morning"]) or not st["new"] or bool(self.user.morning_enabled)   # already on: nothing to ask
         steps = [
             dict(id="connect", title="Connect a mailbox", done=has_box, href="/mailboxes/new", cta="Connect",
                  text="Mailroom reads your mail and changes nothing in it."),
@@ -61,7 +61,7 @@ class StartMixin:
                        + ("You said yes." if st["morning"] == "yes" else "You said no." if st["morning"] == "no"
                           else "Do you want it?" if st["new"] else "You can change it in Settings > Morning mail."))),
             dict(id="sets", title="Starter sets", done=bool(self.pack_runs()), href="/start", cta="Choose",
-                 text="Buckets and tags for your kind of work. You see what they add first."),
+                 text="Buckets (the groups your mail is sorted into) and tags for your kind of work. You see what they add first."),
             dict(id="password", title="A password", done=bool(self.user.password_hash), href="/settings?page=account",
                  cta="Set one", text="Optional. Log in without waiting for an email."),
         ]

@@ -17,7 +17,6 @@
 {% block title %}Digest - Mailroom{% endblock %}
 {% block head %}{% if boxes and reading and not synced and not problems %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block content %}
-{% include "_start_card.html" %}
 {% for f in failed_replies %}
 <div class="card note failedreply" role="alert">
   <p><strong>Your reply was not sent.</strong> To {{ f.to|join(', ') }}{% if f.subject %} about &ldquo;{{ f.subject }}&rdquo;{% endif %}. {{ f.reason }} Your words are saved until you send them or delete them, for 7 days at most.</p>
@@ -34,6 +33,7 @@
   <p>Mailroom needs a mailbox to read before it can tell you who is waiting on you. Pick your provider and we will walk you through it. Mailroom reads your mail and changes nothing in it, except when you press Send on a reply you wrote: that goes out through your own mailbox and a copy is filed in its Sent folder.</p>
   <p><a class="button primary" href="/mailboxes/new">Add a mailbox</a></p>
 </div>
+{% include "_start_card.html" %}
 {{ next_steps(next_due) }}
 {% else %}
 {% set unread_n = (waiting|selectattr('unread')|list|length) + (back|selectattr('unread')|list|length) %}
@@ -70,15 +70,11 @@
   {% else %}<p class="empty">Nobody else is waiting on you.</p>{% endif %}
   {% if later %}<p class="hint">{{ later }} more {{ 'is' if later == 1 else 'are' }} set for later.</p>{% endif %}
 </section>
+{% include "_start_card.html" %}
 {{ next_steps(next_due) }}
 {% if summary %}
 <p class="quiet">Everything else: {{ summary }}.</p>
 {% endif %}
 <p class="hint freshness">{% for b in boxes %}{{ b.label }}: {% if b.last_sync_at %}checked {{ b.last_sync_at|ago }}{% else %}not checked yet{% endif %}{% if b.last_sync_at and b.months_read < months_target %}, {{ b.months_read }} of {{ months_target }} months read{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
-<p class="hint keys-hint">Keys: j and k move, r replies, e is done, l is later, / opens the buckets, ? shows help, Escape closes.</p>
-<div id="help" class="card help" hidden role="dialog" aria-label="Keyboard help">
-  <strong>Keys</strong>
-  <ul class="links"><li><kbd>j</kbd> <kbd>k</kbd> next, previous</li><li><kbd>r</kbd> reply</li><li><kbd>e</kbd> done</li><li><kbd>l</kbd> later</li><li><kbd>/</kbd> buckets</li><li><kbd>?</kbd> this help</li><li><kbd>Esc</kbd> close</li></ul>
-</div>
 {% endif %}
 {% endblock %}

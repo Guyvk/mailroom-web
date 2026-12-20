@@ -12,6 +12,7 @@
 {% block styles %}{% endblock %}
 </head>
 <body data-view="{{ view }}" data-csrf="{{ csrf_token }}" data-tz="{{ tz }}" data-tz-saved="{{ tz_saved }}"{% if user and not user.is_demo %} data-cards="1"{% endif %}>
+{% block skip %}{% endblock %}
 <header>
   <h1>The <span>Mailroom</span></h1>
   <nav class="tabs" id="tabs" aria-label="Main">
@@ -53,7 +54,7 @@
   </div>
   {% endif %}
 </header>
-{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>{% endif %}
+{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">{{ demo_buy_label or 'Start the free beta' }}</a></div>{% endif %}
 <main id="main"{% if legacy %} class="legacy has-bar"{% endif %}>
 {% block content %}{% endblock %}
 </main>

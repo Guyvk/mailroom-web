@@ -115,7 +115,7 @@ def questions(sales_open):
         "No. Keep reading and writing mail where you do now. Mailroom is the page you open each morning to see who needs you. "
         "You can reply from it, but you do not have to."),
      "needs": ("How does Mailroom know who needs me?",
-        "The first category, Needs you, holds mail from a person (not list mail) from an address you have written to before, "
+        "The first category, Needs you, holds conversations whose newest message is from a person (not list mail) and that nobody on your side has answered, "
         "and any conversation you named by hand. A line at the top counts them, for example 7 threads need you. "
         "You can change this with your own rules. If a message is in the wrong place, press Wrong bucket? and Mailroom learns from it."),
      "mailboxes": ("Which mailboxes can I connect?",
@@ -755,7 +755,7 @@ PAGES = [
   desc="How to find the emails you have not answered yet, across Gmail, iCloud and other mailboxes, and how Mailroom's Needs you category keeps that list short.",
   h1="Who haven't I replied to?",
   lead="The honest answer is usually hiding in several inboxes. Here is how to see it in one list, by hand or with Mailroom.",
-  faq=[("What counts as waiting on me?", "A conversation whose last message is from a person, from an address you have written to before, where you have not answered. Newsletters and other list mail do not count. You can also put a conversation there by hand."),
+  faq=[("What counts as waiting on me?", "A conversation whose last message is from a person, whether or not you have written to them before, where you have not answered. Newsletters and other list mail do not count. You can also put a conversation there by hand."),
        ("Does it clear by itself?", "Yes. When you reply, from any app, the conversation leaves the list once Mailroom sees your answer. You can also press Handled on one that needs no reply, or Remind me to bring it back tomorrow, next week or a day you pick."),
        ("Can Mailroom list the people who owe me an answer?", "No. It lists mail you owe an answer to. To follow someone you are waiting for, use the stage Waiting on them on a pipeline card, or a reminder date on their contact card.")],
   body='''<h2>Why replies slip</h2>
@@ -768,7 +768,7 @@ PAGES = [
 </ul>
 <p>These work with one mailbox and a small volume. They fall apart with several, because each one depends on you doing a chore every day.</p>
 <h2>How Needs you does it</h2>
-<p>Mailroom connects to up to six mailboxes and builds one page, the Digest. Its first category, <b>Needs you</b>, holds the conversations whose last message is from a person, from an address you have written to before, and that you have not answered. A line at the top counts them, for example 7 threads need you. In Settings you choose how many days count as waiting.</p>
+<p>Mailroom connects to up to six mailboxes and builds one page, the Digest. Its first category, <b>Needs you</b>, holds the conversations whose last message is from a person, whether or not you have written to them before, and that you have not answered. A line at the top counts them, for example 7 threads need you. In Settings you choose how many days count as waiting.</p>
 <p>When you answer in any mail app, the conversation leaves the list. If a message needs no reply, press <b>Handled</b>. If you cannot answer today, press <b>Remind me</b> and choose tomorrow, next week or a day you pick. Mailroom reads your mail without marking anything as read, and it sends nothing unless you write a reply and confirm it.</p>
 <h2>What it does not do</h2>
 <p>It lists the replies you owe. It does not list the people who owe <em>you</em> one. For those, put the person on a pipeline card in the stage Waiting on them, or set a reminder date on their contact card.</p>
@@ -894,7 +894,7 @@ def pillar_page(path, title, desc, h1, crumb, label, lead, fig, sections, who, f
 def digest_page():
     sections = [
      ("One page for up to six mailboxes", '''<p>You connect each mailbox once. After that the Digest lists the mail of all of them together. Every row shows the mailbox it came in on, who it is from, the subject and a short preview. Click a row to read the message: Mailroom fetches the full text from your mailbox at that moment and does not keep it. It sits beside your mail app, not instead of it.</p>'''),
-     ("What Needs you means", '''<p>Needs you is the first category and the one that matters. A conversation is there when its last message is from a person (not list mail), from an address you have written to before, and you have not answered. You can also put a conversation there by hand. A line at the top counts them, for example <b>7 threads need you</b>. In Settings you choose how many days count as waiting.</p>
+     ("What Needs you means", '''<p>Needs you is the first category and the one that matters. A conversation is there when its last message is from a person (not list mail) and you have not answered. You can also put a conversation there by hand. A line at the top counts them, for example <b>7 threads need you</b>. In Settings you choose how many days count as waiting.</p>
 <p>Needs you is about mail you owe an answer to. Mailroom does not keep a list of the people who owe you one. To keep track of someone you are waiting for, use the stage Waiting on them on <a href="/project-pipeline-for-freelancers/">a pipeline card</a>, or a reminder date on their contact card.</p>'''),
      ("Seven categories to start with, up to 30 of your own", '''<p>The Digest starts with Needs you, Money &amp; admin, Security &amp; account alerts, Events &amp; invitations, People, Newsletters &amp; reading and Not classified, where everything no rule matched is listed so the gap stays visible.</p>
 <p>Needs you and Not classified stay. All the others you can rename, recolour, reorder, delete or add to, up to 30 categories and 300 rules in all. A rule is plain text you type: a sender, a domain, words in the subject or preview, the mailbox, list mail or a contact tag. There are no codes to learn, and every change can be undone. A <a href="/#packs">starter pack</a> adds categories for your kind of work.</p>
@@ -1352,7 +1352,7 @@ def founders_page():
      ("What changes", ul([
         "<b>Two boards.</b> The pack brings an Investors board with the stages Intro, Pitch, Diligence, Term sheet and Closed. Add a second board for customers with stages you name, such as Trial, Pilot and Paying. You can have up to 10 boards. See <a href=\"/project-pipeline-for-freelancers/\">a project pipeline for freelancers</a>.",
         "<b>A next step on every card.</b> Each card holds a next step and a date, such as send the March numbers on 3 December. The Reminders column collects the rest. See <a href=\"/project-pipeline-for-freelancers/\">the pipeline</a>.",
-        "<b>Mail that matters first.</b> The Digest has an Investors category and a Customers category. An investor you have written to before who writes back is in Needs you. See <a href=\"/multiple-inboxes-one-view/\">multiple email accounts in one view</a>.",
+        "<b>Mail that matters first.</b> The Digest has an Investors category and a Customers category. An investor who writes and has not had your answer yet is in Needs you. See <a href=\"/multiple-inboxes-one-view/\">multiple email accounts in one view</a>.",
         "<b>A card for each person.</b> Tag them Investor, Customer or Advisor, keep notes on what they asked, and set a reminder date. See <a href=\"/simple-crm-for-freelancers/\">a simple CRM for freelancers</a>."])),
      ("The starter pack for your trade", f'''<p>Founder fundraising adds two categories to the Digest: Investors, which sorts by words such as investor, term sheet, pitch deck, due diligence and fundraising, and Customers, which sorts by words such as customer, demo, trial and pilot. It adds three tags (Investor, Customer and Advisor) and one board, Investors, with the outcomes Invested, Passed and Later. The customer board is yours to make. {PACK_UNDO}</p>'''),
      ("What it does not do for you", '''<p>It has no cap table. It has no deal values or forecasts, so the pipeline does not add up what you are raising, and Invested is a label, not an amount. It stores no documents, so a data room or a shared deck lives somewhere else. It sends no investor updates: there are no campaigns and no bulk sending. It has no billing for customers.</p>

@@ -117,6 +117,20 @@ def detect(email: str) -> str:
     return "other"
 
 
+_SPACELESS_HOSTS = {"imap.gmail.com": "gmail", "imap.mail.me.com": "icloud", "imap.mail.yahoo.com": "yahoo",
+                    "imap.fastmail.com": "fastmail"}
+
+
+def clean_app_password(password: str, imap_host: str = "", username: str = "") -> str:
+    """Gmail, iCloud, Yahoo and Fastmail app passwords never hold a space, but Google shows its 16 letters in four
+    groups of four, so a pasted one carries spaces: take every space out before testing and saving. Any other
+    provider's password is left exactly as typed (a space can be part of it)."""
+    host = (imap_host or "").strip().lower().rstrip(".")
+    if host in _SPACELESS_HOSTS:
+        return re.sub(r"\s+", "", password or "")
+    return password
+
+
 def is_microsoft_host(host: str) -> bool:
     host = (host or "").strip().lower().rstrip(".")
     return any(host == h or host.endswith("." + h) for h in MICROSOFT_HOSTS)

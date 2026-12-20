@@ -1,5 +1,5 @@
 /* "+ Opp" on an opened message: the same steps as the Digest's + Opp (the Mac's trackOpp). An opp this message already
-   belongs to opens (never a second one); the sender must already be a contact; then the Pipeline opens its New
+   belongs to opens (never a second one); a sender not in the CRM yet is added in the same step (Add on that dialog); then the Pipeline opens its New
    opportunity dialog for this message. Nothing is made until Add is pressed there. */
 (function () {
   var b = document.getElementById("oppBtn");
@@ -13,11 +13,6 @@
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (s) {
         if (s.opp_id) { window.location.href = "/m/pipeline?opp=" + s.opp_id; return; }
-        if (!s.contact_id) {
-          b.disabled = false;
-          tell("Not in the CRM yet. " + (s.sender || "This sender") + " must be a contact first: press + CRM, then + Opp.");
-          return;
-        }
         window.location.href = "/m/pipeline?message=" + encodeURIComponent(id);
       })
       .catch(function () { b.disabled = false; tell("That did not work. Try again."); });

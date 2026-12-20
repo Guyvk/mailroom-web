@@ -76,12 +76,12 @@ def build_digest(scope, now: datetime, keep_keys=frozenset()):
             scope.messages("inbox") + sent, own, now,
             rules_conv=scope.handled_marks(),
             rules_sender=scope.sender_rule_addresses(),
-            max_age_days=waiting_days, keep_keys=keep_keys, vip=vip, correspondents=scope.correspondents()):
+            max_age_days=waiting_days, keep_keys=keep_keys, vip=vip):
         if only_boxes and w.message.mailbox_id not in only_boxes:
             continue
         waiting_ids.add(w.message.id)
         row = _row(w.message, labels, "waiting",
-                   "you have written to this address before")
+                   "the newest message is from a person and nobody has answered it")
         row.days, row.waiting = w.days, conversations.waiting_text(w.days)
         row.key = w.key
         waiting_rows.append(row)
@@ -109,5 +109,5 @@ def oldest_waiting_days(scope, now):
     waiting = conversations.waiting_on_you(
         scope.messages("inbox") + sent, own, now,
         rules_conv=scope.handled_marks(), rules_sender=scope.sender_rule_addresses(),
-        max_age_days=None, correspondents=scope.correspondents())
+        max_age_days=None)
     return max((w.days for w in waiting), default=None)

@@ -56,19 +56,16 @@ def test_waiting_when_last_message_is_from_a_person_to_you(site):
     assert r["waiting"][0].waiting == "waiting 2 days" and r["recent"] == []
 
 
-def test_a_stranger_is_not_in_needs_you(site):
+def test_a_first_time_sender_is_in_needs_you(site):   # 20 Dec 2026: writing to them before no longer matters
     u, mb = make_mailbox(site)
     add(site, u, mb, "inbox", "stranger@z.org", d(1), known=False)
     r = run(site)
-    assert waiting_addrs(r) == [] and [x.from_addr for x in r["recent"]] == ["stranger@z.org"]
+    assert waiting_addrs(r) == ["stranger@z.org"] and r["recent"] == []
 
 
-def test_role_address_needs_two_sends(site):
+def test_role_address_counts_like_any_person(site):
     u, mb = make_mailbox(site)
-    add(site, u, mb, "sent", "info@shop.org", d(40), known=False)
     add(site, u, mb, "inbox", "info@shop.org", d(1), known=False)
-    assert waiting_addrs(run(site)) == []
-    add(site, u, mb, "sent", "info@shop.org", d(30), known=False)
     assert waiting_addrs(run(site)) == ["info@shop.org"]
 
 
@@ -79,11 +76,11 @@ def test_to_and_cc_do_not_matter_only_who_wrote(site):
     assert sorted(waiting_addrs(run(site))) == ["lee@x.org", "pat@x.org"]
 
 
-def test_writing_back_does_not_end_it_only_handled_does(site):
+def test_writing_back_ends_it(site):
     u, mb = make_mailbox(site)
     add(site, u, mb, "inbox", "pat@x.org", d(3), thread="thr")
-    add(site, u, mb, "sent", "colleague@x.org", d(2), thread="thr")
-    assert waiting_addrs(run(site)) == ["pat@x.org"]
+    add(site, u, mb, "sent", "pat@x.org", d(2), thread="thr")
+    assert waiting_addrs(run(site)) == []
 
 
 def test_a_sent_message_before_does_not_clear_it(site):

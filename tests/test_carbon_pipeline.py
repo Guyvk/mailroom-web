@@ -359,7 +359,7 @@ def test_opp_seed_for_the_digest_plus_opp_button(site):
     assert (s["opp_id"], s["contact_id"]) == (0, cid)
     assert s["title"].endswith("Brochure") and not s["title"].lower().startswith("re:")
     n = c.get(f"/m/api/messages/{once}/opp-seed").json()
-    assert n["contact_id"] == 0 and n["sender"] == "Once Only"
+    assert n["contact_id"] == 0 and n["sender"] == "Once Only" and (n["name"], n["email"]) == ("Once Only", "once@y.org")
     # nothing was made by asking
     assert board(c)["projects"] == []
     # once the message is on a card, the seed names it
@@ -378,7 +378,8 @@ def test_pipeline_js_new_contact_face_and_digest_dialog():
                    'q.get("message")', "/opp-seed"):
         assert needle in js, needle
     dj = (ROOT / "mailroom_web/static/m/digest.js").read_text()
-    assert "Not in the CRM yet" in dj and "/opp-seed" in dj and "Press + CRM on the message first, then + Opp." in dj
+    assert "/opp-seed" in dj and "Press + CRM on the message first" not in dj          # one step: Add them and make the opportunity
+    assert "Not in the CRM yet. Add puts them in the CRM and makes the opportunity, in one step." in js and "nc_email: s.email" in js
 
 
 # --- simple start b11: touch screens are told about Move to..., and the help sentence is true -------------

@@ -50,7 +50,7 @@ def test_lists_and_digest_show_only_own_data(site):
     cb, *_ = seed(site, "b@example.com", "b@b.org")
     page = cb.get("/settings?page=mailboxes").text
     assert "box-b@b.org" in page and "box-a@a.org" not in page
-    pile = cb.get("/piles/people").text
+    pile = cb.get("/").text                      # a person's mail waiting on you (20 Dec 2026: Needs you, not People)
     assert "secret-subject-b@b.org" in pile and "secret-subject-a@a.org" not in pile
     assert "secret-subject-a@a.org" not in cb.get("/").text
 

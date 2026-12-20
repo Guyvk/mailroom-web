@@ -27,7 +27,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
-from . import security, datefmt, crypto, supportview
+from . import security, datefmt, crypto, supportview, linkify as linkify_mod
 from .security import SecretBox, csrf_ok, csrf_token_for, hash_token, new_token
 from . import prefs as prefs_mod, words as words_mod
 from .tenant import MailboxLimitReached, TenantScope
@@ -121,6 +121,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         """The Mac's date wording in the signed-in user's time zone (slice 63); templates pass `tz` through render()."""
         return datefmt.fmt(when, utcnow(), context.get("tz") or "UTC", with_time)
 
+    @pass_context
+    def _full(context, when):
+        return datefmt.full(when, context.get("tz") or "UTC")
+
+    templates.env.filters["full"] = _full
+    templates.env.filters["linkify"] = linkify_mod.linkify
     templates.env.filters["stamp"] = _when        # kept name: older templates use it
     templates.env.filters["when"] = _when
     templates.env.filters["day"] = pass_context(lambda context, when: _when(context, when, False))
@@ -319,7 +325,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, short_note=providers.SHORT_NOTE, demo_buy_url=settings.checkout_url,
+            ms_enabled=ms is not None, short_note=providers.SHORT_NOTE, demo_buy_url=settings.checkout_url or "https://mailroom.studio/#join",
+            demo_buy_label="Buy Mailroom" if settings.checkout_url else "Start the free beta",
             invite_mode=settings.signup_mode == "invite",
             support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
@@ -1227,7 +1234,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         cid = scope.contact_ids_by_email().get(addr) if addr else None
         title = conversations._PREFIX_RE.sub("", msg.subject or "").strip()
         return JSONResponse({"opp_id": 0, "opp_title": "", "contact_id": cid or 0, "title": title,
-                             "sender": msg.from_name or msg.from_addr or "", "date": ""})
+                             "sender": msg.from_name or msg.from_addr or "", "date": "",
+                             "name": msg.from_name or "", "email": addr})
 
     # Events: Add to calendar and "This is not an invitation" (the Mac's /mail/calendar, /mail/calendar/skip). The rules read
     # the stored subject and 200-character preview; the user checks every field; the answer is a .ics the browser saves
@@ -1618,7 +1626,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
 
     @app.post("/m/api/projects/{project_id}/delete")
     def m_api_project_delete(project_id: int, scope=Depends(scope_for)):
-        """Only the Undo on "On the board" uses this (an opportunity that existed for seconds). Itself undoable."""
+        """Delete one opportunity (from its card or an archived card), and the Undo on "On the board". Itself undoable."""
         e = scope.delete_project(project_id)
         return JSONResponse({"undo": f"/m/api/projects/edits/{e.id}/undo"})
 
@@ -2053,10 +2061,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             "apps": f"{len(api_tokens)}" + (f", {len(conflicts)} to settle" if conflicts else ""),
         }
         bad = {"mailboxes": bool(problems), "apps": bool(conflicts)}
-        # Connected apps stays hidden for an account made after simple start until it uses the Mac connector (b7, rule 32);
-        # a deep link (?page=apps, ?apps=1) or a refused save on that page still shows it.
-        show_apps = (scope.mac_tools_on() or page == "apps" or request.query_params.get("apps") == "1"
-                     or request.query_params.get("tokens") == "full" or refused_section == "apps")
+        show_apps = True                   # 20 Dec 2026 (owner): Connected apps is always in the Settings list
         pages = [{"id": i, "title": t, "adv": adv, "status": status_line[i], "bad": bad.get(i, False)}
                  for i, t, adv in SETTINGS_PAGES if i != "apps" or show_apps]
         return render(request, "settings/_fragment.html" if request.query_params.get("fragment") == "1" else "m/settings.html",
@@ -2781,6 +2786,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      smtp_port: str = Form("587"), mailbox_id: str = Form(""),
                      scope=Depends(scope_for)):
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if errors:
             return JSONResponse({"ok": False, "message": errors[0]})
         if mailbox_id.isdigit() and scope.mailbox(int(mailbox_id)).auth_type == "microsoft":
@@ -2800,6 +2806,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                        smtp_port: str = Form("587"), provider: str = Form(""),
                        scope=Depends(scope_for)):
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if not password:
             errors.append("Enter the mailbox password (an app password works best).")
         if (providers.is_microsoft_host(data["imap_host"])
@@ -2848,6 +2855,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                        scope=Depends(scope_for)):
         box = scope.mailbox(mailbox_id)
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if errors:
             return render(request, "mailbox_form.html", user=scope.user, box=box, advanced_open=True,
                           form=data, errors=errors, status=400, note=providers.APP_PASSWORD_NOTE)

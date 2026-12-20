@@ -237,6 +237,8 @@
     /* The Mac: one toast per person, "NAME added themselves"; a possible duplicate or a failed welcome is a warning. */
     var list = ((D && D.people) || []).filter(function (p) { return !announcedIds[p.id]; });
     list.forEach(function (p) { announcedIds[p.id] = true; });
+    /* A possible duplicate is asked about in the one box (checkDuplicates), not announced again by a toast over it. */
+    list = list.filter(function (p) { return !(p.dup && !DUP_LATER[p.id]); });
     if (!list.length) return;
     if (list.length > 3) {
       toast("ok", plural(list.length, "new person", "new people"), "They sent their details through Let's stay in contact.",
@@ -261,10 +263,31 @@
      the page opens again. */
   function checkDuplicates() {
     if ($("modal").classList.contains("on")) return;
-    var p = ((D && D.people) || []).filter(function (x) { return x.dup && !DUP_LATER[x.id]; })[0];
-    if (!p) return;
-    var d = p.dup;
+    var all = ((D && D.people) || []).filter(function (x) { return x.dup && !DUP_LATER[x.id]; });
+    if (!all.length) return;
+    all.forEach(function (x) { DUP_LATER[x.id] = true; });         /* asked once per page: never a chain of boxes */
     var line = function (x) { return [x.email, x.phone, x.company].filter(Boolean).map(esc).join(" \u00b7 ") || "no details"; };
+    var openBoth = function (p) {
+      var b = document.querySelector('[data-person="' + p.id + '"]'); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+      guardedOpen(p.dup.id);
+    };
+    if (all.length > 1) {
+      /* Two or more: ONE box for all of them, each with its own three buttons (nothing is merged without a press). */
+      DUP_BOX = {};
+      var body = "<p>" + all.length + " people who filled in the form might already be in your CRM.</p>" + all.map(function (p) {
+        var d = p.dup;
+        DUP_BOX[p.id] = p;
+        return '<div class="dupitem"><p><b>' + esc(p.name || p.email || "Someone") + '</b><br><span class="dupline">' + line(p) + "</span></p>" +
+          "<p>looks like <b>" + esc(d.name || d.company || d.email || "someone") + "</b> \u2014 " + esc(d.why || "same person") +
+          '<br><span class="dupline">' + line(d) + "</span></p>" +
+          '<div class="dupacts"><button type="button" class="btn primary" data-dup="merge" data-pid="' + p.id + '">Merge into them</button>' +
+          '<button type="button" class="btn" data-dup="not-same" data-pid="' + p.id + '">Not the same person</button>' +
+          '<button type="button" class="btn" data-dup="open" data-pid="' + p.id + '">Open both</button></div></div>';
+      }).join("") + '<p class="hint">Merging keeps the person already in your CRM and folds the new entry into them. You can undo it for 30 seconds. Anything you leave stays under New people.</p>';
+      askModal("Already in your CRM?", body, [{ label: "Later", safe: true }]);
+      return;
+    }
+    var p = all[0], d = p.dup;
     askModal("Already in your CRM?",
       "<p><b>" + esc(p.name || p.email || "Someone") + "</b> filled in the form on your phone" + (p.when ? " on " + esc(fmtDay(p.when.slice(0, 10))) : "") +
       '.<br><span class="dupline">' + line(p) + "</span></p>" +
@@ -273,13 +296,22 @@
       '<p class="hint">Merging keeps ' + esc(d.name || d.company || d.email || "them") + " and folds the new entry into them. You can undo it for 30 seconds.</p>",
       [{ label: "Merge into them", cls: "primary", fn: function () { personAct("merge", p.id); } },
        { label: "Not the same person", fn: function () { personAct("not-same", p.id); } },
-       { label: "Open both", fn: function () {
-         DUP_LATER[p.id] = true;
-         var b = document.querySelector('[data-person="' + p.id + '"]'); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
-         guardedOpen(d.id);
-       } },
-       { label: "Later", safe: true, fn: function () { DUP_LATER[p.id] = true; setTimeout(checkDuplicates, 50); } }]);
+       { label: "Open both", fn: function () { openBoth(p); } },
+       { label: "Later", safe: true }]);
   }
+  var DUP_BOX = {};
+  /* The buttons inside the one box for several possible duplicates. */
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-dup]");
+    if (!t) return;
+    var p = DUP_BOX[t.getAttribute("data-pid")];
+    if (!p) return;
+    closeModal();
+    if (t.getAttribute("data-dup") === "open") {
+      var b = document.querySelector('[data-person="' + p.id + '"]'); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+      guardedOpen(p.dup.id);
+    } else personAct(t.getAttribute("data-dup"), p.id);
+  });
   function personAct(act, id) {
     post("/m/api/people/" + id + "/" + act).then(function (r) {
       var words = { add: ["Added", "They are in your contacts, with a reminder on the day you chose."],
@@ -337,11 +369,19 @@
   }
   function sortBy(key) { SORT = SORT.key === key ? { key: key, dir: -SORT.dir } : { key: key, dir: 1 }; renderCrm(); }
 
+  /* Search ignores accents and apostrophes on both sides: muller finds Müller, Müller finds muller, oneill finds O'Neill.
+     The words are matched here in the browser, over what the server already opened for this user: nothing new is stored. */
+  var FOLD_MAP = { "\u00f8": "o", "\u00df": "ss", "\u00e6": "ae", "\u0153": "oe", "\u0142": "l", "\u0111": "d", "\u00f0": "d", "\u00fe": "th" };
+  function fold(text) {
+    var t = String(text || "").toLowerCase();
+    try { t = t.normalize("NFKD"); } catch (e) { /* old browser: accents stay */ }
+    return t.replace(/[\u0300-\u036f]/g, "").replace(/['\u2019\u2018\u02bc`\u00b4]/g, "").replace(/[\u00f8\u00df\u00e6\u0153\u0142\u0111\u00f0\u00fe]/g, function (ch) { return FOLD_MAP[ch]; });
+  }
   function matchesQuery(c, q) {
     if (!q) return true;
-    var hay = [c.name, c.company, c.location, c.email, c.notes, c.follow_up, c.job_title].concat(c.emails || []).concat(c.tags || [])
-      .filter(Boolean).join(" ").toLowerCase();
-    return hay.indexOf(q) > -1;
+    var hay = fold([c.name, c.company, c.location, c.email, c.notes, c.follow_up, c.job_title].concat(c.emails || []).concat(c.tags || [])
+      .filter(Boolean).join(" "));
+    return hay.indexOf(fold(q)) > -1;
   }
   var PHONE_DAYS = 30;
   function isPhoneRecent(c) {                       /* the Mac's phone filter: added themselves in the last 30 days */

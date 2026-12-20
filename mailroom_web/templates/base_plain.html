@@ -50,7 +50,7 @@
 </header>
 {% if user and user.is_demo %}
 <div class="demo-banner" role="note"><span><strong>Demo</strong> &middot; made-up mail, nothing here is real.</span>
-  <a class="button primary" href="{{ demo_buy_url or '/login' }}">Buy Mailroom</a></div>
+  <a class="button primary" href="{{ demo_buy_url or '/login' }}">{{ demo_buy_label or 'Start the free beta' }}</a></div>
 {% endif %}
 <main id="main" tabindex="-1">
 {% block content %}{% endblock %}

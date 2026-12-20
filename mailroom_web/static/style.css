@@ -707,3 +707,5 @@ details.more { margin: var(--s3) 0; }
 .start-steps .actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .start-steps .actions form { margin: 0; }
 .start-steps li.done b { color: var(--muted); }
+/* The provider's "Open ... app password page" button: the words sit in the middle of the box, top to bottom. */
+.quick-open .button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; box-sizing: border-box; line-height: 1.3; }

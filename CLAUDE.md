@@ -413,6 +413,22 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   address carries `?v=<release>` may be kept by the browser; a user with their own words (rule 31) gets a private copy
   that is never kept (`&w=1` in its address); pages and API answers carry no such header. Tests: `tests/test_failures_b*.py`;
   `tests/bench_b12_b13.py` measures (not collected).
+- **Needs you (owner decision, Guy, 20 Dec 2026: "Make Needs you anyone I haven't answered yet").** ONE function decides it,
+  `conversations.waiting_on_you` (used by the Digest, the headline, the pile, the morning mail, the admin "oldest waiting" measure and
+  the contact card): a conversation needs you when its newest message is from a person (not list mail, not no-reply, not one of your
+  own addresses, no "never waiting" sender rule) and nobody on your side wrote in that conversation after it. A reply in any
+  connected mailbox's Sent folder (any mail app) or sent from Mailroom ends it; whether you ever wrote to that address does not matter
+  any more (the Mac's "written to before" test, `correspondents`, is gone from this rule). Handled, Remind me, corrections and
+  conversation rules work as before; a later message from the person puts it back. One pass over the stored rows, no per-row query.
+  The seeded note of the built-in Needs you shows today's meaning (`categories.shown_note`; the stored text is never rewritten, rule 32).
+  Tests: `tests/test_needs_you_rule.py`, `tests/test_digest.py`, `tests/test_today.py`, `tests/test_morning.py`.
+- **Persona walkthrough fixes (20 Dec 2026).** Links in a live-read message are made by `linkify.py` / `digest.js` (http and https only,
+  escaped, new tab, `rel="noopener noreferrer"`) and the message shows date and clock time in the user's zone; the Getting started card
+  sits below the Needs you rows; the Digest has no keyboard shortcuts (the Mac has none), only a skip link and focus on the next row after
+  Handled; Gmail/iCloud/Yahoo/Fastmail app passwords lose their spaces (other providers' passwords are kept as typed); + Opp on a
+  sender who is not in the CRM opens the dialog in its "add a new contact" face, Add makes both (nothing saved before Add); one
+  opportunity can be deleted (Undo); several possible duplicates share one box; import preview ticks "Keep both" rows and says how many
+  repeated rows were combined; Connected apps is always in the Settings list. Tests: `tests/test_browser_persona_fixes.py` (`-m browser`).
 - **One settings popup (20 Dec 2026, `docs/settings-popup/`).** The gear in the header opens Settings over the page you are on
   (`popup.js` fetches `/settings?fragment=1`); `/settings` draws the same popup in place and works without JavaScript (every page is
   in the HTML, only the open one is shown; list items are real links to `/settings?page=<id>`). Pages: Account, Mailboxes, Digest,

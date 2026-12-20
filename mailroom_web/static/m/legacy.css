@@ -637,3 +637,4 @@
 .legacy .start-steps .actions {display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center;}
 .legacy .start-steps .actions form {margin: 0;}
 .legacy .start-steps li.done b {color: var(--muted);}
+.legacy .quick-open .button {display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; box-sizing: border-box; line-height: 1.3;}

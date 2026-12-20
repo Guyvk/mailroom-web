@@ -24,11 +24,11 @@ from mailroom_web.tenant import TenantScope  # noqa: E402
 MAILS = [   # (sender, subject, days ago, list mail?)
     ("ana@studio-norte.example", "Quote for the spring catalogue", 2, False),     # a person: waits on you (mail not addressed to you, below, does not wait)
     ("tom@becker-bau.example", "Photos for Thursday", 3, False),
-    ("billing@weber-press.example", "Invoice 0042 is due", 1, False),               # money
+    ("billing@weber-press.example", "Invoice 0042 is due", 1, True),               # money (sent as list mail: a person's mail would wait in Needs you)
     ("news@letters.example", "This week in paper and print", 1, True),             # newsletters
     ("news@costa-films.example", "Ten links worth your time", 2, True),
-    ("hello@atelier-moreau.example", "Invitation: launch night", 1, False),         # events
-    ("support@bank.example", "Security alert: new login attempt", 1, False),        # security
+    ("hello@atelier-moreau.example", "Invitation: launch night", 1, True),         # events
+    ("support@bank.example", "Security alert: new login attempt", 1, True),        # security
 ]
 
 WAITS = {"Quote for the spring catalogue", "Photos for Thursday"}
@@ -107,7 +107,7 @@ def test_buckets_behave_like_the_mac(chromium, live, scheme):  # noqa: F811
         assert _of(page, "money")[2] == 1 and page.locator("#pills .pill.off").count() == 0
         page.evaluate("() => document.querySelector('#pills .pill:nth-child(5) .lbl').click()")
         page.wait_for_timeout(200)
-        top = page.evaluate("() => document.querySelector('#list .bucket:nth-child(5)').getBoundingClientRect().top")
+        top = page.evaluate("() => document.querySelectorAll('#list .bucket')[4].getBoundingClientRect().top")
         hdr = page.evaluate("() => document.querySelector('header').offsetHeight")
         assert hdr - 4 <= top <= hdr + 40, (top, hdr)                                                     # lands under the sticky header
         assert page.evaluate("() => document.querySelectorAll('#list .bhead.stuck').length") >= 1        # the bar says it floats

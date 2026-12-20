@@ -107,7 +107,7 @@ def test_summary_line_and_piles(site):
     u, mb = make_mailbox(site)
     for i in range(3):
         add(site, u, mb, f"n{i}@list.org", 1, "News", bulk=True)
-    add(site, u, mb, "bank@x.org", 1, "Your invoice", to="other@example.com", known=False)
+    add(site, u, mb, "bank@x.org", 1, "Your invoice", to="other@example.com", known=False, bulk=True)
     t = build(site)
     assert t["summary"] == "3 newsletters, 1 about money"
     assert set(classify.PILES) == {"people", "money", "security", "events", "newsletters", "other"}
@@ -152,7 +152,7 @@ def test_today_page_has_row_actions_and_key_help(site):
     add(site, u, mb, "a@x.org", 3, "ALPHA")
     page = c.get("/").text
     assert "Reply" in page and "Done" in page and "Later" in page
-    assert "Tomorrow" in page and "Next week" in page and 'id="help"' in page
+    assert "Tomorrow" in page and "Next week" in page  and 'id="help"' not in page
     assert "<script>" not in page          # no inline scripts (CSP)
 
 

@@ -70,7 +70,7 @@ def digest_json(scope, data, boxes):
     need = newest(need + [row(r) for r in handled_rows if r.pile == "needsyou"])
     cats = scope.categories()
     first = next(c for c in cats if c.kind == "needs_you")
-    buckets = [{"id": "needsyou", "name": first.name, "color": first.color, "note": first.note,
+    buckets = [{"id": "needsyou", "name": first.name, "color": first.color, "note": cat_mod.shown_note(first.kind, first.note),
                 "short": first.name.split(" & ")[0], "items": need}]
     hidden = 0
     for c in cats:

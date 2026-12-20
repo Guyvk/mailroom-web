@@ -8,7 +8,7 @@
   <h2 class="msubj">{{ msg.subject or "(no subject)" }}</h2>
   <dl class="mmeta">
     <dt>From</dt>
-    <dd>{{ msg.from_name or msg.from_addr }}{% if msg.from_name %} <span class="maddr">&lt;{{ msg.from_addr }}&gt;</span>{% endif %}{% if msg.date %} &middot; <time datetime="{{ msg.date.isoformat() }}">{{ msg.date|ago }}, {{ msg.date|when }}</time>{% endif %}</dd>
+    <dd>{{ msg.from_name or msg.from_addr }}{% if msg.from_name %} <span class="maddr">&lt;{{ msg.from_addr }}&gt;</span>{% endif %}{% if msg.date %} &middot; <time datetime="{{ msg.date.isoformat() }}">{{ msg.date|ago }}, {{ msg.date|full }}</time>{% endif %}</dd>
     {% if to_people %}<dt>To</dt><dd>{% for n, e in to_people %}{% if not loop.first %}, {% endif %}{{ n or e }}{% if n %} <span class="maddr">&lt;{{ e }}&gt;</span>{% endif %}{% endfor %}</dd>{% endif %}
     {% if cc_people %}<dt>Cc</dt><dd>{% for n, e in cc_people %}{% if not loop.first %}, {% endif %}{{ n or e }}{% if n %} <span class="maddr">&lt;{{ e }}&gt;</span>{% endif %}{% endfor %}</dd>{% endif %}
     {% if msg.direction == "inbox" %}
@@ -22,7 +22,7 @@
     <p class="error">{{ error }}</p>
     <pre class="txt">{{ msg.preview }}</pre>
   {% else %}
-    <pre class="txt">{{ text }}</pre>
+    <pre class="txt">{{ text|linkify }}</pre>
     <p class="mnote">Read live from your mailbox just now. Mailroom does not keep the full text.</p>
   {% endif %}
   <div class="macts">

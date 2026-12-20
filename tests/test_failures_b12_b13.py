@@ -28,10 +28,10 @@ def seeded(site, email="owner@example.com"):
         "waiting": add(site, u, mb, "ann@acme.example", 2, "Quote for the spring catalogue"),
         "waiting2": add(site, u, mb, "ben@acme.example", 4, "Can you call me"),
         "news": add(site, u, mb, "news@letters.example", 1, "This week in print", bulk=True, known=False),
-        "money": add(site, u, mb, "billing@shop.example", 1, "Invoice 0042 is due", known=False),
-        "moved": add(site, u, mb, "zed@zed.example", 1, "Hello", known=False),
-        "ruled": add(site, u, mb, "rule@rules.example", 1, "Gig on Friday", known=False),
-        "other": add(site, u, mb, "who@else.example", 3, "Hi there", known=False),
+        "money": add(site, u, mb, "billing@shop.example", 1, "Invoice 0042 is due", known=False, bulk=True),
+        "moved": add(site, u, mb, "zed@zed.example", 1, "Hello", known=False, bulk=True),
+        "ruled": add(site, u, mb, "rule@rules.example", 1, "Gig on Friday", known=False, bulk=True),
+        "other": add(site, u, mb, "who@else.example", 3, "Hi there", known=False, bulk=True),
     }
     with site.factory() as db:
         s = scope_of(site, db, email)
@@ -52,7 +52,7 @@ def old_filed_here(scope, msg, now):
     for r in list(data["waiting"]) + list(data["back"]):
         if r.key == key:
             first = next((c for c in scope.categories() if c.kind == "needs_you"), None)
-            return {"bucket": first.name if first else "Needs you", "reason": "you have written to this address before"}
+            return {"bucket": first.name if first else "Needs you", "reason": "the newest message is from a person and nobody has answered it"}
     labels = {mb.id: mb.label for mb in scope.mailboxes()}
     cb, why = classify.classify(msg.from_addr, msg.subject, msg.preview, msg.bulk)
     row = digest._row(msg, labels, cb, why)
@@ -83,7 +83,7 @@ def test_every_row_carries_the_same_filed_because_as_the_old_way(site):
             want = old_filed_here(s, s.message(mid), utcnow())
             assert rows[mid]["filed"] == want, mid
             reasons.add(want["reason"])
-    assert {"you have written to this address before", "you moved mail from this sender here",
+    assert {"the newest message is from a person and nobody has answered it", "you moved mail from this sender here",
             "one of your own bucket rules puts it here"} <= reasons
 
 

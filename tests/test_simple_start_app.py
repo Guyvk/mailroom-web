@@ -72,7 +72,7 @@ def test_new_account_is_not_offered_the_macs_disciplines_or_connected_apps_until
     c = site.login("new.test@gmail.com")
     assert _tag_meta(c)["mac_offer"] is False
     page = _settings(c)
-    assert 'id="sc-apps"' not in page and "Connected apps" not in page
+    assert 'id="spp-apps"' in page and "Connected apps" in page         # 20 Dec 2026: always in the Settings list
     assert 'id="tagroot"' in page                                        # tags themselves stay
     # reachable on purpose: the Help link, and then it stays because a token exists
     assert 'id="spp-apps"' in c.get("/settings?apps=1").text

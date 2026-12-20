@@ -140,3 +140,12 @@ def test_later_in_the_evening_west_of_utc_still_sleeps():
     when = today.later_dates(now, "America/Los_Angeles")["tomorrow"]
     from mailroom_web.datefmt import zone
     assert when.date() > now.astimezone(zone("America/Los_Angeles")).date()   # build_today compares calendar days
+
+
+def test_full_date_and_time_in_the_users_zone():
+    from datetime import datetime, timezone
+    from mailroom_web import datefmt
+    t = datetime(2026, 12, 15, 13, 5, tzinfo=timezone.utc)
+    assert datefmt.full(t, "UTC") == "Tue 15 Dec 2026, 13:05"
+    assert datefmt.full(t, "Europe/Amsterdam") == "Tue 15 Dec 2026, 14:05"
+    assert datefmt.full(None, "UTC") == ""

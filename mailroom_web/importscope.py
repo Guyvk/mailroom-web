@@ -48,14 +48,14 @@ class ImportMixin:
                                                       ImportDraft.user_id == self.user.id))
 
     def create_draft(self, *, kind, label, stage="preview", headers=None, rows=None, mapping=None,
-                     records=None, no_replace=False):
+                     records=None, no_replace=False, combined=0):
         """Returns the raw token that names the draft (only its hash is stored)."""
         self._prune_drafts()
         raw = security.new_token()
         self.db.add(ImportDraft(
             user_id=self.user.id, token_hash=security.hash_token(raw), kind=kind,
             source_label=(label or "")[:200], stage=stage, headers_json=json.dumps(headers or []),
-            rows_json=json.dumps(rows or []), mapping_json=json.dumps(mapping or []),
+            rows_json=json.dumps(rows or ([{"combined": combined}] if combined else [])), mapping_json=json.dumps(mapping or []),
             records_json=json.dumps(records or []), no_replace=no_replace))
         self.db.commit()
         return raw
@@ -73,9 +73,9 @@ class ImportMixin:
         self.db.execute(delete(ImportDraft).where(ImportDraft.id == d.id, ImportDraft.user_id == self.user.id))
         self.db.commit()
 
-    def draft_to_preview(self, d, records):
+    def draft_to_preview(self, d, records, combined=0):
         d.records_json = json.dumps(records)
-        d.rows_json = "[]"
+        d.rows_json = json.dumps([{"combined": combined}]) if combined else "[]"
         d.stage = "preview"
         self.db.commit()
 

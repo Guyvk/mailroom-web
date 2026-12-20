@@ -237,3 +237,32 @@ footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;displ
 .start-steps li.done b{opacity:.6}
 .start-steps .ok{color:var(--accent);font-size:13px;margin-left:6px}
 .start-card .btn,.start-steps .btn{text-decoration:none;display:inline-block;min-height:44px;box-sizing:border-box}
+
+/* Skip link (20 Dec 2026): first stop for the Tab key, shown only while it has the focus. */
+.skiplink{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--surface);color:var(--text,inherit);padding:12px 16px;border:1px solid var(--border);border-radius:10px;min-height:44px;box-sizing:border-box}
+.skiplink:focus{left:8px}
+
+/* CRM list on a phone (20 Dec 2026): name above address, both free to wrap, instead of cut off with "...". */
+@media (max-width:600px){
+  .crow{grid-template-columns:16px 14px minmax(0,1fr) auto;grid-template-areas:"pk tk nm st" "pk tk ad st";
+    row-gap:2px;align-items:start;padding-top:10px;padding-bottom:10px}
+  .withrem .crow{grid-template-columns:16px 14px minmax(0,1fr) auto}
+  .crow .pickcell{grid-area:pk}.crow .tick{grid-area:tk}.crow .nm{grid-area:nm}.crow .ad{grid-area:ad}.crow .st{grid-area:st}
+  .crow .nm,.crow .ad{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  .crow .xc,.crow .rm{grid-column:3 / -1}
+  .crow .st{max-width:96px;flex-wrap:wrap;justify-content:flex-end}
+}
+
+/* Phone (20 Dec 2026): nothing may sit on top of row text or buttons. The sticky pile title is solid, and the Feedback
+   button leaves the content: it is an ordinary link at the end of the page, not a bubble floating over it. */
+@media (max-width:899px){
+  .bhead{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+  footer#foot a.feedback-fab{position:static;display:inline-flex;margin:8px 10px 8px 0;box-shadow:none}
+  footer#foot{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Several possible duplicates share ONE box (20 Dec 2026): each person has their own three buttons under their lines. */
+.dupitem{border-top:1px solid var(--border);padding:8px 0}
+.dupitem p{margin:4px 0}
+.dupacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.dupacts .btn{min-height:44px}

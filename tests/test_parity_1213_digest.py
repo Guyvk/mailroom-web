@@ -79,15 +79,14 @@ def test_security_money_events_come_before_list_mail_and_noreply():
     assert classify.classify("a@y.com", "Hello", "", False)[0] == "people"
 
 
-# 6. Needs you = people you have written to
-def test_needs_you_is_people_you_have_written_to(site):
+# 6. Needs you = a person wrote last and nobody answered (20 Dec 2026; whether you wrote to them before does not matter)
+def test_needs_you_is_people_nobody_has_answered(site):
     u, mb = make_mailbox(site)
     add(site, u, mb, "friend@x.org", 1)                        # known (an older mail of yours is seeded)
-    add(site, u, mb, "cold@pitch.org", 1, known=False)
+    add(site, u, mb, "cold@pitch.org", 1, known=False)         # a first-time sender
     t = build(site)
-    assert [r.from_addr for r in t["waiting"]] == ["friend@x.org"]
-    assert "cold@pitch.org" in [r.from_addr for rows in t["pile_rows"].values() for r in rows]
-    assert classify.is_correspondent("info@shop.org", 1) is False and classify.is_correspondent("info@shop.org", 2)
+    assert sorted(r.from_addr for r in t["waiting"]) == ["cold@pitch.org", "friend@x.org"]
+    assert [r for rows in t["pile_rows"].values() for r in rows] == []
 
 
 # 5. handled mail is found by search: it is sent flagged, and counted

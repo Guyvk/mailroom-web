@@ -444,7 +444,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         from . import digest
         key = ctx["keys"].get(msg.id, msg.thread_id or f"msg{msg.id}")
         if key in ctx["need_keys"]:
-            return {"bucket": ctx["need_name"], "reason": "you have written to this address before"}
+            return {"bucket": ctx["need_name"], "reason": "the newest message is from a person and nobody has answered it"}
         cb, why = classify.classify(msg.from_addr, msg.subject, msg.preview, msg.bulk)
         row = digest._row(msg, ctx["labels"], cb, why)
         b = ctx["sorter"].bucket_for(row)

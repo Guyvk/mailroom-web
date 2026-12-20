@@ -82,8 +82,12 @@ def test_pipeline_from_a_message_asks_for_a_contact_then_opens_the_dialog(chromi
         from mailroom_web import worker
         worker.scan_contacts(live.factory, live.settings, live.box, {u})        # b13: the worker scans after a sync
         page.goto(live.url + f"/m/pipeline?message={stranger}")
-        page.get_by_text("Not in the CRM yet").wait_for()
-        assert "Press + CRM" in page.inner_text("#toasts")
+        page.locator("#opp_ncname").wait_for()                       # one step: add them and make the opportunity
+        assert page.input_value("#opp_ncname") == "Who Else" and page.input_value("#opp_ncemail") == "who@nobody.example"
+        assert "Not in the CRM yet" in page.inner_text("#modal")
+        page.locator("#mFoot .primary").dispatch_event("click")
+        page.locator(".pcard").first.wait_for()
+        assert "Who Else was added to the CRM." in page.inner_text("#toasts")
         page.goto(live.url + f"/m/pipeline?message={known}")
         page.locator("#opp_title").wait_for()
         assert page.input_value("#opp_title") == "Brochure layout"
@@ -95,7 +99,7 @@ def test_pipeline_from_a_message_asks_for_a_contact_then_opens_the_dialog(chromi
         page.locator("#panel.on").wait_for()
         assert page.locator("#opp_title").count() == 0
         ps = ctx.request.get(live.url + "/m/api/pipeline").json()["projects"]
-        assert len(ps) == 1
+        assert len(ps) == 2                                        # the stranger's, made in one step, and Sam's
         assert not errors
     finally:
         ctx.close()

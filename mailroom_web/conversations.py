@@ -1,9 +1,9 @@
 """Group stored messages into conversations and decide who is waiting on you.
 
-A conversation is "waiting on you" when its last message is from someone else,
-a person (not no-reply, bulk, list or automated mail), and you are in To or Cc.
-It clears by itself when a later message from one of your own addresses shows
-up in Sent (from any app). Threading: Message-ID / In-Reply-To / References
+A conversation is "waiting on you" when its newest message is from a person
+(not no-reply, bulk, list or automated mail) and nobody on your side wrote
+after it. It clears by itself when a later message from one of your own
+addresses shows up in Sent (from any app) or goes out from Mailroom. Threading: Message-ID / In-Reply-To / References
 (stored as thread_id); a reply with no such headers falls back to the same
 subject plus a shared person.
 """
@@ -85,46 +85,36 @@ class Waiting:
     days: int
 
 
+def is_person_mail(m, own, rules_sender=frozenset()):
+    """True when stored message `m` is mail from a person that can wait on you: it arrived (not sent), is not list
+    mail, not from a no-reply address, not from one of your own addresses, and the sender has no "never waiting" rule."""
+    addr = (m.from_addr or "").lower()
+    return bool(m.direction == "inbox" and addr and addr not in own and addr not in rules_sender
+                and not m.bulk and not classify.is_noreply(addr))
+
+
 def waiting_on_you(messages, own, now, rules_conv=frozenset(), rules_sender=frozenset(),
-                   max_age_days=None, keep_keys=frozenset(), vip=frozenset(), correspondents=None):
+                   max_age_days=None, keep_keys=frozenset(), vip=frozenset()):
     """messages: inbox + sent rows of one user. own: lowercase own addresses.
-    With `correspondents` ({address: sends}, the Mac's definition of Needs you) a conversation needs you when it holds
-    a message that is not list mail, from an address you have written to before (role addresses need two sends), that
-    Handled does not cover; writing back does not end it, Handled does."""
+
+    THE rule for Needs you (owner decision of 20 Dec 2026), used by the Digest, the headline, the pile, the morning
+    mail and the admin measure alike: a conversation needs you when its newest message is from a person (not list
+    mail, not no-reply, not you) and nobody on your side wrote in that conversation after it. A reply in any of your
+    mailboxes' Sent folders (whatever mail app wrote it) or sent from Mailroom is a later message of yours and ends
+    it. Whether you ever wrote to that address before does not matter. Handled ends it until the person writes
+    again. One pass over the rows, no per-row query."""
     keys = thread_keys(messages, own)
-    groups = {}
+    newest = {}
     for m in messages:
-        groups.setdefault(keys[m.id], []).append(m)
+        k = keys[m.id]
+        cur = newest.get(k)
+        if cur is None or (_when(m), m.id) > (_when(cur), cur.id):
+            newest[k] = m
     out = []
-    for key, msgs in groups.items():
-        if correspondents is not None:
-            cand = [m for m in msgs if m.direction == "inbox" and not m.bulk and not handled(rules_conv, key, m)
-                    and (m.from_addr or "").lower() not in own
-                    and classify.is_correspondent((m.from_addr or "").lower(), correspondents.get((m.from_addr or "").lower(), 0))]
-            if not cand:
-                continue
-            last = max(cand, key=lambda m: (_when(m), m.id))
-            addr = last.from_addr.lower()
-            if addr in rules_sender:
-                continue
-            when = _when(last)
-            days = max(0, (now - when).days)
-            if max_age_days is not None and days > max_age_days and key not in keep_keys and addr not in vip:
-                continue
-            out.append(Waiting(last, key, when, days))
+    for key, last in newest.items():
+        if not is_person_mail(last, own, rules_sender) or handled(rules_conv, key, last):
             continue
-        last = max(msgs, key=lambda m: (_when(m), m.id))
-        if handled(rules_conv, key, last):
-            continue
-        # A later message of yours in Sent (any direction=sent row) ends it.
-        if last.direction != "inbox":
-            continue
-        addr = (last.from_addr or "").lower()
-        if (not addr or addr in own or addr in rules_sender or last.bulk
-                or classify.is_noreply(addr)):
-            continue
-        if not (_people(last) - {addr}) & own:
-            continue                                   # you are not in To/Cc
+        addr = last.from_addr.lower()
         when = _when(last)
         days = max(0, (now - when).days)
         if max_age_days is not None and days > max_age_days and key not in keep_keys and addr not in vip:

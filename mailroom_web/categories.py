@@ -34,7 +34,14 @@ PALETTE = ("#00e599", "#f5c563", "#a78bfa", "#6366f1", "#94a3b8", "#86efac", "#6
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 UNDO_KEEP_DAYS = 30
 
-NEEDS_NOTE = "Not list mail, and from an address you have written to before — or a thread you named by hand."
+OLD_NEEDS_NOTE = "Not list mail, and from an address you have written to before — or a thread you named by hand."
+NEEDS_NOTE = "A person wrote last and nobody on your side has answered yet — or a thread you named by hand."
+
+
+def shown_note(kind, note):
+    """The words shown for a category note. The built-in Needs you note as it was seeded before 20 Dec 2026 is
+    shown with today's meaning; the stored text is never changed (invariant 32), and a note the user edited is left."""
+    return NEEDS_NOTE if kind == "needs_you" and note == OLD_NEEDS_NOTE else note
 # (key, name, colour, note, kind, [(field, value)]) in the Mac's order. The six piles of the app before
 # slice 43: each starter category holds one built-in detector that is exactly what classify() decided,
 # so a user who never opens Settings sees the same sorting as before. Music and Product are the Mac's two other piles: they are
