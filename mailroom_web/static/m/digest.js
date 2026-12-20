@@ -565,11 +565,10 @@
   }
   function track(row) {
     if (row.opp_url) { window.location.href = row.opp_url; return; }       /* already an opp: open it, never a second one */
-    /* The Mac's trackOpp: the sender must already be a contact; then the pipeline opens its New opportunity dialog
-       for this message (nothing is made until Add is pressed there). */
+    /* The Mac's trackOpp: the pipeline opens its New opportunity dialog for this message (nothing is made until Add
+       is pressed there). A sender not in the CRM yet is added in the same step by that dialog. */
     getJson("/m/api/messages/" + row.id + "/opp-seed").then(function (s) {
       if (s.opp_id) { window.location.href = "/m/pipeline?opp=" + s.opp_id; return; }
-      if (!s.contact_id) { toast("bad", "Not in the CRM yet", (s.sender || row.from || "This sender") + "\nPress + CRM on the message first, then + Opp."); return; }
       window.location.href = "/m/pipeline?message=" + encodeURIComponent(row.id);
     }).catch(failed);
   }

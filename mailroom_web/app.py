@@ -1216,7 +1216,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         cid = scope.contact_ids_by_email().get(addr) if addr else None
         title = conversations._PREFIX_RE.sub("", msg.subject or "").strip()
         return JSONResponse({"opp_id": 0, "opp_title": "", "contact_id": cid or 0, "title": title,
-                             "sender": msg.from_name or msg.from_addr or "", "date": ""})
+                             "sender": msg.from_name or msg.from_addr or "", "date": "",
+                             "name": msg.from_name or "", "email": addr})
 
     # Events: Add to calendar and "This is not an invitation" (the Mac's /mail/calendar, /mail/calendar/skip). The rules read
     # the stored subject and 200-character preview; the user checks every field; the answer is a .ics the browser saves
@@ -2683,6 +2684,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                      smtp_port: str = Form("587"), mailbox_id: str = Form(""),
                      scope=Depends(scope_for)):
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if errors:
             return JSONResponse({"ok": False, "message": errors[0]})
         if mailbox_id.isdigit() and scope.mailbox(int(mailbox_id)).auth_type == "microsoft":
@@ -2702,6 +2704,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                        smtp_port: str = Form("587"), provider: str = Form(""),
                        scope=Depends(scope_for)):
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if not password:
             errors.append("Enter the mailbox password (an app password works best).")
         if (providers.is_microsoft_host(data["imap_host"])
@@ -2750,6 +2753,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                        scope=Depends(scope_for)):
         box = scope.mailbox(mailbox_id)
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
+        password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if errors:
             return render(request, "mailbox_form.html", user=scope.user, box=box, advanced_open=True,
                           form=data, errors=errors, status=400, note=providers.APP_PASSWORD_NOTE)

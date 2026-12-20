@@ -176,3 +176,22 @@ def test_the_mailbox_form_has_a_test_connection_button_that_posts_what_is_typed(
     assert 'id="mailbox-test"' in form and "Test connection" in form and 'data-url="/mailboxes/test"' in form
     js = open("mailroom_web/static/app.js").read()
     assert "mailbox-test" in js and "Tested as typed; nothing was saved." in js
+
+
+def test_spaces_are_stripped_from_gmail_icloud_yahoo_fastmail_app_passwords_only(site):
+    c = site.login("a@example.com")
+    for host in ("imap.gmail.com", "imap.mail.me.com", "imap.mail.yahoo.com", "imap.fastmail.com"):
+        r = site.post(c, "/mailboxes/test", dict(imap_host=host, username="u@test.org", password="abcd efgh  ijkl\tmnop"))
+        assert r.json()["ok"] is True and site.tested[-1]["password"] == "abcdefghijklmnop", host
+    site.post(c, "/mailboxes/test", dict(imap_host="imap.other.org", username="u@test.org", password="abcd efgh"))
+    assert site.tested[-1]["password"] == "abcd efgh"              # any other provider: exactly as typed
+    r = site.post(c, "/mailboxes", dict(label="G", imap_host="imap.gmail.com", imap_port="993", username="g@gmail.com",
+                                        password="abcd efgh ijkl mnop", smtp_host="smtp.gmail.com", smtp_port="587"))
+    assert r.status_code == 303 and site.tested[-1]["password"] == "abcdefghijklmnop"
+    with site.factory() as db:
+        mb_id = db.scalar(select(Mailbox.id))
+    from mailroom_web.tenant import TenantScope
+    from mailroom_web.models import User
+    with site.factory() as db:
+        user = db.scalar(select(User).where(User.email == "a@example.com"))
+        assert TenantScope(db, user, site.settings, site.box).saved_password(mb_id) == "abcdefghijklmnop"
