@@ -61,6 +61,32 @@
     return t && t !== r.date ? t : (r.day ? r.day + " " + r.time : "");
   }
 
+  /* Web addresses in a message become links: http and https only, escaped (text nodes), a new tab, noopener.
+     Mirrors mailroom_web/linkify.py. Nothing else (javascript:, data:, mailto:) is ever made into a link. */
+  function linkify(node, text) {
+    node.textContent = "";
+    var re = /https?:\/\/[^\s<>"'`]+/gi, pos = 0, m;
+    while ((m = re.exec(text))) {
+      var url = m[0], tail = "";
+      while (url && ".,;:!?)]}>\u2019\u201d".indexOf(url.slice(-1)) >= 0) {
+        if (url.slice(-1) === ")" && url.split("(").length >= url.split(")").length) break;
+        tail = url.slice(-1) + tail; url = url.slice(0, -1);
+      }
+      var ok = false;
+      try { var u = new URL(url); ok = (u.protocol === "http:" || u.protocol === "https:") && !!u.host && url.length <= 2000; } catch (e) { ok = false; }
+      if (!ok) continue;
+      node.appendChild(document.createTextNode(text.slice(pos, m.index)));
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = url;
+      node.appendChild(a);
+      node.appendChild(document.createTextNode(tail));
+      pos = m.index + m[0].length;
+    }
+    node.appendChild(document.createTextNode(text.slice(pos)));
+  }
+  /* The exact date and clock time in the user's zone, beside the relative words in the row. */
+  function fullWhen(r) { return r.date && window.MrDates && MrDates.full ? MrDates.full(r.date) : ""; }
+
   /* ---- toasts (left column, like the Mac) ---- */
   function toast(kind, title, text, actions, node, opts) {
     opts = opts || {};
@@ -1163,7 +1189,8 @@
       fetch("/m/api/messages/" + r.id + "?filed=row", { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (x) { if (!x.ok) throw new Error("http"); return x.json(); })
         .then(function (d) {
-          pre.textContent = d.error || d.text || "No plain-text body.";
+          if (d.error || !d.text) pre.textContent = d.error || "No plain-text body."; else linkify(pre, d.text);
+          if (fullWhen(r) && !mb.querySelector(".mdate")) mb.insertBefore(el("div", "mdate", fullWhen(r)), pre);
           pre.setAttribute("data-loaded", "1");
           r.signoff = d.signoff || "";
           openedExtras(mb, pre, d, trackBtn, r);

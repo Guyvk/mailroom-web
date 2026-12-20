@@ -146,7 +146,7 @@
     head.appendChild(tools);
     box.appendChild(head);
     box.appendChild(textField(c, "note", "Short note", 200));
-    if (c.kind === "needs_you") box.appendChild(el("p", "hint show", "Mail from people who know you and wait for your answer. It is decided by Mailroom, so it has no rules; you can rename and recolour it."));
+    if (c.kind === "needs_you") box.appendChild(el("p", "hint show", "People who wrote to you and have not had an answer yet. It is decided by Mailroom, so it has no rules; you can rename and recolour it."));
     else if (c.kind === "catch_all") box.appendChild(el("p", "hint show", "Everything no bucket claimed. It has no rules and always stays last."));
     else {
       c.rules.forEach(function (r) { box.appendChild(ruleRow(c, r)); });

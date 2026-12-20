@@ -90,7 +90,7 @@ class CategoryMixin:
     def categories_json(self) -> list:
         labels = {m.id: m.label for m in self.mailboxes()}
         rules = self.category_rules()
-        return [{"id": c.id, "bid": cat_mod.bid(c), "name": c.name, "color": c.color, "note": c.note,
+        return [{"id": c.id, "bid": cat_mod.bid(c), "name": c.name, "color": c.color, "note": cat_mod.shown_note(c.kind, c.note),
                  "hidden": bool(c.hidden), "kind": c.kind,
                  "rules": [{"id": r.id, "field": r.field, "value": r.value,
                             "text": cat_mod.describe_rule(r.field, r.value, labels)} for r in rules.get(c.id, [])]}

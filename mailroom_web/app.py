@@ -27,7 +27,7 @@ from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
 from .models import utcnow
-from . import security, datefmt, crypto, supportview
+from . import security, datefmt, crypto, supportview, linkify as linkify_mod
 from .security import SecretBox, csrf_ok, csrf_token_for, hash_token, new_token
 from . import prefs as prefs_mod, words as words_mod
 from .tenant import MailboxLimitReached, TenantScope
@@ -121,6 +121,12 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         """The Mac's date wording in the signed-in user's time zone (slice 63); templates pass `tz` through render()."""
         return datefmt.fmt(when, utcnow(), context.get("tz") or "UTC", with_time)
 
+    @pass_context
+    def _full(context, when):
+        return datefmt.full(when, context.get("tz") or "UTC")
+
+    templates.env.filters["full"] = _full
+    templates.env.filters["linkify"] = linkify_mod.linkify
     templates.env.filters["stamp"] = _when        # kept name: older templates use it
     templates.env.filters["when"] = _when
     templates.env.filters["day"] = pass_context(lambda context, when: _when(context, when, False))

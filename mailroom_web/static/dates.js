@@ -54,5 +54,12 @@
   /* The hour (0-23) now, in the same zone: a reminder comes back at 07:00, so today is still pickable before that. */
   function nowHour() { return parseInt(parts(new Date(), zone()).hh, 10); }
   function on(text) { return /^(today|tomorrow|yesterday)( |$)/.test(text) ? text : "on " + text; }
-  window.MrDates = { fmt: fmt, on: on, todayIso: todayIso, nowHour: nowHour };
+  /* "Tue 15 Dec 2026, 14:05" in the user's zone: the exact moment, shown next to the relative words. */
+  function full(value) {
+    var dt = new Date(String(value || ""));
+    if (isNaN(dt.getTime())) return "";
+    var p = parts(dt, zone());
+    return DAYS[new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()] + " " + p.d + " " + MONTHS[p.m - 1] + " " + p.y + ", " + p.hh + ":" + p.mm;
+  }
+  window.MrDates = { fmt: fmt, full: full, on: on, todayIso: todayIso, nowHour: nowHour };
 })();

@@ -107,7 +107,7 @@ def test_summary_line_and_piles(site):
     u, mb = make_mailbox(site)
     for i in range(3):
         add(site, u, mb, f"n{i}@list.org", 1, "News", bulk=True)
-    add(site, u, mb, "bank@x.org", 1, "Your invoice", to="other@example.com", known=False)
+    add(site, u, mb, "bank@x.org", 1, "Your invoice", to="other@example.com", known=False, bulk=True)
     t = build(site)
     assert t["summary"] == "3 newsletters, 1 about money"
     assert set(classify.PILES) == {"people", "money", "security", "events", "newsletters", "other"}

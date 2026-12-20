@@ -65,3 +65,13 @@ def fmt(when, now, tz_name="UTC", with_time=True) -> str:
 def on(text: str) -> str:
     """"on 13 Nov" but "today" / "tomorrow" / "yesterday" stand alone."""
     return text if text in ("today", "tomorrow", "yesterday") or text.startswith("today ") else f"on {text}"
+
+
+def full(when, tz_name="UTC") -> str:
+    """The exact moment in the user's own zone next to the relative words: "Tue 15 Dec 2026, 14:05". Empty if none."""
+    if not isinstance(when, datetime):
+        return ""
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    local = when.astimezone(zone(tz_name))
+    return f"{DAYS[local.weekday()]} {local.day} {MONTHS[local.month - 1]} {local.year}, {local:%H:%M}"

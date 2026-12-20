@@ -157,14 +157,13 @@ def build_today(scope, now: datetime, tz_name: str = ""):
     pile_keys = scope.thread_keys_all() if (reminders or rules_conv) and data["recent"] else {}
     handled_rows = []
     msgs = {m.id: m for m in scope.messages("inbox")} if rules_conv else {}
-    corr = scope.correspondents() if rules_conv else {}
+    own = scope._own_addresses(scope.messages('sent') + list(msgs.values())) if rules_conv else set()
     for r in data["recent"]:
         key = pile_keys.get(r.message_id, "")
         if key and key in rules_conv and conversations.handled(rules_conv, key, msgs[r.message_id]):
             # Handled: out of every count, but kept to be found by search and shown struck through (the Mac's rows).
             r.done = True
-            a = (r.from_addr or "").lower()
-            mine = not r.bulk and classify.is_correspondent(a, corr.get(a, 0))
+            mine = conversations.is_person_mail(msgs[r.message_id], own)
             r.pile = "needsyou" if mine else pile_of_row(r, sorter)
             handled_rows.append(r)
             continue
