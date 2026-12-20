@@ -345,3 +345,130 @@ def test_a_locked_account_still_reaches_your_data(site):
     c = s.login("a@example.com")
     r = c.get("/data")
     assert r.status_code == 200 and "Download my data" in r.text
+
+
+# ---- rule 32 at the whole-account level: looking at and saving every page unchanged moves nothing ---------------------
+
+from html.parser import HTMLParser  # noqa: E402
+
+
+class _Forms(HTMLParser):
+    """The forms of one chunk of HTML, as a browser would post them (no passwords, no buttons, only what is ticked)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.forms, self.cur, self.sel, self.area = [], None, None, None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form":
+            self.cur = {"action": a.get("action", ""), "fields": []}
+            self.forms.append(self.cur)
+        elif self.cur is None:
+            return
+        elif tag == "input" and a.get("name"):
+            t = (a.get("type") or "text").lower()
+            if t in ("password", "submit", "button", "file"):
+                return
+            if t in ("checkbox", "radio") and "checked" not in a:
+                return
+            self.cur["fields"].append((a["name"], a.get("value", "on") if t in ("checkbox", "radio") else a.get("value", "")))
+        elif tag == "select" and a.get("name"):
+            self.sel = [a["name"], None, None]
+        elif tag == "option" and self.sel is not None:
+            if self.sel[2] is None:
+                self.sel[2] = a.get("value", "")
+            if "selected" in a:
+                self.sel[1] = a.get("value", "")
+        elif tag == "textarea" and a.get("name"):
+            self.area = [a["name"], ""]
+
+    def handle_data(self, data):
+        if self.area is not None:
+            self.area[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.cur = None
+        elif tag == "select" and self.sel is not None and self.cur is not None:
+            self.cur["fields"].append((self.sel[0], self.sel[1] if self.sel[1] is not None else (self.sel[2] or "")))
+            self.sel = None
+        elif tag == "textarea" and self.area is not None and self.cur is not None:
+            self.cur["fields"].append((self.area[0], self.area[1].lstrip("\n")))
+            self.area = None
+
+
+SAVE_ACTIONS = ("/settings", "/settings/prefs", "/settings/ai", "/settings/ai/sort", "/settings/intake", "/settings/welcome", "/data/monthly")
+
+
+def test_looking_at_and_saving_every_page_unchanged_leaves_everything_the_user_made(tmp_path):
+    from sqlalchemy import create_engine, inspect, text
+    from .conftest import Site
+    from .test_user_owned import EXTRA, build_account, only_added
+
+    url = f"sqlite:///{tmp_path / 'u.db'}"
+    site = Site(database_url=url)
+    build_account(site)
+    tables = ["categories", "category_rules", "pile_rules", "sender_rules", "conversation_rules", "tags", "contact_fields",
+              "boards", "board_stages", "board_outcomes", "user_prefs", "welcome_settings", "intake_settings", "ai_keys"]
+
+    def dump():
+        out = {}
+        eng = create_engine(url)
+        with eng.connect() as conn:
+            names = set(inspect(conn).get_table_names())
+            for t in tables:
+                if t in names:
+                    out[t] = [tuple(v for k, v in r.items() if not k.endswith("_at")) for r in conn.execute(text(f"select * from {t} order by id")).mappings()]
+            for label, sql in EXTRA:
+                out[label] = [tuple(r) for r in conn.execute(text(sql)).all()]
+        eng.dispose()
+        return out
+
+    def user():
+        from mailroom_web.models import User
+        with site.factory() as db:
+            return db.query(User).filter_by(email="owner@example.com").one().id
+
+    c = site.login("owner@example.com")
+    with site.factory() as db:
+        u = db.query(User).filter_by(email="owner@example.com").one()
+        row_before = (u.morning_enabled, u.morning_time, u.timezone, u.ai_enabled, u.ai_sort_enabled, u.export_monthly)
+    before = dump()
+    for p in PAGES:                                                           # just looking: nothing moves
+        assert c.get(f"/settings?page={p}").status_code == 200
+    for u_ in ("/settings?fragment=1", "/m/today", "/m/crm", "/m/pipeline", "/getting-started", "/start"):
+        assert c.get(u_).status_code == 200
+    assert dump() == before, "looking"
+    html = c.get("/settings").text
+    posted = 0
+    for p in PAGES:
+        if f'id="spp-{p}"' not in html:
+            continue
+        sec = section(html, p)
+        parser = _Forms(); parser.feed(sec)
+        for f in parser.forms:
+            if f["action"] not in SAVE_ACTIONS and not re.fullmatch(r"/settings/boards/\d+/save", f["action"]):
+                continue
+            r = site.post(c, f["action"], dict_of(f["fields"]))
+            assert r.status_code in (303, 200), (p, f["action"], r.status_code, r.text[:300])
+            posted += 1
+    assert posted >= 8
+    after = dump()
+    for t in ("board_stages", "board_outcomes"):          # the board's own save writes its rows again: same values, new row numbers
+        assert sorted(r[1:] for r in after.pop(t)) == sorted(r[1:] for r in before.pop(t)), t
+    only_added(before, after, "saving every page as it was")
+    with site.factory() as db:
+        u = db.query(User).filter_by(email="owner@example.com").one()
+        assert (u.morning_enabled, u.morning_time, u.timezone, u.ai_enabled, u.ai_sort_enabled, u.export_monthly) == row_before
+
+
+def dict_of(pairs):
+    """Form pairs to a dict; a name that comes twice (the board's stage rows) is sent as a list."""
+    out = {}
+    for k, v in pairs:
+        out.setdefault(k, []).append(v)
+    return {k: (v if len(v) > 1 else v[0]) for k, v in out.items()}
+
+
+from mailroom_web.models import User  # noqa: E402,F401

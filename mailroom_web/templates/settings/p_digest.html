@@ -6,4 +6,4 @@
 {% for r in never %}<div class="srow"><span class="ssub">{{ r.address }}</span><span class="swho">never needs a reply</span><span class="swhen">{{ r.created_at|day }}</span><button class="sdrop" type="button" data-post="/m/api/rules/sender/{{ r.id }}/undo" title="Bring it back" aria-label="Bring this sender back">&times;</button></div>{% endfor %}
 {% if not corrections and not never %}<p class="hint show">No corrections yet.</p>{% endif %}
 <h4 class="spsub">Handled</h4>
-<div class="opt"><input type="checkbox" id="showDone"><span class="t">Keep handled mail in the Digest <span class="d">Struck through and faded, rather than gone. The list of what you handled is on the Digest.</span></span></div>
+<label class="opt sw-row" for="showDone"><span class="t">Keep handled mail in the Digest <span class="d">Struck through and faded, rather than gone. The list of what you handled is on the Digest. Remembered in this browser.</span></span><input class="sw" type="checkbox" role="switch" id="showDone"></label>
