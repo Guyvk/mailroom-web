@@ -193,12 +193,20 @@ def key_for_host(host: str) -> str:
     return "other"
 
 
-def _login_refused(host: str) -> str:
-    """What to do when the server said no to the login, for the provider this server belongs to."""
+def _login_refused(host: str, adding: bool = False) -> str:
+    """What to do when the server said no to the login, for the provider this server belongs to. `adding` is the
+    two-step Add a mailbox screen, which talks about the code the person just pasted."""
     lead = "The server did not accept that username and password. "
     key = key_for_host(host)
-    if key in ("gmail", "icloud", "yahoo", "fastmail"):
+    if adding and key in ("gmail", "icloud", "yahoo", "fastmail"):
         return PROVIDERS[key].refused
+    if key == "gmail":
+        return (lead + "Gmail needs an app password (the 16 letters Google shows you), not your everyday "
+                "Google password. With a work or school Google account your administrator may have "
+                "switched app passwords off: ask them, or connect another mailbox.")
+    if key in ("icloud", "yahoo", "fastmail"):
+        return (lead + f"{PROVIDERS[key].name} needs an app password, not your everyday password. "
+                "Make a new one and paste it here.")
     if not (host or "").strip():
         return (lead + "Use your full email address as the username. Gmail, iCloud, Yahoo and Fastmail need "
                 "an app password, not your everyday password.")
@@ -233,7 +241,7 @@ def plain_sync_error(raw: str, host: str = "") -> str:
     return out + " Open Mailboxes to fix it."
 
 
-def plain_error(raw: str, host: str = "") -> str:
+def plain_error(raw: str, host: str = "", adding: bool = False) -> str:
     """Turn a technical test-connection message into a sentence to act on.
     Never echoes server text (it can contain names or addresses). `host` is the incoming server the
     user typed (or the preset): it only picks the advice for a refused login."""
@@ -251,7 +259,7 @@ def plain_error(raw: str, host: str = "") -> str:
     if "private network" in text:
         return "That server address points inside a private network, which is not allowed."
     if "rejected the login" in text or "refused the login" in text:
-        return _login_refused(host)
+        return _login_refused(host, adding)
     m = re.search(r"could not connect to (\S+?):(\d+)", text)
     if m and key_for_host(host) != "other":
         return (f"Mailroom could not reach {PROVIDERS[key_for_host(host)].name} just now. "

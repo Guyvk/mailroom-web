@@ -632,8 +632,7 @@
 .legacy .start-steps .actions {display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center;}
 .legacy .start-steps .actions form {margin: 0;}
 .legacy .start-steps li.done b {color: var(--muted);}
-.legacy /* Add a mailbox, .legacy two steps: the address as text, .legacy one picture, .legacy one main button. */
-.addr {margin: 0 0 var(--s3); font-weight: 600; overflow-wrap: anywhere;}
+.legacy .addr {margin: 0 0 var(--s3); font-weight: 600; overflow-wrap: anywhere;}
 .legacy .addr .change, .legacy .quiet a {font-weight: 400; font-size: var(--t-small);}
 .legacy .step[hidden] {display: none;}
 .legacy .step .intro {margin: 0 0 var(--s3);}
@@ -648,4 +647,7 @@
 .legacy .quiet {margin: 0 0 var(--s3);}
 .legacy input.code-box {letter-spacing: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px;}
 .legacy input.code-box::placeholder {letter-spacing: 2px;}
-@media (max-width: 480px) {.legacy .guide-pic {flex-direction: column; align-items: flex-start;} .legacy .guide-pic .gp-arrow::before {content: "\2193";}}
+@media (max-width: 480px) {
+.legacy .guide-pic {flex-direction: column; align-items: flex-start;}
+.legacy .guide-pic .gp-arrow::before {content: "\2193";}
+}

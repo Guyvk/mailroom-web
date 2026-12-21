@@ -2851,7 +2851,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         password or a full account is fixed in the two boxes on top: Advanced stays closed for those."""
         return any(not e.startswith(_LOGIN_TROUBLE) for e in errors or [])
 
-    def vet_login(data, password):
+    def vet_login(data, password, adding=False):
         """Test the login before anything is saved: ('ok'|'outgoing'|'fail', plain message).
         'outgoing' = incoming mail works, only sending does not."""
         ok, message = connection_tester(dict(data, password=password))
@@ -2859,7 +2859,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return "ok", ""
         if (message or "").startswith("Incoming mail works, but"):
             return "outgoing", providers.plain_error(message)
-        return "fail", providers.plain_error(message, data.get("imap_host", ""))
+        return "fail", providers.plain_error(message, data.get("imap_host", ""), adding)
 
     @app.post("/mailboxes/test")
     def mailbox_test(label: str = Form(""), imap_host: str = Form(""),
@@ -2902,7 +2902,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             errors.append(ALREADY_CONNECTED)                   # a second copy would list every message twice
         replies_off = False
         if not errors:
-            state, message = vet_login(data, password)
+            state, message = vet_login(data, password, adding=True)
             if state == "fail":
                 errors.append(message)
             elif state == "outgoing":
