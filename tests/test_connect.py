@@ -13,13 +13,14 @@ def test_detect_provider(email, key):
     assert providers.detect(email) == key
 
 
-def test_chooser_lists_all_providers_and_states_what_an_app_password_does(site):
+def test_chooser_is_one_box_and_one_button(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new?other=1").text
-    for name in ("Gmail", "iCloud Mail", "Yahoo Mail", "Fastmail", "own domain",
-                 "Outlook, Hotmail or Microsoft 365"):
-        assert name in page
-    assert "opens your whole mailbox" in page and "encrypted" in page
+    assert "Your email address" in page and ">Continue<" in page
+    for gone in ("Or pick your provider", "iCloud Mail", "Yahoo Mail", "opens your whole mailbox", "own domain"):
+        assert gone not in page
+    bad = site.post(c, "/mailboxes/new", {"email": "nope"})
+    assert bad.status_code == 400 and "Type your whole email address" in bad.text
 
 
 def test_email_on_the_chooser_is_posted_and_fills_in_its_provider(site):
@@ -27,9 +28,9 @@ def test_email_on_the_chooser_is_posted_and_fills_in_its_provider(site):
     r = site.post(c, "/mailboxes/new", {"email": "pat@gmail.com"})
     assert r.status_code == 200                  # rendered directly: no URL carries the address
     page = r.text
-    assert 'value="pat@gmail.com"' in page and 'value="imap.gmail.com"' in page
+    assert 'value="pat@gmail.com"' in page and 'value="imap.gmail.com"' in page      # the address is kept (hidden) ...
     assert 'value="smtp.gmail.com"' in page and "myaccount.google.com/apppasswords" in page
-    assert "opens your whole mailbox" in page
+    assert 'id="username"' not in page and "Connect your Gmail" in page               # ... and shown as text, not a box
     assert 'method="post" action="/mailboxes/new"' in c.get("/mailboxes/new?other=1").text
     assert c.post("/mailboxes/new", data={"email": "x@gmail.com"}).status_code == 403   # csrf
 
@@ -37,7 +38,7 @@ def test_email_on_the_chooser_is_posted_and_fills_in_its_provider(site):
 def test_the_address_never_appears_in_a_url(site):
     c = site.login("a@example.com")
     r = site.post(c, "/mailboxes/new", {"email": "pat@outlook.com"})
-    assert "location" not in r.headers and "Sign in with Microsoft" in r.text
+    assert "location" not in r.headers and "Connect your Outlook" in r.text
     assert "pat%40" not in str(r.url) and "pat@" not in str(r.url)
 
 
@@ -46,26 +47,31 @@ def test_the_address_never_appears_in_a_url(site):
     ("icloud", "imap.mail.me.com", "smtp.mail.me.com", "587"),
     ("yahoo", "imap.mail.yahoo.com", "smtp.mail.yahoo.com", "465"),
     ("fastmail", "imap.fastmail.com", "smtp.fastmail.com", "465")])
-def test_each_provider_page_has_steps_and_filled_in_hosts(site, key, imap, smtp, port):
+def test_each_provider_page_has_two_steps_and_hidden_filled_in_hosts(site, key, imap, smtp, port):
     c = site.login("a@example.com")
     page = c.get(f"/mailboxes/new/{key}").text
-    assert f'value="{imap}"' in page and f'value="{smtp}"' in page
-    assert f'name="smtp_port" inputmode="numeric" value="{port}"' in page
-    assert "<ol" in page and "Test connection" in page and "Advanced" in page and 'name="password"' in page
+    assert f'type="hidden" name="imap_host" value="{imap}"' in page and f'name="smtp_host" value="{smtp}"' in page
+    assert f'name="smtp_port" value="{port}"' in page
+    assert 'id="step-get"' in page and 'id="step-code"' in page and 'name="password"' in page
+    for gone in ("Test connection", "Advanced", "Cancel", "Connect a different address", "<ol"):
+        assert gone not in page
 
 
-def test_other_provider_leaves_hosts_empty_and_unknown_provider_is_404(site):
+def test_other_provider_asks_for_servers_only_when_none_were_found_and_unknown_provider_is_404(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/other").text
-    assert "the server settings (they often call them IMAP and SMTP)" in page and 'name="password"' in page
+    assert 'name="password"' in page and 'id="imap_host"' in page and "Test connection" not in page
+    assert 'id="step-get"' not in page
+    found = site.post(c, "/mailboxes/new", {"email": "pat@gmail.com"}).text
+    assert 'id="imap_host"' not in found
     assert c.get("/mailboxes/new/nope").status_code == 404
 
 
 def test_microsoft_shows_sign_in_instead_of_a_password_box(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/microsoft").text
-    assert "Sign in with Microsoft" in page and 'name="password"' not in page
-    assert "Test connection" not in page
+    assert "Connect your Outlook" in page and "Outlook does not work in Mailroom yet" in page
+    assert 'name="password"' not in page and "Test connection" not in page
 
 
 def test_microsoft_hosts_are_refused_on_save(site):
@@ -140,17 +146,23 @@ def test_an_already_saved_microsoft_mailbox_can_still_be_edited_and_tested(site)
 
 # --- slice 26: simplest start ------------------------------------------------
 
-def test_known_provider_shows_only_email_password_and_steps_with_the_rest_under_advanced(site):
+def test_known_provider_shows_the_code_box_and_no_server_boxes(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/gmail").text
-    before, _, advanced = page.partition('<details class="advanced"')
-    assert 'name="username"' in before and 'name="password"' in before
-    assert "App password" in before and "<ol" in before
-    for field in ('name="imap_host"', 'name="imap_port"', 'name="smtp_host"', 'name="smtp_port"'):
-        assert field not in before and field in advanced     # still there, still prefilled, closed
-    assert 'value="imap.gmail.com"' in advanced and "Test connection" in page
-    other = c.get("/mailboxes/new/other").text
-    assert "<details" not in other.split('<form method="post" id="mailbox-form"')[-1]
+    assert "The 16 letters from Google" in page and 'type="text"' in page and 'name="password"' in page
+    for field in ('id="imap_host"', 'id="imap_port"', 'id="smtp_host"', 'id="smtp_port"'):
+        assert field not in page
+    assert '<details class="advanced"' not in page
+
+
+def test_a_refused_code_comes_back_on_the_code_screen_with_the_address_kept(site):
+    c = site.login("a@example.com")
+    site.test_result = (False, "Incoming mail: the server rejected the login")
+    r = site.add_mailbox(c, imap_host="imap.gmail.com", smtp_host="smtp.gmail.com", username="pat@gmail.com",
+                         provider="gmail", label="")
+    assert r.status_code == 400
+    assert "Google did not accept that code. Copy all 16 letters and paste again." in r.text
+    assert 'data-start="code"' in r.text and 'name="username" value="pat@gmail.com"' in r.text
 
 
 def test_connect_saves_only_when_incoming_mail_works(site):

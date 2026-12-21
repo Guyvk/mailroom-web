@@ -69,7 +69,8 @@ def _axe_source():
 class Live:
     """The app on a real local port, plus the things a worker would do."""
 
-    def __init__(self, tmp):
+    def __init__(self, tmp, ms=None):
+        self.test_result = (True, "Incoming mail works.")
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
         self.url = f"http://127.0.0.1:{sock.getsockname()[1]}"
@@ -78,7 +79,7 @@ class Live:
         self.mailer = MemoryMailer()
         self.imap = FakeServer()
         self.app = create_app(self.settings, mailer=self.mailer,
-                              connection_tester=lambda params: (True, "Incoming mail works."),
+                              connection_tester=lambda params: self.test_result, ms_client=ms,
                               imap_connect=lambda params: self.imap.connect(params))
         self.factory = self.app.state.session_factory
         self.box = SecretBox(SECRET)
@@ -277,9 +278,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     page.get_by_label("Your email address").fill(ME)
     page.get_by_role("button", name="Continue").click()
     page.get_by_label(re.compile("^Incoming server")).wait_for()
-    page.get_by_label(re.compile("^Name")).fill("Work")
     page.get_by_label(re.compile("^Incoming server")).fill("imap.example.com")
-    page.get_by_label(re.compile("^Username")).fill(ME)
     page.get_by_label("Password").fill("app-pass-for-tests")
     page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
     w.snap("mailbox-form")

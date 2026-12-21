@@ -87,12 +87,12 @@ def test_xoauth2_string_format():
 def test_connect_page_offers_the_button_only_when_configured(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/microsoft").text
-    assert "Not set up yet" in page and 'action="/mailboxes/microsoft/start"' not in page
+    assert "does not work in Mailroom yet" in page and 'action="/mailboxes/microsoft/start"' not in page
     s2, ms = with_ms()
     c2 = s2.login("a@example.com")
     page = c2.get("/mailboxes/new/microsoft").text
     assert 'action="/mailboxes/microsoft/start"' in page and 'name="password"' not in page
-    assert "never sees your Microsoft password" in page
+    assert "Mailroom never sees your password" in page
 
 
 def test_start_without_configuration_says_so_and_needs_csrf(site):

@@ -625,11 +625,6 @@
 .legacy .intake .hp {position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden;}
 .legacy .intake button.primary {margin-top: var(--s4); width: 100%;}
 .legacy .qr {width: 192px; height: 192px; display: block;}
-.legacy .quick {margin: var(--s3) 0 var(--s2);}
-.legacy .quick-steps {margin: 0 0 var(--s2); font-size: var(--t-small);}
-.legacy .quick-steps li {margin-bottom: 2px;}
-.legacy .quick-open {margin: 0 0 var(--s2);}
-.legacy .quick-open .button {display: block; text-align: center;}
 .legacy details.more {margin: var(--s3) 0;}
 .legacy .start-card {margin-bottom: var(--s4);}
 .legacy .start-steps {padding-left: var(--s5);}
@@ -637,4 +632,22 @@
 .legacy .start-steps .actions {display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center;}
 .legacy .start-steps .actions form {margin: 0;}
 .legacy .start-steps li.done b {color: var(--muted);}
-.legacy .quick-open .button {display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; box-sizing: border-box; line-height: 1.3;}
+.legacy .addr {margin: 0 0 var(--s3); font-weight: 600; overflow-wrap: anywhere;}
+.legacy .addr .change, .legacy .quiet a {font-weight: 400; font-size: var(--t-small);}
+.legacy .step[hidden] {display: none;}
+.legacy .step .intro {margin: 0 0 var(--s3);}
+.legacy .guide-pic {pointer-events: none; user-select: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3); margin: 0 0 var(--s2); border: 1px dashed var(--btn-line); border-radius: var(--r); background: var(--surface);}
+.legacy .guide-pic .gp-box, .legacy .guide-pic .gp-code {padding: 6px 10px; border: 1px solid var(--btn-line); border-radius: var(--r); background: var(--surface); font-size: var(--t-small);}
+.legacy .guide-pic .gp-code {font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px;}
+.legacy .guide-pic .gp-btn {padding: 6px 12px; border-radius: var(--r); background: var(--accent); color: var(--on-primary); font-size: var(--t-small); font-weight: 600;}
+.legacy .guide-pic .gp-arrow::before {content: "\2192"; color: var(--muted);}
+.legacy .step .caption {margin: 0 0 var(--s3); color: var(--muted); font-size: var(--t-small);}
+.legacy .step .main-action {margin: 0 0 var(--s2);}
+.legacy .step .main-action .button {display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; box-sizing: border-box; text-align: center;}
+.legacy .quiet {margin: 0 0 var(--s3);}
+.legacy input.code-box {letter-spacing: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px;}
+.legacy input.code-box::placeholder {letter-spacing: 2px;}
+@media (max-width: 480px) {
+.legacy .guide-pic {flex-direction: column; align-items: flex-start;}
+.legacy .guide-pic .gp-arrow::before {content: "\2193";}
+}

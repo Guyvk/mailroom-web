@@ -414,6 +414,16 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   looked up once (`domainlookup.py`, rule 10's spirit): only the domain goes to two fixed hosts, no redirects, 2 s, never a host the
   domain controls, no private names, any failure gives today's form; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
   tests never use the network.
+- **Add a mailbox is a two-step guide (21 Dec 2026, owner: "build it as simple as can be").** The chooser (`connect.html`) is one address box
+  and Continue (the address is POSTed, never in a URL). Gmail, iCloud, Yahoo and Fastmail get `mailbox_add.html`: screen 1 (address as text +
+  Change, one line, a drawn picture, one button to the provider's app-password page, "I have the code") and screen 2 (one visible text box,
+  Connect, a folded trouble line, one grey line, Back), switched by `static/app.js` on the same page; both stack without scripts. A paste that
+  leaves 16 letters/digits (spaces and hyphens ignored) submits by itself; a shorter code shows a message and does not submit. A refused code
+  re-renders on screen 2 with the address kept. All wording is per-provider data in `providers.py` (`intro`, `pic`, `caption`, `button`,
+  `code_label`, `placeholder`, `code_pattern`, `trouble`, `grey`, `refused`; `quick`, `open_link` and `SHORT_NOTE` are gone). Outlook is one
+  screen (Sign in with Microsoft, or "does not work yet" without the key); other providers one screen with server boxes only when the domain
+  lookup found nothing. No Test connection, Cancel or Advanced on add (Edit keeps them); host/port travel as hidden inputs; server logic
+  unchanged (no invariant changed). Tests: `tests/test_connect.py`, `tests/test_simple_start.py`, `tests/test_browser_simple_mailbox.py`.
 - **Failures and speed (18 Dec 2026, points b2-b5, b12-b14).** A refused Settings save (a 400/409 from a `/settings/*` POST made
   by a plain form, not by a page script or `/m/api`) shows Settings again with the message on top and what was typed (never
   a password or key) back in the boxes; a mistyped "delete" does the same on Your data. A mailbox problem is always shown through

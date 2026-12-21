@@ -22,8 +22,19 @@ class Provider:
     uses_app_password: bool = True
     microsoft: bool = False
     links: tuple = ()          # (label, url) of the provider's own pages, shown as buttons
-    quick: tuple = ()          # a3: the three short lines shown right above the password box
-    open_link: tuple = ()      # a3: (label, url) of the ONE button above the password box
+    # The two-step add screen (screen 1: get the code at the provider, screen 2: paste it). All plain text.
+    screen_title: str = ""     # "Connect your Gmail"
+    intro: str = ""            # one line above the drawing
+    pic: tuple = ()            # (what you type, the button you press, an example code): drawn in HTML/CSS
+    caption: str = ""          # one line under the drawing
+    button: tuple = ()         # (label, url): the one main button on screen 1
+    code_label: str = ""       # label of the field on screen 2
+    placeholder: str = ""      # example shown in the empty field
+    code_pattern: str = ""     # what a whole code looks like once spaces and hyphens are removed (a regex)
+    code_len: int = 16
+    trouble: tuple = ()        # (question, answer, ((label, url), ...)) under "no code shown?"
+    grey: str = ""             # the one grey line on screen 2
+    refused: str = ""          # shown when the provider says no to the code
 
 
 PROVIDERS = {p.key: p for p in [
@@ -34,10 +45,18 @@ PROVIDERS = {p.key: p for p in [
          "Open myaccount.google.com/apppasswords, type Mailroom as the name and press Create.",
          "Google shows 16 letters. Copy them and paste them below as the password. "
          "Spaces do not matter."),
-        quick=("Turn on 2-Step Verification (once).",
-               "Press the button, name it Mailroom.",
-               "Paste the 16 letters Google shows."),
-        open_link=("Open Google's app password page", "https://myaccount.google.com/apppasswords"),
+        screen_title="Connect your Gmail",
+        intro="Google gives you a code of 16 letters, just for Mailroom. It takes a minute.",
+        pic=("Mailroom", "Create", "abcd efgh ijkl mnop"),
+        caption="Type Mailroom. Press Create. Copy the 16 letters.",
+        button=("Get the code at Google", "https://myaccount.google.com/apppasswords"),
+        code_label="The 16 letters from Google", placeholder="abcd efgh ijkl mnop", code_pattern="[a-z]{16}",
+        trouble=("Google shows no code?",
+                 "Then 2-Step Verification is off. Turn it on (Google asks for your phone), then get the code again.",
+                 (("Turn on 2-Step Verification", "https://myaccount.google.com/signinoptions/twosv"),
+                  ("Get the code at Google", "https://myaccount.google.com/apppasswords"))),
+        grey="Mailroom reads your mail and sends only replies you confirm. Delete the code at Google to cut Mailroom off.",
+        refused="Google did not accept that code. Copy all 16 letters and paste again. Your normal Google password does not work here.",
         links=(("Turn on 2-Step Verification", "https://myaccount.google.com/signinoptions/twosv"),
                ("Make a Google app password", "https://myaccount.google.com/apppasswords"),
                ("Google's help page", "https://support.google.com/accounts/answer/185833"))),
@@ -48,10 +67,17 @@ PROVIDERS = {p.key: p for p in [
          "Open Sign-In and Security, then App-Specific Passwords.",
          "Press the plus button, type Mailroom as the name, and copy the password Apple "
          "shows. Paste it below."),
-        quick=("Sign in on the page the button opens.",
-               "Add an app-specific password: Mailroom.",
-               "Paste the password Apple shows."),
-        open_link=("Open Apple's app password page", "https://account.apple.com"),
+        screen_title="Connect your iCloud Mail",
+        intro="Apple gives you a password just for Mailroom. It takes a minute.",
+        pic=("Mailroom", "Create", "abcd-efgh-ijkl-mnop"),
+        caption="Open Sign-In and Security, then App-Specific Passwords. Type Mailroom. Press Create. Copy the password.",
+        button=("Open Apple's page", "https://account.apple.com"),
+        code_label="The password from Apple", placeholder="abcd-efgh-ijkl-mnop", code_pattern="[a-z]{16}",
+        trouble=("Apple shows no such page?",
+                 "Then Two-Factor Authentication is off for your Apple Account. Turn it on, then make the password again.",
+                 (("Open your Apple Account", "https://account.apple.com"),)),
+        grey="Mailroom reads your mail and sends only replies you confirm. Delete the password at Apple to cut Mailroom off.",
+        refused="Apple did not accept that password. Copy all of it, with the hyphens, and paste again. Your normal Apple password does not work here.",
         links=(("Open your Apple Account", "https://account.apple.com"),
                ("Apple's help page", "https://support.apple.com/en-us/102654"))),
     Provider(
@@ -61,10 +87,17 @@ PROVIDERS = {p.key: p for p in [
          "Choose Generate app password (or Manage app passwords), type Mailroom as the "
          "name and press Generate.",
          "Copy the password Yahoo shows and paste it below."),
-        quick=("Sign in on the page the button opens.",
-               "Generate an app password: Mailroom.",
-               "Paste the password Yahoo shows."),
-        open_link=("Open Yahoo's app password page", "https://login.yahoo.com/myaccount/security/app-password"),
+        screen_title="Connect your Yahoo Mail",
+        intro="Yahoo gives you a password just for Mailroom. It takes a minute.",
+        pic=("Mailroom", "Generate", "abcd efgh ijkl mnop"),
+        caption="Type Mailroom. Press Generate. Copy the password.",
+        button=("Open Yahoo's page", "https://login.yahoo.com/myaccount/security/app-password"),
+        code_label="The password from Yahoo", placeholder="abcd efgh ijkl mnop", code_pattern="[a-z0-9]{16}",
+        trouble=("Yahoo shows no such page?",
+                 "Then two-step sign-in may be off. Turn it on in your Yahoo account security, then make the password again.",
+                 (("Open Yahoo account security", "https://login.yahoo.com/myaccount/security/"),)),
+        grey="Mailroom reads your mail and sends only replies you confirm. Delete the password at Yahoo to cut Mailroom off.",
+        refused="Yahoo did not accept that password. Copy all of it and paste again. Your normal Yahoo password does not work here.",
         links=(("Make a Yahoo app password", "https://login.yahoo.com/myaccount/security/app-password"),
                ("Yahoo's help page", "https://help.yahoo.com/kb/SLN15241.html"))),
     Provider(
@@ -73,10 +106,17 @@ PROVIDERS = {p.key: p for p in [
         ("In Fastmail open Settings, then Privacy & Security, then Integrations.",
          "Press New app password. Name it Mailroom and allow Mail (IMAP/POP/SMTP).",
          "Copy the password Fastmail shows and paste it below."),
-        quick=("Sign in on the page the button opens.",
-               "Add an app password: Mailroom, mail access.",
-               "Paste the password Fastmail shows."),
-        open_link=("Open Fastmail's app password page", "https://app.fastmail.com/settings/security"),
+        screen_title="Connect your Fastmail",
+        intro="Fastmail gives you a password just for Mailroom. It takes a minute.",
+        pic=("Mailroom", "Create", "abcd efgh ijkl mnop"),
+        caption="Press New app password. Type Mailroom. Allow mail. Copy the password.",
+        button=("Open Fastmail's page", "https://app.fastmail.com/settings/security"),
+        code_label="The password from Fastmail", placeholder="abcd efgh ijkl mnop", code_pattern="[a-z0-9]{16}",
+        trouble=("Fastmail shows no such page?",
+                 "Open Settings, then Privacy & Security, then Integrations, and press New app password.",
+                 (("Open Fastmail Privacy & Security", "https://app.fastmail.com/settings/security"),)),
+        grey="Mailroom reads your mail and sends only replies you confirm. Delete the password at Fastmail to cut Mailroom off.",
+        refused="Fastmail did not accept that password. Copy all of it and paste again. Your normal Fastmail password does not work here.",
         links=(("Open Fastmail Privacy & Security", "https://app.fastmail.com/settings/security"),
                ("Fastmail's help page", "https://www.fastmail.help/hc/en-us/articles/360058752854"))),
     Provider(
@@ -144,10 +184,6 @@ APP_PASSWORD_NOTE = (
     "at your provider at any time to cut Mailroom off.")
 
 
-SHORT_NOTE = ("An app password opens your mailbox, like your normal password. Mailroom changes nothing "
-              "in your mail, sends only the replies you confirm, keeps the password encrypted, and you can delete it at your provider to cut Mailroom off.")
-
-
 def key_for_host(host: str) -> str:
     """The provider key a server name belongs to ("other" when it is none of the presets)."""
     host = (host or "").strip().lower().rstrip(".")
@@ -157,10 +193,13 @@ def key_for_host(host: str) -> str:
     return "other"
 
 
-def _login_refused(host: str) -> str:
-    """What to do when the server said no to the login, for the provider this server belongs to."""
+def _login_refused(host: str, adding: bool = False) -> str:
+    """What to do when the server said no to the login, for the provider this server belongs to. `adding` is the
+    two-step Add a mailbox screen, which talks about the code the person just pasted."""
     lead = "The server did not accept that username and password. "
     key = key_for_host(host)
+    if adding and key in ("gmail", "icloud", "yahoo", "fastmail"):
+        return PROVIDERS[key].refused
     if key == "gmail":
         return (lead + "Gmail needs an app password (the 16 letters Google shows you), not your everyday "
                 "Google password. With a work or school Google account your administrator may have "
@@ -202,7 +241,7 @@ def plain_sync_error(raw: str, host: str = "") -> str:
     return out + " Open Mailboxes to fix it."
 
 
-def plain_error(raw: str, host: str = "") -> str:
+def plain_error(raw: str, host: str = "", adding: bool = False) -> str:
     """Turn a technical test-connection message into a sentence to act on.
     Never echoes server text (it can contain names or addresses). `host` is the incoming server the
     user typed (or the preset): it only picks the advice for a refused login."""
@@ -220,8 +259,11 @@ def plain_error(raw: str, host: str = "") -> str:
     if "private network" in text:
         return "That server address points inside a private network, which is not allowed."
     if "rejected the login" in text or "refused the login" in text:
-        return _login_refused(host)
+        return _login_refused(host, adding)
     m = re.search(r"could not connect to (\S+?):(\d+)", text)
+    if m and key_for_host(host) != "other":
+        return (f"Mailroom could not reach {PROVIDERS[key_for_host(host)].name} just now. "
+                "Check your internet and try again in a minute.")
     if m:
         return (f"Mailroom could not reach {m.group(1)} on port {m.group(2)}. Check the "
                 "server name and the port (993 is usual for incoming mail).")

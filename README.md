@@ -16,7 +16,7 @@ scripts/dev.sh              # web on :8000 plus the sync worker
 
 Open http://localhost:8000, enter an email address, and copy the sign-in link
 from the server log (the console mailer prints it instead of sending it).
-Add a mailbox, press **Test connection**, save. The worker syncs it within about
+Add a mailbox: type the address, press **Continue**, get the code at your provider (Gmail, iCloud, Yahoo, Fastmail), paste it and Mailroom connects by itself (Outlook uses Sign in with Microsoft). The worker syncs it within about
 15 seconds (**Sync now** on the Mailboxes page asks for an immediate pass).
 For a server on localhost or a private network set `ALLOW_PRIVATE_HOSTS=1`;
 otherwise such hosts are refused on purpose.
