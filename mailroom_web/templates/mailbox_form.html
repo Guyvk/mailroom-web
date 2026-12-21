@@ -25,6 +25,7 @@
     <button class="danger" type="submit">Remove this mailbox</button>
   </form>
   {% else %}
+  <p class="hint">{{ note }}</p>
   {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
   <form method="post" id="mailbox-form" action="/mailboxes/{{ box.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

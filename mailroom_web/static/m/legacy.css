@@ -637,8 +637,8 @@
 .legacy .addr .change, .legacy .quiet a {font-weight: 400; font-size: var(--t-small);}
 .legacy .step[hidden] {display: none;}
 .legacy .step .intro {margin: 0 0 var(--s3);}
-.legacy .guide-pic {display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3); margin: 0 0 var(--s2); border: 1px dashed var(--btn-line); border-radius: var(--r); background: var(--surface);}
-.legacy .guide-pic .gp-box, .legacy .guide-pic .gp-code {padding: 6px 10px; border: 1px solid var(--btn-line); border-radius: var(--r); background: var(--bg, #fff); font-size: var(--t-small);}
+.legacy .guide-pic {pointer-events: none; user-select: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3); margin: 0 0 var(--s2); border: 1px dashed var(--btn-line); border-radius: var(--r); background: var(--surface);}
+.legacy .guide-pic .gp-box, .legacy .guide-pic .gp-code {padding: 6px 10px; border: 1px solid var(--btn-line); border-radius: var(--r); background: var(--surface); font-size: var(--t-small);}
 .legacy .guide-pic .gp-code {font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px;}
 .legacy .guide-pic .gp-btn {padding: 6px 12px; border-radius: var(--r); background: var(--accent); color: var(--on-primary); font-size: var(--t-small); font-weight: 600;}
 .legacy .guide-pic .gp-arrow::before {content: "\2192"; color: var(--muted);}

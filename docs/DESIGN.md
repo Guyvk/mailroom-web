@@ -258,15 +258,21 @@ scrolling at 390 x 844, what is under More, and how it grows.
   problem in red, then Edit and Sync now side by side.
 - **Grows:** buttons move to the right of the title from 768 px.
 
-### Connect (`/mailboxes/new`, the form)
-- **Does:** types an address or picks a provider, follows the steps, pastes
-  the app password, tests, saves.
-- **Without scrolling:** the address field and Continue.
-- **390:** providers are full-width buttons. In the form the steps come first,
-  then fields one per line (server and port share a line), then Save (blue,
-  full width), Test connection, Cancel. The test result appears right under the
-  buttons and is announced to screen readers.
-- **Grows:** card at most 720 px.
+### Connect (`/mailboxes/new`, two steps)
+- **Does:** one box (the address) and Continue. Then, for Gmail, iCloud, Yahoo and
+  Fastmail, two screens on one page. Screen 1 "Connect your Gmail": the address as text
+  with a small Change link, one line, a small drawn picture (HTML/CSS, no logo, no
+  screenshot), one main button "Get the code at Google" and a quiet "I have the code".
+  Screen 2 "Paste the code": one plain visible box (not a password box), Connect, a
+  folded "Google shows no code?", one grey line, Back. A paste of exactly 16 letters
+  connects by itself; fewer letters show a message in the browser. A refused code comes
+  back on screen 2. Outlook is one screen with Sign in with Microsoft. Other providers
+  are one screen: Password and Connect (server boxes only when the domain lookup found
+  nothing). No Test connection, Cancel or Advanced on add (they stay on Edit). All the
+  words are per-provider data in `providers.py`. Without scripts both screens show one
+  under the other and the form still works.
+- **Without scrolling (375 px):** the address, the picture and the Google button.
+- **Grows:** card at most 720 px; the picture is one row from 480 px.
 
 ### Settings (`/settings`)
 - **Does:** sets the morning mail time, switches AI drafts.

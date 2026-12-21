@@ -20,19 +20,17 @@ def _sign_in(page, live, email):
     page.wait_for_url(lambda u: "/auth/verify" not in u and "/login" not in u)
 
 
-def test_gmail_form_shows_both_boxes_and_the_button_without_scrolling(chromium, live):  # noqa: F811
+def test_gmail_first_screen_shows_the_address_and_the_google_button_without_scrolling(chromium, live):  # noqa: F811
     ctx = chromium.new_context(**PHONE)
     page = ctx.new_page()
     page.set_default_timeout(10_000)
     try:
         _sign_in(page, live, "nora.test@gmail.com")
         page.goto(live.url + "/mailboxes/new")
-        assert page.get_by_label("Email address").input_value() == "nora.test@gmail.com"
+        page.get_by_role("heading", name="Connect your Gmail").wait_for()
         height = page.evaluate("window.innerHeight")
-        for label, locator in (("address box", page.get_by_label("Email address")),
-                               ("password box", page.get_by_label("App password")),
-                               ("Connect", page.get_by_role("button", name="Connect", exact=True)),
-                               ("Open Google's page", page.get_by_role("link", name=re.compile("Open Google's app password page")))):
+        for label, locator in (("address", page.get_by_text("nora.test@gmail.com")),
+                               ("Google button", page.get_by_role("link", name=re.compile("^Get the code at Google")).first)):
             box = locator.bounding_box()
             assert box and box["y"] >= 0 and box["y"] + box["height"] <= height, f"{label} is below the first screen: {box}"
         assert page.evaluate("document.scrollingElement.scrollWidth - document.documentElement.clientWidth") <= 0
