@@ -502,7 +502,7 @@ def home():
                                     (href("/for/founders/"), "Solo founders")) if h]
     privacy_link = href("/security/")
     price_note = ("EUR 50 plus VAT, once." if SALES_OPEN else "EUR 50 plus VAT, once.")
-    body = head(title, desc, "/", jsonld=[app_ld(BASE + "/#join"), faqld(items)]) + f'''<div class="hero stack"><div class="wrap">
+    body = head(title, desc, "/", jsonld=[app_ld(BASE + "/pricing/"), faqld(items)]) + f'''<div class="hero stack"><div class="wrap">
 <div>
 <span class="label">For freelancers and independents with several mailboxes</span>
 <h1>Open one page each morning. Know who needs you.</h1>

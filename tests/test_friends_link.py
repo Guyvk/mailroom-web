@@ -65,7 +65,7 @@ def test_page_is_private_noindex_and_not_listed_anywhere():
     s = friends_site()
     r = s.client().get("/kelp-can-try")
     assert r.status_code == 200 and PAGE_TEXT in r.text and "Try Mailroom for free" in r.text
-    assert '<meta name="robots" content="noindex, nofollow">' in r.text and r.headers["x-robots-tag"] == "noindex, nofollow"
+    assert '<meta name="robots" content="noindex,nofollow">' in r.text and r.headers["x-robots-tag"] == "noindex, nofollow"
     assert 'name="consent"' in r.text and "Send my link" in r.text and 'href="/privacy"' in r.text
     assert "kelp-can-try" not in s.client().get("/login").text.lower()
     assert "kelp" not in s.client().get("/robots.txt").text.lower()
@@ -101,7 +101,7 @@ def test_friend_gets_one_working_invite_from_guy():
     c = s.client()
     r = send(s, c)
     assert r.status_code == 200 and ANSWER in r.text and r.headers["x-robots-tag"] == "noindex, nofollow"
-    assert '<meta name="robots" content="noindex, nofollow">' in r.text
+    assert '<meta name="robots" content="noindex,nofollow">' in r.text
     [m] = s.mailer.outbox
     assert m["to"] == "friend@example.com" and "/auth/welcome?token=" in m["body"]
     assert "free for friends" in m["body"] and "Feedback button on every screen" in m["body"] and "chip in later" in m["body"]
