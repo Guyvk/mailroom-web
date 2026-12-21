@@ -692,12 +692,7 @@ details.sec[open] > summary::after { content: "\2212"; }
 .intake button.primary { margin-top: var(--s4); width: 100%; }
 .qr { width: 192px; height: 192px; display: block; }
 
-/* Simple start (a3): the address box, three short lines and one button sit above the password box. */
-.quick { margin: var(--s3) 0 var(--s2); }
-.quick-steps { margin: 0 0 var(--s2); font-size: var(--t-small); }
-.quick-steps li { margin-bottom: 2px; }
-.quick-open { margin: 0 0 var(--s2); }
-.quick-open .button { display: block; text-align: center; }
+/* (simple start a3 styles replaced by the two-step add screen below) */
 details.more { margin: var(--s3) 0; }
 
 /* Getting started (a1) */
@@ -707,5 +702,21 @@ details.more { margin: var(--s3) 0; }
 .start-steps .actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .start-steps .actions form { margin: 0; }
 .start-steps li.done b { color: var(--muted); }
-/* The provider's "Open ... app password page" button: the words sit in the middle of the box, top to bottom. */
-.quick-open .button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; box-sizing: border-box; line-height: 1.3; }
+
+/* Add a mailbox, two steps: the address as text, one picture, one main button. */
+.addr { margin: 0 0 var(--s3); font-weight: 600; overflow-wrap: anywhere; }
+.addr .change, .quiet a { font-weight: 400; font-size: var(--t-small); }
+.step[hidden] { display: none; }
+.step .intro { margin: 0 0 var(--s3); }
+.guide-pic { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3); margin: 0 0 var(--s2); border: 1px dashed var(--btn-line); border-radius: var(--r); background: var(--surface); }
+.guide-pic .gp-box, .guide-pic .gp-code { padding: 6px 10px; border: 1px solid var(--btn-line); border-radius: var(--r); background: var(--bg, #fff); font-size: var(--t-small); }
+.guide-pic .gp-code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; }
+.guide-pic .gp-btn { padding: 6px 12px; border-radius: var(--r); background: var(--accent); color: var(--on-primary); font-size: var(--t-small); font-weight: 600; }
+.guide-pic .gp-arrow::before { content: "\2192"; color: var(--muted); }
+.step .caption { margin: 0 0 var(--s3); color: var(--muted); font-size: var(--t-small); }
+.step .main-action { margin: 0 0 var(--s2); }
+.step .main-action .button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; box-sizing: border-box; text-align: center; }
+.quiet { margin: 0 0 var(--s3); }
+input.code-box { letter-spacing: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px; }
+input.code-box::placeholder { letter-spacing: 2px; }
+@media (max-width: 480px) { .guide-pic { flex-direction: column; align-items: flex-start; } .guide-pic .gp-arrow::before { content: "\2193"; } }

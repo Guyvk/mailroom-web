@@ -1,0 +1,82 @@
+{# Add a mailbox: the address is text with a "Change" link; the rest depends on the provider. No server boxes unless needed. #}
+{% set p = provider or none %}
+{% set addr = form.username if form and form.username else '' %}
+{% set change = '/mailboxes/new?other=1' %}
+{% if p and p.microsoft %}
+  <h1>Connect your Outlook</h1>
+  {% if addr %}<p class="addr">{{ addr }} <a class="change" href="{{ change }}">Change</a></p>{% endif %}
+  {% if ms_enabled %}
+  <p>You log in at Microsoft. Mailroom never sees your password.</p>
+  <form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="primary wide-btn">Sign in with Microsoft</button></form>
+  {% else %}
+  <p>Outlook does not work in Mailroom yet. Connect another mailbox for now.</p>
+  {% endif %}
+  {% if not addr %}<p><a href="{{ change }}">Use a different address</a></p>{% endif %}
+{% else %}
+  {% set guide = p and p.button %}
+  {% set other = not guide %}
+  <form method="post" id="mailbox-form" action="/mailboxes" class="add-form"{% if guide %} data-guide="1"{% if start_on_code %} data-start="code"{% endif %}{% if p.code_len %} data-len="{{ p.code_len }}" data-pattern="{{ p.code_pattern }}"{% endif %}{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="provider" value="{{ p.key if p else 'other' }}">
+    {% if addr %}<input type="hidden" name="username" value="{{ addr }}">{% endif %}
+    <input type="hidden" name="label" value="{{ form.label or '' }}">
+    {% if not (other and not hosts_known) %}
+    <input type="hidden" name="imap_host" value="{{ form.imap_host or '' }}"><input type="hidden" name="imap_port" value="{{ form.imap_port }}">
+    <input type="hidden" name="smtp_host" value="{{ form.smtp_host or '' }}"><input type="hidden" name="smtp_port" value="{{ form.smtp_port }}">
+    {% else %}<input type="hidden" name="hosts_shown" value="1">{% endif %}
+
+    {% if guide %}
+    <section class="step" id="step-get" data-step="get">
+      <h1>{{ p.screen_title }}</h1>
+      {% if addr %}<p class="addr">{{ addr }} <a class="change" href="{{ change }}">Change</a></p>
+      {% else %}<label for="username">Your email address</label>
+      <input id="username" name="username" type="email" required autocomplete="email" placeholder="you@example.com">{% endif %}
+      <p class="intro">{{ p.intro }}</p>
+      <div class="guide-pic" aria-hidden="true">
+        <span class="gp-box">{{ p.pic[0] }}</span><i class="gp-arrow"></i><span class="gp-btn">{{ p.pic[1] }}</span><i class="gp-arrow"></i><span class="gp-code">{{ p.pic[2] }}</span>
+      </div>
+      <p class="caption">{{ p.caption }}</p>
+      <p class="main-action"><a class="button primary" data-go="code" href="{{ p.button[1] }}" target="_blank" rel="noopener noreferrer">{{ p.button[0] }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a></p>
+      <p class="quiet"><a data-go="code" href="#step-code">I have the code</a></p>
+    </section>
+    <section class="step" id="step-code" data-step="code">
+      <h1 class="step-title">Paste the code</h1>
+      {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+      <p class="error" id="code-short" role="alert" hidden>That is not the whole code. It has {{ p.code_len }} letters.</p>
+      <label for="password">{{ p.code_label }}</label>
+      <input id="password" name="password" type="text" class="code-box" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="{{ p.placeholder }}">
+      <div class="actions"><button class="primary" type="submit" id="mailbox-save" data-busy="Checking…">Connect</button></div>
+      <details class="more"><summary>{{ p.trouble[0] }}</summary>
+        <p>{{ p.trouble[1] }}</p>
+        <p class="setup-links">{% for label, url in p.trouble[2] %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}<a class="button" href="/help/connect/{{ p.key }}">More help</a></p>
+      </details>
+      <p class="hint">{{ p.grey }}</p>
+      <p class="quiet"><a data-go="get" href="#step-get">Back</a></p>
+    </section>
+    {% else %}
+    <h1>Add a mailbox</h1>
+    {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+    {% if addr %}<p class="addr">{{ addr }} <a class="change" href="{{ change }}">Change</a></p>
+    {% else %}<label for="username">Your email address</label>
+    <input id="username" name="username" type="email" required autocomplete="email" placeholder="you@example.com">{% endif %}
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required>
+    {% if not hosts_known %}
+    <div class="two">
+      <div><label for="imap_host">Incoming server (IMAP)</label>
+        <input id="imap_host" name="imap_host" value="{{ form.imap_host or '' }}" required placeholder="imap.example.com"></div>
+      <div><label for="imap_port">Port</label>
+        <input id="imap_port" name="imap_port" inputmode="numeric" value="{{ form.imap_port }}" required></div>
+    </div>
+    <div class="two">
+      <div><label for="smtp_host">Outgoing server (SMTP, optional)</label>
+        <input id="smtp_host" name="smtp_host" value="{{ form.smtp_host or '' }}" placeholder="smtp.example.com"></div>
+      <div><label for="smtp_port">Port</label>
+        <input id="smtp_port" name="smtp_port" inputmode="numeric" value="{{ form.smtp_port }}"></div>
+    </div>
+    {% endif %}
+    <div class="actions"><button class="primary" type="submit" id="mailbox-save" data-busy="Checking…">Connect</button></div>
+    {% endif %}
+  </form>
+{% endif %}

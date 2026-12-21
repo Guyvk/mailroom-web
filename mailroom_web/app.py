@@ -340,7 +340,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, short_note=providers.SHORT_NOTE, demo_buy_url="/buy", demo_buy_label="Buy Mailroom",
+            ms_enabled=ms is not None, demo_buy_url="/buy", demo_buy_label="Buy Mailroom",
             invite_mode=settings.signup_mode == "invite",
             support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
@@ -1728,12 +1728,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             p, servers = _provider_for(scope.user.email)
             if p is not None:
                 return provider_form(request, scope, p, scope.user.email, servers)
-        return render(request, "connect.html", user=scope.user,
-                      providers=providers.PROVIDERS.values(), note=providers.APP_PASSWORD_NOTE)
+        return render(request, "connect.html", user=scope.user)
 
     def _provider_for(email):
         """(provider, servers) for an address. (None, None) when it is Microsoft and Microsoft sign-in is not set up
-        (then the person picks from the list as before). A work address (own domain) is looked up once (a5): only
+        (then the person gets the address box as before). A work address (own domain) is looked up once (a5): only
         the domain is sent, a short timeout, and any failure gives today's form."""
         p = providers.PROVIDERS[providers.detect(email)]
         servers = None
@@ -1755,14 +1754,17 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             form.update(imap_host=servers.imap_host, imap_port=servers.imap_port,
                         smtp_host=servers.smtp_host, smtp_port=servers.smtp_port)
         return render(request, "mailbox_form.html", user=scope.user, box=None, form=form,
-                      provider=p, note=providers.APP_PASSWORD_NOTE)
+                      provider=p, hosts_known=servers is not None)
 
     # The address is POSTed, never put in a URL: URLs end up in access logs.
     @app.post("/mailboxes/new")
     def mailbox_new_email(request: Request, email: str = Form(""), scope=Depends(scope_for)):
         email = email.strip()[:320]
-        if providers.detect(email) == "microsoft" or "@" not in email:
-            return provider_form(request, scope, providers.PROVIDERS[providers.detect(email)], email)
+        if "@" not in email or email.startswith("@") or email.endswith("@"):
+            return render(request, "connect.html", user=scope.user, status=400, typed=email,
+                          error="Type your whole email address, like name@example.com.")
+        if providers.detect(email) == "microsoft":
+            return provider_form(request, scope, providers.PROVIDERS["microsoft"], email)
         p, servers = _provider_for(email)
         return provider_form(request, scope, p or providers.PROVIDERS["microsoft"], email, servers)
 
@@ -2840,7 +2842,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise sender.ReplyError(providers.plain_error(message) + " Nothing was sent; fix it under Mailboxes.")
 
     ALREADY_CONNECTED = "This mailbox is already connected. Open Mailboxes to change or remove it."
-    _LOGIN_TROUBLE = ("The server did not accept", "Enter the mailbox password", "The saved password cannot be read",
+    _LOGIN_TROUBLE = tuple(p.refused for p in providers.PROVIDERS.values() if p.refused) + (
+                      "The server did not accept", "Mailroom could not reach ", "Enter the mailbox password", "The saved password cannot be read",
                       "This mailbox is already connected", "You can connect up to")
 
     def server_trouble(errors):
@@ -2882,7 +2885,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def mailbox_create(request: Request, label: str = Form(""), imap_host: str = Form(""),
                        imap_port: str = Form("993"), username: str = Form(""),
                        password: str = Form(""), smtp_host: str = Form(""),
-                       smtp_port: str = Form("587"), provider: str = Form(""),
+                       smtp_port: str = Form("587"), provider: str = Form(""), hosts_shown: str = Form(""),
                        scope=Depends(scope_for)):
         data, errors = read_form(label, imap_host, imap_port, username, smtp_host, smtp_port)
         password = providers.clean_app_password(password, data["imap_host"], data["username"])
@@ -2916,7 +2919,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                               "Remove one to add another.")
         return render(request, "mailbox_form.html", user=scope.user, box=None,
                       form=data, errors=errors, status=400, advanced_open=server_trouble(errors),
-                      provider=providers.PROVIDERS.get(provider), note=providers.APP_PASSWORD_NOTE)
+                      provider=providers.PROVIDERS.get(provider) or providers.PROVIDERS["other"],
+                      hosts_known=not (hosts_shown == "1" or server_trouble(errors)), start_on_code=True)
 
     @app.get("/mailboxes/{mailbox_id}/edit")
     def mailbox_edit(request: Request, mailbox_id: int, scope=Depends(scope_for)):

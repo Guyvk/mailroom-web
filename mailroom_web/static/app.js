@@ -16,7 +16,48 @@
 
   // Mailbox form: the login is tested before anything is saved, which takes a few seconds. Say so, and take one press only.
   var boxForm = document.getElementById("mailbox-form"), saveBtn = document.getElementById("mailbox-save");
+  // Two-step add screen (Gmail, iCloud, Yahoo, Fastmail): step 1 sends you to the provider for a code, step 2 takes it.
+  // Without scripts both steps show one under the other and the form still works.
+  var guide = boxForm && boxForm.dataset.guide === "1";
+  var stepGet = document.getElementById("step-get"), stepCode = document.getElementById("step-code");
+  var codeBox = document.getElementById("password"), shortMsg = document.getElementById("code-short");
+  var codeLen = parseInt(boxForm && boxForm.dataset.len || "16", 10);
+  var codeRe = null;
+  try { codeRe = new RegExp("^(?:" + (boxForm && boxForm.dataset.pattern || "[a-z0-9]{16}") + ")$", "i"); } catch (e) {}
+  function bare(v) { return (v || "").replace(/[\s-]+/g, ""); }
+  function showStep(which, focus) {
+    if (!stepGet || !stepCode) return;
+    stepGet.hidden = which !== "get"; stepCode.hidden = which !== "code";
+    if (which === "code" && focus && codeBox) codeBox.focus();
+    if (which === "get") window.scrollTo(0, 0);
+  }
+  if (guide && stepGet && stepCode) {
+    showStep(boxForm.dataset.start === "code" ? "code" : "get", boxForm.dataset.start === "code");
+    boxForm.querySelectorAll("[data-go]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if ((a.getAttribute("href") || "").charAt(0) === "#") e.preventDefault();   // the Google link itself opens its tab
+        showStep(a.dataset.go, a.dataset.go === "code" && (a.getAttribute("href") || "").charAt(0) === "#");
+      });
+    });
+    var back = function () { if (!document.hidden && !stepCode.hidden && codeBox && document.activeElement !== codeBox) codeBox.focus(); };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    if (codeBox) codeBox.addEventListener("paste", function () {
+      setTimeout(function () {
+        if (codeRe && codeRe.test(bare(codeBox.value))) {
+          if (boxForm.requestSubmit) boxForm.requestSubmit(); else if (saveBtn) saveBtn.click();
+        }
+      }, 0);
+    });
+  }
   if (boxForm && saveBtn) boxForm.addEventListener("submit", function (e) {
+    if (guide && codeBox && bare(codeBox.value).length < codeLen) {
+      e.preventDefault();
+      if (shortMsg) shortMsg.hidden = false;
+      showStep("code", true);
+      return;
+    }
+    if (shortMsg) shortMsg.hidden = true;
     if (boxForm.dataset.sending === "1") { e.preventDefault(); return; }
     boxForm.dataset.sending = "1";
     saveBtn.textContent = saveBtn.dataset.busy || saveBtn.textContent;
