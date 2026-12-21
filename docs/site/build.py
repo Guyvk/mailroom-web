@@ -22,10 +22,10 @@ DATE = "2026-11-20"
 E = html.escape
 
 # OWNER SWITCH. False: every main button says "Start the free beta" and goes to the form on the home page.
-# True: sales are open. Every main button says "Buy Mailroom · EUR 50 once" and goes to the app's log-in page
-# (log in, then pay), the beta section becomes "Get started" and the "free beta" wording drops.
+# True: sales are open. Every main button says "Buy Mailroom · EUR 50 once" and goes to the app's /buy page (Stripe)
+# (Stripe pays, then a sign-in link is mailed), the beta section becomes "Get started" and the "free beta" wording drops.
 # Change it, run `python3 docs/site/build.py`, upload the files in docs/site/upload-list.txt.
-SALES_OPEN = False
+SALES_OPEN = True
 
 # Pages that later chunks of the sweep build. A link to a page that is False here is not drawn at all (or falls
 # back to an anchor on the home page). Chunk 2 and 3 switch their pages on by setting them to True.
@@ -73,7 +73,7 @@ def cta_label():
 
 
 def cta_href():
-    return f"{APP}/login" if SALES_OPEN else "/#join"
+    return f"{APP}/buy" if SALES_OPEN else "/#join"
 
 
 def cta_primary(extra=""):
@@ -88,7 +88,7 @@ def cta_row(note=True):
 
 
 def cta_box():
-    lead = ("<b>Mailroom is open.</b> EUR 50 plus VAT, once, with a 14-day refund." if SALES_OPEN
+    lead = ("<b>Mailroom is on sale.</b> EUR 50 plus VAT, once, with a 14-day refund." if SALES_OPEN
             else "<b>The free beta is open.</b> Start it and your invite comes by email right away.")
     return f'<div class="cta-box"><p>{lead}</p>\n{cta_primary()} <a class="btn ghost" href="{APP}/demo">Try the demo</a>\n<p class="note" style="margin:10px 0 0">The demo is open now, with made-up mail.</p></div>'
 
@@ -101,9 +101,9 @@ HOSTING = "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU 
 
 def questions(sales_open):
     if sales_open:
-        when = ("Yes. Log in with a link sent to your email, pay EUR 50 plus VAT once, then connect your mailboxes. "
+        when = ("Yes. Press Buy, pay EUR 50 plus VAT once at Stripe, and a sign-in link comes by email to the address you paid with. Then connect your mailboxes. "
                 "Mailroom is still new, so say hello at support@mailroom.studio if something is unclear.")
-        get_in = ("Press Buy, log in with a link sent to your email, pay once, connect a mailbox and open your Digest. "
+        get_in = ("Press Buy, pay once at Stripe, open the sign-in link that comes to the email you paid with, connect a mailbox and open your Digest. "
                   "Try the demo first if you want to see it with made-up mail.")
     else:
         when = ("Now, as a beta tester. Start the free beta and you get one email with your own invite link right away. "
@@ -433,8 +433,8 @@ def waitlist_form():
 
 def steps():
     if SALES_OPEN:
-        items = [("Log in.", "A link comes to your email. No password to invent."),
-                 ("Pay once.", "EUR 50 plus VAT, through Stripe. 14-day refund."),
+        items = [("Press Buy.", "Pay EUR 50 plus VAT once at Stripe. 14-day refund."),
+                 ("Open your email.", "A sign-in link comes to the address you paid with."),
                  ("Connect your mailboxes.", "Up to six, with an app password for each."),
                  ("Open your Digest.", "Start with a starter pack if you like.")]
     else:
@@ -451,7 +451,7 @@ def join_section():
 <div>
 <span class="label">Get started</span>
 <h2>Get started in a few minutes</h2>
-<p class="sub">Mailroom is open. This is how it goes.</p>
+<p class="sub">This is how it goes.</p>
 {steps()}
 </div>
 <div>
@@ -501,7 +501,7 @@ def home():
                                     (href("/for/consultants/"), "Consultants and coaches"), (href("/for/pr/"), "PR and small agencies"),
                                     (href("/for/founders/"), "Solo founders")) if h]
     privacy_link = href("/security/")
-    price_note = ("EUR 50 plus VAT, once. Mailroom is open." if SALES_OPEN else "EUR 50 plus VAT, once.")
+    price_note = ("EUR 50 plus VAT, once." if SALES_OPEN else "EUR 50 plus VAT, once.")
     body = head(title, desc, "/", jsonld=[app_ld(BASE + "/#join"), faqld(items)]) + f'''<div class="hero stack"><div class="wrap">
 <div>
 <span class="label">For freelancers and independents with several mailboxes</span>
@@ -668,7 +668,7 @@ def pricing():
     desc = "Mailroom costs EUR 50 plus VAT, once. No monthly fee, a 14-day refund and fair-use limits stated in numbers. Here is exactly what you get for the price."
     items = pick(SALES_OPEN, PRICING_KEYS)
     crumbs = [("Pricing", None)]
-    access = ('<p>Mailroom is open. Press <b>Buy Mailroom</b>, log in with a link sent to your email, pay once and connect your mailboxes. You can try the demo first.</p>' if SALES_OPEN
+    access = ('<p>Press <b>Buy Mailroom</b>, pay once at Stripe, open the sign-in link that comes to the email you paid with and connect your mailboxes. You can try the demo first.</p>' if SALES_OPEN
               else '<p>Mailroom is in a free beta. Today it goes like this:</p>' + steps() +
               '<p>The demo is open to anyone, with made-up mail and no sign-up.</p>')
     form = ("" if SALES_OPEN else f'''<h2 id="join">Start the free beta</h2>
@@ -1401,7 +1401,7 @@ def sbs(caption, heads, rows):
 def mr_is(extra=""):
     return ('<p>Mailroom is a web app for one person. It reads up to six mailboxes and puts them on one page, sorted into your own categories, with the mail that needs you first. '
             'Beside that it has a simple CRM, a pipeline for your projects and a contact form for the people you meet. You keep your mail app. '
-            'It costs EUR 50 plus VAT, once, with a 14-day refund. It is new and in a free beta, and the tools on this page have been on sale longer.</p>' + extra)
+            'It costs EUR 50 plus VAT, once, with a 14-day refund. It is new, and the tools on this page have been on sale longer.</p>' + extra)
 
 
 def compare_page(path, title, desc, h1, crumb, lead, tool, tool_html, mr_html, table, pick_tool, pick_mr, both, faq, more, tms):
@@ -1591,7 +1591,7 @@ def compare_hub():
         ("Scheduling, automations, sequences and campaigns", "No"),
         ("Contact enrichment, meeting notes", "No"),
         ("Price", "EUR 50 plus VAT, once, with a 14-day refund"),
-        ("Age", "New, in a free beta")]) + "<p>Prices of the other tools are not printed here. Their own sites have the numbers.</p>"),
+        ("Age", "New")]) + "<p>Prices of the other tools are not printed here. Their own sites have the numbers.</p>"),
     ]
     top = f'<div class="datebox"><p>{CHECKED}</p></div>\n'
     bottom = f'<p class="wrong">{WRONG}</p>\n<p class="small">{tm_line(["Superhuman Mail", "Fyxer", "Streak", "folk", "HoneyBook", "Dubsado", "Notion", "Spark", "HEY"])}</p>\n'

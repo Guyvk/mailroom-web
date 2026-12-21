@@ -72,9 +72,7 @@ def test_home_has_the_new_headline_sections_and_claims_only_what_is_built():
     assert "microsoft sign-in" in low and "being set up" not in low   # Microsoft sign-in is live
     assert "Mailroom is hosted in Switzerland (Infomaniak), a country with an EU adequacy decision." in home
     assert "merchant of record" in home and "Stripe" in home
-    for field in ('name="email"', 'name="name"', 'name="boxes"', 'name="now"', 'name="website"', 'name="consent"',
-                  'id="joinForm"', 'id="msg"', 'id="joinBtn"', 'action="/join.php"'):
-        assert field in home
+    assert 'id="joinForm"' not in home and 'action="/join.php"' not in home      # sales are open: no free form
 
 
 def test_the_simple_crm_guide_exists_is_in_nav_sitemap_upload_list_and_editor():
@@ -285,7 +283,7 @@ def test_the_legal_footer_line_is_on_every_page():
         assert ('<li><a href="https://app.mailroom.studio/terms">Terms</a></li><li><a href="/privacy/">Privacy</a></li>'
                 '<li><a href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener">Livro de Reclamações</a></li>') in t, p
         assert "Guy van Koolwijk" not in t, p
-    assert "Start the free beta" in (SITE / "pricing/index.html").read_text()
+    assert "Buy Mailroom" in (SITE / "pricing/index.html").read_text()
     # links to pages that later chunks build are not drawn yet
     home = (SITE / "index.html").read_text()
     if not (SITE / "security/index.html").exists():
@@ -517,7 +515,7 @@ def test_compare_pages_say_plainly_where_the_other_tool_wins():
     for rel in COMPARES:
         t = (SITE / rel).read_text()
         assert "<h2>Pick Mailroom if</h2>" in t and "<h2>Can you use both?</h2>" in t and "<h2>Side by side</h2>" in t, rel
-        assert "free beta" in t and "invite-only" not in t, rel
+        assert "free beta" not in t and "invite-only" not in t, rel
         assert 'href="/compare/"' in t and 'href="/pricing/"' in t, rel
         assert 5 <= len(re.findall(r"<tr><th scope=\"row\">", t)) <= 7, rel
         assert "EUR 50 plus VAT, once" in t, rel
@@ -653,11 +651,11 @@ def test_the_beta_is_open_and_nobody_is_sent_away():
         t = _text(str(p.relative_to(SITE)))
         assert "not open yet" not in t and "Join the waitlist" not in t and "invite code" not in t.lower(), p
     home = (SITE / "index.html").read_text()
-    assert "Start the free beta" in home and 'action="/join.php"' in home
+    assert "Start the free beta" not in home and 'action="/join.php"' not in home
     comp = _text("compare/index.html")
     assert "use an Outlook or Microsoft 365 mailbox, one of the other kinds" not in comp
     # form behaviour unchanged: same field names, same limit message; only words changed in join.php
-    php = (SITE / "join.php").read_text()
+    php = (SITE / "join.php").read_text()      # still uploaded, but no page links to it any more
     assert "so we may email you" in php and "so I may" not in php
     assert "so I may" not in (SITE / "assets/join.js").read_text()
 
@@ -677,3 +675,27 @@ def test_ai_is_described_as_two_optional_things():
     assert "200 messages a month" in _text("pricing/index.html")
     from mailroom_web.config import Settings
     assert Settings(secret_key="x"*32).ai_sort_monthly_limit == 200
+
+
+BANNED_PUBLIC = ("free beta", "free for beta", "beta is open", "beta tester", "waitlist", "join the list", "start the free",
+                 "free version", "invite link from your email", "early access")
+
+
+def test_public_pages_sell_and_offer_no_free_version():
+    """Sales are open: every main button goes to the app's /buy, and no public page offers a free beta or a join form."""
+    for p in pages():
+        if p.parent.name == "privacy":       # the legal text is the app's own (it names the controller for the waitlist and check-ins)
+            continue
+        t = p.read_text()
+        low = re.sub(r"<[^>]+>", " ", t).lower()
+        for phrase in BANNED_PUBLIC:
+            assert phrase not in low, (p, phrase)
+        assert 'id="joinForm"' not in t and 'action="/join.php"' not in t and "/assets/join.js" not in t, p
+    home = (SITE / "index.html").read_text()
+    assert 'href="https://app.mailroom.studio/buy"' in home and "Buy Mailroom · EUR 50 once" in home
+    assert "Try the demo" in home
+    pricing = (SITE / "pricing/index.html").read_text()
+    assert 'href="https://app.mailroom.studio/buy"' in pricing and "sign-in link" in pricing
+    for p in pages():
+        for m in re.finditer(r'<a class="btn[^"]*" href="([^"]+)">Buy Mailroom', p.read_text()):
+            assert m.group(1) == "https://app.mailroom.studio/buy", p
