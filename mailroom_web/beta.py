@@ -129,6 +129,12 @@ def waitlist_should_invite(db, settings, email: str, now) -> str:
     """'' when this address may get an invite now, else the reason it may not (never shown to the caller)."""
     if not settings.waitlist_auto_invite:
         return "off"
+    return invite_should_go(db, settings, email, now)
+
+
+def invite_should_go(db, settings, email: str, now) -> str:
+    """The checks the old public door and the private friends link share: no account yet, not invited before,
+    and the daily cap (one count for both)."""
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         return "has_account"
     from .security import hash_token
@@ -140,6 +146,27 @@ def waitlist_should_invite(db, settings, email: str, now) -> str:
     if today >= settings.waitlist_invites_per_day:
         return "daily_cap"
     return ""
+
+
+FRIENDS_PATH = "/kelp-can-try"
+FRIENDS_IP_PER_HOUR = 5
+
+
+def friends_mail(settings, code: str, link: str):
+    """The one mail a friend gets from the private link: from Guy, free, Feedback button, chip in later (no pressure)."""
+    subject = "Your link to try Mailroom"
+    body = ("Hello,\n\nGuy here. Thanks for wanting to try Mailroom. It is a page you open each morning that shows, "
+            "across your mailboxes, who you still owe a reply to.\n\n"
+            "It is free for friends. Open this link and you are in:\n"
+            f"{link}\n\n"
+            f"The link works once, for {INVITE_LINK_DAYS} days. After that you can still log in with this address "
+            f"at {settings.base_url}/login: your place is saved for it.\n"
+            f"Your start key: {code}\n(Only needed if Mailroom asks for it. It works once and only for this address.)\n\n"
+            "Then connect your mailboxes. The Digest shows who is waiting on you.\n\n"
+            "There is a Feedback button on every screen and I read every note. Or just reply to this mail.\n\n"
+            "If you end up using it a lot, you can chip in later. No pressure at all.\n\n"
+            "Guy\nMailroom\n")
+    return subject, body
 
 
 def send_checkins(session_factory, settings, mailer, now) -> int:

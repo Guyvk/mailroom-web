@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Try Mailroom for free - Mailroom{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div class="card narrow">
+  {% if done %}
+  <h1>Check your email</h1>
+  <p>Check your email. If the address is new, your link is on its way.</p>
+  <p class="hint">Nothing there after a few minutes? Look in your spam folder.</p>
+  {% else %}
+  <h1>Try Mailroom for free</h1>
+  <p>This is a private link from Guy for friends. Please do not share it.</p>
+  <form method="post" action="/kelp-can-try">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <label for="email">Your email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" value="{{ email or '' }}" required autofocus>
+    <label class="check"><input type="checkbox" name="consent" value="yes" required> <span>Email me my link, and a few short notes about how it goes. I can ask to be removed at any time. <a href="/privacy">Privacy note</a></span></label>
+    <button class="primary" type="submit">Send my link</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

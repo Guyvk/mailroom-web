@@ -39,8 +39,8 @@ def test_new_address_without_code_gets_invite_only_page_and_no_account():
     site = invite_site()
     c = site.client()
     r = spend(site, c, ask_link(site, c, "new@example.com"))
-    assert r.status_code == 200 and "Start the free beta" in r.text   # slice 68: a code field, not a dead end
-    assert 'name="invite_code"' in r.text and "mailroom.studio/#join" in r.text and users(site) == 0
+    assert r.status_code == 200 and "Buy Mailroom" in r.text   # slice 68: a code field, not a dead end
+    assert 'name="invite_code"' in r.text and 'href="/buy"' in r.text and "free beta" not in r.text.lower() and users(site) == 0
     assert "mr_session" not in r.headers.get("set-cookie", "")
 
 
@@ -119,7 +119,7 @@ def test_join_form_with_a_bad_address_comes_back_to_the_join_page():
     site = invite_site()
     c = site.client()
     r = site.post(c, "/login", {"email": "not-an-address", "invite_code": "abc", "form": "join"})
-    assert r.status_code == 400 and "Start the free beta" in r.text and 'name="invite_code"' in r.text
+    assert r.status_code == 400 and "Start Mailroom" in r.text and 'name="invite_code"' in r.text
 
 
 def test_signed_in_user_opening_join_goes_home():

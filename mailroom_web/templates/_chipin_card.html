@@ -1,0 +1,11 @@
+{# The chip-in note (21 Dec 2026): one small calm card for a free account that uses Mailroom. digest.js moves it below the Needs you people. #}
+{% if chipin_url %}
+<section class="card chipin-card" aria-labelledby="chipin-h">
+  <h2 id="chipin-h">Enjoying Mailroom?</h2>
+  <p>You use it for free as a friend. If it helps you, you can chip in what you like.</p>
+  <div class="actions">
+    <a class="btn primary" href="{{ chipin_url }}" target="_blank" rel="noopener noreferrer" data-chipin>Chip in</a>
+    <form method="post" action="/donate/hide"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn" type="submit" data-chipin-hide>Not now</button></form>
+  </div>
+</section>
+{% endif %}

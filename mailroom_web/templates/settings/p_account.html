@@ -1,5 +1,6 @@
 <h4 class="spsub">Email</h4>
 <p class="d"><b>{{ user.email }}</b>. You can always log in with a link we email you. If you like, set a password too: then you can log in without waiting for that mail.</p>
+{% if chipin_line_url %}<p class="d" id="chipin-line">You use Mailroom for free. <a href="{{ chipin_line_url }}" target="_blank" rel="noopener noreferrer">Chip in</a></p>{% endif %}
 <h4 class="spsub">Password <span class="p">{{ 'set' if user.password_hash else 'not set' }}</span></h4>
 {% if password_error %}<p class="rnote bad" role="alert">{{ password_error }}</p>{% endif %}
 {% if password_done %}<p class="rnote ok" role="status" id="pw-done">{{ password_done }}</p>{% endif %}

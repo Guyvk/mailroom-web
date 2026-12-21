@@ -52,6 +52,11 @@ class User(Base):
     # (the admin page never opens anyone's mail to compute it).
     waiting_days_measure: Mapped[int | None] = mapped_column(Integer, nullable=True)
     measured_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # Chip-in note (21 Dec 2026, migration 0031): a count of the days the user opened Mailroom (one per local calendar day),
+    # used only to decide when to show the chip-in note to a free (friend) account; and when "Not now" / "Chip in" hides it until.
+    active_days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    active_last_day: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    donate_hide_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class LoginToken(Base):
@@ -396,7 +401,7 @@ class Payment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[str] = mapped_column(String(100), unique=True)
     email: Mapped[str] = mapped_column(String(320), index=True, default="")
-    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low (order_id: Checkout Session id; old rows hold Lemon Squeezy order numbers)
+    status: Mapped[str] = mapped_column(String(12))          # paid | refunded | test | low | donation (order_id: Checkout Session id; old rows hold Lemon Squeezy order numbers)
     amount_cents: Mapped[int] = mapped_column(Integer, default=0)
     currency: Mapped[str] = mapped_column(String(8), default="")
     user_ref: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # from client_reference_id

@@ -126,6 +126,18 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     Deleting an account blanks the email on its orders (accounting keeps the
     order number, amount and status until the end of the 10th year after the year of the sale; then the
     worker deletes them, `payments.purge_old`, by age, reading no row). Tests: `tests/test_payment.py`, `tests/test_legal.py`.
+    **Sales are open and PAYMENT_REQUIRED stays off (owner decision Guy, 21 Dec 2026).** The public site sells (every Buy button goes to
+    `GET /buy`, a 303 to `CHECKOUT_URL`, or a plain "not on sale yet" page); the public free door is OFF: `WAITLIST_AUTO_INVITE` is off unless
+    1/true/yes/on, and `POST /waitlist/invite` then sends nothing (same answer). **The private friends link** `/kelp-can-try` (`FRIENDS_LINK`, default on,
+    `0` = 404; other casings and a trailing slash 301 to it; noindex, linked nowhere, not in robots.txt) is the only free door: an ordinary
+    CSRF-checked POST (NOT in the exemptions of invariant 6) that mails one invite code tied to that address (the old waitlist flow: one per address,
+    5 posts per IP per hour, the shared daily cap `WAITLIST_INVITES_PER_DAY`), the same answer page whatever happens, no address in any log.
+    **Donations:** a checkout session whose `payment_link` equals `DONATE_LINK_ID` is stored as status `donation`: kept for accounting like an
+    order (10-year purge, email blanked on account delete), never unlocks, never mails a sign-in link, never counts as under-priced; a refund of it
+    touches nothing else. **The chip-in note** (`donate.py`, `DONATE_URL`; nothing shows while it is empty): only a free account (not demo, not admin,
+    no paid order, unlocked by a used invite code) with `users.active_days` >= 10 (one count per local calendar day by one guarded UPDATE on a signed-in
+    GET page, never demo) sees one card on the Digest and one line on Settings > Account; "Not now" and "Chip in" hide the card for 60 days
+    (`users.donate_hide_until`). The counter is named in the privacy text. Tests: `tests/test_donate.py`, `tests/test_friends_link.py`.
 14. **Operator alerts hold no content.** `alerts.py` mails `OPERATOR_EMAIL` fixed wording plus
     counts, percentages and dates only (never a subject, name, address or mailbox label); one mail
     when a problem opens, one when it clears. Test: `tests/test_alerts.py`
@@ -154,7 +166,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     with three made-up mailboxes, made-up contacts and made-up projects (example.* addresses, no real names). Demo accounts: no password or sign-in link;
     never read by the worker, mailed, or counted on `/admin` (`locked_user_ids` always includes them); mail text comes
     from `demo.py`, never from a server; a reply goes nowhere (no outbox row); every route except Today, piles, messages,
-    reminders/rules, the CRM and Pipeline (`/m/crm`, `/m/pipeline` and their JSON routes; owner decision Guy 18 Dec 2026), Help and the
+    reminders/rules, the Buy page (`/buy`, 21 Dec 2026: the demo's Buy button), the CRM and Pipeline (`/m/crm`, `/m/pipeline` and their JSON routes; owner decision Guy 18 Dec 2026), Help and the
     legal pages is refused 403 for them (`demo_guard`: no settings, import, export, tags settings or `/m/add`); at most 50 projects per demo; deleted every night by the worker
     (`demo.purge`); at most `DEMO_MAX` (200) at once. Tests: `tests/test_demo.py`.
 19. **Feedback and check-ins are narrow.** The Feedback button (`/feedback`) saves a note the user wrote (text up to 2000
@@ -361,7 +373,7 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     screenshot the user ticked to attach, and a picture chosen without the tick is never stored (owner decision, point b14:
     the form comes back with "You chose a picture but did not tick the box" and the typed note still in it, nothing is saved
     until the user presses Send again, with the tick or without the picture). Not sealed (documented on
-    /security): account email, payments, dates/counts/flags, thread keys of rules/reminders/project links, board/stage and
+    /security): account email, payments, dates/counts/flags (the day counter of invariant 13 included), thread keys of rules/reminders/project links, board/stage and
     contact-field names, preferences, token names. Honest limit stated on /privacy and /security: the server holds the keys
     to work while the user is away. Tests: `tests/test_encryption.py`; TOMs: `docs/legal/TOMS.md`.
 

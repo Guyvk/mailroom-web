@@ -266,3 +266,10 @@ footer#foot a.feedback-fab{position:fixed;right:16px;bottom:16px;z-index:5;displ
 .dupitem p{margin:4px 0}
 .dupacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .dupacts .btn{min-height:44px}
+
+/* The chip-in note (21 Dec 2026): small and calm. */
+.chipin-card { margin: 12px 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); max-width: 640px; }
+.chipin-card h2 { font-size: 15px; margin: 0 0 4px; }
+.chipin-card p { margin: 0 0 10px; font-size: 14px; }
+.chipin-card .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chipin-card .actions form { margin: 0; }

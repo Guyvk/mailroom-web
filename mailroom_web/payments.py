@@ -8,6 +8,10 @@ constant time, with a five-minute tolerance, before anything is parsed. Orders a
 Checkout Session id: a repeated delivery changes nothing, and a refund is final (an old "paid" event
 replayed afterwards cannot unlock again). The app never calls Stripe; this webhook is all it sees.
 
+A checkout session made with the donation Payment Link (DONATE_LINK_ID, the chip-in link for friends) is stored
+as its own status "donation": kept for accounting like any order, but it never unlocks anything, never mails a
+sign-in link and is never an under-priced order.
+
 Nothing here is logged except order counts and statuses; never an email address.
 """
 
@@ -68,7 +72,7 @@ def _welcome_to(db, user_ref, email) -> str:
 
 
 def apply_event(db, settings, payload) -> str:
-    """Record one webhook. Returns "paid", "refunded", "test", "low" or "ignored"."""
+    """Record one webhook. Returns "paid", "donation", "refunded", "test", "low" or "ignored"."""
     return apply_event_ex(db, settings, payload)[0]
 
 
@@ -136,13 +140,17 @@ def apply_event_ex(db, settings, payload):
     currency = _clean(obj.get("currency"), 8).upper()
     ref = _clean(obj.get("client_reference_id"), 20)
     user_ref = int(ref) if ref.isascii() and ref.isdecimal() and int(ref) < 10 ** 9 else None
+    link = _clean(obj.get("payment_link"), 80)
+    donation = bool(settings.donate_link_id) and link == settings.donate_link_id
     if obj.get("livemode") is not True and not settings.payment_accept_test:
         status = "test"
+    elif donation:
+        status = "donation"            # a chosen-price gift: kept for accounting, never unlocks, never mails, never "low"
     elif currency != settings.payment_currency or amount < settings.price_cents:
         status = "low"
     else:
         status = "paid"
-    if status == "paid" and intent and db.scalar(select(Payment.id).where(
+    if status in ("paid", "donation") and intent and db.scalar(select(Payment.id).where(
             Payment.payment_ref == intent, Payment.status == "refunded")) is not None:
         status = "refunded"                              # the refund arrived first
     now = utcnow()
@@ -161,7 +169,7 @@ def apply_event_ex(db, settings, payload):
                        created_at=now, updated_at=now))
         try:
             db.commit()
-            if status == "paid" and intent and db.scalar(select(Payment.id).where(
+            if status in ("paid", "donation") and intent and db.scalar(select(Payment.id).where(
                     Payment.order_id == "refund:" + intent[:90])) is not None:
                 _refund(db, intent)                           # the refund raced in between: it wins
                 return "refunded", ""

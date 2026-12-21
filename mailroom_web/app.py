@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import donate, domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -191,7 +191,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     # Until the account is paid (or has an invite code) only these pages work.
     FREE_PREFIXES = ("/unlock", "/logout", "/health", "/login", "/join", "/auth/", "/privacy", "/terms",
                      "/subprocessors", "/dpa", "/security", "/data", "/webhooks/", "/help", "/unsubscribe", "/admin",
-                     "/feedback", "/checkin", "/hi", "/waitlist")
+                     "/feedback", "/checkin", "/hi", "/waitlist", "/buy", "/kelp-can-try")
 
     def paywall(request: Request, db=Depends(get_db)):
         if not settings.payment_required:
@@ -209,7 +209,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     DEMO_ALLOWED = ("/", "/m/today", "/m/api/digest", "/m/api/messages/", "/m/api/pile-rules/", "/m/api/categories", "/m/api/category-rules/", "/m/api/category-edits/", "/m/api/boards", "/m/api/rules/", "/m/api/reminders/",
                     "/m/crm", "/m/api/contacts", "/m/api/people/", "/m/pipeline", "/m/api/pipeline", "/m/api/projects", "/piles/", "/messages/", "/reminders/", "/pile-rules/", "/rules/",
                     "/logout", "/health", "/static/", "/help", "/privacy", "/terms",
-                    "/subprocessors", "/dpa", "/security", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/")
+                    "/subprocessors", "/dpa", "/security", "/demo", "/login", "/join", "/auth/", "/unsubscribe", "/hi/", "/buy")
 
     def demo_guard(request: Request, db=Depends(get_db)):
         if not request.cookies.get(auth.SESSION_COOKIE):
@@ -263,7 +263,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     def current_user(request: Request, db=Depends(get_db)):
-        return auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if (user is not None and not user.is_demo and request.method == "GET"
+                and not request.url.path.startswith(("/static/", "/m/api/", "/health"))):
+            try:          # one day of use, counted once per local calendar day (one guarded UPDATE, no query on later looks)
+                with session_factory() as cdb:         # its own short transaction: it never waits on this request's
+                    donate.count_day(cdb, user, _tz_of(request, user))
+            except Exception as e:
+                log.warning("day count failed error_type=%s", type(e).__name__)
+        return user
 
     def require_user(user=Depends(current_user)):
         if user is None:
@@ -285,6 +293,13 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not cookie:
             fresh = cookie = secrets.token_urlsafe(24)
         request.state.csrf_cookie = cookie
+        path = request.url.path
+        if (settings.friends_link and request.method in ("GET", "HEAD") and path != beta.FRIENDS_PATH
+                and path.lower().rstrip("/") == beta.FRIENDS_PATH):
+            # Any other casing or a trailing slash of the private friends link goes to the one real address.
+            response = RedirectResponse(beta.FRIENDS_PATH, status_code=301)
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+            return response
         response = await call_next(request)
         if fresh:
             response.set_cookie(CSRF_COOKIE, fresh, httponly=True, samesite="lax",
@@ -325,8 +340,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, short_note=providers.SHORT_NOTE, demo_buy_url=settings.checkout_url or "https://mailroom.studio/#join",
-            demo_buy_label="Buy Mailroom" if settings.checkout_url else "Start the free beta",
+            ms_enabled=ms is not None, short_note=providers.SHORT_NOTE, demo_buy_url="/buy", demo_buy_label="Buy Mailroom",
             invite_mode=settings.signup_mode == "invite",
             support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
@@ -828,8 +842,18 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         return render(request, "m/today.html", user=user, view="today",
+                      chipin_url=settings.donate_url if donate.card_due(db, settings, user, utcnow()) else "",
                       start_steps=scope.start_card() if not user.is_demo else None,
                       lists=_digest_lists(request, scope), open_list=request.query_params.get("list", ""))
+
+    @app.post("/donate/hide")
+    def donate_hide(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        """"Not now" and "Chip in" on the chip-in note: hide it for 60 days. The CSRF check is the global one."""
+        if not user.is_demo:
+            donate.hide(db, user)
+        if request.headers.get("x-requested-with") == "fetch":
+            return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+        return RedirectResponse("/m/today", status_code=303)
 
     @app.get("/m/api/digest/status")
     def m_api_digest_status(scope=Depends(scope_for)):
@@ -2088,6 +2112,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
                       password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
+                      chipin_line_url=settings.donate_url if donate.line_due(scope.db, settings, scope.user) else "",
                       support=scope.support_status(), access_log=scope.access_log(),
                       payment_on=settings.payment_required, backup_days=settings.backup_days,
                       gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"),
@@ -2476,6 +2501,60 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         admin.log_action(db, "admin_beta_invite", user.id)
         log.info("beta invite sent")
         return RedirectResponse("/admin?invited=1", status_code=303)
+
+    # --- /buy: the one door to the EUR 50 Stripe Payment Link (public, no login) ------------------------
+    @app.get("/buy")
+    def buy(request: Request):
+        if settings.checkout_url:
+            return RedirectResponse(settings.checkout_url, status_code=303)
+        return render(request, "buy_missing.html")
+
+    # --- the private friends link (21 Dec 2026, owner decision): free access by a link Guy hands out ----
+    friends_ip = intake_mod.Limiter(window=timedelta(hours=1))
+
+    def _friends_page(request, status=200, **ctx):
+        resp = render(request, "friends.html", status=status, plain_frame=True, **ctx)
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
+
+    @app.get(beta.FRIENDS_PATH)
+    def friends_page(request: Request):
+        if not settings.friends_link:
+            raise HTTPException(404, "Not Found")
+        return _friends_page(request)
+
+    @app.post(beta.FRIENDS_PATH)
+    async def friends_invite(request: Request, email: str = Form(""), consent: str = Form(""), db=Depends(get_db)):
+        """Exactly the old waitlist flow, behind a private link. The same answer page whatever happens
+        (account, invited before, a limit, a mail that failed), so it reveals nothing."""
+        if not settings.friends_link:
+            raise HTTPException(404, "Not Found")
+        if consent != "yes":
+            return _friends_page(request, status=400, error="Please tick the box to get your link.", email=email[:254])
+        same = _friends_page(request, done=True)
+        ip, now = request.client.host if request.client else "?", utcnow()
+        if not friends_ip.allow(ip, beta.FRIENDS_IP_PER_HOUR, now):
+            log.info("friends invite skipped reason=ip_limit")
+            return same
+        address = auth.clean_email(email)
+        if not address or isinstance(mailer, ConsoleMailer):
+            log.info("friends invite skipped reason=%s", "bad_address" if not address else "no_mailer")
+            return same
+        reason = beta.invite_should_go(db, settings, address, now)
+        if reason:
+            log.info("friends invite skipped reason=%s", reason)
+            return same
+        code = payments.new_invite_codes(db, 1, email=address)[0]      # only this address can use it
+        subject, body = beta.friends_mail(settings, code, auth.new_invite_link(db, settings, address, code))
+        try:
+            await run_in_threadpool(mailer.send, address, subject, body,
+                                    headers={"Reply-To": settings.support_email})
+        except Exception as e:
+            payments.discard_invite_code(db, code)        # nobody got it, so it must not stay valid
+            log.warning("friends invite failed error_type=%s", type(e).__name__)
+            return same
+        log.info("friends invite sent")
+        return same
 
     @app.post(WAITLIST_PATH)
     async def waitlist_invite(email: str = Form(""), now_uses: str = Form("", alias="now"), db=Depends(get_db)):

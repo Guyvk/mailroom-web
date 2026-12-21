@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Mailroom is not on sale yet - Mailroom{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Mailroom is not on sale yet</h1>
+  <p>Buying is not switched on right now. Please come back soon.</p>
+  {% if demo_enabled %}<p><a class="button primary" href="/demo">Try the demo</a> with made-up mail.</p>{% endif %}
+</div>
+{% endblock %}
