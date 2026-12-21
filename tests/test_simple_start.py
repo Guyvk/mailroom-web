@@ -484,16 +484,16 @@ def _invite_site():
     return Site(signup_mode="invite")
 
 
-def test_a13_pages_say_start_the_free_beta_not_invite_or_waitlist():
+def test_a13_pages_say_buy_and_start_key_not_invite_or_waitlist():
     s = _invite_site()
     c = s.client()
     page = c.get("/join").text
-    assert "Start the free beta" in page and "Start key" in page and _words_free(page) == []
+    assert "Start Mailroom" in page and "Start key" in page and 'href="/buy"' in page and _words_free(page) == []
     # a new address with no key: the page after the link, with and without a ticket
     s.post(c, "/login", {"email": "kim.test@example.com"})
     token = _re.search(r"token=([\w-]+)", s.mailer.outbox[-1]["body"]).group(1)
     r = s.post(c, "/auth/verify", {"token": token})
-    assert r.status_code == 200 and "Start the free beta" in r.text and _words_free(r.text) == []
+    assert r.status_code == 200 and "Buy Mailroom" in r.text and _words_free(r.text) == []
     wrong = s.post(c, "/auth/invite", {"ticket": _re.search(r'name="ticket" value="([^"]+)"', r.text).group(1), "invite_code": "nope"})
     assert wrong.status_code == 400 and "start key did not work" in wrong.text and _words_free(wrong.text) == []
 

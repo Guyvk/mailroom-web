@@ -159,6 +159,9 @@ def _add_morning_columns(engine):
         "checkin7_sent": "BOOLEAN DEFAULT FALSE",
         "checkin21_sent": "BOOLEAN DEFAULT FALSE",
         "checkin_optout": "BOOLEAN DEFAULT FALSE",
+        "active_days": "INTEGER NOT NULL DEFAULT 0",
+        "active_last_day": "VARCHAR(10)",
+        "donate_hide_until": "TIMESTAMP WITH TIME ZONE",
     }
     have = {c["name"] for c in inspect(engine).get_columns("users")}
     for name, ddl in cols.items():

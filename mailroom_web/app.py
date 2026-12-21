@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import donate, domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -263,7 +263,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     def current_user(request: Request, db=Depends(get_db)):
-        return auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if (user is not None and not user.is_demo and request.method == "GET"
+                and not request.url.path.startswith(("/static/", "/m/api/", "/health"))):
+            try:          # one day of use, counted once per local calendar day (one guarded UPDATE, no query on later looks)
+                donate.count_day(db, user, _tz_of(request, user))
+            except Exception as e:
+                db.rollback()
+                log.warning("day count failed error_type=%s", type(e).__name__)
+        return user
 
     def require_user(user=Depends(current_user)):
         if user is None:
@@ -834,8 +842,18 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         boxes = scope.mailboxes()
         scope.record_open(utcnow(), has_data=any(b.last_sync_at for b in boxes))
         return render(request, "m/today.html", user=user, view="today",
+                      chipin_url=settings.donate_url if donate.card_due(db, settings, user, utcnow()) else "",
                       start_steps=scope.start_card() if not user.is_demo else None,
                       lists=_digest_lists(request, scope), open_list=request.query_params.get("list", ""))
+
+    @app.post("/donate/hide")
+    def donate_hide(request: Request, user=Depends(require_user), db=Depends(get_db)):
+        """"Not now" and "Chip in" on the chip-in note: hide it for 60 days. The CSRF check is the global one."""
+        if not user.is_demo:
+            donate.hide(db, user)
+        if request.headers.get("x-requested-with") == "fetch":
+            return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+        return RedirectResponse("/m/today", status_code=303)
 
     @app.get("/m/api/digest/status")
     def m_api_digest_status(scope=Depends(scope_for)):
@@ -2094,6 +2112,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                       password_error=auth.PASSWORD_ERRORS.get(request.query_params.get("password", ""), ""),
                       password_done=auth.PASSWORD_DONE.get(request.query_params.get("password", ""), ""),
                       password_fresh=auth.session_is_fresh(scope.db, request.cookies.get(auth.SESSION_COOKIE)),
+                      chipin_line_url=settings.donate_url if donate.line_due(scope.db, settings, scope.user) else "",
                       support=scope.support_status(), access_log=scope.access_log(),
                       payment_on=settings.payment_required, backup_days=settings.backup_days,
                       gone_by=(utcnow() + timedelta(days=settings.backup_days)).strftime("%d %B %Y"),

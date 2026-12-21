@@ -1918,6 +1918,8 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
                             "outcomes": [o["name"] for o in d["outcomes"]]} for d in self.board_defs()],
                 "corrections": corrections, "rules": rules, "categories": cats, "conversations": conv,
                 "intake": self.intake_entries_json(), "welcome": self.welcome_json(),
+                "usage": {"days_opened": self.user.active_days or 0, "last_day_counted": self.user.active_last_day or "",
+                          "chip_in_note_hidden_until": self.user.donate_hide_until.isoformat() if self.user.donate_hide_until else ""},
                 "failed_replies": self.failed_replies_json(), "preferences": self.prefs(), "tags": self.tags_json(), "contact_fields": self.fields_json(),
                 "feedback": [{"created": f.created_at.isoformat(), "screen": f.screen, "text": f.text}
                              for f in self.db.scalars(select(Feedback).where(

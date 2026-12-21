@@ -30,8 +30,8 @@ def test_demo_shows_today_with_made_up_conversations_and_banner(site):
     c = start_demo(site)
     page = c.get("/")
     assert page.status_code == 200
-    assert "Demo" in page.text and "Buy Mailroom" not in page.text          # no checkout yet: the free beta
-    assert re.search(r'<a[^>]*href="https://mailroom.studio/#join"[^>]*>Start the free beta</a>', page.text)
+    assert "Demo" in page.text and "Start the free beta" not in page.text
+    assert re.search(r'<a[^>]*href="/buy"[^>]*>Buy Mailroom</a>', page.text)           # 21 Dec: always the Buy button
     assert "Marta Keller" in page.text and "Quote for the spring brochure" in page.text
     assert c.get("/piles/money").status_code == 200
     assert "Demo" in c.get("/help").text          # banner on other screens too
@@ -291,9 +291,9 @@ def test_demo_digest_script_draws_the_reply_box_and_keeps_plus_crm():
     assert '"+ CRM"' in js          # the demo has its own CRM (#140), so the button still leads somewhere
 
 
-def test_demo_buy_button_says_buy_once_a_checkout_exists():
+def test_demo_buy_button_goes_to_buy():
     from .conftest import Site
     s = Site(checkout_url="https://pay.example/checkout")
     c = start_demo(s)
     page = c.get("/").text
-    assert 'href="https://pay.example/checkout"' in page and ">Buy Mailroom</a>" in page
+    assert 'href="/buy"' in page and ">Buy Mailroom</a>" in page          # always /buy: it redirects to the checkout

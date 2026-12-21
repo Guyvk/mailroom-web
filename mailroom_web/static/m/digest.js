@@ -1284,10 +1284,24 @@
 
   /* The Getting started card (a1) sits below the Needs you people, never above them (persona report, 20 Dec 2026). */
   var startCard = document.querySelector(".start-card");
+  var chipCard = document.querySelector(".chipin-card");
   function placeStartCard(list) {
-    if (!startCard) return;
     var nb = document.getElementById("b-needsyou");
-    list.insertBefore(startCard, nb ? nb.nextSibling : list.firstChild);
+    var after = nb ? nb.nextSibling : list.firstChild;
+    if (startCard) { list.insertBefore(startCard, after); after = startCard.nextSibling; }
+    if (chipCard) list.insertBefore(chipCard, after);       /* the chip-in note: small, under the Needs you people */
+  }
+  /* "Chip in" and "Not now" both hide the note for 60 days; it goes at once, the press is sent in the background. */
+  if (chipCard) {
+    var hideChip = function () {
+      var body = new URLSearchParams({ csrf_token: csrf });
+      fetch("/donate/hide", { method: "POST", body: body, headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })["catch"](function () {});
+      if (chipCard.parentNode) chipCard.parentNode.removeChild(chipCard);
+    };
+    var chipLink = chipCard.querySelector("[data-chipin]");
+    if (chipLink) chipLink.addEventListener("click", function () { setTimeout(hideChip, 0); });
+    var notNow = chipCard.querySelector("[data-chipin-hide]");
+    if (notNow) notNow.addEventListener("click", function (e) { e.preventDefault(); hideChip(); });
   }
   function buckets() {
     var list = document.getElementById("list");
