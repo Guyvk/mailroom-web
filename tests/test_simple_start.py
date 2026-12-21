@@ -558,7 +558,7 @@ def test_getting_started_morning_step_is_done_when_the_morning_mail_is_on(site):
 def test_getting_started_card_is_after_the_needs_you_rows_in_the_scripted_page():
     import pathlib
     js = pathlib.Path("mailroom_web/static/m/digest.js").read_text()
-    assert 'list.insertBefore(startCard, after)' in js and 'var after = nb ? nb.nextSibling : list.firstChild' in js
+    assert 'list.insertBefore(startCard, nb ? nb.nextSibling : list.firstChild)' in js
     t = pathlib.Path("mailroom_web/templates/m/today.html").read_text()
     assert t.index('id="view-digest"') < t.index("_start_card.html")        # never above the Digest
 

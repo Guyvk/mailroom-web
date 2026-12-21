@@ -55,7 +55,7 @@ def test_friends_page_answer_invite_only_home_and_chip_in(chromium, live, size, 
     # the private page and its answer
     page.goto(live.url + "/kelp-can-try")
     assert page.get_by_text("This is a private link from Guy for friends. Please do not share it.").is_visible()
-    assert page.locator('meta[name="robots"]').get_attribute("content") == "noindex, nofollow"
+    assert page.locator('meta[name="robots"]').get_attribute("content") == "noindex,nofollow"
     no_sideways_scroll(page)
     page.screenshot(path=str(shots / f"friends-{size}.png"), full_page=True)
     page.get_by_label("Your email address").fill("pal@example.com")
