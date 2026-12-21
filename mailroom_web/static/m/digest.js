@@ -1288,7 +1288,7 @@
   function placeStartCard(list) {
     var nb = document.getElementById("b-needsyou");
     var after = nb ? nb.nextSibling : list.firstChild;
-    if (startCard) { list.insertBefore(startCard, nb ? nb.nextSibling : list.firstChild); after = startCard.nextSibling; }
+    if (startCard) { list.insertBefore(startCard, after); after = startCard.nextSibling; }
     if (chipCard) list.insertBefore(chipCard, after);       /* the chip-in note: small, under the Needs you people */
   }
   /* "Chip in" and "Not now" both hide the note for 60 days; it goes at once, the press is sent in the background. */
