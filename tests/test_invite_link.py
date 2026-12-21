@@ -12,7 +12,8 @@ from .conftest import Site
 
 
 def invite_site(**kw):
-    return Site(signup_mode="invite", admin_emails=("boss@example.com",), support_email="support@example.com", **kw)
+    return Site(signup_mode="invite", admin_emails=("boss@example.com",), support_email="support@example.com",
+                waitlist_auto_invite=True, **kw)
 
 
 def invited(site, email="new@example.com"):

@@ -13,6 +13,7 @@ Logging: nothing (no ids, no addresses).
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.orm.attributes import set_committed_value
 
 from .models import InviteCode, Payment, User, utcnow
 
@@ -44,10 +45,10 @@ def count_day(db, user, tz_name: str, now=None) -> bool:
         .values(active_days=User.active_days + 1, active_last_day=today).execution_options(synchronize_session=False))
     db.commit()
     if res.rowcount == 1:
-        user.active_days = before + 1
-        user.active_last_day = today
+        set_committed_value(user, "active_days", before + 1)       # not a pending change: the row is already updated
+        set_committed_value(user, "active_last_day", today)
         return True
-    user.active_last_day = today
+    set_committed_value(user, "active_last_day", today)
     return False
 
 
@@ -84,4 +85,4 @@ def hide(db, user, now=None) -> None:
     until = (now or utcnow()) + timedelta(days=HIDE_DAYS)
     db.execute(update(User).where(User.id == user.id).values(donate_hide_until=until))
     db.commit()
-    user.donate_hide_until = until
+    set_committed_value(user, "donate_hide_until", until)
