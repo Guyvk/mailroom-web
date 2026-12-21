@@ -204,6 +204,41 @@ VAT, and handles refunds. Mailroom only listens for Stripe's signed messages; it
 A paid order unlocks the account that signed in with the email used at checkout (or the account whose id the link
 carries). A refund of the full price locks it again, for good.
 
+## Friends link and chip-in
+
+Mailroom is on sale for EUR 50 (the website's Buy button goes to `https://app.mailroom.studio/buy`, which sends people to
+your Stripe Payment Link). Friends get it free through a private link. Nobody else is offered a free version.
+
+**The private friends link**
+
+1. Send your friends this link: `https://app.mailroom.studio/kelp-can-try`
+2. They type their email address, tick the box and press Send my link. Mailroom mails them their own start link, from you.
+   The page says the same thing whoever types what, so it never shows who already has an account.
+3. Limits: 5 tries per place (IP address) per hour, and at most `WAITLIST_INVITES_PER_DAY` (default 50) new links a day,
+   shared with the old door. One link per address.
+4. The page is not listed anywhere (no link, no sitemap, not in robots.txt, `noindex`). Any other spelling
+   (`/Kelp-can-try`, a trailing slash) goes to the lowercase one.
+5. **To switch it off:** in `/etc/mailroom/env` set `FRIENDS_LINK=0`, then `systemctl restart mailroom-web`. The page then
+   answers 404. Remove the line (or set `FRIENDS_LINK=1`) to switch it on again.
+6. The old public free door (`POST /waitlist/invite`, used by the website's join form) is **off** now. It only turns on
+   with `WAITLIST_AUTO_INVITE=1`. Leave it unset.
+
+**The chip-in note for friends**
+
+A friend (a free account: not you, not someone who paid) who has opened Mailroom on 10 different days sees one small
+card on the Digest: "Enjoying Mailroom? You use it for free as a friend." with Chip in and Not now. Not now (or pressing
+Chip in) hides it for 60 days. Friends also see one line on Settings > Account. Nothing shows until you set `DONATE_URL`.
+
+1. In Stripe: Payment Links, New. Product `Support Mailroom`. Turn Managed Payments on. Price type: **Customers choose
+   what to pay**, suggested EUR 10, minimum EUR 2. Success page: `https://app.mailroom.studio/`.
+2. Copy the link (starts with `https://buy.stripe.com/`) and its id (starts with `plink_`, shown on the link's page).
+3. In `/etc/mailroom/env` add:
+   `DONATE_URL=<the Payment Link>` and `DONATE_LINK_ID=<the plink_ id>`
+4. Restart: `systemctl restart mailroom-web mailroom-worker`, then run `deploy/check.sh`.
+5. A gift arrives at the same webhook as an order. Mailroom stores it as a `donation` (kept for accounting like an
+   order). It never unlocks anything and never mails a sign-in link. Without `DONATE_LINK_ID` a gift would be read as an
+   under-priced order, so always set both.
+
 ## Keep these safe, away from the server (a password manager and a printed copy)
 
 1. `MAILROOM_SECRET_KEY` (without it the saved mailbox passwords cannot be read again)

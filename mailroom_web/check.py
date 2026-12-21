@@ -94,6 +94,14 @@ def check(env, env_file=None):
                 unset.append(f"{k}: {what} (PAYMENT_REQUIRED is on)")
     else:
         notes.append("PAYMENT_REQUIRED is off: everyone who signs in can use Mailroom without paying")
+    notes.append("FRIENDS_LINK is off: the private /kelp-can-try page answers 404" if get("FRIENDS_LINK").lower() in ("0", "false", "no", "off")
+                 else "FRIENDS_LINK is on (default): the private page /kelp-can-try gives friends a free invite")
+    if _truthy(get("WAITLIST_AUTO_INVITE")):
+        notes.append("WAITLIST_AUTO_INVITE is on: the public waitlist form hands out free invites (default is off)")
+    if get("DONATE_URL") and not get("DONATE_LINK_ID"):
+        unset.append("DONATE_LINK_ID: the plink_ id of the chip-in Payment Link (DONATE_URL is set; without it a gift is read as an under-priced order)")
+    if get("DONATE_URL"):
+        notes.append("DONATE_URL is set: free (friend) accounts see the chip-in note after 10 days of use")
     if _truthy(get("OFFSITE_ALLOW_HTTP")):
         unsafe.append("OFFSITE_ALLOW_HTTP: on lets backups travel to the storage without TLS (tests only)")
     try:
