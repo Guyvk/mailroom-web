@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Start the free beta - Mailroom{% endblock %}
+{% block title %}Buy Mailroom - Mailroom{% endblock %}
 {% block content %}
 <div class="card narrow">
-  <h1>Start the free beta</h1>
+  <h1>Buy Mailroom</h1>
   {% if ticket %}
   <p>Your email address is confirmed. Type your start key to create your account.</p>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
@@ -14,10 +14,11 @@
     <input id="invite_code" name="invite_code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" required>
     <button class="primary" type="submit">Create my account</button>
   </form>
-  <p class="hint">No start key? <a href="{{ waitlist_url }}">Start the free beta</a>.</p>
+  <p class="hint">No start key? Mailroom is bought once: EUR 50 plus VAT, 14-day refund. <a href="/buy">Buy Mailroom</a>.</p>
   {% else %}
   {% if error %}<p class="error">{{ error }}</p>{% else %}<p>This address has no account yet. No account was created.</p>{% endif %}
-  <p>Want to start? <a class="button primary" href="{{ waitlist_url }}">Start the free beta</a></p>
+  <p>Mailroom is bought once: EUR 50 plus VAT, with a 14-day refund.</p>
+  <p><a class="button primary" href="/buy">Buy Mailroom</a></p>
   <p class="hint">Already have an account? <a href="/login">Log in with that address</a>. Got a start key? <a href="/join">Start here</a> with your address and the key.</p>
   {% endif %}
 </div>

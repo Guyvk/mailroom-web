@@ -256,9 +256,25 @@ def test_feedback_is_in_the_export_zip():
     assert "EXPORT-ME" in z.read("feedback.csv").decode()
 
 
-# --- waitlist signups get their beta invite at once (site/join.php -> POST /waitlist/invite) ---------
+# --- the public waitlist door is OFF by default since sales opened (21 Dec 2026); WAITLIST_AUTO_INVITE=1 turns it on ---
+def waitlist_site(**kw):
+    return Site(admin_emails=("boss@example.com",), support_email="support@example.com", waitlist_auto_invite=True, **kw)
+
+
+def test_waitlist_is_off_by_default_and_only_one_true_word_turns_it_on():
+    from mailroom_web.config import load_settings
+    from .conftest import SECRET
+    base = {"MAILROOM_SECRET_KEY": SECRET}
+    off = Site(admin_emails=("boss@example.com",), support_email="support@example.com")
+    assert off.settings.waitlist_auto_invite is False
+    r = off.client().post("/waitlist/invite", data={"email": "free@example.com"})
+    assert r.status_code == 200 and r.json() == {"ok": True} and off.mailer.outbox == []     # same neutral answer, nothing sent
+    for word, want in (("", False), ("0", False), ("off", False), ("maybe", False), ("1", True), ("true", True), ("Yes", True), ("ON", True)):
+        assert load_settings({**base, "WAITLIST_AUTO_INVITE": word}).waitlist_auto_invite is want, word
+
+
 def test_waitlist_signup_gets_a_working_invite_with_no_cookie_or_csrf():
-    s = site_()
+    s = waitlist_site()
     r = s.client().post("/waitlist/invite", data={"email": "New@Example.com", "now": "a spreadsheet"})
     assert r.status_code == 200 and r.json() == {"ok": True}
     [m] = s.mailer.outbox
@@ -273,7 +289,7 @@ def test_waitlist_signup_gets_a_working_invite_with_no_cookie_or_csrf():
 
 
 def test_waitlist_invite_once_per_address_and_never_to_an_account():
-    s = site_()
+    s = waitlist_site()
     c = s.client()
     c.post("/waitlist/invite", data={"email": "a@example.com"})
     r = c.post("/waitlist/invite", data={"email": "a@example.com"})
@@ -286,18 +302,18 @@ def test_waitlist_invite_once_per_address_and_never_to_an_account():
 
 
 def test_waitlist_invites_have_a_daily_cap_and_an_off_switch():
-    s = Site(admin_emails=("boss@example.com",), support_email="support@example.com", waitlist_invites_per_day=2)
+    s = waitlist_site(waitlist_invites_per_day=2)
     c = s.client()
     for i in range(4):
         c.post("/waitlist/invite", data={"email": f"p{i}@example.com"})
     assert len(s.mailer.outbox) == 2
-    off = Site(support_email="support@example.com", waitlist_auto_invite=False)
+    off = Site(support_email="support@example.com")
     off.client().post("/waitlist/invite", data={"email": "q@example.com"})
     assert off.mailer.outbox == []
 
 
 def test_waitlist_failed_mail_leaves_no_live_code_and_big_bodies_are_refused():
-    s = site_()
+    s = waitlist_site()
 
     def boom(*a, **k):
         raise OSError("smtp down")

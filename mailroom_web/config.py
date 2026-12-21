@@ -69,7 +69,11 @@ class Settings:
     signup_mode: str = "invite"            # SIGNUP_MODE: "invite" (a new address needs an invite code) or "open"
     waitlist_url: str = "https://mailroom.studio/#join"   # WAITLIST_URL: where "invite-only" sends people
     # Waitlist signups on the site get a beta invite at once (POST /waitlist/invite from site/join.php).
-    waitlist_auto_invite: bool = True      # WAITLIST_AUTO_INVITE=0 turns it off
+    # Since 21 Dec 2026 sales are open: public free invites are OFF unless WAITLIST_AUTO_INVITE is 1/true/yes/on.
+    waitlist_auto_invite: bool = False
+    friends_link: bool = True              # FRIENDS_LINK=0 turns the private /kelp-can-try page into a 404
+    donate_url: str = ""                   # DONATE_URL: Stripe "customer chooses the price" Payment Link (empty: no chip-in note)
+    donate_link_id: str = ""               # DONATE_LINK_ID: its plink_ id, so the webhook can tell a donation from an order
     waitlist_invites_per_day: int = 50     # WAITLIST_INVITES_PER_DAY: flood guard for the public door
     demo_enabled: bool = True              # "Try the demo": throw-away accounts with made-up mail
     demo_max: int = 200                    # at most this many demo accounts at once
@@ -151,7 +155,10 @@ def load_settings(env=None) -> Settings:
         carbon_views=tuple(v for v in (x.strip().lower() for x in env.get("CARBON_VIEWS", "today,crm,pipeline").split(",")) if v),
         signup_mode="open" if env.get("SIGNUP_MODE", "").strip().lower() == "open" else "invite",
         waitlist_url=env.get("WAITLIST_URL", "").strip() or Settings.waitlist_url,
-        waitlist_auto_invite=env.get("WAITLIST_AUTO_INVITE", "1").strip().lower() not in ("0", "false", "no", "off"),
+        waitlist_auto_invite=env.get("WAITLIST_AUTO_INVITE", "").strip().lower() in ("1", "true", "yes", "on"),
+        friends_link=env.get("FRIENDS_LINK", "1").strip().lower() not in ("0", "false", "no", "off"),
+        donate_url=env.get("DONATE_URL", "").strip(),
+        donate_link_id=env.get("DONATE_LINK_ID", "").strip(),
         waitlist_invites_per_day=int(env.get("WAITLIST_INVITES_PER_DAY", "50") or 50),
         demo_enabled=env.get("DEMO_ENABLED", "1").strip() != "0",
         demo_max=int(env.get("DEMO_MAX", "200") or 200),

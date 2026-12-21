@@ -54,7 +54,7 @@
   </div>
   {% endif %}
 </header>
-{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/login' }}">{{ demo_buy_label or 'Start the free beta' }}</a></div>{% endif %}
+{% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/buy' }}">{{ demo_buy_label or 'Buy Mailroom' }}</a></div>{% endif %}
 <main id="main"{% if legacy %} class="legacy has-bar"{% endif %}>
 {% block content %}{% endblock %}
 </main>
