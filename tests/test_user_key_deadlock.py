@@ -47,7 +47,7 @@ def test_the_first_page_after_a_code_does_not_wait_for_itself(pg_url):
 
 def test_the_first_page_after_the_one_click_invite_does_not_wait_for_itself(pg_url):
     from .test_invite_link import invited
-    site = invite_site(database_url=pg_url)
+    site = invite_site(database_url=pg_url, waitlist_auto_invite=True)
     t = invited(site)
     c = site.client()
     r = site.post(c, "/auth/welcome", {"token": t})

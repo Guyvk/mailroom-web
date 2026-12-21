@@ -267,9 +267,9 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if (user is not None and not user.is_demo and request.method == "GET"
                 and not request.url.path.startswith(("/static/", "/m/api/", "/health"))):
             try:          # one day of use, counted once per local calendar day (one guarded UPDATE, no query on later looks)
-                donate.count_day(db, user, _tz_of(request, user))
+                with session_factory() as cdb:         # its own short transaction: it never waits on this request's
+                    donate.count_day(cdb, user, _tz_of(request, user))
             except Exception as e:
-                db.rollback()
                 log.warning("day count failed error_type=%s", type(e).__name__)
         return user
 
