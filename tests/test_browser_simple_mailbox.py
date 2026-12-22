@@ -42,7 +42,7 @@ def test_gmail_two_screens_fit_and_the_google_button_switches_to_the_code(chromi
     ctx, page = _page(chromium, live, "nora.test@gmail.com", size)
     try:
         page.get_by_role("heading", name="Connect your Gmail").wait_for()
-        assert page.get_by_text("nora.test@gmail.com").is_visible() and page.get_by_role("link", name="Change", exact=True).is_visible()
+        assert page.locator("#step-get .addr").get_by_text("nora.test@gmail.com").is_visible() and page.get_by_role("link", name="Change", exact=True).is_visible()
         assert page.get_by_label("The 16 letters from Google").is_hidden()
         assert page.locator("#username").count() == 0                       # the address is text, not a box
         assert page.evaluate(NO_SIDEWAYS) <= 0
@@ -53,6 +53,7 @@ def test_gmail_two_screens_fit_and_the_google_button_switches_to_the_code(chromi
         box = page.get_by_label("The 16 letters from Google")
         box.wait_for()
         assert page.get_by_role("heading", name="Connect your Gmail").is_hidden()
+        assert page.locator("#code-addr").is_visible() and "nora.test@gmail.com" in page.locator("#code-addr").inner_text()
         assert page.evaluate(NO_SIDEWAYS) <= 0
         page.get_by_text("Google shows no code?").click()
         assert page.get_by_role("link", name="Turn on 2-Step Verification").is_visible()

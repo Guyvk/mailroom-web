@@ -28,6 +28,11 @@
   function showStep(which, focus) {
     if (!stepGet || !stepCode) return;
     stepGet.hidden = which !== "get"; stepCode.hidden = which !== "code";
+    var typed = stepGet.querySelector("input#username"), codeAddr = document.getElementById("code-addr");
+    if (typed && codeAddr) {                       // the address was typed on step 1: step 2 names it too
+      document.getElementById("code-addr-text").textContent = typed.value.trim();
+      codeAddr.hidden = !typed.value.trim();
+    }
     if (which === "code" && focus && codeBox) codeBox.focus();
     if (which === "get") window.scrollTo(0, 0);
   }

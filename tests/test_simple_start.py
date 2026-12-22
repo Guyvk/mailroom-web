@@ -58,12 +58,23 @@ def test_a3_gmail_screens_in_order_and_nothing_else(site):
         < i("Get the code at Google") < i("I have the code") < i("Paste the code") < i('name="password"') \
         < i('id="mailbox-save"') < i("Google shows no code?") < i("Delete the code at Google")
     assert page.count("Get the code at Google") == 2          # the main button and the one in the trouble box
-    assert 'href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer"' in page
+    assert 'href="https://accounts.google.com/AccountChooser?continue=https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer"' in page
     assert "abcd efgh ijkl mnop" in page and ">Back<" in page and "More help" in page
     assert "Then 2-Step Verification is off." in page and "https://myaccount.google.com/signinoptions/twosv" in page
     assert 'autocomplete="off"' in page and 'spellcheck="false"' in page and 'data-busy="Checking…"' in page
     for gone in ("Test connection", "Cancel", "Advanced", "Mailroom checks the login first", "Turn on 2-Step Verification (once)"):
         assert gone not in page
+
+
+def test_the_paste_screen_names_the_mailbox_and_google_asks_which_account(site):
+    c = site.login("nora.test@gmail.com")
+    page = c.get("/mailboxes/new").text
+    code = page[page.index('id="step-code"'):]
+    assert "nora.test@gmail.com" in code and code.index("nora.test@gmail.com") < code.index('name="password"')
+    assert 'href="https://myaccount.google.com' not in page          # every Google link goes through the account chooser
+    assert page.count('href="https://accounts.google.com/AccountChooser?continue=https://myaccount.google.com/') == 3
+    chooser = [ln for ln in page.splitlines() if "AccountChooser" in ln]
+    assert chooser and not any("nora.test" in ln for ln in chooser)  # the address is never put in the link
 
 
 def test_a3_other_provider_is_one_screen(site):
