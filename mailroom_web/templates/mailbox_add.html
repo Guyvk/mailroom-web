@@ -42,6 +42,7 @@
     </section>
     <section class="step" id="step-code" data-step="code">
       <h1 class="step-title">Paste the code</h1>
+      <p class="addr" id="code-addr"{% if not addr %} hidden{% endif %}>For <span id="code-addr-text">{{ addr }}</span>{% if addr %} <a class="change" href="{{ change }}">Change</a>{% endif %}</p>
       {% for e in errors or [] %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
       <p class="error" id="code-short" role="alert" hidden>That is not the whole code. It has {{ p.code_len }} letters.</p>
       <label for="password">{{ p.code_label }}</label>

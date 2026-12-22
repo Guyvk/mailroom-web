@@ -263,7 +263,9 @@ scrolling at 390 x 844, what is under More, and how it grows.
   Fastmail, two screens on one page. Screen 1 "Connect your Gmail": the address as text
   with a small Change link, one line, a small drawn picture (HTML/CSS, no logo, no
   screenshot), one main button "Get the code at Google" and a quiet "I have the code".
-  Screen 2 "Paste the code": one plain visible box (not a password box), Connect, a
+  The Google links open Google's account chooser first, so the code is made for the right
+  account. Screen 2 "Paste the code": the address again ("For name@gmail.com", with
+  Change), one plain visible box (not a password box), Connect, a
   folded "Google shows no code?", one grey line, Back. A paste of exactly 16 letters
   connects by itself; fewer letters show a message in the browser. A refused code comes
   back on screen 2. Outlook is one screen with Sign in with Microsoft. Other providers

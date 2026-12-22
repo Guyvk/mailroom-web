@@ -157,7 +157,7 @@ def test_last_error_is_shown(site):
 
 def test_provider_pages_link_to_the_setup_pages(site):
     c = site.login("links@example.com")
-    for path, url in [("/mailboxes/new/gmail", "https://myaccount.google.com/apppasswords"),
+    for path, url in [("/mailboxes/new/gmail", "https://accounts.google.com/AccountChooser?continue=https://myaccount.google.com/apppasswords"),
                       ("/mailboxes/new/icloud", "https://account.apple.com"),
                       ("/mailboxes/new/yahoo", "https://login.yahoo.com/myaccount/security/app-password"),
                       ("/mailboxes/new/fastmail", "https://app.fastmail.com/settings/security"),

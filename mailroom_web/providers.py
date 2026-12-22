@@ -37,28 +37,34 @@ class Provider:
     refused: str = ""          # shown when the provider says no to the code
 
 
+# Google opens whichever account the browser used first, so a code could be made for the wrong mailbox. The account chooser
+# always asks which one. No address is put in the link.
+_GOOGLE = "https://accounts.google.com/AccountChooser?continue="
+GOOGLE_CODES = _GOOGLE + "https://myaccount.google.com/apppasswords"
+GOOGLE_TWO_STEP = _GOOGLE + "https://myaccount.google.com/signinoptions/twosv"
+
 PROVIDERS = {p.key: p for p in [
     Provider(
         "gmail", "Gmail", "imap.gmail.com", 993, "smtp.gmail.com", 587,
         "Your full Gmail address",
         ("Turn on 2-Step Verification for your Google account (Google account, Security).",
-         "Open myaccount.google.com/apppasswords, type Mailroom as the name and press Create.",
+         "Open myaccount.google.com/apppasswords with this same address, type Mailroom as the name and press Create.",
          "Google shows 16 letters. Copy them and paste them below as the password. "
          "Spaces do not matter."),
         screen_title="Connect your Gmail",
         intro="Google gives you a code of 16 letters, just for Mailroom. It takes a minute.",
         pic=("Mailroom", "Create", "abcd efgh ijkl mnop"),
-        caption="Type Mailroom. Press Create. Copy the 16 letters.",
-        button=("Get the code at Google", "https://myaccount.google.com/apppasswords"),
+        caption="Choose this same address at Google. Type Mailroom. Press Create. Copy the 16 letters.",
+        button=("Get the code at Google", GOOGLE_CODES),
         code_label="The 16 letters from Google", placeholder="abcd efgh ijkl mnop", code_pattern="[a-z]{16}",
         trouble=("Google shows no code?",
                  "Then 2-Step Verification is off. Turn it on (Google asks for your phone), then get the code again.",
-                 (("Turn on 2-Step Verification", "https://myaccount.google.com/signinoptions/twosv"),
-                  ("Get the code at Google", "https://myaccount.google.com/apppasswords"))),
+                 (("Turn on 2-Step Verification", GOOGLE_TWO_STEP),
+                  ("Get the code at Google", GOOGLE_CODES))),
         grey="Mailroom reads your mail and sends only replies you confirm. Delete the code at Google to cut Mailroom off.",
         refused="Google did not accept that code. Copy all 16 letters and paste again. Your normal Google password does not work here.",
-        links=(("Turn on 2-Step Verification", "https://myaccount.google.com/signinoptions/twosv"),
-               ("Make a Google app password", "https://myaccount.google.com/apppasswords"),
+        links=(("Turn on 2-Step Verification", GOOGLE_TWO_STEP),
+               ("Make a Google app password", GOOGLE_CODES),
                ("Google's help page", "https://support.google.com/accounts/answer/185833"))),
     Provider(
         "icloud", "iCloud Mail", "imap.mail.me.com", 993, "smtp.mail.me.com", 587,
