@@ -18,7 +18,7 @@ NO_SIDEWAYS = "document.scrollingElement.scrollWidth - document.documentElement.
 
 def _page(chromium, live, email, size=PHONE):  # noqa: F811
     ctx = chromium.new_context(**size)
-    ctx.route(re.compile(r"https://(myaccount\.google\.com|account\.apple\.com)/.*"),
+    ctx.route(re.compile(r"https://(accounts\.google\.com|myaccount\.google\.com|account\.apple\.com)/.*"),
               lambda route: route.fulfill(status=200, content_type="text/html", body="<p>provider page</p>"))
     page = ctx.new_page()
     page.set_default_timeout(10_000)
@@ -76,6 +76,18 @@ def test_pasting_sixteen_letters_connects_by_itself(chromium, live):  # noqa: F8
         page.get_by_role("link", name="I have the code").click()
         _paste(page, CODE)
         page.wait_for_url("**/?connected=1")
+    finally:
+        ctx.close()
+
+
+def test_an_address_typed_on_the_first_screen_is_named_on_the_paste_screen(chromium, live):  # noqa: F811
+    ctx, page = _page(chromium, live, "nora.test@gmail.com")
+    try:
+        page.goto(live.url + "/mailboxes/new/gmail")                        # opened without an address: a box on screen 1
+        page.locator("#username").fill("second.box@gmail.com")
+        page.get_by_role("link", name="I have the code").click()
+        assert page.locator("#code-addr").inner_text().strip() == "For second.box@gmail.com"
+        assert page.evaluate(NO_SIDEWAYS) <= 0
     finally:
         ctx.close()
 

@@ -29,7 +29,7 @@ def test_gmail_first_screen_shows_the_address_and_the_google_button_without_scro
         page.goto(live.url + "/mailboxes/new")
         page.get_by_role("heading", name="Connect your Gmail").wait_for()
         height = page.evaluate("window.innerHeight")
-        for label, locator in (("address", page.get_by_text("nora.test@gmail.com")),
+        for label, locator in (("address", page.locator("#step-get .addr")),
                                ("Google button", page.get_by_role("link", name=re.compile("^Get the code at Google")).first)):
             box = locator.bounding_box()
             assert box and box["y"] >= 0 and box["y"] + box["height"] <= height, f"{label} is below the first screen: {box}"
