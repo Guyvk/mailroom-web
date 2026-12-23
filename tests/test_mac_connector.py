@@ -244,3 +244,30 @@ def test_every_contact_batch_goes_before_any_opportunity_and_files_are_private(m
     assert sent.index(contact_batches[-1]) < sent.index((0, 1)) and len(contact_batches) == 2
     assert oct(os.stat(tmp_path / "state.json").st_mode)[-3:] == "600"
     assert oct(os.stat(tmp_path / "changes.json").st_mode)[-3:] == "600"
+
+
+def test_contacts_waiting_for_apply_are_sent_once_with_their_opportunities(tmp_path):
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.executescript("""
+        CREATE TABLE contacts (id TEXT PRIMARY KEY);
+        CREATE TABLE pending (kind TEXT, key TEXT, payload TEXT, updated_at TEXT);
+        CREATE TABLE opportunities (id TEXT, contact_id TEXT, title TEXT, organisation TEXT, notes TEXT, next_step TEXT,
+            due TEXT, stage TEXT, outcome TEXT, rank REAL, archived_at TEXT, closed_at TEXT, updated_at TEXT);
+        INSERT INTO contacts VALUES ('already-applied');
+        INSERT INTO opportunities (id, contact_id, title, stage) VALUES ('o1', 'w1', 'One', 'open'), ('o2', 'w1', 'Two', 'open');
+    """)
+    person = {"display_name": "Ana Example", "email": "ana@example.org", "kind": "person", "discipline": "Music",
+              "phone": ["+351000000000"], "links": ["https://maps.apple.com/?ll=1.5", "-8.5&q=Met", "https://example.org/"]}
+    for kind, key in (("added", "w1"), ("added", "already-applied"), ("handled", "m1")):
+        db.execute("INSERT INTO pending VALUES (?, ?, ?, '')", (kind, key, json.dumps(person)))
+    contacts, opps, sent = sync.read_waiting(db, {}, {"o2"})
+    assert [c["external_id"] for c in contacts] == ["w1"]
+    assert contacts[0]["phone"] == "+351000000000" and contacts[0]["tags"] == ["Music"]
+    assert contacts[0]["links"] == ["https://maps.apple.com/?ll=1.5,-8.5&q=Met", "https://example.org/"]
+    assert [o["external_id"] for o in opps] == ["o1"]                  # o2 was edited on the web: left alone
+    db.execute("UPDATE pending SET updated_at = 'later'")
+    assert sync.read_waiting(db, {"waiting_sent": sent})[:2] == ([], [])
+    db.execute("UPDATE pending SET payload = ? WHERE key = 'w1'", (json.dumps({**person, "notes": "New"}),))
+    contacts, opps, _ = sync.read_waiting(db, {"waiting_sent": sent})
+    assert [c["notes"] for c in contacts] == ["New"] and opps == []

@@ -15,6 +15,7 @@ State: ~/.config/mailroom-web-sync/state.json. Pulled changes: ~/.config/mailroo
 """
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -125,6 +126,57 @@ def read_changed(conn, state):
     return [map_contact(r) for r in crows], [map_opportunity(r) for r in orows], marks
 
 
+def _whole_links(links):
+    """The intake form cuts a map link at its comma ("...ll=37.7", "-8.6&q=..."): put it back together."""
+    out = []
+    for x in links or []:
+        if out and "maps.apple.com" in out[-1] and not str(x).startswith("http"):
+            out[-1] += "," + str(x)
+        else:
+            out.append(str(x))
+    return out
+
+
+def map_waiting(key, p):
+    """A contact still waiting for Apply on the Mac, in the shape map_contact gives."""
+    phone = p.get("phone") or ""
+    row = {"id": key, "kind": p.get("kind"), "display_name": p.get("display_name"), "email": p.get("email"),
+           "alternate_emails": json.dumps(p.get("alternate_emails") or []), "company": p.get("company"),
+           "job_title": p.get("job_title"), "phone": ", ".join(phone) if isinstance(phone, list) else phone,
+           "links": json.dumps(_whole_links(p.get("links"))), "location": p.get("location"),
+           "email_tags": json.dumps([p["discipline"]] if p.get("discipline") else []),
+           "notes": p.get("notes"), "follow_up": p.get("follow_up"),
+           "first_seen_iso": p.get("first_seen"), "last_seen_iso": p.get("last_seen")}
+    return map_contact(row)
+
+
+def read_waiting(conn, state, web_edited=()):
+    """(contacts, their opportunities, new marks) for contacts added on the Mac but not applied yet.
+    The Mac page shows them, so the web must have them too. Each is sent once, and again only if its
+    content changes (the Mac re-stamps updated_at without changes). Their opportunities go along again
+    so they find their contact, except the ones edited on the web: those stay as they are there."""
+    sent = dict(state.get("waiting_sent", {}))
+    contacts, opps = [], []
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending'").fetchone():
+        return contacts, opps, sent
+    for r in conn.execute("SELECT key, payload FROM pending WHERE kind = 'added' ORDER BY key").fetchall():
+        if conn.execute("SELECT 1 FROM contacts WHERE id = ?", (r["key"],)).fetchone():
+            continue
+        try:
+            c = map_waiting(r["key"], json.loads(r["payload"]))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        mark = hashlib.sha256(json.dumps(c, sort_keys=True).encode()).hexdigest()
+        if sent.get(r["key"]) == mark:
+            continue
+        if r["key"] not in sent:
+            opps += [map_opportunity(o) for o in conn.execute(
+                "SELECT * FROM opportunities WHERE contact_id = ?", (r["key"],)).fetchall() if o["id"] not in web_edited]
+        sent[r["key"]] = mark
+        contacts.append(c)
+    return contacts, opps, sent
+
+
 # --- state, token, network ------------------------------------------------------------------
 def load_json(path, default):
     try:
@@ -196,6 +248,11 @@ def run(args, env=os.environ):
         conn = open_readonly(snapshot(args.db, tmp))
         try:
             contacts, opps, marks = read_changed(conn, state)
+            edited = {o.get("external_id") for o in load_json(args.changes, {}).get("opportunities", [])}
+            w_contacts, w_opps, marks["waiting_sent"] = read_waiting(conn, state, edited)
+            contacts += w_contacts
+            have = {o["external_id"] for o in opps}
+            opps += [o for o in w_opps if o["external_id"] not in have]
         finally:
             conn.close()
     if args.dry_run:
