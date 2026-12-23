@@ -4,7 +4,9 @@
 <div class="card narrow wide">
   <p class="label"><a href="/help">Help</a></p>
   <h1>Connect {{ provider.name }}</h1>
-  {% if provider.microsoft %}
+  {% if provider.blocked %}
+  <p>{{ provider.blocked }}</p>
+  {% elif provider.microsoft %}
   <p>Outlook, Hotmail and Microsoft 365 connect with <strong>Sign in with Microsoft</strong>. You do not make a password: press that button on the Add a mailbox page, sign in at Microsoft and allow Mailroom. Some work or school accounts need their IT admin to approve Mailroom first.</p>
   {% else %}
   {% if provider.key == 'gmail' %}
@@ -15,8 +17,8 @@
   {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
   {% if provider.imap_host %}<p>Mailroom fills in the server settings for you: incoming {{ provider.imap_host }}, port {{ provider.imap_port }}.</p>{% endif %}
   {% endif %}
-  <p class="hint">{{ note }}</p>
-  <p><a class="button primary" href="{{ '/mailboxes/new' if provider.microsoft else '/mailboxes/new/' ~ provider.key }}">Add this mailbox</a></p>
+  {% if not provider.blocked %}<p class="hint">{{ note }}</p>{% endif %}
+  <p><a class="button primary" href="{{ '/mailboxes/new' if provider.microsoft or provider.blocked else '/mailboxes/new/' ~ provider.key }}">{{ 'Connect another mailbox' if provider.blocked else 'Add this mailbox' }}</a></p>
   <p class="hint">Not working? See <a href="/help/connect-errors">what the messages mean</a>.</p>
 </div>
 {% endblock %}

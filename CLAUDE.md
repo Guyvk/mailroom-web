@@ -416,6 +416,12 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     saved unless the granted scope holds mail access, a refresh token came, the address is verified, it is the one typed and
     IMAP logs in. `auth_type="google"`: the refresh token is sealed like a mailbox password, XOAUTH2 for IMAP and SMTP, tokens
     never logged, shown, exported or revoked. Invariants 1, 2 and 5 apply unchanged. Tests: `tests/test_google_mail.py`.
+    **Which mailbox (code flow).** Without the button, `POST /mailboxes/google/hint` asks Google for `openid email` only (state
+    prefix `gh.`, same split: it never logs in, creates an account or connects); the confirmed address goes back in a sealed
+    30-minute cookie, and is kept in the user's own preferences (`google_addresses`, max 10). A code Google refuses at Add is tried
+    on at most 3 of THAT user's other Google addresses (confirmed or already connected), login only, 10 probes per 10 minutes;
+    nothing connects without a press (`/mailboxes/google/use-code`, the code sealed for that user for 10 minutes); a refused code
+    is never stored, logged or shown. `providers.GOOGLE_CODE_LINK` picks the code page link form. Tests: `tests/test_easy_connect.py`.
 
 ## Working notes
 
@@ -425,8 +431,10 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   time zone from the browser cookie while the zone is untouched), its starter set leaves Music industry out (it comes with the Music &
   creative set), and the card (skippable at every step, `/getting-started`, linked from Help) shows what is done from real
   state. An account without that mark (every older account) sees none of it (rule 32; `tests/test_simple_start.py`). A work address is
-  looked up once (`domainlookup.py`, rule 10's spirit): only the domain goes to two fixed hosts, no redirects, 2 s, never a host the
-  domain controls, no private names, any failure gives today's form; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
+  looked up once (`domainlookup.py`, rule 10's spirit): only a domain (the address's, then its mail host's) goes to two fixed
+  hosts (MX, provider database, SRV), no redirects, 2 s, never a host the domain controls, no private names, any failure gives
+  address + password; on Connect the app tries `imap.`/`mail.<domain>` (993), password only over a valid certificate, and SRV
+  targets only inside the domain or the MX provider; server boxes only when all fail; named in the privacy text; `DOMAIN_LOOKUP=0` switches it off and
   tests never use the network.
 - **Add a mailbox is a two-step guide (21 Dec 2026, owner: "build it as simple as can be").** The chooser (`connect.html`) is one address box
   and Continue (the address is POSTed, never in a URL). Gmail, iCloud, Yahoo and Fastmail get `mailbox_add.html`: screen 1 (address as text +
@@ -435,8 +443,9 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
   leaves 16 letters/digits (spaces and hyphens ignored) submits by itself; a shorter code shows a message and does not submit. A refused code
   re-renders on screen 2 with the address kept. All wording is per-provider data in `providers.py` (`intro`, `pic`, `caption`, `button`,
   `code_label`, `placeholder`, `code_pattern`, `trouble`, `grey`, `refused`; `quick`, `open_link` and `SHORT_NOTE` are gone). Outlook is one
-  screen (Sign in with Microsoft, or "does not work yet" without the key); other providers one screen with server boxes only when the domain
-  lookup found nothing. No Test connection, Cancel or Advanced on add (Edit keeps them); host/port travel as hidden inputs; server logic
+  screen (Sign in with Microsoft, or "does not work yet" without the key); other providers one screen, address and password, with
+  server boxes only after Connect could not find the server. AOL is like Yahoo; Proton gets one sentence. Gmail with the Google
+  client has one screen before these two ("which mailbox", invariant 33). No Test connection, Cancel or Advanced on add (Edit keeps them); host/port travel as hidden inputs; server logic
   unchanged (no invariant changed). Tests: `tests/test_connect.py`, `tests/test_simple_start.py`, `tests/test_browser_simple_mailbox.py`.
 - **Failures and speed (18 Dec 2026, points b2-b5, b12-b14).** A refused Settings save (a 400/409 from a `/settings/*` POST made
   by a plain form, not by a page script or `/m/api`) shows Settings again with the message on top and what was typed (never

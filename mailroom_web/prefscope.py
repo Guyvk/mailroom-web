@@ -36,7 +36,7 @@ class PrefMixin:
     def reset_prefs(self):
         # Back to the standard: an empty row (same as no row), so no delete call is needed.
         # The Getting started state is not a preference of the user's: it stays.
-        keep = {"start": self.prefs()["start"]} if "start" in self.prefs() else {}
+        keep = {k: v for k, v in self.prefs().items() if k in ("start", "google_addresses")}
         row = self.db.scalar(select(UserPref).where(UserPref.user_id == self.user.id))
         if row is not None:                       # (an ORM write: the column is sealed, a Core UPDATE refuses plain text)
             row.data, row.updated_at = (json.dumps(keep, sort_keys=True) if keep else "{}"), utcnow()

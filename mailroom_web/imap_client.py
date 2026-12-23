@@ -51,15 +51,15 @@ def _scrub(text, secret):
     return text[:300]
 
 
-def connect_imap(host, port, username, password, allow_private=False, access_token=None):
+def connect_imap(host, port, username, password, allow_private=False, access_token=None, timeout=TIMEOUT):
     """Connect and log in. SSL on 993, otherwise STARTTLS (never plaintext)."""
     check_host(host, allow_private)
     ctx = ssl.create_default_context()
     try:
         if port == 993:
-            conn = imaplib.IMAP4_SSL(host, port, ssl_context=ctx, timeout=TIMEOUT)
+            conn = imaplib.IMAP4_SSL(host, port, ssl_context=ctx, timeout=timeout)
         else:
-            conn = imaplib.IMAP4(host, port, timeout=TIMEOUT)
+            conn = imaplib.IMAP4(host, port, timeout=timeout)
             conn.starttls(ssl_context=ctx)
     except (OSError, ssl.SSLError, imaplib.IMAP4.error) as e:
         raise ImapError(f"could not connect to {host}:{port} ({_scrub(e, password)})")
@@ -79,28 +79,34 @@ def connect_imap(host, port, username, password, allow_private=False, access_tok
     return conn
 
 
-def test_smtp(host, port, username, password, allow_private=False):
+def test_smtp(host, port, username, password, allow_private=False, access_token=None, timeout=TIMEOUT):
     """Log in to SMTP and quit; sends nothing."""
     check_host(host, allow_private)
     ctx = ssl.create_default_context()
     try:
         if port == 465:
-            smtp = smtplib.SMTP_SSL(host, port, context=ctx, timeout=TIMEOUT)
+            smtp = smtplib.SMTP_SSL(host, port, context=ctx, timeout=timeout)
         else:
-            smtp = smtplib.SMTP(host, port, timeout=TIMEOUT)
+            smtp = smtplib.SMTP(host, port, timeout=timeout)
             smtp.starttls(context=ctx)
-        smtp.login(username, password)
+        if access_token:
+            from .msauth import xoauth2_string
+            smtp.ehlo()
+            smtp.auth("XOAUTH2", lambda challenge=None: xoauth2_string(username, access_token), initial_response_ok=True)
+        else:
+            smtp.login(username, password)
         smtp.quit()
     except (OSError, ssl.SSLError, smtplib.SMTPException) as e:
-        raise ImapError(f"outgoing server {host}:{port}: {_scrub(e, password)}")
+        raise ImapError(f"outgoing server {host}:{port}: {_scrub(e, password or access_token)}")
 
 
 def test_connection(params, allow_private=False):
     """(ok, message) for what the customer typed, before anything is saved."""
+    timeout = params.get("timeout") or TIMEOUT        # short when a server name is only being tried
     try:
         conn = connect_imap(params["imap_host"], params["imap_port"],
                             params["username"], params.get("password", ""), allow_private,
-                            access_token=params.get("access_token"))
+                            access_token=params.get("access_token"), timeout=timeout)
         try:
             find_sent_folder(conn)
         finally:
@@ -113,7 +119,8 @@ def test_connection(params, allow_private=False):
     if params.get("smtp_host"):
         try:
             test_smtp(params["smtp_host"], params["smtp_port"],
-                      params["username"], params["password"], allow_private)
+                      params["username"], params.get("password", ""), allow_private,
+                      access_token=params.get("access_token"), timeout=timeout)
         except ImapError as e:
             return False, f"Incoming mail works, but {e}"
         return True, "Incoming and outgoing mail both work."

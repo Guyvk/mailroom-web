@@ -4,9 +4,10 @@ When someone types a work address (nora@studio-vale.example) the Connect page op
 form by itself, or fills in the servers a provider publishes. Rules, each with a test:
 
   * Only the DOMAIN leaves the server (never the address, never the local part).
-  * Two fixed places only, named in `ALLOWED_HOSTS`: a public DNS-over-HTTPS resolver (the domain's MX records)
-    and the Thunderbird provider settings database. Nothing is ever fetched from a host the typed domain
-    controls (no autoconfig.<domain>, no MX host, no redirect): the domain is only ever a query string.
+  * Two fixed places only, named in `ALLOWED_HOSTS`: a public DNS-over-HTTPS resolver (the domain's MX and SRV
+    records) and the Thunderbird provider settings database (the domain, then the domain of its mail host). Nothing is ever fetched from a host the typed domain
+    controls (no autoconfig.<domain>, no MX host, no redirect): the domain is only ever a query string. (On Connect, the app
+    itself tries imap.<domain> and mail.<domain> over verified TLS: see `guesses`.)
   * HTTPS only, no redirects, a hard time budget for the whole lookup, a size cap on every answer.
   * Names that are private or local (IP numbers, .local, .internal, no dot...) are never asked about and never
     accepted from an answer. Connecting later still goes through the normal private-host check.
@@ -40,7 +41,29 @@ _MX_PROVIDERS = (
     (".google.com", "gmail"), (".googlemail.com", "gmail"),
     (".mail.protection.outlook.com", "microsoft"), (".outlook.com", "microsoft"),
     (".messagingengine.com", "fastmail"), (".icloud.com", "icloud"), (".yahoodns.net", "yahoo"),
+    (".protonmail.ch", "proton"),
 )
+# Endings under which anyone can register, so "the last two parts" is not one owner.
+_SHARED_ENDS = frozenset(("co.uk", "org.uk", "me.uk", "ac.uk", "com.au", "net.au", "org.au", "co.nz", "co.za",
+                          "com.br", "com.pt", "co.jp", "co.in", "com.mx", "com.ar", "com.tr", "co.il"))
+
+
+def registrable(host):
+    """The part of a host name one owner registered (mx1.mail.example.co.uk -> example.co.uk), or ""."""
+    labels = (host or "").strip().lower().rstrip(".").split(".")
+    keep = 3 if ".".join(labels[-2:]) in _SHARED_ENDS else 2
+    return ".".join(labels[-keep:]) if len(labels) >= keep else ""
+
+
+def guesses(domain):
+    """The server names worth trying on Connect, all inside the person's own domain:
+    ([incoming], [(outgoing, port)]). The caller sends a password only over a connection whose certificate is
+    valid for that name (imap_client verifies it before logging in)."""
+    d = clean_domain(domain)
+    if d is None:
+        return [], []
+    return ([f"imap.{d}", f"mail.{d}"],
+            [(f"smtp.{d}", 587), (f"mail.{d}", 587), (f"smtp.{d}", 465), (f"mail.{d}", 465)])
 
 
 @dataclass(frozen=True)
@@ -121,6 +144,43 @@ def _mx_hosts(domain, http, timeout):
     return hosts
 
 
+def _srv(name, http, timeout):
+    """(host, port) of the first answer of an SRV record, or None."""
+    url = DOH_URL + "?" + urllib.parse.urlencode({"name": name, "type": "SRV"})
+    raw = http(url, {"Accept": "application/dns-json"}, timeout)
+    if not raw:
+        return None
+    try:
+        answers = json.loads(raw).get("Answer") or []
+    except (ValueError, AttributeError):
+        return None
+    found = []
+    for a in answers[:10]:
+        if isinstance(a, dict) and a.get("type") == 33 and isinstance(a.get("data"), str):
+            parts = a["data"].split()
+            if len(parts) == 4 and all(x.isdigit() for x in parts[:3]):
+                host, port = _public_host(parts[3]), int(parts[2])
+                if host and 1 <= port <= 65535:
+                    found.append((int(parts[0]), -int(parts[1]), host, port))
+    return (min(found)[2], min(found)[3]) if found else None
+
+
+def _from_srv(domain, owners, http, left):
+    """The servers the domain announces itself. Only names inside the domain or the provider its MX points to:
+    the password will be sent there."""
+    def ask(service):
+        t = left()
+        if t <= 0.2:
+            return None
+        got = _srv(f"{service}._tcp.{domain}", http, t)
+        return got if got and registrable(got[0]) in owners else None
+    imap = ask("_imaps")
+    if imap is None or imap[1] != 993:        # the connector speaks IMAP over TLS from the first byte
+        return None
+    smtp = ask("_submissions") or ask("_submission")
+    return Found("other", imap[0], imap[1], smtp[0] if smtp else "", smtp[1] if smtp else 587)
+
+
 def provider_from_mx(hosts):
     for h in hosts:
         for suffix, key in _MX_PROVIDERS:
@@ -177,14 +237,25 @@ def lookup(domain, http=None, now=time.monotonic):
     http = http or fetch_https
     result = None
     try:
-        key = provider_from_mx(_mx_hosts(d, http, BUDGET))
+        hosts = _mx_hosts(d, http, BUDGET)
+        key = provider_from_mx(hosts)
         if key:
             result = Found(key)
         else:
-            left = BUDGET - (now() - t0)
-            if left > 0.2:
-                raw = http(ISPDB_URL + urllib.parse.quote(d, safe=""), {"Accept": "application/xml"}, left)
-                result = parse_ispdb(raw)
+            def left():
+                return BUDGET - (now() - t0)
+
+            def ispdb(name):
+                if left() <= 0.2:
+                    return None
+                return parse_ispdb(http(ISPDB_URL + urllib.parse.quote(name, safe=""),
+                                        {"Accept": "application/xml"}, left()))
+            parent = clean_domain(registrable(hosts[0])) if hosts else None      # who really hosts the mail
+            result = ispdb(d)
+            if result is None and parent and parent != d:
+                result = ispdb(parent)
+            if result is None:
+                result = _from_srv(d, {registrable(d), parent} - {None, ""}, http, left)
     except Exception:
         result = None
     with _lock:

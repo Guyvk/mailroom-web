@@ -29,8 +29,8 @@ def test_email_on_the_chooser_is_posted_and_fills_in_its_provider(site):
     assert r.status_code == 200                  # rendered directly: no URL carries the address
     page = r.text
     assert 'value="pat@gmail.com"' in page and 'value="imap.gmail.com"' in page      # the address is kept (hidden) ...
-    assert 'value="smtp.gmail.com"' in page and "myaccount.google.com/apppasswords" in page
-    assert 'id="username"' not in page and "Connect your Gmail" in page               # ... and shown as text, not a box
+    assert 'value="smtp.gmail.com"' in page and "myaccount.google.com/apppasswords?authuser=pat%40gmail.com" in page
+    assert 'id="username"' not in page and "Get your code" in page                    # ... and shown as text, not a box
     assert 'method="post" action="/mailboxes/new"' in c.get("/mailboxes/new?other=1").text
     assert c.post("/mailboxes/new", data={"email": "x@gmail.com"}).status_code == 403   # csrf
 
@@ -60,7 +60,7 @@ def test_each_provider_page_has_two_steps_and_hidden_filled_in_hosts(site, key, 
 def test_other_provider_asks_for_servers_only_when_none_were_found_and_unknown_provider_is_404(site):
     c = site.login("a@example.com")
     page = c.get("/mailboxes/new/other").text
-    assert 'name="password"' in page and 'id="imap_host"' in page and "Test connection" not in page
+    assert 'name="password"' in page and 'id="imap_host"' not in page and "Test connection" not in page   # address + password
     assert 'id="step-get"' not in page
     found = site.post(c, "/mailboxes/new", {"email": "pat@gmail.com"}).text
     assert 'id="imap_host"' not in found
@@ -161,7 +161,8 @@ def test_a_refused_code_comes_back_on_the_code_screen_with_the_address_kept(site
     r = site.add_mailbox(c, imap_host="imap.gmail.com", smtp_host="smtp.gmail.com", username="pat@gmail.com",
                          provider="gmail", label="")
     assert r.status_code == 400
-    assert "Google did not accept that code. Copy all 16 letters and paste again." in r.text
+    assert "Google did not accept this code for pat@gmail.com. Often it was made in another Google account." in r.text
+    assert "myaccount.google.com/apppasswords?authuser=pat%40gmail.com" in r.text and 'id="imap_host"' not in r.text
     assert 'data-start="code"' in r.text and 'name="username" value="pat@gmail.com"' in r.text
 
 

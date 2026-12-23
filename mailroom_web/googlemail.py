@@ -33,8 +33,11 @@ SMTP_HOST, SMTP_PORT = "smtp.gmail.com", 587
 ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 GMAIL_DOMAINS = ("gmail.com", "googlemail.com")
 
+HINT_SCOPE = "openid email"  # "which mailbox do you mean": the address only, no access to mail
 STATE_PREFIX = "gm."         # a mailbox state; a login state (token_urlsafe) never holds a "."
 STATE_KIND = "gmail"         # OAuthState.kind
+HINT_PREFIX = "gh."          # the which-mailbox step before the code flow
+HINT_KIND = "ghint"
 
 SEAT_CAP = 100               # Google's lifetime cap for an app it has not reviewed
 EARLIER_USE = 3              # used before this counter existed
@@ -88,6 +91,14 @@ class GoogleMail:
         q = {"client_id": self.s.google_client_id, "response_type": "code", "redirect_uri": self.redirect_uri,
              "scope": SCOPE, "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
              "access_type": "offline", "prompt": "select_account consent"}
+        if hint:
+            q["login_hint"] = hint
+        return AUTH_URL + "?" + urllib.parse.urlencode(q)
+
+    def hint_url(self, state, challenge, hint):
+        q = {"client_id": self.s.google_client_id, "response_type": "code", "redirect_uri": self.redirect_uri,
+             "scope": HINT_SCOPE, "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
+             "access_type": "online", "prompt": "select_account"}
         if hint:
             q["login_hint"] = hint
         return AUTH_URL + "?" + urllib.parse.urlencode(q)

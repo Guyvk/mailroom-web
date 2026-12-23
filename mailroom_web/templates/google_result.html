@@ -1,18 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Connect your Gmail - Mailroom{% endblock %}
+{% block title %}{{ heading or 'Connect your Gmail' }} - Mailroom{% endblock %}
 {% block content %}
 <div class="card narrow wide">
-  <h1>Connect your Gmail</h1>
+  <h1>{{ heading or 'Connect your Gmail' }}</h1>
   <p role="alert">{{ message }}</p>
-  {% for label, how, address in buttons %}
-  <form method="post" action="{{ '/mailboxes/google/start' if how == 'google' else '/mailboxes/new' }}" class="actions">
+  {% for label, how, value in buttons %}
+  {% set action = {'google': '/mailboxes/google/start', 'hint': '/mailboxes/google/hint', 'use': '/mailboxes/google/use-code'}.get(how, '/mailboxes/new') %}
+  <form method="post" action="{{ action }}" class="actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="email" value="{{ address }}">
-    {% if how == 'code' %}<input type="hidden" name="how" value="code">{% endif %}
+    <input type="hidden" name="{{ 'kept' if how == 'use' else 'email' }}" value="{{ value }}">
+    {% if how in ('code', 'nohop') %}<input type="hidden" name="how" value="{{ how }}">{% endif %}
     {% if how == 'google' and mailbox_id %}<input type="hidden" name="mailbox_id" value="{{ mailbox_id }}">{% endif %}
     <button type="submit"{% if loop.first %} class="primary"{% endif %}>{{ label }}</button>
   </form>
   {% endfor %}
-  <p><a href="/mailboxes">Back to mailboxes</a></p>
+  {% if go_on %}<p><a class="button primary" href="{{ go_on }}">Continue</a></p>{% else %}<p><a href="/mailboxes">Back to mailboxes</a></p>{% endif %}
 </div>
 {% endblock %}

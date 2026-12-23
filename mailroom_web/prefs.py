@@ -8,7 +8,7 @@ TAB_DEFAULT_NAMES = {"today": "Digest", "crm": "CRM", "pipeline": "Pipeline", "s
 WORD_KEYS = ("contacts", "contact", "projects", "project")
 WORD_DEFAULTS = {"contacts": "Contacts", "contact": "Contact", "projects": "Projects", "project": "Project"}
 LIMITS = {"word": 30, "vip": 50, "addr": 254}
-KEYS = ("words", "tab_order", "tab_hidden", "start_tab", "waiting_days", "morning_days", "vip", "needs_mailboxes", "calendar_skips", "start", "second_language")
+KEYS = ("words", "tab_order", "tab_hidden", "start_tab", "waiting_days", "morning_days", "vip", "needs_mailboxes", "calendar_skips", "start", "second_language", "google_addresses")
 START_STEPS = ("connect", "morning", "sets", "password")      # the Getting started list (a1), in this order
 DEFAULTS = {"words": {}, "tab_order": list(TABS), "tab_hidden": [], "start_tab": "today",
             "waiting_days": None, "morning_days": [0, 1, 2, 3, 4], "vip": [], "needs_mailboxes": [], "calendar_skips": [], "second_language": ""}
@@ -99,6 +99,11 @@ def clean(data: dict) -> dict:
             "new": bool(st.get("new")), "lean": bool(st.get("lean")), "closed": bool(st.get("closed")),
             "skipped": [x for x in START_STEPS if x in (st.get("skipped") or [])],
             "morning": st.get("morning") if st.get("morning") in ("yes", "no") else ""}
+    if "google_addresses" in data:    # Gmail addresses the user confirmed at Google (googlemail.py)
+        ga = data["google_addresses"]
+        if not isinstance(ga, list) or len(ga) > 10 or not all(isinstance(a, str) and len(a) <= LIMITS["addr"] for a in ga):
+            raise PrefError("bad addresses")
+        out["google_addresses"] = [a for a in ga if _ADDR.match(a)]
     if "second_language" in data:    # simple start b7: the reply box's language switch (and Dutch openings) for a lean account
         if data["second_language"] not in ("", "nl"):
             raise PrefError("unknown language")

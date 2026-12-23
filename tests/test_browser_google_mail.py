@@ -68,7 +68,7 @@ def test_button_connects_and_code_link_leads_to_the_code(chromium, google_live, 
         _to_screen(page, google_live)
         _check(page, "gmail-google")
         page.get_by_role("button", name="Use a code instead").click()
-        page.get_by_role("link", name="I have the code").wait_for()
+        page.get_by_role("button", name="Continue with Google").wait_for()
         _to_screen(page, google_live)
         page.get_by_role("button", name="Sign in with Google").click()
         page.wait_for_url("**/?connected=1")

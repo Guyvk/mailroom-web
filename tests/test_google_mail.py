@@ -84,14 +84,15 @@ def test_the_screen_for_someone_with_the_permission():
         assert text in page
     assert 'name="password"' not in page and "apppasswords" not in page
     code = add_screen(site, c, how="code")
-    assert 'name="password"' in code and "Sign in with Google" not in code
+    assert "Continue with Google" in code and "Sign in with Google" not in code
+    assert 'name="password"' in add_screen(site, c, how="nohop")
 
 
 def test_without_the_permission_the_code_flow_shows_and_the_route_refuses():
     site, g = mk()
     c = site.login("stranger@example.com")
     page = add_screen(site, c)
-    assert 'name="password"' in page and "Sign in with Google" not in page
+    assert "Continue with Google" in page and "Sign in with Google" not in page
     r = site.post(c, "/mailboxes/google/start", {"email": "pat@gmail.com"})
     assert r.status_code == 403 and g.authorize_calls == []
 
@@ -161,9 +162,9 @@ def test_count_warning_at_60_and_no_new_offer_at_80():
     assert "Sign in with Google" in add_screen(site, c)
     fill_seats(site, 80)
     page = add_screen(site, c)
-    assert "Sign in with Google" not in page and 'name="password"' in page        # they simply get the code flow
+    assert "Sign in with Google" not in page and "Continue with Google" in page   # they simply get the code flow
     r = site.post(c, "/mailboxes/google/start", {"email": "new@gmail.com"})
-    assert r.status_code == 200 and 'name="password"' in r.text and g.authorize_calls == []
+    assert r.status_code == 200 and "Continue with Google" in r.text and g.authorize_calls == []
     assert "no longer offered to people who have not used it yet" in c.get("/admin").text
 
 
@@ -252,7 +253,7 @@ def test_connect_saves_an_encrypted_google_mailbox_and_shows_no_token():
     assert "Signed in with Google" in c.get("/settings?page=mailboxes").text
     edit = c.get(f"/mailboxes/{mb.id}/edit").text
     assert 'name="password"' not in edit and "holds no password" in edit
-    export = c.get("/data/export").content
+    export = c.get("/data/export.zip").content
     assert b"goog-refresh" not in export
 
 

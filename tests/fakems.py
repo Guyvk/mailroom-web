@@ -12,7 +12,8 @@ class FakeMs:
         self.refreshed = []          # refresh tokens presented
         self.authorize_calls = []
 
-    def authorize_url(self, state, challenge, redirect_uri):
+    def authorize_url(self, state, challenge, redirect_uri, hint=""):
+        self.hints = getattr(self, "hints", []) + [hint]
         self.authorize_calls.append((state, challenge, redirect_uri))
         return f"https://login.example.test/authorize?state={state}&cc={challenge}"
 

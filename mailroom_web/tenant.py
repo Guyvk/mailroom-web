@@ -653,7 +653,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         return self.box.decrypt(row.verifier_enc, self.user.id), row.mailbox_id
 
     def save_microsoft_mailbox(self, email: str, refresh_token: str,
-                               mailbox_id: int | None = None) -> Mailbox:
+                               mailbox_id: int | None = None, sending: bool = True) -> Mailbox:
         """Add the Microsoft mailbox, or refresh the sign-in of an existing one
         (which must be the same account)."""
         enc = self.box.encrypt(refresh_token, self.user.id)
@@ -662,13 +662,14 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             if mb.auth_type != "microsoft" or mb.username.lower() != email.lower():
                 raise ValueError("different account")
             mb.password_enc, mb.sync_requested, mb.last_error = enc, True, None
+            mb.smtp_host = msauth.SMTP_HOST if sending else ""
             self.db.commit()
             return mb
         if self.mailbox_count() >= self.settings.mailbox_limit:
             raise MailboxLimitReached()
         mb = Mailbox(user_id=self.user.id, label=email, imap_host=msauth.IMAP_HOST,
                      imap_port=msauth.IMAP_PORT, username=email, password_enc=enc,
-                     password_len=0, smtp_host=msauth.SMTP_HOST,
+                     password_len=0, smtp_host=msauth.SMTP_HOST if sending else "",
                      smtp_port=msauth.SMTP_PORT, auth_type="microsoft",
                      sync_requested=True)
         self.db.add(mb)
@@ -676,28 +677,31 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         return mb
 
     # --- Sign in with Google for a mailbox (googlemail.py) ---------------------
-    def start_google_mail(self, verifier: str, email: str, mailbox_id: int | None = None) -> str:
+    def start_google_mail(self, verifier: str, email: str, mailbox_id: int | None = None,
+                          hint: bool = False) -> str:
         """A pending Google mailbox sign-in, bound to this user. The typed address is kept encrypted with it."""
         from .security import hash_token, new_token
         if mailbox_id is not None:
             self.mailbox(mailbox_id)                       # 404 if not yours
         now = utcnow()
         self.db.execute(delete(OAuthState).where(OAuthState.expires_at < now))
-        state = googlemail.STATE_PREFIX + new_token()
+        prefix, kind = ((googlemail.HINT_PREFIX, googlemail.HINT_KIND) if hint
+                        else (googlemail.STATE_PREFIX, googlemail.STATE_KIND))
+        state = prefix + new_token()
         self.db.add(OAuthState(
-            user_id=self.user.id, state_hash=hash_token(state), kind=googlemail.STATE_KIND,
+            user_id=self.user.id, state_hash=hash_token(state), kind=kind,
             verifier_enc=self.box.encrypt(verifier, self.user.id), mailbox_id=mailbox_id,
             data_enc=self.box.encrypt(email, self.user.id), expires_at=now + timedelta(minutes=10)))
         self.db.commit()
         return state
 
-    def finish_google_mail(self, state: str):
+    def finish_google_mail(self, state: str, hint: bool = False):
         """Spend it: (verifier, mailbox_id, typed address) or None. Single use, only for the user who started it,
         and only a state of this kind."""
         from .security import hash_token
         row = self.db.scalar(select(OAuthState).where(
             OAuthState.state_hash == hash_token(state or ""), OAuthState.user_id == self.user.id,
-            OAuthState.kind == googlemail.STATE_KIND))
+            OAuthState.kind == (googlemail.HINT_KIND if hint else googlemail.STATE_KIND)))
         if row is None:
             return None
         out = (row.expires_at, row.verifier_enc, row.mailbox_id, row.data_enc)
@@ -706,6 +710,24 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         if res.rowcount != 1 or out[0] < utcnow():
             return None
         return self.box.decrypt(out[1], self.user.id), out[2], self.box.decrypt(out[3], self.user.id)
+
+    def add_google_address(self, address: str) -> None:
+        """Remember that this user showed Google holds this address for them (kept in their own sealed preferences,
+        in the export and gone with the account). Newest first, at most 10."""
+        key = googlemail.same_key(address)
+        have = [a for a in self.prefs().get("google_addresses", []) if googlemail.same_key(a) != key]
+        self.set_prefs({"google_addresses": [address.lower()] + have[:9]})
+
+    def other_google_addresses(self, address: str, limit: int = 3) -> list:
+        """This user's OWN other Google addresses: confirmed at Google, or connected here. Never anyone else's."""
+        seen, out = {googlemail.same_key(address)}, []
+        boxes = [mb.username for mb in self.mailboxes()
+                 if (mb.imap_host or "").lower() in (googlemail.IMAP_HOST, "imap.googlemail.com")]
+        for a in self.prefs().get("google_addresses", []) + boxes:
+            if "@" in a and googlemail.same_key(a) not in seen:
+                seen.add(googlemail.same_key(a))
+                out.append(a.lower())
+        return out[:limit]
 
     def gmail_connected(self, address: str) -> bool:
         """Is this Gmail mailbox already here, however it was connected or spelled?"""
