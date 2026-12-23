@@ -36,6 +36,7 @@ from .intakescope import IntakeMixin
 from .welcomescope import WelcomeMixin
 from .setupscope import SetupMixin
 from .packscope import PackMixin
+from . import googlemail
 from . import tags as tags_mod
 
 
@@ -56,6 +57,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             raise ValueError("TenantScope requires a user")
         self.db, self.user, self.settings, self.box = db, user, settings, secretbox
         self.ms = None                 # the Microsoft OAuth client, set by the app
+        self.gm = None                 # the Google mailbox OAuth client (googlemail.py), set by the app
         self._lists = None             # b12: when set (a read-only request), one loaded list per kind of mail
         # Slice 67: this scope may open this user's sealed content (and nobody else's) in this session.
         crypto.unlock(db, user.id)
@@ -98,8 +100,8 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
     def update_mailbox(self, mailbox_id, *, label, imap_host, imap_port, username,
                        password, smtp_host, smtp_port) -> Mailbox:
         mb = self.mailbox(mailbox_id)
-        if mb.auth_type == "microsoft":
-            # Signed in with Microsoft: only the name can be edited here.
+        if mb.auth_type != "password":
+            # Signed in at Microsoft or Google: only the name can be edited here.
             mb.label = label
             self.db.commit()
             return mb
@@ -138,7 +140,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
     def saved_password(self, mailbox_id) -> str:
         """Plaintext for server-side use only (Test connection); never rendered."""
         mb = self.mailbox(mailbox_id)
-        if mb.auth_type == "microsoft":
+        if mb.auth_type != "password":
             raise HTTPException(404, "Not found")      # holds a token, not a password
         return self.box.decrypt(mb.password_enc, self.user.id)
 
@@ -211,7 +213,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             mb.password_enc = new_enc
             self.db.commit()
         creds = msauth.mailbox_secret(self.user.id, mb.auth_type, mb.password_enc,
-                                      self.box, self.ms, save)
+                                      self.box, self.ms, save, gm=self.gm)
         params = dict(user_id=self.user.id, host=mb.imap_host, port=mb.imap_port,
                       username=mb.username, **creds)
         conn = connect(params)
@@ -646,7 +648,7 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
             return None
         self.db.delete(row)
         self.db.commit()
-        if row.expires_at < utcnow() or (row.mailbox_id == GOOGLE_STATE) != google:
+        if row.expires_at < utcnow() or row.kind or (row.mailbox_id == GOOGLE_STATE) != google:
             return None
         return self.box.decrypt(row.verifier_enc, self.user.id), row.mailbox_id
 
@@ -668,6 +670,65 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
                      imap_port=msauth.IMAP_PORT, username=email, password_enc=enc,
                      password_len=0, smtp_host=msauth.SMTP_HOST,
                      smtp_port=msauth.SMTP_PORT, auth_type="microsoft",
+                     sync_requested=True)
+        self.db.add(mb)
+        self.db.commit()
+        return mb
+
+    # --- Sign in with Google for a mailbox (googlemail.py) ---------------------
+    def start_google_mail(self, verifier: str, email: str, mailbox_id: int | None = None) -> str:
+        """A pending Google mailbox sign-in, bound to this user. The typed address is kept encrypted with it."""
+        from .security import hash_token, new_token
+        if mailbox_id is not None:
+            self.mailbox(mailbox_id)                       # 404 if not yours
+        now = utcnow()
+        self.db.execute(delete(OAuthState).where(OAuthState.expires_at < now))
+        state = googlemail.STATE_PREFIX + new_token()
+        self.db.add(OAuthState(
+            user_id=self.user.id, state_hash=hash_token(state), kind=googlemail.STATE_KIND,
+            verifier_enc=self.box.encrypt(verifier, self.user.id), mailbox_id=mailbox_id,
+            data_enc=self.box.encrypt(email, self.user.id), expires_at=now + timedelta(minutes=10)))
+        self.db.commit()
+        return state
+
+    def finish_google_mail(self, state: str):
+        """Spend it: (verifier, mailbox_id, typed address) or None. Single use, only for the user who started it,
+        and only a state of this kind."""
+        from .security import hash_token
+        row = self.db.scalar(select(OAuthState).where(
+            OAuthState.state_hash == hash_token(state or ""), OAuthState.user_id == self.user.id,
+            OAuthState.kind == googlemail.STATE_KIND))
+        if row is None:
+            return None
+        out = (row.expires_at, row.verifier_enc, row.mailbox_id, row.data_enc)
+        res = self.db.execute(delete(OAuthState).where(OAuthState.id == row.id))
+        self.db.commit()
+        if res.rowcount != 1 or out[0] < utcnow():
+            return None
+        return self.box.decrypt(out[1], self.user.id), out[2], self.box.decrypt(out[3], self.user.id)
+
+    def gmail_connected(self, address: str) -> bool:
+        """Is this Gmail mailbox already here, however it was connected or spelled?"""
+        key = googlemail.same_key(address)
+        return any((mb.imap_host or "").lower() in (googlemail.IMAP_HOST, "imap.googlemail.com")
+                   and googlemail.same_key(mb.username) == key for mb in self.mailboxes())
+
+    def save_google_mailbox(self, email: str, refresh_token: str, mailbox_id: int | None = None) -> Mailbox:
+        """Add the Google mailbox, or renew the permission of an existing one (which must be the same account)."""
+        enc = self.box.encrypt(refresh_token, self.user.id)
+        if mailbox_id is not None:
+            mb = self.mailbox(mailbox_id)
+            if mb.auth_type != "google" or googlemail.same_key(mb.username) != googlemail.same_key(email):
+                raise ValueError("different account")
+            mb.password_enc, mb.sync_requested, mb.last_error = enc, True, None
+            self.db.commit()
+            return mb
+        if self.mailbox_count() >= self.settings.mailbox_limit:
+            raise MailboxLimitReached()
+        mb = Mailbox(user_id=self.user.id, label=email, imap_host=googlemail.IMAP_HOST,
+                     imap_port=googlemail.IMAP_PORT, username=email, password_enc=enc,
+                     password_len=0, smtp_host=googlemail.SMTP_HOST,
+                     smtp_port=googlemail.SMTP_PORT, auth_type="google",
                      sync_requested=True)
         self.db.add(mb)
         self.db.commit()

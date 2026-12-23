@@ -235,7 +235,7 @@ class RealTransport:
             else:
                 smtp = smtplib.SMTP(host, port, timeout=TIMEOUT)
                 smtp.starttls(context=ctx)
-            if params.get("access_token"):         # Sign in with Microsoft (XOAUTH2)
+            if params.get("access_token"):         # signed in at Microsoft or Google (XOAUTH2)
                 from .msauth import xoauth2_string
                 smtp.ehlo()
                 smtp.auth("XOAUTH2", lambda challenge=None: xoauth2_string(
@@ -407,7 +407,7 @@ def _unhandle(session_factory, settings, secretbox, outbox_id):
         log.warning("unhandle failed outbox=%s error_type=%s", outbox_id, type(e).__name__)
 
 
-def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, ms=None):
+def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, ms=None, gm=None):
     # 1. Claim. One conditional UPDATE: only a queued, due row can become
     #    'sending', and only one caller can win it.
     with session_factory() as db:
@@ -441,7 +441,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
         from . import msauth
         creds = msauth.mailbox_secret(
             snap["user_id"], mbs["auth_type"], mbs["enc"], secretbox, ms,
-            msauth.saver(session_factory, mbs["mailbox_id"], snap["user_id"]))
+            msauth.saver(session_factory, mbs["mailbox_id"], snap["user_id"]), gm=gm)
         password = creds.get("password")
         params = dict(mbs, from_address=mbs["username"], **creds)
         message = build_message(from_address=mbs["username"], to=snap["to"],
@@ -484,7 +484,7 @@ def _send_one(session_factory, outbox_id, settings, secretbox, transport, now, m
 
 
 def process_due(session_factory, settings, secretbox, transport, now=None, ms=None,
-                skip_users=frozenset()):
+                skip_users=frozenset(), gm=None):
     """Send every queued reply whose undo window has passed. Never raises.
     Returns the number sent. Also gives up on rows stuck in 'sending' (a crash):
     they are marked failed, never retried."""
@@ -503,7 +503,7 @@ def process_due(session_factory, settings, secretbox, transport, now=None, ms=No
                     error_class="Interrupted")
         for oid in due:
             try:
-                if _send_one(session_factory, oid, settings, secretbox, transport, now, ms=ms):
+                if _send_one(session_factory, oid, settings, secretbox, transport, now, ms=ms, gm=gm):
                     sent += 1
             except Exception as e:
                 log.warning("send crashed outbox=%s error_type=%s", oid, type(e).__name__)

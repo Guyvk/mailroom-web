@@ -7,6 +7,10 @@
   {% if provider.microsoft %}
   <p>Outlook, Hotmail and Microsoft 365 connect with <strong>Sign in with Microsoft</strong>. You do not make a password: press that button on the Add a mailbox page, sign in at Microsoft and allow Mailroom. Some work or school accounts need their IT admin to approve Mailroom first.</p>
   {% else %}
+  {% if provider.key == 'gmail' %}
+  <p>Do you see a <strong>Sign in with Google</strong> button when you add your Gmail? Then press it: you need no code. Google warns that it has not checked Mailroom. Press Advanced, then Go to Mailroom, and tick the box for Gmail. Only Mailroom's owner and people he knows get this button.</p>
+  <p>Without the button, or if you press "Use a code instead":</p>
+  {% endif %}
   <ol>{% for step in provider.steps %}<li>{{ step }}</li>{% endfor %}</ol>
   {% if provider.links %}<p class="setup-links">{% for label, url in provider.links %}<a class="button" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">&#8599;</span><span class="sr-only"> (opens in a new tab)</span></a>{% endfor %}</p>{% endif %}
   {% if provider.imap_host %}<p>Mailroom fills in the server settings for you: incoming {{ provider.imap_host }}, port {{ provider.imap_port }}.</p>{% endif %}

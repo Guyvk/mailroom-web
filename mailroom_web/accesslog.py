@@ -22,6 +22,8 @@ WORDS = {
     "feedback_shot": "Mailroom support opened the screenshot you attached to a feedback note",
     "admin_invites": "An admin made invite codes",
     "admin_beta_invite": "An admin sent a beta invitation",
+    "admin_google_on": "An admin switched the Google button on for an account",
+    "admin_google_off": "An admin switched the Google button off for an account",
     "admin_end": "An admin started the end of the service",
     "admin_end_cancel": "An admin cancelled the end of the service",
     # maintenance tools the server operator runs from the command line (they open the data of the account named)

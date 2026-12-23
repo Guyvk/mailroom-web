@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import admin, alerts, auth as auth_mod, beta, demo, ending, exports_mail, intake, morning, msauth, notify, payments, sender, sync
+from . import admin, alerts, auth as auth_mod, beta, demo, ending, exports_mail, googlemail, intake, morning, msauth, notify, payments, sender, sync
 from .config import load_settings
 from .db import init_db, make_engine, make_session_factory
 from .mailer import make_mailer
@@ -56,7 +56,7 @@ def scan_contacts(session_factory, settings, secretbox, user_ids) -> int:
 
 
 def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
-          transport=None, mailer=None, ms=None, ai=None, own_ai_http=None):
+          transport=None, mailer=None, ms=None, ai=None, own_ai_http=None, gm=None):
     """One pass. Returns (ok_count, failed_count)."""
     now = now or utcnow()
     if settings.state_dir:
@@ -70,13 +70,13 @@ def sweep(session_factory, settings, secretbox, connect, now=None, force=False,
         synced_users = {mb.user_id for mb in due}
     if transport is not None:      # replies whose undo window has passed
         sender.process_due(session_factory, settings, secretbox, transport, now, ms=ms,
-                           skip_users=locked)
+                           skip_users=locked, gm=gm)
     ok = failed = 0
     for mailbox_id in ids:
         if settings.state_dir:
             alerts.write_heartbeat(settings.state_dir)          # a long first sync is not a dead worker
         if sync.sync_mailbox(session_factory, mailbox_id, settings, secretbox,
-                             connect, now=now, ms=ms):
+                             connect, now=now, ms=ms, gm=gm):
             ok += 1
         else:
             failed += 1
@@ -202,13 +202,14 @@ def main(argv=None):
     transport = sender.RealTransport(settings)
     mailer = make_mailer(settings)
     ms = msauth.MsClient(settings) if settings.ms_configured else None
+    gm = googlemail.GoogleMail(settings) if settings.google_mail_on else None
     from . import ai as ai_mod
     ai = ai_mod.AnthropicClient(settings) if settings.ai_configured else None
     log.info("worker started")
     first, next_check = True, 0.0
     while True:
         ok, failed = sweep(factory, settings, box, connect, force=args.once,
-                         transport=transport, mailer=mailer, ms=ms, ai=ai)
+                         transport=transport, mailer=mailer, ms=ms, ai=ai, gm=gm)
         if ok or failed:
             log.info("sweep done ok=%d failed=%d", ok, failed)
         if first or (args.once is False and time.monotonic() >= next_check):

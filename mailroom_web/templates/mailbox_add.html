@@ -13,6 +13,17 @@
   <p>Outlook does not work in Mailroom yet. Connect another mailbox for now.</p>
   {% endif %}
   {% if not addr %}<p><a href="{{ change }}">Use a different address</a></p>{% endif %}
+{% elif google_screen %}
+  <h1>Connect your Gmail</h1>
+  <p class="addr">{{ addr }} <a class="change" href="{{ change }}">Change</a></p>
+  <p>You sign in at Google. Mailroom never sees your password.</p>
+  <form method="post" action="/mailboxes/google/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="email" value="{{ addr }}">
+    <button type="submit" class="primary wide-btn">Sign in with Google</button></form>
+  <p class="hint">Google will warn that it has not checked Mailroom. Press Advanced, then Go to Mailroom.</p>
+  <form method="post" action="/mailboxes/new" class="quiet"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="email" value="{{ addr }}"><input type="hidden" name="how" value="code">
+    <button type="submit" class="ghost">Use a code instead</button></form>
 {% else %}
   {% set guide = p and p.button %}
   {% set other = not guide %}

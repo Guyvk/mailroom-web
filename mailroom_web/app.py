@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import donate, domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline
+from . import donate, domainlookup, release as release_mod, welcome as welcome_mod, intake as intake_mod, tags as tags_mod, categories as categories_mod, importer as importer_mod, googlepeople, googlelogin, importroutes, syncapi, tokens as tokens_mod, conversations, admin, alerts, auth, beta, demo as demo_mod, ending, classify, export, contacts as contacts_mod, projects as projects_mod, morning, payments, msauth, providers, imap_client, sender, timeago, today, carbon, carbon_crm, carbon_pipeline, googlemail
 from .config import Settings, load_settings
 from .mailer import ConsoleMailer
 from .db import init_db, make_engine, make_session_factory
@@ -67,7 +67,7 @@ def ai_text_limits(settings: Settings) -> dict:
 def create_app(settings: Settings | None = None, *, mailer=None,
                connection_tester=None, imap_connect=None, ms_client=None,
                ai_client=None, google_client=None, dav_transport=None, own_ai_http=None,
-               google_login_http=None, lookup_http=None) -> FastAPI:
+               google_login_http=None, lookup_http=None, google_mail_client=None) -> FastAPI:
     settings = settings or load_settings()
     from .mailer import make_mailer
     engine = make_engine(settings.database_url)
@@ -85,6 +85,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     ms = ms_client or (msauth.MsClient(settings) if settings.ms_configured else None)
     google = google_client or (googlepeople.GoogleClient(settings) if settings.google_configured and settings.google_contacts else None)
     glogin = googlelogin.GoogleLogin(settings, google_login_http) if settings.google_configured and settings.google_login else None
+    gmail = (google_mail_client or googlemail.GoogleMail(settings)) if settings.google_mail_on else None
     imap_connect = imap_connect or sync.real_connect(settings)
     ai_available_global = ai is not None
     ai_limiter = ai_mod.RateLimiter()
@@ -281,7 +282,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
     def scope_for(user=Depends(require_user), db=Depends(get_db)) -> TenantScope:
         scope = TenantScope(db, user, settings, secretbox)
         crypto.store_new_key(db)       # an account without a key yet: render() opens its own sessions
-        scope.ms = ms
+        scope.ms, scope.gm = ms, gmail
         scope.ai_limiter = ai_limiter
         return scope
 
@@ -340,7 +341,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         ctx.update(user=user, google_login=glogin is not None, csrf_token=csrf_token_for(
             settings.secret_key, request.state.csrf_cookie),
             limit=settings.mailbox_limit, months_target=settings.history_months,
-            ms_enabled=ms is not None, demo_buy_url="/buy", demo_buy_label="Buy Mailroom",
+            ms_enabled=ms is not None, google_button=gmail is not None and googlemail.allowed(settings, user), demo_buy_url="/buy", demo_buy_label="Buy Mailroom",
             invite_mode=settings.signup_mode == "invite",
             support_email=settings.support_email,
             demo_enabled=settings.demo_enabled, ai_available=ai is not None, carbon_views=settings.carbon_views,
@@ -549,6 +550,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             r = render(request, "login.html", status=status, error=message)
             r.delete_cookie(googlelogin.COOKIE, path=googlelogin.COOKIE_PATH)
             return r
+        # One return address, split strictly by the kind of state: a mailbox state never logs anyone in or makes an
+        # account, and a login state never connects a mailbox.
+        if state.startswith(googlemail.STATE_PREFIX):
+            return google_mail_callback(request, code, state, error, db)
         if glogin is None:
             return RedirectResponse("/login", status_code=303)
         ip = request.client.host if request.client else "?"
@@ -1746,7 +1751,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return (None, None) if providers.detect(email) == "microsoft" else (providers.PROVIDERS["other"], None)
         return p, servers
 
-    def provider_form(request, scope, p, email="", servers=None):
+    def provider_form(request, scope, p, email="", servers=None, code_only=False):
+        # A Gmail or Workspace address of someone who may use it gets the Google button; "Use a code instead" comes
+        # back here with code_only.
+        google_screen = (p.key == "gmail" and not code_only and "@" in email and gmail is not None
+                         and googlemail.may_offer(scope.db, settings, scope.user, email))
         form = dict(imap_host=p.imap_host, imap_port=p.imap_port, smtp_host=p.smtp_host,
                     smtp_port=p.smtp_port, username=email if "@" in email else "",
                     label="")
@@ -1754,11 +1763,11 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             form.update(imap_host=servers.imap_host, imap_port=servers.imap_port,
                         smtp_host=servers.smtp_host, smtp_port=servers.smtp_port)
         return render(request, "mailbox_form.html", user=scope.user, box=None, form=form,
-                      provider=p, hosts_known=servers is not None)
+                      provider=p, hosts_known=servers is not None, google_screen=google_screen)
 
     # The address is POSTed, never put in a URL: URLs end up in access logs.
     @app.post("/mailboxes/new")
-    def mailbox_new_email(request: Request, email: str = Form(""), scope=Depends(scope_for)):
+    def mailbox_new_email(request: Request, email: str = Form(""), how: str = Form(""), scope=Depends(scope_for)):
         email = email.strip()[:320]
         if "@" not in email or email.startswith("@") or email.endswith("@"):
             return render(request, "connect.html", user=scope.user, status=400, typed=email,
@@ -1766,7 +1775,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if providers.detect(email) == "microsoft":
             return provider_form(request, scope, providers.PROVIDERS["microsoft"], email)
         p, servers = _provider_for(email)
-        return provider_form(request, scope, p or providers.PROVIDERS["microsoft"], email, servers)
+        return provider_form(request, scope, p or providers.PROVIDERS["microsoft"], email, servers,
+                             code_only=how == "code")
 
     @app.get("/mailboxes/new/{provider}")
     def mailbox_new_for(request: Request, provider: str, scope=Depends(scope_for)):
@@ -1796,7 +1806,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if not payments.is_unlocked(db, settings, user):
             raise HTTPException(403, "This account is locked.")
         scope = TenantScope(db, user, settings, secretbox)
-        scope.ms = ms
+        scope.ms, scope.gm = ms, gmail
         return scope
 
     @app.post("/api/v1/sync/push")
@@ -2504,6 +2514,15 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         log.info("beta invite sent")
         return RedirectResponse("/admin?invited=1", status_code=303)
 
+    @app.post("/admin/google-button")
+    def admin_google_button(request: Request, on: str = Form(""), user_id: str = Form(""), email: str = Form(""),
+                            user=Depends(require_user), db=Depends(get_db)):
+        if user.email.lower() not in settings.admin_emails:
+            raise HTTPException(404, "Not Found")          # the same page as any unknown address
+        uid = int(user_id) if user_id.isascii() and user_id.isdecimal() and len(user_id) <= 9 else None
+        done = admin.set_google_mail(db, user.id, on == "1", user_id=uid, email=email[:320])
+        return RedirectResponse(f"/admin?google={'ok' if done else 'none'}#google", status_code=303)
+
     # --- /buy: the one door to the EUR 50 Stripe Payment Link (public, no login) ------------------------
     @app.get("/buy")
     def buy(request: Request):
@@ -2546,7 +2565,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         if reason:
             log.info("friends invite skipped reason=%s", reason)
             return same
-        code = payments.new_invite_codes(db, 1, email=address)[0]      # only this address can use it
+        code = payments.new_invite_codes(db, 1, email=address, google_mail=True)[0]   # only this address can use it
         subject, body = beta.friends_mail(settings, code, auth.new_invite_link(db, settings, address, code))
         try:
             await run_in_threadpool(mailer.send, address, subject, body,
@@ -2653,6 +2672,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             raise HTTPException(404, "Not Found")          # the same page as any unknown address
         return render(request, "admin.html", user=user,
                       data=admin.collect(db, settings, secretbox, utcnow()), invited=request.query_params.get("invited") == "1",
+                      google_done=request.query_params.get("google", ""),
                       pay=payments.counts(db), ending=ending.load(settings), end_text=_end_text(), unreached=_unreached(),
                       ending_ok=bool(settings.state_dir), end_phrase=ending.PHRASE,
                       end_error="",
@@ -2774,6 +2794,103 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         resp.delete_cookie(auth.SESSION_COOKIE, path="/")
         return resp
 
+    # --- Sign in with Google for a mailbox (googlemail.py; not the login above) -------------------------------
+    def google_page(request, user, message, status=400, email="", buttons=(), mailbox_id=None):
+        """A plain page with what happened and what to press. `buttons`: (label, "google" or "code", address)."""
+        return render(request, "google_result.html", user=user, status=status, message=message,
+                      buttons=buttons, mailbox_id=mailbox_id)
+
+    @app.post("/mailboxes/google/start")
+    def google_mail_start(request: Request, email: str = Form(""), mailbox_id: str = Form(""),
+                          scope=Depends(scope_for)):
+        if gmail is None:
+            return google_page(request, scope.user, "Sign in with Google is not switched on here.")
+        if not googlemail.allowed(settings, scope.user):
+            raise HTTPException(403, "Sign in with Google is not switched on for your account.")
+        if not ai_limiter.allow(("gmail", scope.user.id), 20, 600, time.time()):
+            return google_page(request, scope.user, "Too many tries. Please wait a few minutes.", 429)
+        box_id = None
+        if mailbox_id:                              # "Sign in with Google" again, for this mailbox only
+            box = scope.mailbox(int(mailbox_id) if mailbox_id.isdigit() else 0)     # 404 if not yours
+            if box.auth_type != "google":
+                raise HTTPException(404, "Not found")
+            box_id, address = box.id, box.username
+        else:
+            address = auth.clean_email(email)
+            if address is None:
+                return render(request, "connect.html", user=scope.user, status=400, typed=email[:320],
+                              error="Type your whole email address, like name@example.com.")
+            if scope.gmail_connected(address):
+                return google_page(request, scope.user, ALREADY_CONNECTED)
+            if scope.mailbox_count() >= settings.mailbox_limit:
+                return google_page(request, scope.user, f"You can connect up to {settings.mailbox_limit} "
+                                   "mailboxes. Remove one to add another.")
+            if not googlemail.may_offer(scope.db, settings, scope.user, address):
+                return provider_form(request, scope, providers.PROVIDERS["gmail"], address, code_only=True)
+        verifier, challenge = msauth.pkce_pair()
+        state = scope.start_google_mail(verifier, address, box_id)
+        return RedirectResponse(gmail.authorize_url(state, challenge, address), status_code=303)
+
+    def google_mail_callback(request, code, state, error, db):
+        user = auth.user_for_session(db, request.cookies.get(auth.SESSION_COOKIE))
+        if user is None:
+            return render(request, "login.html", status=400,
+                          error="Log in to Mailroom first, then connect your mailbox again.")
+        gone = "This Google page has expired or was already used. Go to Add a mailbox and start again."
+        if (gmail is None or user.is_demo or not googlemail.allowed(settings, user)
+                or not payments.is_unlocked(db, settings, user)):
+            return google_page(request, user, gone)
+        scope = TenantScope(db, user, settings, secretbox)
+        crypto.store_new_key(db)
+        scope.ms, scope.gm = ms, gmail
+        pending = scope.finish_google_mail(state)
+        if pending is None:
+            return google_page(request, user, gone)
+        verifier, mailbox_id, typed = pending
+        again = [("Try again", "google", typed)] + ([] if mailbox_id else [("Use a code instead", "code", typed)])
+        def stop(message, buttons=again):
+            return google_page(request, user, message, buttons=buttons, mailbox_id=mailbox_id)
+        if error in ("admin_policy_enforced", "org_internal"):
+            return stop("Your organisation must allow Mailroom first. Ask your administrator.")
+        if error or not code:
+            return stop("You stopped at Google. Nothing was connected.")
+        try:
+            tokens = gmail.exchange_code(code, verifier)
+        except googlemail.GoogleMailError as e:
+            log.warning("google mailbox sign-in failed error_type=GoogleMailError")
+            return stop(str(e) if "Could not reach" in str(e) else
+                        "Google did not accept the request. Nothing was connected.")
+        if tokens.has_mail and tokens.verified and tokens.email:
+            googlemail.record_seat(db, settings, tokens.email)
+        if not tokens.email or not tokens.verified:
+            return stop("Google did not confirm an email address. Nothing was connected.")
+        if not tokens.has_mail:
+            return stop("Google did not give Mailroom access to your mail. Try again and tick the box for Gmail.")
+        if not tokens.refresh_token:
+            return stop("Google did not give Mailroom a lasting permission. Nothing was connected.")
+        if googlemail.same_key(tokens.email) != googlemail.same_key(typed):
+            buttons = [("Choose again", "google", typed)]
+            if not mailbox_id:
+                buttons.append((f"Connect {tokens.email}", "google", tokens.email))
+            return stop(f"You chose {tokens.email} at Google, not {typed}.", buttons)
+        if mailbox_id is None and scope.gmail_connected(tokens.email):
+            return google_page(request, user, ALREADY_CONNECTED)
+        ok, _message = connection_tester(dict(
+            label=tokens.email, imap_host=googlemail.IMAP_HOST, imap_port=googlemail.IMAP_PORT,
+            username=tokens.email, password="", access_token=tokens.access_token, smtp_host="",
+            smtp_port=googlemail.SMTP_PORT))
+        if not ok:
+            return stop("Google let you in, but the mailbox did not open. If this is a work account, your "
+                        "organisation may have switched access from other apps (IMAP) off. Ask your administrator.")
+        try:
+            scope.save_google_mailbox(tokens.email, tokens.refresh_token, mailbox_id)
+        except MailboxLimitReached:
+            return google_page(request, user, f"You can connect up to {settings.mailbox_limit} mailboxes. "
+                               "Remove one to add another.")
+        except ValueError:
+            return stop("That is a different Google account than this mailbox. Choose the same one.")
+        return RedirectResponse("/mailboxes?saved=1" if mailbox_id else "/?connected=1", status_code=303)
+
     # --- Sign in with Microsoft ----------------------------------------------
     redirect_uri = settings.base_url + "/mailboxes/microsoft/callback"
 
@@ -2826,7 +2943,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         """The Mac's `preflight` (serve.py:766): everything that can be known before the undo window is checked
         before it, so a wrong or missing password shows at once, not 30 s after Send. Raises ReplyError."""
         mb = scope.reply_context(message_id)["mailbox"]
-        if mb.auth_type == "microsoft":
+        if mb.auth_type != "password":
             return
         try:
             pw = scope.saved_password(mb.id)
@@ -2871,9 +2988,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
         password = providers.clean_app_password(password, data["imap_host"], data["username"])
         if errors:
             return JSONResponse({"ok": False, "message": errors[0]})
-        if mailbox_id.isdigit() and scope.mailbox(int(mailbox_id)).auth_type == "microsoft":
+        signed = scope.mailbox(int(mailbox_id)).auth_type if mailbox_id.isdigit() else "password"
+        if signed != "password":
             return JSONResponse({"ok": True, "message": "This mailbox signs in with "
-                                 "Microsoft. Nothing to test here."})
+                                 f"{signed.title()}. Nothing to test here."})
         if not password and mailbox_id.isdigit():
             password = scope.saved_password(int(mailbox_id))   # 404 if not yours
         if not password:
@@ -2947,7 +3065,7 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                                      box.smtp_port) != (data["imap_host"], data["imap_port"],
                                                         data["username"], data["smtp_host"],
                                                         data["smtp_port"])
-        if box.auth_type != "microsoft" and changed:        # a rename alone needs no login
+        if box.auth_type == "password" and changed:        # a rename alone needs no login
             try:
                 check_pw = password or scope.saved_password(mailbox_id)
             except security.DecryptError:

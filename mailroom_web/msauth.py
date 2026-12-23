@@ -131,16 +131,22 @@ def saver(session_factory, mailbox_id, user_id):
     return save
 
 
-def mailbox_secret(user_id, auth_type, enc, secretbox, ms, save):
+def mailbox_secret(user_id, auth_type, enc, secretbox, ms, save, gm=None):
     """What to log in with: {"password": ...} or {"access_token": ...}. For a
-    Microsoft mailbox the refresh token is traded for an access token, and a
+    Microsoft or Google mailbox the refresh token is traded for an access token, and a
     rotated refresh token is saved (encrypted) straight away via `save`."""
     secret = secretbox.decrypt(enc, user_id)
-    if auth_type != "microsoft":
+    if auth_type == "google":
+        if gm is None:
+            raise MsAuthError("Sign in with Google is switched off on this server.")
+        client = gm
+    elif auth_type == "microsoft":
+        if ms is None:
+            raise MsAuthError("Sign in with Microsoft is not set up on this server.")
+        client = ms
+    else:
         return {"password": secret}
-    if ms is None:
-        raise MsAuthError("Sign in with Microsoft is not set up on this server.")
-    tokens = ms.refresh(secret)
+    tokens = client.refresh(secret)
     if tokens.refresh_token and tokens.refresh_token != secret:
         save(secretbox.encrypt(tokens.refresh_token, user_id))
     return {"access_token": tokens.access_token}

@@ -24,7 +24,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from . import digest
+from . import digest, googlemail
 from .models import Mailbox, Outbox, User, UserDay
 from .tenant import TenantScope
 
@@ -33,7 +33,7 @@ MAX_USERS = 200
 
 _KNOWN = (("rejected the login", "login rejected"), ("could not connect", "cannot connect"),
           ("cannot find a server", "unknown server"), ("private network", "private address"),
-          ("sign in with microsoft", "microsoft sign-in"), ("cannot be read", "unreadable password"),
+          ("sign in with microsoft", "microsoft sign-in"), ("sign in with google", "google sign-in"), ("cannot be read", "unreadable password"),
           ("holds your sent mail", "no sent folder"), ("not set up", "not configured"))
 
 
@@ -130,6 +130,26 @@ def measure(session_factory, settings, secretbox, user_ids, now, every=timedelta
     return done
 
 
+def set_google_mail(db, admin_id, on: bool, user_id: int | None = None, email: str = "") -> bool:
+    """The "Google button" switch: by user id (the table) or by the person's address (the box, so the admin page
+    never has to show an address). One flag on the account; nothing of theirs is read."""
+    from . import accesslog
+    where = User.id == user_id if user_id is not None else User.email == (email or "").strip().lower()
+    user = db.scalar(select(User).where(where, User.is_demo.is_(False)))
+    if user is None:
+        return False
+    user.google_mail = bool(on)
+    accesslog.record(db, "admin_google_on" if on else "admin_google_off", "admin", actor_id=admin_id)
+    db.commit()
+    return True
+
+
+def google_mail_counts(db) -> dict:
+    used = googlemail.seats_used(db)
+    return {"used": used, "cap": googlemail.SEAT_CAP, "warn": used >= googlemail.WARN_AT,
+            "stopped": used >= googlemail.OFFER_LIMIT, "warn_at": googlemail.WARN_AT, "limit": googlemail.OFFER_LIMIT}
+
+
 def collect(db, settings, secretbox, now) -> dict:
     hour_ago = now - timedelta(hours=1)
     # Only the columns needed: never the password, the label or the address.
@@ -153,6 +173,8 @@ def collect(db, settings, secretbox, now) -> dict:
         per_user.append({
             "id": u.id,
             "beta": u.id in beta,
+            "joined": u.created_at.strftime("%d %b %Y"),
+            "google": googlemail.allowed(settings, u),
             "mailboxes": n_boxes,
             "third_week_days": third_week_days(db, u, now),
             # worked out by the worker for each user (their own job); the admin page never opens anyone's mail
@@ -176,4 +198,5 @@ def collect(db, settings, secretbox, now) -> dict:
         "total_users": total_users,
         "feedback": feedback_list(db),
         "support": support_users(db, now),
+        "google_mail": google_mail_counts(db) if settings.google_mail_on else None,
     }

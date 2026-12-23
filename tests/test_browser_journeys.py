@@ -69,18 +69,18 @@ def _axe_source():
 class Live:
     """The app on a real local port, plus the things a worker would do."""
 
-    def __init__(self, tmp, ms=None):
+    def __init__(self, tmp, ms=None, gmail=None, **settings):
         self.test_result = (True, "Incoming mail works.")
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
         self.url = f"http://127.0.0.1:{sock.getsockname()[1]}"
         self.settings = make_settings(database_url=f"sqlite:///{tmp / 'journey.db'}",
-                                      base_url=self.url, admin_emails=(ME,))
+                                      base_url=self.url, admin_emails=(ME,), **settings)
         self.mailer = MemoryMailer()
         self.imap = FakeServer()
         self.app = create_app(self.settings, mailer=self.mailer,
                               connection_tester=lambda params: self.test_result, ms_client=ms,
-                              imap_connect=lambda params: self.imap.connect(params))
+                              imap_connect=lambda params: self.imap.connect(params), google_mail_client=gmail)
         self.factory = self.app.state.session_factory
         self.box = SecretBox(SECRET)
         self.transport = FakeTransport()

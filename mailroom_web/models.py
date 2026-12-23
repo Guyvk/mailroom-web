@@ -57,6 +57,9 @@ class User(Base):
     active_days: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     active_last_day: Mapped[str | None] = mapped_column(String(10), nullable=True)
     donate_hide_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # "Sign in with Google" for a Gmail mailbox (migration 0032): only the owner and people he knows. NULL = never set
+    # (on for ADMIN_EMAILS, else off); True/False = switched on the admin page or by the private friends link.
+    google_mail: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class LoginToken(Base):
@@ -114,7 +117,7 @@ class Mailbox(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Freshness (slice 6): history read so far (in 30-day months), failure
     # streak, and which one-off notices were already sent for this episode.
-    # "password" or "microsoft". For microsoft, password_enc holds the
+    # "password", "microsoft" or "google". For the last two, password_enc holds the
     # encrypted OAuth refresh token (never shown, never logged).
     auth_type: Mapped[str] = mapped_column(String(16), default="password",
                                            server_default="password")
@@ -367,8 +370,11 @@ class TagEdit(Base):
 
 
 class OAuthState(Base):
-    """One pending "Sign in with Microsoft": the state (hashed) and the PKCE
-    verifier (encrypted), single use, 10 minutes, bound to the user."""
+    """One pending sign-in at Microsoft or Google: the state (hashed) and the PKCE
+    verifier (encrypted), single use, 10 minutes, bound to the user. `kind` says
+    which flow may spend it: "" (Microsoft mailbox, or Google Contacts when
+    mailbox_id is -1) or "gmail" (a Google mailbox; data_enc holds the typed
+    address, encrypted)."""
     __tablename__ = "oauth_states"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -378,6 +384,17 @@ class OAuthState(Base):
     mailbox_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    kind: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    data_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class GoogleSeat(Base):
+    """One Google address that ever granted mail access, as a keyed hash. Site-wide and tied to no account: Google
+    counts its 100 users over the app's lifetime (googlemail.py)."""
+    __tablename__ = "google_seats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    address_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class UserDay(Base):
@@ -421,6 +438,8 @@ class InviteCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # Slice 68: hash of the address this invite was mailed to (admin "Send invite"); only that address can use it.
     invited_email_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # Made by the private friends link: the account made for this address gets the Google button (googlemail.py).
+    google_mail: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class InviteTicket(Base):

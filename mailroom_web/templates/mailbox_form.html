@@ -5,8 +5,8 @@
   {% if not box %}{% include "mailbox_add.html" %}
   {% else %}
   <h1>Edit mailbox</h1>
-  {% if box.auth_type == 'microsoft' %}
-  <p>This mailbox is signed in with Microsoft ({{ box.username }}). Mailroom holds no password for it.</p>
+  {% if box.auth_type != 'password' %}
+  <p>This mailbox is signed in with {{ box.auth_type|title }} ({{ box.username }}). Mailroom holds no password for it.</p>
   <form method="post" action="/mailboxes/{{ box.id }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="imap_host" value="{{ box.imap_host }}"><input type="hidden" name="imap_port" value="{{ box.imap_port }}">
@@ -16,7 +16,10 @@
     <input id="label" name="label" value="{{ form.label or '' }}" maxlength="100">
     <div class="actions"><button class="primary" type="submit">Save name</button> <a href="/mailboxes">Cancel</a></div>
   </form>
-  {% if ms_enabled %}
+  {% if box.auth_type == 'google' and google_button %}
+  <form method="post" action="/mailboxes/google/start" class="actions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ box.id }}"><button type="submit">Sign in with Google again</button></form>
+  {% endif %}
+  {% if box.auth_type == 'microsoft' and ms_enabled %}
   <form method="post" action="/mailboxes/microsoft/start" class="actions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ box.id }}"><button type="submit">Sign in with Microsoft again</button></form>
   {% endif %}
   <hr>

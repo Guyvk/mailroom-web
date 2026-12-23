@@ -357,9 +357,17 @@ def admit(db, email: str, invite_hash, now, allow_new: bool, exempt=(), invite_r
     return user
 
 
+def _grant_google_mail(db, user):
+    """A new account for an address the private friends link mailed gets the Google mailbox button (googlemail.py)."""
+    if db.scalar(select(InviteCode.id).where(InviteCode.invited_email_hash == hash_token(user.email.strip().lower()),
+                                             InviteCode.google_mail.is_(True)).limit(1)) is not None:
+        user.google_mail = True
+
+
 def _make_key(db, user):
     """Slice 67: a new account's own data key, made in the same transaction as the account. Every way to make an
     account must call this: a page that has to make the key itself also reads it on a second connection."""
+    _grant_google_mail(db, user)
     if db.info.get("mr_kek"):
         from . import crypto
         db.flush()
