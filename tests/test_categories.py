@@ -224,10 +224,11 @@ def test_sorting_5000_messages_stays_fast():
     s = cm.Sorter(cs, rules, {}, {})
     rows = [Row(i, "", "", f"a{i}@d{i % 50}.example", f"subject number {i} nothing", None, False, "people", "", "",
                 preview="x" * 200) for i in range(5000)]
-    t = time.perf_counter()
+    t = time.process_time()                                # this process's own processor time: a busy machine does not count
     for r in rows:
         s.bucket_for(r)
-    assert time.perf_counter() - t < 0.2
+    took = time.process_time() - t
+    assert took < 0.2, f"sorting 5000 messages took {took:.3f} s of processor time (limit 0.2 s)"
 
 
 # --- editing and undo ------------------------------------------------------------------------

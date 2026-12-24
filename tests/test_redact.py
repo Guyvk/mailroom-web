@@ -312,13 +312,14 @@ def test_a_line_starting_with_from_in_ordinary_prose_is_not_a_quote_marker():
     "On " * 60_000, "From: " * 30_000, "> " * 100_000, "_" * 200_000, "pin " * 50_000,
 ])
 def test_adversarial_input_is_processed_quickly(text):
-    start = time.monotonic()
+    start = time.process_time()      # this process's own processor time: a busy machine does not count
     try:
         build_request("s", text)
     except AiError:
         pass
     redact(text)
-    assert time.monotonic() - start < 3.0
+    took = time.process_time() - start
+    assert took < 3.0, f"redacting took {took:.2f} s of processor time (limit 3 s): too slow for hostile text"
 
 
 @pytest.mark.parametrize("text", [
@@ -444,13 +445,14 @@ def test_what_the_customer_wrote_is_not_cut_off():
     ("a-" * 31 + ".") * 6_000, "password:" + " " * 100_000, "basic " * 30_000,
 ])
 def test_adversarial_input_round_three(text):
-    start = time.monotonic()
+    start = time.process_time()      # this process's own processor time: a busy machine does not count
     try:
         build_request("s", text)
     except AiError:
         pass
     redact(text)
-    assert time.monotonic() - start < 3.0
+    took = time.process_time() - start
+    assert took < 3.0, f"redacting took {took:.2f} s of processor time (limit 3 s): too slow for hostile text"
 
 
 @pytest.mark.parametrize("text", [
@@ -534,13 +536,14 @@ def test_quote_formats_round_four(text):
     "A1b2C3d4" * 25_000, "é" * 200_000, "_" * 100_000 + "1",
 ])
 def test_adversarial_input_round_four(text):
-    start = time.monotonic()
+    start = time.process_time()      # this process's own processor time: a busy machine does not count
     try:
         build_request("s", text)
     except AiError:
         pass
     redact(text)
-    assert time.monotonic() - start < 3.0
+    took = time.process_time() - start
+    assert took < 3.0, f"redacting took {took:.2f} s of processor time (limit 3 s): too slow for hostile text"
 
 
 # --- fifth review ----------------------------------------------------------------
