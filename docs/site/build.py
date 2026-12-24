@@ -120,7 +120,7 @@ def questions(sales_open):
         "You can change this with your own rules. If a message is in the wrong place, press Wrong bucket? and Mailroom learns from it."),
      "mailboxes": ("Which mailboxes can I connect?",
         "Up to 6. Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password, a separate password you can revoke at any time: Mailroom opens the page where you make it. "
-        "Your own domain or another provider needs only your address and password; Mailroom finds the mail server. Proton Mail does not let other apps read mail. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password."),
+        "Another provider, or your own domain, needs your address and password; Mailroom finds the mail server, and asks you for it only when it cannot. A domain whose mail is hosted by Google or Microsoft connects the Gmail or Outlook way. Proton Mail does not let other apps read mail. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password."),
      "changes": ("Does it change anything in my mailbox?",
         "No. It reads your mail without marking anything as read, and it never moves, labels, deletes or archives. "
         "It writes only three things: a reply you wrote and confirmed, the copy of that reply in your Sent folder, "
@@ -612,7 +612,7 @@ def home():
 <li>Export everything in one download, any time: contacts, projects, categories, tags, boards and form entries.</li>
 <li>Delete everything from inside the app. Backups are gone after 30 days.</li>
 <li>Mailroom never marks mail as read, moves, labels, deletes or archives it.</li>
-<li>You connect with an app password, your mailbox password for your own domain, or a Microsoft sign-in for Outlook. You can take it back at any time.</li>
+<li>You connect with an app password, your mailbox password at other providers, or a Microsoft sign-in for Outlook. You can take it back at any time.</li>
 </ul>
 </div></section>
 
@@ -919,7 +919,7 @@ def digest_page():
      ("A unified inbox or a morning page", '''<p>A unified inbox combines your accounts so you can read everything in one list. The mail is unchanged, so remembering what needs an answer stays with you. A morning page leaves the reading to your mail app and answers one question: who needs me? Mailroom is a morning page. If you like your mail app but replies get lost between accounts, that is the lighter fix. You can use both.</p>'''),
      ("Which mailboxes connect, and how", '''<ul>
 <li><b>Gmail, iCloud, Yahoo, AOL and Fastmail</b> connect with an app password: a separate password you create in your provider's settings and can revoke at any time. Mailroom opens the page where you make it.</li>
-<li><b>Your own domain or another provider</b>: just your address and password. Mailroom finds the server.</li>
+<li><b>Your own domain or another provider</b>: your address and password. Mailroom finds the server, and asks you for it only when it cannot. A domain whose mail is hosted by Google or Microsoft connects the Gmail or Outlook way.</li>
 <li><b>Proton Mail</b> cannot be connected.</li>
 <li><b>Outlook, Hotmail and Microsoft 365</b>: connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</li>
 </ul>
@@ -1148,7 +1148,7 @@ def security_page():
 <li>The welcome mail of the contact form, if you switched that on. See below.</li>
 </ol>
 <p>Each of these rules has its own automated test.</p>'''),
-     ("How you connect", '''<p>Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect with your address and password: Mailroom finds the mail server (IMAP and SMTP) and asks you for it only when it cannot. It sends your password only over a connection with a valid security certificate. Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
+     ("How you connect", '''<p>Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect with your address and password: Mailroom finds the mail server (IMAP and SMTP) and asks you for it only when it cannot. It sends your password only over a connection with a valid security certificate. A domain whose mail is hosted by Google or Microsoft connects the Gmail or Outlook way. Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
 <p>Mailroom stores your mailbox password encrypted. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
 <p>You log in to Mailroom itself with a link sent to your email. Each link works once and expires after 4 hours. If you like, you can also set a password in Settings; the email link always keeps working.</p>'''),
      ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
@@ -1258,7 +1258,7 @@ def creatives_page():
 <p>Outlook, Hotmail and Microsoft 365 mailboxes connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</p>'''),
     ]
     faq = [("Can I use it for my band address, my studio address and my personal one?",
-            "Yes. Connect up to six mailboxes. Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password, and your own domain or another provider with your address and password."),
+            "Yes. Connect up to six mailboxes. Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password, and your own domain or another provider with your address and password. A domain whose mail is hosted by Google or Microsoft connects the Gmail or Outlook way."),
            ("Does a person need an app to fill in the QR form?",
             "No. The QR code opens a web page on their own phone, where they type their details. It is a form, not a digital business card, and you can switch it off at any time."),
            ("What if the same person fills in the form twice?",
