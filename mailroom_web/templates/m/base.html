@@ -56,7 +56,7 @@
   {% endif %}
 </header>
 {% if user and user.is_demo %}<div class="mdemo" role="note"><span><strong>Demo</strong> &middot; made-up mail, people and opportunities. Nothing here is real.</span> <a class="btn primary" href="{{ demo_buy_url or '/buy' }}">{{ demo_buy_label or 'Buy Mailroom' }}</a></div>{% endif %}
-<main id="main"{% if legacy %} class="legacy has-bar"{% endif %}>
+<main id="main"{% if legacy %} class="legacy has-bar" tabindex="-1"{% endif %}>
 {% block content %}{% endblock %}
 </main>
 <footer id="foot"><a href="/help">Help</a> {% include "_legal_line.html" %}{% if user and not user.is_demo %} <a class="feedback-fab" href="/feedback?from={{ request.url.path|urlencode }}">Feedback</a>{% endif %}</footer>

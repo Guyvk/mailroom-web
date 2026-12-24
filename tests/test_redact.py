@@ -25,6 +25,20 @@ SECRETS = [
 ]
 
 
+def within_3_seconds(work):
+    """The limit is on the work itself. Processor time, best of up to three goes: with four test shards on four cores
+    the same call has taken 2.2 to 3.6 s of processor time, while a pattern that really blows up is slow every time."""
+    took = []
+    for _ in range(3):
+        start = time.process_time()
+        work()
+        took.append(time.process_time() - start)
+        if took[-1] < 3.0:
+            return
+    raise AssertionError(f"redacting took {min(took):.2f} s of processor time at best (limit 3 s): too slow for hostile text. "
+                         "A busy machine alone can do this (four test shards on four cores): run tests/test_redact.py by itself.")
+
+
 @pytest.mark.parametrize("text,secret,kind", SECRETS)
 def test_secrets_are_removed_and_counted(text, secret, kind):
     out, counts = redact(text)
@@ -312,13 +326,13 @@ def test_a_line_starting_with_from_in_ordinary_prose_is_not_a_quote_marker():
     "On " * 60_000, "From: " * 30_000, "> " * 100_000, "_" * 200_000, "pin " * 50_000,
 ])
 def test_adversarial_input_is_processed_quickly(text):
-    start = time.monotonic()
-    try:
-        build_request("s", text)
-    except AiError:
-        pass
-    redact(text)
-    assert time.monotonic() - start < 3.0
+    def work():
+        try:
+            build_request("s", text)
+        except AiError:
+            pass
+        redact(text)
+    within_3_seconds(work)
 
 
 @pytest.mark.parametrize("text", [
@@ -444,13 +458,13 @@ def test_what_the_customer_wrote_is_not_cut_off():
     ("a-" * 31 + ".") * 6_000, "password:" + " " * 100_000, "basic " * 30_000,
 ])
 def test_adversarial_input_round_three(text):
-    start = time.monotonic()
-    try:
-        build_request("s", text)
-    except AiError:
-        pass
-    redact(text)
-    assert time.monotonic() - start < 3.0
+    def work():
+        try:
+            build_request("s", text)
+        except AiError:
+            pass
+        redact(text)
+    within_3_seconds(work)
 
 
 @pytest.mark.parametrize("text", [
@@ -534,13 +548,13 @@ def test_quote_formats_round_four(text):
     "A1b2C3d4" * 25_000, "é" * 200_000, "_" * 100_000 + "1",
 ])
 def test_adversarial_input_round_four(text):
-    start = time.monotonic()
-    try:
-        build_request("s", text)
-    except AiError:
-        pass
-    redact(text)
-    assert time.monotonic() - start < 3.0
+    def work():
+        try:
+            build_request("s", text)
+        except AiError:
+            pass
+        redact(text)
+    within_3_seconds(work)
 
 
 # --- fifth review ----------------------------------------------------------------
