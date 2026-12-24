@@ -1053,8 +1053,17 @@
       if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = label; }
     }
     var attempt = noteAttempt(r, typed, typedCc);
+    /* The answer was lost (no connection, a proxy's error page): the server may have queued the reply all the same, so
+       never "Not sent" here. The attempt keeps no reason, so the next load says "may not have been sent" too. */
+    function unknown() {
+      toast("bad", "This reply may not have been sent",
+        "Mailroom did not answer. Check Sent, under the buckets, before sending it again. Your reply is still in the box.",
+        [["Dismiss", function () { clearAttempt(attempt); }]], null, { sticky: true });
+    }
     postJ("/m/api/messages/" + r.id + "/reply/send", { body: typed, cc: typedCc, confirm: "yes" }).then(function (x) {
       settle();
+      /* only a 4xx is the server saying it took nothing */
+      if (!x.ok && !(x.status >= 400 && x.status < 500)) { unknown(); return; }
       if (!x.ok) {
         failAttempt(attempt, x.error || "");
         toast("bad", "Not sent", (x.error || "That did not work.") + "\n\nYour reply is still in the box.",
@@ -1074,9 +1083,7 @@
           countdownDone: "It goes out now. Sent, under the buckets, shows what happened." });
     }).catch(function () {
       settle();
-      failAttempt(attempt, "Could not reach Mailroom.");
-      toast("bad", "Not sent", "Could not reach Mailroom.\n\nYour reply is still in the box.",
-        [["Dismiss", function () { clearAttempt(attempt); }]], null, { sticky: true });
+      unknown();
     });
   }
   function undoSend(r, x, body, ccs) {
