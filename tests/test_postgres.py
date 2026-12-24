@@ -216,3 +216,45 @@ def test_forced_restore_also_removes_tables_a_newer_migration_added(pg_url, tmp_
         names = {r[0] for r in c.execute(text("select table_name from information_schema.tables where table_schema='public'"))}
     assert "later_standalone" not in names and "later_child" not in names and "users" in names
     eng.dispose()
+
+
+def test_the_same_reply_pressed_twice_at_the_same_moment_is_queued_once(pg_url, monkeypatch):
+    """The double-press guard reads and then writes; two requests at once must not both pass the read."""
+    import threading
+    import time
+    from mailroom_web import sender
+    from mailroom_web.tenant import TenantScope
+    site = pg_site(pg_url)
+    c = site.login("owner@example.com")
+    assert site.add_mailbox(c, username="me@example.com").status_code == 303
+    srv = FakeServer()
+    when = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=1)
+    srv.add("INBOX", 1, make_raw("Pat <pat@x.org>", "me@example.com", "Hello", "Body", when, "p1@x"), when)
+    with site.factory() as db:
+        mb = db.scalars(select(Mailbox)).one().id
+    assert sync.sync_mailbox(site.factory, mb, site.settings, site.box, srv.connect)
+    with site.factory() as db:
+        mid, uid = db.scalars(select(Message)).one().id, db.scalars(select(User)).one().id
+    real = sender.threading_headers                          # runs between the guard's read and the new row
+
+    def slowly(message):
+        time.sleep(0.7)
+        return real(message)
+
+    monkeypatch.setattr(sender, "threading_headers", slowly)
+    ids, errors = [], []
+
+    def press():
+        try:
+            with site.factory() as db:
+                scope = TenantScope(db, db.get(User, uid), site.settings, site.box)
+                ids.append(scope.queue_reply(mid, "Thanks", []).id)
+        except Exception as e:                               # pragma: no cover - reported by the assert
+            errors.append(repr(e))
+
+    threads = [threading.Thread(target=press) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join(timeout=30) for t in threads]
+    with site.factory() as db:
+        rows = db.scalars(select(Outbox)).all()
+    assert not errors and len(rows) == 1 and ids == [rows[0].id, rows[0].id], (errors, len(rows))
