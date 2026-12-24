@@ -475,3 +475,19 @@ def test_mailbox_update_keeps_google_servers_and_test_says_nothing_to_test():
     assert site.box.decrypt(got.password_enc, got.user_id) == "goog-refresh-1"
     out = site.post(c, "/mailboxes/test", dict(imap_host="x", username="x", mailbox_id=str(mb.id))).json()
     assert "Nothing to test" in out["message"]
+
+
+def test_the_switch_is_on_the_persons_own_access_log():
+    site, g, a = me()
+    friend = site.login(FRIEND)
+    other = site.login("other@example.com")
+    site.post(a, "/admin/google-button", {"email": FRIEND, "on": "1"})
+    said = "An admin switched the Google button on for your account"
+    assert said in friend.get("/settings?page=data").text
+    assert said not in other.get("/settings?page=data").text and said not in a.get("/settings?page=data").text
+
+
+def test_a_mailbox_id_that_is_not_a_plain_number_is_a_404():
+    site, g, c = me()
+    for bad in ("\u00b2", "9" * 40, "-1", "x"):
+        assert site.post(c, "/mailboxes/google/start", {"email": "", "mailbox_id": bad}).status_code == 404

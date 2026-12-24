@@ -1,5 +1,6 @@
 {# A content page under the Mac shell: the Mac header, tabs and More menu, the old page body inside .legacy. #}
 {% extends "m/base.html" %}
 {% set legacy = true %}
+{% block skip %}<a class="skip" href="#main">Skip to the content</a>{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/m/legacy.css">{% block head %}{% endblock %}{% endblock %}
 {% block scripts %}<script src="/static/app.js"></script>{% endblock %}

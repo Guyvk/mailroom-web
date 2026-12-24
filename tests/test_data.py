@@ -103,7 +103,7 @@ def test_download_link_is_signed_expires_and_needs_the_right_user(site):
     assert r.status_code == 303 and r.headers["location"].startswith("/login?next=")   # sign in first
 
 
-def test_monthly_mail_holds_only_a_link_once_a_month(site):
+def test_monthly_mail_holds_only_a_link_once_a_month(site, monkeypatch):
     u, mb = seed(site)
     mailer = MemoryMailer()
     assert exports_mail.send_monthly(site.factory, site.settings, mailer, NOW) == 0     # off by default
@@ -116,7 +116,11 @@ def test_monthly_mail_holds_only_a_link_once_a_month(site):
     assert "/data/download?e=" in body and "7 days" in body
     assert "pat@x.org" not in body and "Hello there" not in body and "PREVIEW" not in body
     m = re.search(r"http://testserver(/data/download\?\S+)", body).group(1)
+    # The mail was "sent" at the fixed NOW, so it is opened by the same clock (the real one is long past its 7 days).
+    monkeypatch.setattr("mailroom_web.app.utcnow", lambda: NOW + timedelta(days=6))
     assert c.get(m).status_code == 200
+    monkeypatch.setattr("mailroom_web.app.utcnow", lambda: NOW + timedelta(days=8))
+    assert c.get(m).status_code == 404                                        # and it does stop working
 
 
 def test_console_backend_never_prints_the_export_link(site, caplog):

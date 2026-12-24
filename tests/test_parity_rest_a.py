@@ -153,7 +153,8 @@ def test_browser_open_reply_link_undo_and_stranded_send(tmp_path):
             m.get_by_role("button", name="Send", exact=True).click()
             page.get_by_text("Send this reply?").wait_for()
             assert "see the page <https://example.com/x> now" in page.locator("#modal").inner_text()
-            page.get_by_role("button", name="Send it").click()
+            # in the dialog, by its whole name: the Getting started card's "Yes, send it" (the morning mail) is on the page too
+            page.locator("#modal").get_by_role("button", name="Send it", exact=True).click()
             page.get_by_role("button", name="Undo send").click()
             page.get_by_text("Pulled back. Your reply is in the box again.").wait_for()
             page.wait_for_selector(".msg.expanded textarea.rtext")
@@ -166,5 +167,62 @@ def test_browser_open_reply_link_undo_and_stranded_send(tmp_path):
             assert "my words" in page.locator("#modal").inner_text()
             assert not bad, bad
             b.close()
+    finally:
+        live.stop()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("lost", ["dropped", "gateway"])
+def test_browser_a_lost_answer_is_never_called_not_sent(tmp_path, lost):
+    """The server took the reply; only its answer got lost (connection dropped, or a proxy's 502). The page cannot
+    know, so it must not say "Not sent": the person would send it again."""
+    from .test_browser_journeys import ME, SIZES, Live
+    from .test_browser_m_shell import _sign_in
+    import playwright.sync_api as pw
+    live = Live(tmp_path)
+    try:
+        with pw.sync_playwright() as p:
+            try:
+                b = p.chromium.launch(args=["--no-sandbox"])
+            except Exception:
+                b = p.chromium.launch(args=["--no-sandbox"], executable_path="/opt/pw-browsers/chromium")
+            page = b.new_context(**SIZES["phone"]).new_page()
+            page.set_default_timeout(8000)
+            _sign_in(page, live)
+            page.goto(live.url + "/mailboxes/new?other=1")
+            page.get_by_label("Your email address").fill(ME)
+            page.get_by_role("button", name="Continue").click()
+            page.get_by_label(re.compile("^Incoming server")).fill("imap.example.com")
+            page.get_by_label("Password").fill("app-pass-for-tests")
+            page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
+            page.get_by_role("button", name="Connect", exact=True).click()
+            page.wait_for_url("**/?connected=1")
+            live.fill_mailbox()
+            live.work()
+            page.goto(live.url + "/m/today")
+            m = page.locator(".msg").first
+            m.locator(".row").click()
+            m.locator("textarea.rtext").fill("Yes, Friday works.")
+
+            def take_it_but_lose_the_answer(route):
+                assert route.fetch().status == 200                      # the server has queued it
+                if lost == "dropped":
+                    route.abort()
+                else:
+                    route.fulfill(status=502, content_type="text/html", body="<h1>Bad gateway</h1>")
+
+            page.route("**/reply/send", take_it_but_lose_the_answer)
+            m.get_by_role("button", name="Send", exact=True).click()
+            page.locator("#modal").get_by_role("button", name="Send it", exact=True).click()
+            page.get_by_text("This reply may not have been sent").wait_for()
+            assert page.get_by_text("Not sent", exact=True).count() == 0
+            assert m.locator("textarea.rtext").input_value() == "Yes, Friday works."
+            page.reload()
+            page.get_by_text("This reply may not have been sent").wait_for()      # and still so after a reload
+            assert page.get_by_text("This reply was not sent").count() == 0
+            b.close()
+        with live.factory() as db:
+            from mailroom_web.models import Outbox
+            assert len(db.scalars(select(Outbox)).all()) == 1
     finally:
         live.stop()

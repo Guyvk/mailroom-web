@@ -141,6 +141,9 @@ def _mixed(s: str) -> bool:
 _SPACES = re.compile("[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
 _DASHES = re.compile("[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad\u202a-\u202e]")
+# A very long run of spaces or tabs is cut to 40: the password patterns look past the blanks again from every place a
+# value might end, so 100,000 blanks cost seconds. 40 is more than any pattern counts (the largest is 10).
+_LONG_BLANKS = re.compile(r"([ \t]{40})[ \t]+")
 
 
 def _normalize(text: str) -> str:
@@ -149,7 +152,7 @@ def _normalize(text: str) -> str:
     text = (text or "")[:MAX_INPUT]
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = _INVISIBLE.sub("", text)
-    return _DASHES.sub("-", _SPACES.sub(" ", text))
+    return _LONG_BLANKS.sub(r"\1", _DASHES.sub("-", _SPACES.sub(" ", text)))
 
 
 def redact(text: str):
@@ -158,6 +161,7 @@ def redact(text: str):
     if not text:
         return "", counts
     text = text[:MAX_INPUT].replace(" ", " ").replace(" ", " ").replace(" ", " ")
+    text = _LONG_BLANKS.sub(r"\1", text)
 
     def tag(kind):
         return f"[removed: {KINDS[kind][0]}]"

@@ -44,7 +44,9 @@ def test_the_whole_stack_check_passes_and_cleans_up():
 def test_a_missing_tool_fails_with_one_line_and_nonzero(tmp_path):
     for tool in ("mktemp", "dirname", "id", "rm", "sleep", "seq", "kill", "cat", "tail", "cut", "grep",
                  "ls", "chmod", "mkdir", "chown", "env", "bash"):
-        found = shutil.which(tool)
+        # The system's own tools, not whatever is first on this PATH: a machine may put a wrapper script there (a
+        # cloud session puts a guard named rm first) that needs tools this bare PATH lacks and adds its own error line.
+        found = shutil.which(tool, path=os.defpath)
         if found:
             (tmp_path / tool).symlink_to(found)
     env = {"PATH": str(tmp_path), "HOME": str(tmp_path), "PYTHON": "/bin/true"}

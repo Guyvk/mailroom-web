@@ -139,7 +139,8 @@ def set_google_mail(db, admin_id, on: bool, user_id: int | None = None, email: s
     if user is None:
         return False
     user.google_mail = bool(on)
-    accesslog.record(db, "admin_google_on" if on else "admin_google_off", "admin", actor_id=admin_id)
+    # On that person's own access log: the privacy page says every admin action on an account is shown to its owner.
+    accesslog.record(db, "admin_google_on" if on else "admin_google_off", "admin", user_id=user.id, actor_id=admin_id)
     db.commit()
     return True
 

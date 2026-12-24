@@ -1,11 +1,13 @@
 """Slice 20: runnable without Claude: ending the service, key rotation, the settings check,
 and no run-time dependency on anything of Guy's."""
+import fcntl
 import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -159,6 +161,20 @@ def test_cancel_is_refused_once_the_end_has_passed(tmp_path):
     assert "cannot be cancelled" in str(e.value) and ending.load(site.settings) is not None
 
 
+def _wait_until_queued(gate):
+    """Until someone holds the gate of the countdown's lock, that is: waits for the lock itself. Without this the
+    pass could be done with its send and on to the next person before the cancel's thread had even started."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with open(gate, "a") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+        time.sleep(0.005)
+    return False
+
+
 def test_a_cancel_during_a_running_pass_is_not_undone(tmp_path):
     """The worker is mid-pass (mailing) when the admin cancels: the file must stay gone."""
     site = admin_site(tmp_path)
@@ -167,7 +183,7 @@ def test_a_cancel_during_a_running_pass_is_not_undone(tmp_path):
     ending.announce(site.settings, "END MAILROOM", NOW)
     import threading
     real = site.mailer.send
-    cancels = []
+    cancels, queued = [], []
     def cancel_while_sending(to, *a, **k):
         real(to, *a, **k)
         if to == "a@example.com" and "is ending" in a[0]:
@@ -175,9 +191,11 @@ def test_a_cancel_during_a_running_pass_is_not_undone(tmp_path):
             t = threading.Thread(target=lambda: cancels.append(ending.cancel(site.settings, NOW)))
             t.start()
             cancels.append(t)
+            queued.append(_wait_until_queued(tmp_path / "st" / "ending.gate"))  # really waiting before the send returns
     site.mailer.send = cancel_while_sending
     run_process(site, NOW)
     cancels[0].join(timeout=20)
+    assert queued == [True]                                # the cancel really arrived during the send
     assert ending.load(site.settings) is None             # still cancelled
     sent_to = [m["to"] for m in site.mailer.outbox if "is ending" in m["subject"]]
     assert sent_to == ["a@example.com"]                    # nothing more went out after the cancel
@@ -684,3 +702,23 @@ def test_the_check_catches_a_free_price_and_plain_http_storage():
                                         "PRICE_CENTS": "0", "OFFSITE_ALLOW_HTTP": "1"})
     text = "\n".join(unsafe)
     assert "PRICE_CENTS" in text and "OFFSITE_ALLOW_HTTP" in text
+
+
+def test_a_waiting_cancel_gets_the_lock_before_the_pass_takes_it_again(tmp_path):
+    """The worker lets go of the lock and takes it again for every mail; a Cancel that is waiting must be next."""
+    import threading
+    site = admin_site(tmp_path)
+    order = []
+
+    def cancel_waiting():
+        with ending._locked(site.settings):
+            order.append("cancel")
+
+    t = threading.Thread(target=cancel_waiting)
+    with ending._locked(site.settings):
+        t.start()
+        assert _wait_until_queued(tmp_path / "st" / "ending.gate")
+    with ending._locked(site.settings):                    # the pass, straight back for the next person
+        order.append("pass")
+    t.join(timeout=10)
+    assert order == ["cancel", "pass"]

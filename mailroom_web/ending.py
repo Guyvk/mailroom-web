@@ -70,8 +70,13 @@ def _dir(settings):
 def _locked(settings):
     d = _dir(settings)
     d.mkdir(parents=True, exist_ok=True)
-    with open(d / "ending.lock", "a") as f:
+    with open(d / "ending.gate", "a") as gate, open(d / "ending.lock", "a") as f:
+        # flock is not first come, first served: the worker, which lets go and takes the lock again for every mail,
+        # could overtake a Cancel that was already waiting and mail more people. So everyone queues at the gate
+        # first and keeps it until they have the lock: a waiting Cancel is next.
+        fcntl.flock(gate, fcntl.LOCK_EX)
         fcntl.flock(f, fcntl.LOCK_EX)
+        fcntl.flock(gate, fcntl.LOCK_UN)
         yield
 
 
