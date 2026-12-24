@@ -13,10 +13,15 @@ class FakeGoogle:
         self.exchange_error = self.refresh_error = None
         self.n = 0
         self.exchanged, self.refreshed, self.authorize_calls = [], [], []
+        self.hint_calls = []
 
     def authorize_url(self, state, challenge, hint):
         self.authorize_calls.append((state, challenge, hint))
         return "https://accounts.google.example.test/o?" + urllib.parse.urlencode({"state": state})
+
+    def hint_url(self, state, challenge, hint):
+        self.hint_calls.append((state, challenge, hint))
+        return "https://accounts.google.example.test/hint?" + urllib.parse.urlencode({"state": state})
 
     def exchange_code(self, code, verifier):
         self.exchanged.append((code, verifier))

@@ -41,29 +41,29 @@ def _paste(page, text):
 def test_gmail_two_screens_fit_and_the_google_button_switches_to_the_code(chromium, live, size):  # noqa: F811
     ctx, page = _page(chromium, live, "nora.test@gmail.com", size)
     try:
-        page.get_by_role("heading", name="Connect your Gmail").wait_for()
+        page.get_by_role("heading", name="Get your code").wait_for()
         assert page.locator("#step-get .addr").get_by_text("nora.test@gmail.com").is_visible() and page.get_by_role("link", name="Change", exact=True).is_visible()
         assert page.get_by_label("The 16 letters from Google").is_hidden()
         assert page.locator("#username").count() == 0                       # the address is text, not a box
         assert page.evaluate(NO_SIDEWAYS) <= 0
         _shot(page, "gmail-1")
         with ctx.expect_page() as popup:
-            page.get_by_role("link", name=re.compile("^Get the code at Google")).first.click()
+            page.get_by_role("link", name=re.compile("^Open Google's code page")).first.click()
         assert "myaccount.google.com/apppasswords" in popup.value.url
         box = page.get_by_label("The 16 letters from Google")
         box.wait_for()
-        assert page.get_by_role("heading", name="Connect your Gmail").is_hidden()
+        assert page.get_by_role("heading", name="Get your code").is_hidden()
         assert page.locator("#code-addr").is_visible() and "nora.test@gmail.com" in page.locator("#code-addr").inner_text()
         assert page.evaluate(NO_SIDEWAYS) <= 0
-        page.get_by_text("Google shows no code?").click()
-        assert page.get_by_role("link", name="Turn on 2-Step Verification").is_visible()
+        page.get_by_text("Google says the page is not available?").last.click()
+        assert page.get_by_role("link", name="Turn on 2-Step Verification").last.is_visible()
         _shot(page, "gmail-2")
         popup.value.close()
         page.bring_to_front()
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         assert page.evaluate("document.activeElement.id") == "password"
         page.get_by_role("link", name="Back", exact=True).click()                      # back to screen 1
-        assert page.get_by_role("heading", name="Connect your Gmail").is_visible()
+        assert page.get_by_role("heading", name="Get your code").is_visible()
         page.get_by_role("link", name="I have the code").click()
         assert page.get_by_label("The 16 letters from Google").is_visible()
     finally:
@@ -113,8 +113,8 @@ def test_a_refused_code_stays_on_the_code_screen(chromium, live):  # noqa: F811
     try:
         page.get_by_role("link", name="I have the code").click()
         _paste(page, CODE)
-        page.get_by_text("Google did not accept that code.").wait_for()
-        page.get_by_role("heading", name="Connect your Gmail").wait_for(state="hidden")   # straight on screen 2
+        page.get_by_text("Google did not accept this code for nora.test@gmail.com.").wait_for()
+        page.get_by_role("heading", name="Get your code").wait_for(state="hidden")   # straight on screen 2
         assert page.get_by_label("The 16 letters from Google").is_visible()
         assert page.evaluate(NO_SIDEWAYS) <= 0
         _shot(page, "gmail-refused")
@@ -152,7 +152,7 @@ def test_without_scripts_both_steps_show_and_the_form_still_works(chromium, live
         ctx.add_cookies(cookies)
         page = ctx.new_page()
         page.goto(live.url + "/mailboxes/new")
-        assert page.get_by_role("heading", name="Connect your Gmail").is_visible()
+        assert page.get_by_role("heading", name="Get your code").is_visible()
         field = page.get_by_label("The 16 letters from Google")
         assert field.is_visible()
         field.fill(CODE)
@@ -185,6 +185,12 @@ def test_other_provider_is_one_plain_screen(chromium, live):  # noqa: F811
     ctx, page = _page(chromium, live, "nora.test@studio-vale.example")
     try:
         assert page.get_by_text("nora.test@studio-vale.example").is_visible()
+        assert page.get_by_label(re.compile("^Incoming server")).count() == 0       # address and password only
+        live.test_result = (False, "Incoming mail: could not connect to x:993 (y)")
+        page.get_by_label("Password").fill("a-made-up-password")
+        page.get_by_role("button", name="Connect", exact=True).click()
+        page.get_by_label(re.compile("^Incoming server")).wait_for()                 # only when nothing was found
+        live.test_result = (True, "Incoming mail works.")
         page.get_by_label("Password").fill("a-made-up-password")
         page.get_by_label(re.compile("^Incoming server")).fill("imap.example.com")
         assert page.get_by_role("button", name="Test connection").count() == 0

@@ -279,10 +279,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     page.goto(live.url + "/mailboxes/new?other=1")        # simple start a2: the form for the sign-in address opens first
     page.get_by_label("Your email address").fill(ME)
     page.get_by_role("button", name="Continue").click()
-    page.get_by_label(re.compile("^Incoming server")).wait_for()
-    page.get_by_label(re.compile("^Incoming server")).fill("imap.example.com")
-    page.get_by_label("Password").fill("app-pass-for-tests")
-    page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
+    page.get_by_label("Password").fill("app-pass-for-tests")        # address and password only
     w.snap("mailbox-form")
     page.get_by_role("button", name="Connect", exact=True).click()
     # --- Today ---

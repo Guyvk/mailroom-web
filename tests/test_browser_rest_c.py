@@ -81,10 +81,7 @@ def test_fetch_new_mail_updates_the_page_without_a_reload(chromium, live):  # no
         page.goto(live.url + "/mailboxes/new?other=1")
         page.get_by_label("Your email address").fill(ME)
         page.get_by_role("button", name="Continue").click()
-        page.get_by_label(re.compile("^Incoming server")).wait_for()
-        page.get_by_label(re.compile("^Incoming server")).fill("imap.example.com")
-        page.get_by_label("Password").fill("app-pass-for-tests")
-        page.get_by_label(re.compile("^Outgoing server")).fill("smtp.example.com")
+        page.get_by_label("Password").fill("app-pass-for-tests")        # address and password only
         page.get_by_role("button", name="Connect", exact=True).click()
         live.work()
         page.goto(live.url + "/m/today")

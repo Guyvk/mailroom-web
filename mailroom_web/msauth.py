@@ -86,13 +86,14 @@ class MsClient:
     def _base(self):
         return f"{AUTHORITY}/{self.s.ms_tenant}/oauth2/v2.0"
 
-    def authorize_url(self, state, challenge, redirect_uri):
-        q = urllib.parse.urlencode({
-            "client_id": self.s.ms_client_id, "response_type": "code",
-            "redirect_uri": redirect_uri, "response_mode": "query", "scope": SCOPES,
-            "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
-            "prompt": "select_account"})
-        return f"{self._base}/authorize?{q}"
+    def authorize_url(self, state, challenge, redirect_uri, hint=""):
+        q = {"client_id": self.s.ms_client_id, "response_type": "code",
+             "redirect_uri": redirect_uri, "response_mode": "query", "scope": SCOPES,
+             "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
+             "prompt": "select_account"}
+        if hint:
+            q["login_hint"] = hint          # Microsoft opens with this address filled in
+        return f"{self._base}/authorize?{urllib.parse.urlencode(q)}"
 
     def _token(self, form):
         form = dict(form, client_id=self.s.ms_client_id, scope=SCOPES)

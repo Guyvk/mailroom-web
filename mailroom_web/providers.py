@@ -6,6 +6,7 @@ errors to sentences a person can act on.
 """
 
 import re
+import urllib.parse
 from dataclasses import dataclass, field
 
 
@@ -21,6 +22,7 @@ class Provider:
     steps: tuple = ()
     uses_app_password: bool = True
     microsoft: bool = False
+    blocked: str = ""          # this provider does not let other apps read mail: the one sentence shown instead
     links: tuple = ()          # (label, url) of the provider's own pages, shown as buttons
     # The two-step add screen (screen 1: get the code at the provider, screen 2: paste it). All plain text.
     screen_title: str = ""     # "Connect your Gmail"
@@ -33,6 +35,7 @@ class Provider:
     code_pattern: str = ""     # what a whole code looks like once spaces and hyphens are removed (a regex)
     code_len: int = 16
     trouble: tuple = ()        # (question, answer, ((label, url), ...)) under "no code shown?"
+    trouble_more: str = ""     # one more line under that answer
     grey: str = ""             # the one grey line on screen 2
     refused: str = ""          # shown when the provider says no to the code
 
@@ -43,24 +46,39 @@ _GOOGLE = "https://accounts.google.com/AccountChooser?continue="
 GOOGLE_CODES = _GOOGLE + "https://myaccount.google.com/apppasswords"
 GOOGLE_TWO_STEP = _GOOGLE + "https://myaccount.google.com/signinoptions/twosv"
 
+# Which link "Open Google's code page" uses once the address is known, so the code is made for THAT account:
+# "authuser" = ...apppasswords?authuser=<address>; "u" = ...u/<N>/apppasswords, when Google told us N (else authuser).
+# One switch, to be settled by a try against the real Google.
+GOOGLE_CODE_LINK = "authuser"
+
+
+def google_codes_url(address: str, number: str = "") -> str:
+    if not address:
+        return GOOGLE_CODES
+    if GOOGLE_CODE_LINK == "u" and number.isascii() and number.isdigit() and len(number) <= 2:
+        return f"https://myaccount.google.com/u/{int(number)}/apppasswords"
+    return "https://myaccount.google.com/apppasswords?authuser=" + urllib.parse.quote(address, safe="")
+
 PROVIDERS = {p.key: p for p in [
     Provider(
         "gmail", "Gmail", "imap.gmail.com", 993, "smtp.gmail.com", 587,
         "Your full Gmail address",
-        ("Turn on 2-Step Verification for your Google account (Google account, Security).",
-         "Open myaccount.google.com/apppasswords with this same address, type Mailroom as the name and press Create.",
-         "Google shows 16 letters. Copy them and paste them below as the password. "
-         "Spaces do not matter."),
-        screen_title="Connect your Gmail",
-        intro="Google gives you a code of 16 letters, just for Mailroom. It takes a minute.",
+        ("Type your Gmail address in Mailroom. Press Continue with Google and choose that same mailbox. This gives "
+         "Mailroom no access to your mail.",
+         "Press Open Google's code page. Type Mailroom, press Create and copy the 16 letters.",
+         "Come back to Mailroom, paste the letters and press Connect. Spaces do not matter.",
+         "Google says the page is not available? Google gives codes only when 2-Step Verification is on. Turn it on "
+         "(Google asks for your phone), then come back.",
+         "Work account? Your organisation may have switched codes off. Ask your administrator."),
+        screen_title="Get your code",
         pic=("Mailroom", "Create", "abcd efgh ijkl mnop"),
-        caption="Choose this same address at Google. Type Mailroom. Press Create. Copy the 16 letters.",
-        button=("Get the code at Google", GOOGLE_CODES),
+        caption="Type Mailroom. Press Create. Copy the 16 letters. Come back here.",
+        button=("Open Google's code page", GOOGLE_CODES),
         code_label="The 16 letters from Google", placeholder="abcd efgh ijkl mnop", code_pattern="[a-z]{16}",
-        trouble=("Google shows no code?",
-                 "Then 2-Step Verification is off. Turn it on (Google asks for your phone), then get the code again.",
-                 (("Turn on 2-Step Verification", GOOGLE_TWO_STEP),
-                  ("Get the code at Google", GOOGLE_CODES))),
+        trouble=("Google says the page is not available?",
+                 "Google gives codes only when 2-Step Verification is on. Turn it on (Google asks for your phone), then come back.",
+                 (("Turn on 2-Step Verification", GOOGLE_TWO_STEP),)),
+        trouble_more="Work account? Your organisation may have switched codes off. Ask your administrator.",
         grey="Mailroom reads your mail and sends only replies you confirm. Delete the code at Google to cut Mailroom off.",
         refused="Google did not accept that code. Copy all 16 letters and paste again. Your normal Google password does not work here.",
         links=(("Turn on 2-Step Verification", GOOGLE_TWO_STEP),
@@ -107,6 +125,27 @@ PROVIDERS = {p.key: p for p in [
         links=(("Make a Yahoo app password", "https://login.yahoo.com/myaccount/security/app-password"),
                ("Yahoo's help page", "https://help.yahoo.com/kb/SLN15241.html"))),
     Provider(
+        "aol", "AOL Mail", "imap.aol.com", 993, "smtp.aol.com", 465,
+        "Your full AOL address",
+        ("Go to your AOL account, Security.",
+         "Choose Generate app password (or Manage app passwords), type Mailroom as the name and press Generate.",
+         "Copy the password AOL shows and paste it below."),
+        screen_title="Connect your AOL Mail",
+        intro="AOL gives you a password just for Mailroom. It takes a minute.",
+        pic=("Mailroom", "Generate", "abcd efgh ijkl mnop"),
+        caption="Type Mailroom. Press Generate. Copy the password.",
+        button=("Open AOL's page", "https://login.aol.com/account/security"),
+        code_label="The password from AOL", placeholder="abcd efgh ijkl mnop", code_pattern="[a-z0-9]{16}",
+        trouble=("AOL shows no such page?",
+                 "Then two-step sign-in may be off. Turn it on in your AOL account security, then make the password again.",
+                 (("Open AOL account security", "https://login.aol.com/account/security"),)),
+        grey="Mailroom reads your mail and sends only replies you confirm. Delete the password at AOL to cut Mailroom off.",
+        refused="AOL did not accept that password. Copy all of it and paste again. Your normal AOL password does not work here.",
+        links=(("Make an AOL app password", "https://login.aol.com/account/security"),)),
+    Provider(
+        "proton", "Proton Mail", uses_app_password=False,
+        blocked="Proton Mail does not let other apps read your mail. Connect another mailbox."),
+    Provider(
         "fastmail", "Fastmail", "imap.fastmail.com", 993, "smtp.fastmail.com", 465,
         "Your full Fastmail address",
         ("In Fastmail open Settings, then Privacy & Security, then Integrations.",
@@ -128,12 +167,10 @@ PROVIDERS = {p.key: p for p in [
     Provider(
         "other", "Your own domain or another provider", "", 993, "", 587,
         "Usually your full email address",
-        ("Look in your provider's help pages for the server settings (they often call them IMAP and SMTP). They list the incoming "
-         "server name and port (the port is usually 993).",
-         "If your provider offers app passwords, make one called Mailroom and use it "
-         "below. Otherwise use your mailbox password.",
-         "The outgoing server is only needed to send replies from Mailroom. You can "
-         "leave it empty and add it later."),
+        ("Type your email address and your password. Mailroom finds the mail server.",
+         "If your provider offers app passwords, make one called Mailroom and use it instead of your password.",
+         "Only when Mailroom cannot find the server, it asks for it. Your provider's help calls it the IMAP server "
+         "(port 993). The SMTP server is for sending replies; you can leave it empty."),
         uses_app_password=False),
     Provider("microsoft", "Outlook, Hotmail or Microsoft 365", uses_app_password=False,
              microsoft=True),
@@ -143,7 +180,9 @@ _DOMAINS = {
     "gmail": {"gmail.com", "googlemail.com"},
     "icloud": {"icloud.com", "me.com", "mac.com"},
     "fastmail": {"fastmail.com", "fastmail.fm"},
+    "proton": {"proton.me", "protonmail.com", "protonmail.ch", "pm.me"},
 }
+_AOL_RE = re.compile(r"^(aol|aim)\.[a-z.]+$")
 _MS_RE = re.compile(r"^(outlook|hotmail|live|msn)\.[a-z.]+$")
 _YAHOO_RE = re.compile(r"^(yahoo|ymail|rocketmail)\.[a-z.]+$")
 MICROSOFT_HOSTS = ("outlook.office365.com", "outlook.office.com", "office365.com",
@@ -156,6 +195,8 @@ def detect(email: str) -> str:
     for key, domains in _DOMAINS.items():
         if domain in domains:
             return key
+    if _AOL_RE.match(domain):
+        return "aol"
     if _YAHOO_RE.match(domain):
         return "yahoo"
     if _MS_RE.match(domain):
@@ -164,7 +205,7 @@ def detect(email: str) -> str:
 
 
 _SPACELESS_HOSTS = {"imap.gmail.com": "gmail", "imap.mail.me.com": "icloud", "imap.mail.yahoo.com": "yahoo",
-                    "imap.fastmail.com": "fastmail"}
+                    "imap.fastmail.com": "fastmail", "imap.aol.com": "aol"}
 
 
 def clean_app_password(password: str, imap_host: str = "", username: str = "") -> str:
@@ -204,13 +245,13 @@ def _login_refused(host: str, adding: bool = False) -> str:
     two-step Add a mailbox screen, which talks about the code the person just pasted."""
     lead = "The server did not accept that username and password. "
     key = key_for_host(host)
-    if adding and key in ("gmail", "icloud", "yahoo", "fastmail"):
+    if adding and key in ("gmail", "icloud", "yahoo", "aol", "fastmail"):
         return PROVIDERS[key].refused
     if key == "gmail":
         return (lead + "Gmail needs an app password (the 16 letters Google shows you), not your everyday "
                 "Google password. With a work or school Google account your administrator may have "
                 "switched app passwords off: ask them, or connect another mailbox.")
-    if key in ("icloud", "yahoo", "fastmail"):
+    if key in ("icloud", "yahoo", "aol", "fastmail"):
         return (lead + f"{PROVIDERS[key].name} needs an app password, not your everyday password. "
                 "Make a new one and paste it here.")
     if not (host or "").strip():

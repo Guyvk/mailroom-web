@@ -45,7 +45,7 @@ def test_a2_different_address_link_shows_the_old_page_and_later_mailboxes_are_un
 def test_a2_demo_and_unknown_domains(site):
     c = site.login("nora.test@studio-vale.example")
     page = c.get("/mailboxes/new").text              # own domain: today's form, address filled in
-    assert 'value="nora.test@studio-vale.example"' in page and 'name="imap_host"' in page
+    assert 'value="nora.test@studio-vale.example"' in page and 'name="password"' in page and 'id="imap_host"' not in page
 
 
 # --- a3: boxes first, one button, short note below Connect --------------------------------
@@ -54,13 +54,16 @@ def test_a3_gmail_screens_in_order_and_nothing_else(site):
     c = site.login("nora.test@gmail.com")
     page = c.get("/mailboxes/new/gmail").text
     i = lambda s: page.index(s)   # noqa: E731
-    assert i("Connect your Gmail") < i("Google gives you a code of 16 letters") < i("Type Mailroom. Press Create.") \
-        < i("Get the code at Google") < i("I have the code") < i("Paste the code") < i('name="password"') \
-        < i('id="mailbox-save"') < i("Google shows no code?") < i("Delete the code at Google")
-    assert page.count("Get the code at Google") == 2          # the main button and the one in the trouble box
+    button = "Open Google&#39;s code page"
+    assert i("Get your code") < i("Type Mailroom. Press Create. Copy the 16 letters. Come back here.") < i(button) \
+        < i("I have the code") < i("Google says the page is not available?") < i("Paste the code") \
+        < i('name="password"') < i('id="mailbox-save"') < page.rindex("Google says the page is not available?") \
+        < i("Delete the code at Google")
+    assert page.count(button) == 1
     assert 'href="https://accounts.google.com/AccountChooser?continue=https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer"' in page
     assert "abcd efgh ijkl mnop" in page and ">Back<" in page and "More help" in page
-    assert "Then 2-Step Verification is off." in page and "https://myaccount.google.com/signinoptions/twosv" in page
+    assert "Google gives codes only when 2-Step Verification is on. Turn it on (Google asks for your phone), then come back." in page
+    assert "Work account? Your organisation may have switched codes off. Ask your administrator." in page and "https://myaccount.google.com/signinoptions/twosv" in page
     assert 'autocomplete="off"' in page and 'spellcheck="false"' in page and 'data-busy="Checking…"' in page
     for gone in ("Test connection", "Cancel", "Advanced", "Mailroom checks the login first", "Turn on 2-Step Verification (once)"):
         assert gone not in page
@@ -71,10 +74,11 @@ def test_the_paste_screen_names_the_mailbox_and_google_asks_which_account(site):
     page = c.get("/mailboxes/new").text
     code = page[page.index('id="step-code"'):]
     assert "nora.test@gmail.com" in code and code.index("nora.test@gmail.com") < code.index('name="password"')
-    assert 'href="https://myaccount.google.com' not in page          # every Google link goes through the account chooser
-    assert page.count('href="https://accounts.google.com/AccountChooser?continue=https://myaccount.google.com/') == 3
+    # the code page opens for THIS account; the 2-Step links still go through the account chooser
+    assert 'href="https://myaccount.google.com/apppasswords?authuser=nora.test%40gmail.com"' in page
+    assert page.count('href="https://accounts.google.com/AccountChooser?continue=https://myaccount.google.com/') == 2
     chooser = [ln for ln in page.splitlines() if "AccountChooser" in ln]
-    assert chooser and not any("nora.test" in ln for ln in chooser)  # the address is never put in the link
+    assert chooser and not any("nora.test" in ln for ln in chooser)
 
 
 def test_a3_other_provider_is_one_screen(site):
@@ -414,7 +418,7 @@ def test_a5_failure_or_unknown_falls_back_to_todays_form():
                 lambda url, headers, timeout: (_ for _ in ()).throw(TimeoutError())):
         s = _lookup_site(net)
         page = s.login("nora.test@studio-vale.example").get("/mailboxes/new").text
-        assert 'value="nora.test@studio-vale.example"' in page and 'name="imap_host"' in page and "imap.gmail.com" not in page
+        assert 'value="nora.test@studio-vale.example"' in page and 'name="password"' in page and 'id="imap_host"' not in page and "imap.gmail.com" not in page
 
 
 def test_a5_private_and_local_names_are_never_asked_about():
