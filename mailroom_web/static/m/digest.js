@@ -807,7 +807,7 @@
     var tok = el("input"); tok.type = "hidden"; tok.name = "csrf_token"; tok.value = csrf; f.appendChild(tok);
     f.appendChild(el("div", "rlbl", "Your reply"));
     var ta = el("textarea", "rtext");
-    ta.name = "body"; ta.rows = 4; ta.setAttribute("spellcheck", "true");
+    ta.name = "body"; ta.rows = 4; ta.setAttribute("spellcheck", "true"); ta.setAttribute("aria-label", "Your reply");
     ta.placeholder = "Write a reply, or pick an opening above.";
     ta.addEventListener("input", function () { grow(ta); });
     var twoLangs = info.switch !== false;      /* simple start b7: a newer account has English openings until it sets a second language */
