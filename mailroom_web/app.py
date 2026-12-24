@@ -2811,7 +2811,8 @@ def create_app(settings: Settings | None = None, *, mailer=None,
             return google_page(request, scope.user, "Too many tries. Please wait a few minutes.", 429)
         box_id = None
         if mailbox_id:                              # "Sign in with Google" again, for this mailbox only
-            box = scope.mailbox(int(mailbox_id) if mailbox_id.isdigit() else 0)     # 404 if not yours
+            plain = mailbox_id.isascii() and mailbox_id.isdecimal() and len(mailbox_id) <= 9   # "²".isdigit() is true
+            box = scope.mailbox(int(mailbox_id) if plain else 0)     # 404 if not yours
             if box.auth_type != "google":
                 raise HTTPException(404, "Not found")
             box_id, address = box.id, box.username
