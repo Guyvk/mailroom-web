@@ -35,7 +35,8 @@ def within_3_seconds(work):
         took.append(time.process_time() - start)
         if took[-1] < 3.0:
             return
-    raise AssertionError(f"redacting took {min(took):.2f} s of processor time at best (limit 3 s): too slow for hostile text")
+    raise AssertionError(f"redacting took {min(took):.2f} s of processor time at best (limit 3 s): too slow for hostile text. "
+                         "A busy machine alone can do this (four test shards on four cores): run tests/test_redact.py by itself.")
 
 
 @pytest.mark.parametrize("text,secret,kind", SECRETS)
