@@ -230,15 +230,17 @@ class Walk:
         Your data and Mailboxes are pages of the settings popup, Admin is the link under its list."""
         page = self.page
         if name == "Settings":
-            page.locator(".tabs a.gear").click()
+            page.locator("#gearBtn").click()
         elif name == "Help":
-            page.locator(".tabs summary").click()
+            page.locator("#hmenu > summary").click()
             page.wait_for_timeout(450)                   # presses right after a sheet opens are ignored
-            page.locator(".tabs .panel").get_by_role("link", name="Help pages", exact=True).click()
+            page.locator("#hmenu .hpanel").get_by_role("link", name="Help pages", exact=True).click()
         elif name == "Your data":
             self.go("/settings?page=data")
         elif name == "Admin":
             self.go("/settings?page=account")
+            if self.phone:                               # a phone shows one level: the list is behind Back
+                page.locator("#spBack").click()
             page.locator("#spNav").get_by_role("link", name="Admin", exact=True).click()
         else:
             page.locator(".tabs").get_by_role("link", name=name, exact=True).click()
@@ -291,8 +293,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     rows = page.locator("[data-row]")
     assert rows.count() == 4
     third = page.evaluate("() => document.querySelectorAll('[data-row] .acts')[2].getBoundingClientRect().bottom")
-    assert third < page.viewport_size["height"] - (57 if w.phone else 0), \
-        "the first three people and their buttons must show without scrolling"
+    room = page.viewport_size["height"] - (57 if w.phone else 0)     # checked at the end, so the steps after it run too
     w.snap("today")
 
     # The Mac has no Digest shortcuts, so none are promised (20 Dec 2026): the first Tab stop is the skip link.
@@ -333,7 +334,12 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     page.get_by_role("link", name="Quote for the spring catalogue").click()
     page.get_by_text("Could you send the quote").wait_for()
     w.snap("message")
-    page.get_by_role("link", name="Reply", exact=True).click()
+    page.get_by_role("link", name="Reply", exact=True).click()           # opens that card's reply box on the Digest
+    page.wait_for_url("**/m/today**")
+    page.locator(".msg.expanded").get_by_label("Your reply").wait_for()
+    # the review page (no script, and Try again after a refused send) is walked here
+    message_id = page.evaluate("() => document.querySelector('.msg.expanded').id.slice(1)")
+    w.go(f"/messages/{message_id}/reply")
     page.get_by_label("Your reply").fill("Hello Ana,\n\nThe quote is on its way today.\n\nBest")
     w.snap("reply")
     page.get_by_role("button", name="Review").click()
@@ -355,6 +361,8 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
 
     # --- reply again and let it go ---
     page.get_by_role("link", name="Back to the Digest").click()
+    page.wait_for_url("**/m/today")
+    w.go("/")
     rows.filter(has_text="Quote for the spring catalogue").get_by_role("link", name="Reply").click()
     page.get_by_label("Your reply").fill("Hello Ana,\n\nThe quote is attached to my next mail.\n\nBest")
     page.get_by_role("button", name="Review").click()
@@ -374,19 +382,21 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
 
     # --- More, settings, help, legal, admin ---
     w.go("/")
-    page.locator(".tabs summary").click()
+    page.locator("#hmenu > summary").click()
     w.settle()
-    if w.phone:                                          # a second press on More closes it; it never lands on Log out
-        hit = page.evaluate("""() => { const r = document.querySelector('.tabs summary').getBoundingClientRect();
+    if w.phone:                                          # a second press on Help closes it; it never lands on Log out
+        hit = page.evaluate("""() => { const r = document.querySelector('#hmenu > summary').getBoundingClientRect();
             const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.tagName; }""")
         assert hit == "SUMMARY"
     w.snap("more-open")
     page.wait_for_timeout(450)
-    page.locator(".tabs .panel").get_by_role("button", name="Close").click()
-    assert page.locator("details.sheet[open]").count() == 0
+    page.locator("#hmenu > summary").click()
+    assert page.locator("#hmenu[open]").count() == 0
     w.more("Settings")
     page.get_by_role("heading", name="Settings").wait_for()
     w.snap("settings")
+    page.locator("#spDone").click()
+    page.locator("#spop").wait_for(state="detached")
     w.more("Help")
     w.snap("help")
     w.go("/help/connect/gmail")
@@ -404,7 +414,7 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
 
     # --- the Feedback button ---
     w.go("/")
-    fb = page.locator(".tabs .tab", has_text="Feedback") if w.phone else page.locator(".feedback-fab")
+    fb = page.locator(".feedback-fab")
     assert fb.is_visible()
     fb.click()
     page.get_by_label("What happened, or what would help?").fill("The Later sheet is easy to reach.")
@@ -431,6 +441,9 @@ def test_journey_from_sign_up_to_delete(chromium, live, size, tmp_path):
     w.snap("deleted")
     assert _count(live, User) == 0
     w.close()
+    assert third < room, ("the first three people and their buttons must show without scrolling "
+                          f"(third one ends at {third:.0f} px, room for {room} px)")
+
 
 
 @pytest.mark.parametrize("size", ["phone", "desktop"])

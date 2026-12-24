@@ -6,7 +6,7 @@
   <div class="srow">
     <span class="ssub"><b>{{ m.label }}</b> <span class="swho">{{ m.username }}</span></span>
     {% if m.last_error %}<span class="tag red">Problem</span>{% elif m.last_sync_at %}<span class="swhen">checked {{ m.last_sync_at|ago }}</span>{% elif m.sync_requested or not m.last_attempt_at %}<span class="swhen">waiting for first sync</span>{% else %}<span class="swhen">not synced yet</span>{% endif %}
-    <form method="post" action="/mailboxes/{{ m.id }}/sync" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit" aria-label="Sync {{ m.label }} now">Sync now</button></form>
+    <form method="post" action="/mailboxes/{{ m.id }}/sync" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit" aria-label="Sync now: {{ m.label }}">Sync now</button></form>
     <button class="btn sm" type="button" data-show-panel="mbe-{{ m.id }}" aria-expanded="false" aria-controls="mbe-{{ m.id }}">{{ 'Fix' if m.last_error else 'Edit' }}</button>
   </div>
   {% if m.last_error %}<p class="error">{{ m|mbproblem }}</p>
