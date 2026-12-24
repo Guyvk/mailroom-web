@@ -119,8 +119,8 @@ def questions(sales_open):
         "and any conversation you named by hand. A line at the top counts them, for example 7 threads need you. "
         "You can change this with your own rules. If a message is in the wrong place, press Wrong bucket? and Mailroom learns from it."),
      "mailboxes": ("Which mailboxes can I connect?",
-        "Up to 6. Gmail, iCloud, Yahoo and Fastmail connect with an app password, a separate password you can revoke at any time. "
-        "Any other provider or your own domain connects with your provider's mail server details (IMAP and SMTP). Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password."),
+        "Up to 6. Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password, a separate password you can revoke at any time: Mailroom opens the page where you make it. "
+        "Another provider, or your own domain, needs your address and password; Mailroom finds the mail server, and asks you for it only when it cannot. A domain whose mail is hosted by Google or Microsoft connects the Gmail or Outlook way. Proton Mail does not let other apps read mail. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password."),
      "changes": ("Does it change anything in my mailbox?",
         "No. It reads your mail without marking anything as read, and it never moves, labels, deletes or archives. "
         "It writes only three things: a reply you wrote and confirmed, the copy of that reply in your Sent folder, "
@@ -435,7 +435,7 @@ def steps():
     if SALES_OPEN:
         items = [("Press Buy.", "Pay EUR 50 plus VAT once at Stripe. 14-day refund."),
                  ("Open your email.", "A sign-in link comes to the address you paid with."),
-                 ("Connect your mailboxes.", "Up to six, with an app password for each."),
+                 ("Connect your mailboxes.", "Up to six. Type the address and Mailroom shows the steps."),
                  ("Open your Digest.", "Start with a starter pack if you like.")]
     else:
         items = [("Start the free beta.", "Leave your address below."),
@@ -612,7 +612,7 @@ def home():
 <li>Export everything in one download, any time: contacts, projects, categories, tags, boards and form entries.</li>
 <li>Delete everything from inside the app. Backups are gone after 30 days.</li>
 <li>Mailroom never marks mail as read, moves, labels, deletes or archives it.</li>
-<li>You connect with an app password, or a Microsoft sign-in for Outlook. You can take either back at any time.</li>
+<li>You connect with an app password, your mailbox password at other providers, or a Microsoft sign-in for Outlook. You can take it back at any time.</li>
 </ul>
 </div></section>
 
@@ -625,7 +625,7 @@ def home():
 <li>No team sharing. It is for one person.</li>
 <li>No email campaigns and no bulk sending.</li>
 <li>Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</li>
-<li>No Google sign-in for mail. You connect with an app password.</li>
+<li>Gmail connects with an app password, a code of 16 letters that Google makes for you, not with a Google sign-in.</li>
 </ul>
 </div></section>
 
@@ -918,9 +918,10 @@ def digest_page():
      ("The morning mail", '''<p>On the days you pick (weekdays to start with), at the time you choose, Mailroom can email you up to five people who have waited on you longest, with a link to each. Nothing is sent when nobody is waiting. You can switch it off in Settings or with one click in the mail.</p>'''),
      ("A unified inbox or a morning page", '''<p>A unified inbox combines your accounts so you can read everything in one list. The mail is unchanged, so remembering what needs an answer stays with you. A morning page leaves the reading to your mail app and answers one question: who needs me? Mailroom is a morning page. If you like your mail app but replies get lost between accounts, that is the lighter fix. You can use both.</p>'''),
      ("Which mailboxes connect, and how", '''<ul>
-<li><b>Gmail, iCloud, Yahoo and Fastmail</b> connect with an app password: a separate password you create in your provider's settings and can revoke at any time.</li>
-<li><b>Any other provider or your own domain</b> connects with your provider's mail server details (IMAP and SMTP).</li>
-<li><b>Outlook, Hotmail and Microsoft 365</b>: connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. There is no Google sign-in for mail.</li>
+<li><b>Gmail, iCloud, Yahoo, AOL and Fastmail</b> connect with an app password: a separate password you create in your provider's settings and can revoke at any time. Mailroom opens the page where you make it.</li>
+<li><b>Your own domain or another provider</b>: address and password. Google or Microsoft hosted? Connect that way.</li>
+<li><b>Proton Mail</b> cannot be connected.</li>
+<li><b>Outlook, Hotmail and Microsoft 365</b>: connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</li>
 </ul>
 <p>Mailroom only reads. It opens folders read-only and never marks mail as read, moves, labels, deletes or archives it. It writes only a reply you confirmed, its copy in Sent, and the welcome mail of the <a href="/lets-stay-in-contact/">contact form</a> if you switch that on. If one mailbox has a problem, the others carry on.</p>'''),
     ]
@@ -935,7 +936,7 @@ def digest_page():
            ("Does Mailroom mark my mail as read?",
             "No. It opens your folders read-only and fetches messages without setting the read flag. It never moves, labels, deletes or archives mail."),
            ("Does it work with Outlook and Microsoft 365?",
-            "Yes. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and any other provider work too.")]
+            "Yes. Outlook, Hotmail and Microsoft 365 work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, AOL, Fastmail and most other providers work too.")]
     pillar_page("/multiple-inboxes-one-view/", "Multiple email accounts in one view | Mailroom",
         "See up to six mailboxes on one page, sorted into your own categories, with the mail that needs you first. Mailroom only reads. EUR 50 once, no subscription.",
         "Multiple email accounts in one view", "Several inboxes, one view", "The morning view",
@@ -1147,7 +1148,7 @@ def security_page():
 <li>The welcome mail of the contact form, if you switched that on. See below.</li>
 </ol>
 <p>Each of these rules has its own automated test.</p>'''),
-     ("How you connect", '''<p>Gmail, iCloud, Yahoo and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect with your provider's mail server details (IMAP and SMTP). Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
+     ("How you connect", '''<p>Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password: a separate password that you make in your provider's account settings and can revoke there at any time. Revoking it ends Mailroom's access. Other providers and your own domain connect with your address and password: Mailroom finds the mail server (IMAP and SMTP) and asks you for it only when it cannot. It sends your password only over a connection with a valid security certificate. Domains hosted at Google or Microsoft connect like Gmail or Outlook. Outlook, Hotmail and Microsoft 365 connect with a Microsoft sign-in instead, with no app password.</p>
 <p>Mailroom stores your mailbox password encrypted. The app never shows it again: its pages say only that a password is set and how many characters it has. The server decrypts it only to check your mail, test a connection or send a reply you confirmed. Because the server has to log in for you, it holds the key to do that.</p>
 <p>You log in to Mailroom itself with a link sent to your email. Each link works once and expires after 4 hours. If you like, you can also set a password in Settings; the email link always keeps working.</p>'''),
      ("What is stored, and what is not", '''<p>Mailroom stores headers and a preview of at most 200 characters, never the full text. When you open a message, the full text is fetched live from your mailbox and shown to you, not saved. Mail details are deleted after 12 months.</p>
@@ -1257,7 +1258,7 @@ def creatives_page():
 <p>Outlook, Hotmail and Microsoft 365 mailboxes connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</p>'''),
     ]
     faq = [("Can I use it for my band address, my studio address and my personal one?",
-            "Yes. Connect up to six mailboxes. Gmail, iCloud, Yahoo and Fastmail connect with an app password, and any other provider or your own domain connects with your provider's mail server details (IMAP and SMTP)."),
+            "Yes. Connect up to six mailboxes. Gmail, iCloud, Yahoo, AOL and Fastmail connect with an app password, and your own domain or another provider with your address and password. A domain whose mail is hosted by Google or Microsoft connects the Gmail or Outlook way."),
            ("Does a person need an app to fill in the QR form?",
             "No. The QR code opens a web page on their own phone, where they type their details. It is a form, not a digital business card, and you can switch it off at any time."),
            ("What if the same person fills in the form twice?",
@@ -1419,10 +1420,10 @@ def streak_page():
         "Streak is a CRM that lives inside Gmail. Mailroom is a separate page that reads up to six mailboxes of several kinds, for one person. If you use Gmail and want your pipeline inside your inbox, Streak is built for that, and if your mail is not only Gmail or you want to pay once, Mailroom may fit.",
         "Streak",
         '<p>Streak is a CRM that works inside Gmail as a browser extension. It needs a Gmail or Google Workspace account. It has pipelines and mail merge, and it is made for teams as well as individuals. Paid plans are a subscription per user, and a free plan exists. Their pricing page has today\'s plans.</p>',
-        mr_is("<p>It connects Gmail, iCloud, Yahoo, Fastmail and any other provider, and Outlook or Microsoft 365 mailboxes with a Microsoft sign-in.</p>"),
+        mr_is("<p>It connects Gmail, iCloud, Yahoo, Fastmail and most other providers, and Outlook or Microsoft 365 mailboxes with a Microsoft sign-in.</p>"),
         sbs("Streak and Mailroom, side by side. Streak facts are from its makers' public pages.", ["Topic", "Streak", "Mailroom"], [
             ("Where it works", "Inside Gmail, as a browser extension", "On a web page of its own, beside whichever mail app you use"),
-            ("Mailboxes", "A Gmail or Google Workspace account", "Up to 6: Gmail, iCloud, Yahoo, Fastmail, any other provider, and Outlook or Microsoft 365 with a Microsoft sign-in"),
+            ("Mailboxes", "A Gmail or Google Workspace account", "Up to 6: Gmail, iCloud, Yahoo, Fastmail, most other providers, and Outlook or Microsoft 365 with a Microsoft sign-in"),
             ("Made for", "Teams as well as individuals", "One person. No team sharing"),
             ("Pipelines", "Yes", "Yes: up to 10 boards with stages you name"),
             ("Mail to many people", "Mail merge", "None. One reply at a time, each one reviewed"),
@@ -1437,7 +1438,7 @@ def streak_page():
          "You want to pay once."],
         "<p>Possibly. Mailroom reads your Gmail mailbox and changes nothing in it, so you could keep Streak for a shared pipeline and use Mailroom for the morning page. The two would hold separate lists of people, and you would pay for both.</p>",
         [("Does Mailroom work inside Gmail like Streak?", "No. Mailroom is a separate web page, not a browser extension. It connects to your Gmail mailbox with an app password and reads it from there."),
-         ("Does Mailroom work with iCloud or Fastmail?", "Yes. iCloud, Yahoo and Fastmail connect with an app password, and any other provider works too. Outlook and Microsoft 365 mailboxes connect with a Microsoft sign-in."),
+         ("Does Mailroom work with iCloud or Fastmail?", "Yes. iCloud, Yahoo and Fastmail connect with an app password, and most other providers work too. Outlook and Microsoft 365 mailboxes connect with a Microsoft sign-in."),
          ("Does Mailroom have mail merge?", "No. It has no mail merge, campaigns or bulk sending. Replies go out one at a time, after you review them.")],
         [("/project-pipeline-for-freelancers/", "A project pipeline for freelancers"), ("/compare/", "Mailroom and the alternatives")],
         ["Streak"])
@@ -1518,7 +1519,7 @@ def superhuman_page():
         mr_is("<p>Outlook and Microsoft 365 mailboxes connect with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first.</p>"),
         sbs("Superhuman Mail, Fyxer and Mailroom, side by side. Facts about the other two are from their makers' public pages.", ["Topic", "Superhuman Mail", "Fyxer", "Mailroom"], [
             ("What it is", "An email app that replaces the one you read mail in", "An AI assistant on top of Gmail and Outlook", "A page beside your mail app, with a CRM and a pipeline"),
-            ("Mailboxes", "Gmail and Microsoft 365 or Outlook accounts only", "Gmail and Outlook", "Gmail, iCloud, Yahoo, Fastmail, any other provider, and Outlook or Microsoft 365"),
+            ("Mailboxes", "Gmail and Microsoft 365 or Outlook accounts only", "Gmail and Outlook", "Gmail, iCloud, Yahoo, Fastmail, most other providers, and Outlook or Microsoft 365"),
             ("Sorting", "AI features for triage", "Sorts mail into categories", "Your own categories, by rules you write. AI sorting of what the rules miss is optional and off by default"),
             ("Writing", "AI features for writing", "Drafts replies in your tone for you to review", "An optional AI draft when you press the button, newest message only. You review it"),
             ("Meetings", CHECK, "Takes meeting notes", "None"),
@@ -1533,7 +1534,7 @@ def superhuman_page():
          "You want a CRM and a pipeline on the same page.",
          "You want to pay once."],
         "<p>Yes. Mailroom connects to your mailbox, not to your mail app, so it does not matter which app you read in. It reads the mailbox and changes nothing. You would pay for both.</p>",
-        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Yes. They work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and any other provider work too."),
+        [("Does Mailroom work with Outlook or Microsoft 365 mailboxes?", "Yes. They work with a Microsoft sign-in, with no app password. Some work or school accounts need their IT admin to approve Mailroom first. Gmail, iCloud, Yahoo, Fastmail and most other providers work too."),
          ("Does Mailroom sort my mail with AI?", "By rules you write, and Wrong bucket? teaches it. AI sorting of the mail your rules miss is optional and off by default. The other optional AI is a reply draft that you ask for and review before sending."),
          ("Do I have to stop using my mail app?", "No. Mailroom sits beside the app you read mail in.")],
         [("/multiple-inboxes-one-view/", "Multiple email accounts in one view"), ("/compare/", "Mailroom and the alternatives")],
@@ -1553,7 +1554,7 @@ def spreadsheet_page():
             ("Shape", "Whatever you build, endlessly flexible", "Fixed shapes: contact cards with up to 10 fields of your own, and boards with stages you name"),
             ("Getting people in", "You type everything in", "From your mail after a two-way exchange, from an import, from a QR code form, or by hand"),
             ("Reminders", "None unless you build them", "Reminder dates, Remind me on a mail, and an optional morning mail"),
-            ("Your mail", "Nothing arrives from it, and the tool needs no access to it", "Reads up to 6 mailboxes, never changing them, with an app password for each"),
+            ("Your mail", "Nothing arrives from it, and the tool needs no access to it", "Reads up to 6 mailboxes, never changing them, once you connect each one"),
             ("Where the data sits", "In a tool you already use", "On Mailroom's server in Switzerland. One download exports everything")]),
         ["You have a few dozen people and you know most of them.",
          "You enjoy building a sheet that fits the way you work.",
@@ -1566,7 +1567,7 @@ def spreadsheet_page():
         "<p>Yes. Save your sheet as a CSV or Excel file (.xlsx, up to 5 MB and 5,000 rows) and import it. You see a preview first, people are matched by email address only, and you can undo the whole import for 30 days. Keep the sheet until you trust the result.</p>",
         [("Is a spreadsheet really enough?", "For many people, yes. If you have a few dozen contacts, you remember to update them and you rarely lose track of a reply, you do not need a CRM."),
          ("Can I import my spreadsheet into Mailroom?", "Yes, as a CSV or Excel file. You see a preview before anything is saved, and you can undo the whole import for 30 days."),
-         ("What do I give up by moving from a spreadsheet?", "Some flexibility, and some privacy: Mailroom has fixed shapes, and it needs an app password for each mailbox you connect. You get contacts from your mail, reminders and a morning page, and you can export everything in one download.")],
+         ("What do I give up by moving from a spreadsheet?", "Some flexibility, and some privacy: Mailroom has fixed shapes, and it needs a password or sign-in for each mailbox you connect. You get contacts from your mail, reminders and a morning page, and you can export everything in one download.")],
         [("/simple-crm-for-freelancers/", "A simple CRM for freelancers"), ("/compare/", "Mailroom and the alternatives")],
         ["Notion"])
 
@@ -1582,7 +1583,7 @@ def compare_hub():
      ("Spark and HEY", '''<p>Spark is an email app with a combined inbox for several accounts. HEY is an email service with its own address and its own way of screening mail. Both are where you read mail. Mailroom sits beside the mail app you keep, so it has no page against them.</p>'''),
      ("What Mailroom has and does not have", sbs("Mailroom only, with no other tool in the table.", ["What", "Mailroom"], [
         ("Works beside any mail app", "Yes"),
-        ("Gmail, iCloud, Yahoo, Fastmail, any other provider", "Yes, up to 6 mailboxes"),
+        ("Gmail, iCloud, Yahoo, Fastmail, most other providers", "Yes, up to 6 mailboxes"),
         ("Outlook and Microsoft 365 mailboxes", "Yes, with a Microsoft sign-in"),
         ("Simple CRM, pipeline and contact form", "Yes"),
         ("AI reply drafts", "Optional, when you press the button. You review every draft"),
