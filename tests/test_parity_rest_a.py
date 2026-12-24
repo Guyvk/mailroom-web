@@ -124,7 +124,7 @@ def test_browser_open_reply_link_undo_and_stranded_send(tmp_path):
             page.goto(live.url + "/mailboxes/new?other=1")
             page.get_by_label("Your email address").fill(ME)
             page.get_by_role("button", name="Continue").click()
-            page.get_by_label("Password").fill("app-pass-for-tests")        # address and password only
+            page.get_by_label("Password").fill("app-pass-for-tests")        # own domain: address and password only
             page.get_by_role("button", name="Connect", exact=True).click()
             page.wait_for_url("**/?connected=1")
             live.fill_mailbox()
@@ -189,7 +189,7 @@ def test_browser_a_lost_answer_is_never_called_not_sent(tmp_path, lost):
             page.goto(live.url + "/mailboxes/new?other=1")
             page.get_by_label("Your email address").fill(ME)
             page.get_by_role("button", name="Continue").click()
-            page.get_by_label("Password").fill("app-pass-for-tests")        # address and password only
+            page.get_by_label("Password").fill("app-pass-for-tests")        # own domain: address and password only
             page.get_by_role("button", name="Connect", exact=True).click()
             page.wait_for_url("**/?connected=1")
             live.fill_mailbox()
