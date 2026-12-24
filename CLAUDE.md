@@ -33,13 +33,14 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
    worker and the admin page (`admin.py`: counts, plan status, health and three measures, ids only, no
    content, no mailbox columns beyond sync state; `tests/test_admin.py`) are the
    only system-level readers (the worker's purges, `intake.purge_uncollected` and the feedback-screenshot purge included, delete by age and read no row); the worker scopes each sync to the mailbox's own
-   `user_id`. `app.py` must not query models directly (a test checks). Since slice 67 this is also cryptographic
+   `user_id`. `app.py` must not query models directly (a test checks). The admin page has one switch, the
+   "Google button" per account (invariant 33); `google_seats` is site-wide (a keyed hash, tied to no account). Since slice 67 this is also cryptographic
    (invariant 30): only `TenantScope` (the signed-in user) and the worker running that user's own job unlock a
    user's data key; the admin page holds none (the "oldest waiting" measure is computed by the worker per user and
    stored as a number, `User.waiting_days_measure`). The only staff paths to content are the support view (`supportview.py`, only while
    the user switched on support access, 24 h) and a feedback screenshot the user ticked to attach; both write the
    user's staff access log (`access_log`, shown under Your data).
-4. **Passwords are never returned.** Mailbox passwords are AES-GCM encrypted
+4. **Passwords are never returned.** (Microsoft and Google refresh tokens are treated exactly like mailbox passwords.) Mailbox passwords are AES-GCM encrypted
    (key derived from `MAILROOM_SECRET_KEY`, bound to the user id; slice 67 seals the rest of the content with the
    user's own data key on top, invariant 30). Pages show
    only "set (N characters)"; an empty password box on edit means keep.
@@ -402,6 +403,19 @@ Run tests: `venv/bin/python -m pytest -q`. Run the app: `scripts/dev.sh`.
     exactly and say so in its docstring. When in doubt: do not change it; list it under "Needs Guy". Tests: `tests/test_user_owned.py` (a built
     account snapshotted byte for byte across migrations to head, restart, the worker pass, apply-setup, a sync-API push, previews; plus a guard
     that only the user's own scopes may import or write these tables).
+
+33. **Sign in with Google for a Gmail mailbox is for people the owner knows (23 Dec 2026).** `googlemail.py`, scope `openid email
+    https://mail.google.com/` (restricted, unreviewed): never offered to strangers. Permission `users.google_mail` (NULL = on for
+    `ADMIN_EMAILS`, else off), set for new accounts of addresses the private friends link mailed, and by the admin page's switch;
+    the server refuses `POST /mailboxes/google/start` without it. `GOOGLE_MAIL=0` switches it off everywhere. Google counts at
+    most 100 users over the project's life: `google_seats` keeps a keyed hash per address that granted mail access (+3 earlier
+    use); the admin page warns at 60 and from 80 the button is offered only for addresses already counted. PKCE, `login_hint`,
+    `access_type=offline`; the typed address is kept sealed with the single-use state (`OAuthState.kind="gmail"`, state prefix
+    `gm.`), never in a Mailroom URL. It returns through `/login/google/callback`, split strictly by state: a mailbox state never
+    logs in or creates an account, a login or contacts state never connects a mailbox; the login request is unchanged. Nothing is
+    saved unless the granted scope holds mail access, a refresh token came, the address is verified, it is the one typed and
+    IMAP logs in. `auth_type="google"`: the refresh token is sealed like a mailbox password, XOAUTH2 for IMAP and SMTP, tokens
+    never logged, shown, exported or revoked. Invariants 1, 2 and 5 apply unchanged. Tests: `tests/test_google_mail.py`.
 
 ## Working notes
 

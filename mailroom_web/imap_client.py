@@ -64,7 +64,7 @@ def connect_imap(host, port, username, password, allow_private=False, access_tok
     except (OSError, ssl.SSLError, imaplib.IMAP4.error) as e:
         raise ImapError(f"could not connect to {host}:{port} ({_scrub(e, password)})")
     try:
-        if access_token:                 # Sign in with Microsoft (XOAUTH2)
+        if access_token:                 # signed in at Microsoft or Google (XOAUTH2)
             from .msauth import xoauth2_string
             auth = xoauth2_string(username, access_token)
             conn.authenticate("XOAUTH2", lambda _challenge: auth.encode())
@@ -99,7 +99,8 @@ def test_connection(params, allow_private=False):
     """(ok, message) for what the customer typed, before anything is saved."""
     try:
         conn = connect_imap(params["imap_host"], params["imap_port"],
-                            params["username"], params["password"], allow_private)
+                            params["username"], params.get("password", ""), allow_private,
+                            access_token=params.get("access_token"))
         try:
             find_sent_folder(conn)
         finally:

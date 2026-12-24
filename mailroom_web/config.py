@@ -60,6 +60,9 @@ class Settings:
     # Google Contacts import asks a sensitive scope (Google must verify the app first), so on a server it has its own
     # switch, off unless GOOGLE_CONTACTS=1: setting the client for log-in must not show it.
     google_contacts: bool = True
+    # "Sign in with Google" for a Gmail mailbox (googlemail.py), only for people with users.google_mail. On whenever the
+    # Google client is configured; GOOGLE_MAIL=0 switches it off everywhere.
+    google_mail: bool = True
     # Payment (slice 15). Off until PAYMENT_REQUIRED=1; then an account needs a paid
     # order (Stripe webhook) or an invite code before anything but Your data works.
     payment_required: bool = False
@@ -110,6 +113,10 @@ class Settings:
         return bool(self.google_client_id and self.google_client_secret)
 
     @property
+    def google_mail_on(self) -> bool:
+        return self.google_mail and self.google_configured
+
+    @property
     def secure_cookies(self) -> bool:
         return self.base_url.lower().startswith("https://")
 
@@ -146,6 +153,7 @@ def load_settings(env=None) -> Settings:
         google_client_secret=env.get("GOOGLE_CLIENT_SECRET", "").strip(),
         google_login=_bool(env.get("GOOGLE_LOGIN"), False),
         google_contacts=_bool(env.get("GOOGLE_CONTACTS"), False),
+        google_mail=env.get("GOOGLE_MAIL", "1").strip().lower() not in ("0", "false", "no", "off"),
         payment_required=_bool(env.get("PAYMENT_REQUIRED")),
         stripe_webhook_secret=env.get("STRIPE_WEBHOOK_SECRET", "").strip(),
         payment_currency=(env.get("PAYMENT_CURRENCY", "EUR").strip().upper() or "EUR"),

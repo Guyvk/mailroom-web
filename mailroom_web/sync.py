@@ -157,7 +157,7 @@ def purge_expired(db, settings: Settings, now=None):
 
 
 def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: SecretBox,
-                 connect, now=None, ms=None) -> bool:
+                 connect, now=None, ms=None, gm=None) -> bool:
     """Sync one mailbox. Returns True on success. Never raises."""
     now = now or utcnow()
     with session_factory() as db:
@@ -177,7 +177,7 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
     try:
         snap.update(msauth.mailbox_secret(
             snap["user_id"], snap["auth_type"], enc, secretbox, ms,
-            msauth.saver(session_factory, mailbox_id, snap["user_id"])))
+            msauth.saver(session_factory, mailbox_id, snap["user_id"]), gm=gm))
         target = settings.history_months
         conn = connect(snap)
         try:
@@ -213,6 +213,8 @@ def sync_mailbox(session_factory, mailbox_id, settings: Settings, secretbox: Sec
     except Exception as e:
         if isinstance(e, ImapError):
             message = str(e)
+            if snap.get("auth_type") == "google" and "rejected the login" in message:
+                message = "Google did not let Mailroom into this mailbox. Sign in with Google again."
         elif isinstance(e, DecryptError):
             message = "The saved password cannot be read. Please enter it again."
         else:

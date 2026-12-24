@@ -29,6 +29,23 @@
   </form>
   {% if invited %}<p class="hint" role="status">Invitation sent.</p>{% endif %}
 </section>
+{% if data.google_mail %}
+<section id="google">
+  <h2><span class="label">Google button</span></h2>
+  <p>Google sign-ins used: about {{ data.google_mail.used }} of {{ data.google_mail.cap }}</p>
+  {% if data.google_mail.stopped %}<p class="error" role="status">At {{ data.google_mail.limit }} or more the button is no longer offered to people who have not used it yet. They get the code steps.</p>
+  {% elif data.google_mail.warn %}<p class="error" role="status">Warning: more than {{ data.google_mail.warn_at - 1 }} used. At {{ data.google_mail.limit }} the button is no longer offered to new people.</p>{% endif %}
+  <p class="hint">Only for people you know: Google warns them that it has not checked Mailroom. Switch it on for an address here, or per account in the table below.</p>
+  <form method="post" action="/admin/google-button" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="google_email">Email address of the account</label>
+    <input id="google_email" name="email" type="email" required autocomplete="off">
+    <button type="submit" name="on" value="1">Switch on</button>
+    <button type="submit" name="on" value="0">Switch off</button>
+  </form>
+  {% if google_done == "ok" %}<p class="hint" role="status">Saved.</p>{% elif google_done == "none" %}<p class="error" role="alert">No account has that address.</p>{% endif %}
+</section>
+{% endif %}
 <section>
   <h2><span class="label">Feedback</span></h2>
   <p class="hint">Notes people sent with the Feedback button, newest first. The text went to the support address when it was sent; here it is encrypted with the user's own key. A screenshot exists only when the user ticked "attach a screenshot"; opening it is written to that user's staff access log. Screenshots are deleted after 30 days.</p>
@@ -80,9 +97,9 @@
 <section>
   <h2><span class="label">The three measures, per user id</span> <span class="count">{{ data.shown }} of {{ data.total_users }}</span></h2>
   <table class="plain">
-    <thead><tr><th>User</th><th>Beta</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Digest</th></tr></thead>
+    <thead><tr><th>User</th><th>Beta</th><th>Mailboxes</th><th>Days opened, third week</th><th>Oldest waiting (days)</th><th>Minutes to first Digest</th><th>Joined</th>{% if data.google_mail %}<th>Google button</th>{% endif %}</tr></thead>
     <tbody>
-    {% for u in data.users %}<tr><td data-th="User">#{{ u.id }}</td><td data-th="Beta">{{ "yes" if u.beta else "-" }}</td><td data-th="Mailboxes">{{ u.mailboxes }}</td><td data-th="Days opened, third week">{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td data-th="Oldest waiting (days)">{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td data-th="Minutes to first Digest">{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td></tr>{% endfor %}
+    {% for u in data.users %}<tr><td data-th="User">#{{ u.id }}</td><td data-th="Beta">{{ "yes" if u.beta else "-" }}</td><td data-th="Mailboxes">{{ u.mailboxes }}</td><td data-th="Days opened, third week">{{ u.third_week_days if u.third_week_days is not none else "-" }}</td><td data-th="Oldest waiting (days)">{{ u.oldest_waiting_days if u.oldest_waiting_days is not none else '-' }}</td><td data-th="Minutes to first Digest">{{ u.minutes_to_first_today if u.minutes_to_first_today is not none else '-' }}</td><td data-th="Joined">{{ u.joined }}</td>{% if data.google_mail %}<td data-th="Google button"><form method="post" action="/admin/google-button" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="user_id" value="{{ u.id }}">{% if u.google %}On <button type="submit" name="on" value="0" class="btn sm" aria-label="Switch the Google button off for user {{ u.id }}">Switch off</button>{% else %}Off <button type="submit" name="on" value="1" class="btn sm" aria-label="Switch the Google button on for user {{ u.id }}">Switch on</button>{% endif %}</form></td>{% endif %}</tr>{% endfor %}
     </tbody>
   </table>
 </section>

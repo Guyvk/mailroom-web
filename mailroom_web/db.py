@@ -87,6 +87,7 @@ def init_db(engine, managed=None, kek=None):
     _add_morning_columns(engine)
     _add_login_token_columns(engine)
     _add_invite_columns(engine)
+    _add_google_mail_columns(engine)
     _add_payment_columns(engine)
     _add_contact_columns(engine)
 
@@ -206,6 +207,24 @@ def _add_invite_columns(engine):
     except Exception:
         if "invited_email_hash" not in {c["name"] for c in inspect(engine).get_columns("invite_codes")}:
             raise
+
+
+def _add_google_mail_columns(engine):
+    """Databases made before the Google mailbox button (migration 0032)."""
+    from sqlalchemy import inspect, text
+    wanted = (("users", "google_mail", "BOOLEAN"),
+              ("invite_codes", "google_mail", "BOOLEAN NOT NULL DEFAULT FALSE"),
+              ("oauth_states", "kind", "VARCHAR(16) NOT NULL DEFAULT ''"),
+              ("oauth_states", "data_enc", "TEXT"))
+    for table, name, ddl in wanted:
+        if name in {c["name"] for c in inspect(engine).get_columns(table)}:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        except Exception:
+            if name not in {c["name"] for c in inspect(engine).get_columns(table)}:
+                raise
 
 
 def _add_payment_columns(engine):

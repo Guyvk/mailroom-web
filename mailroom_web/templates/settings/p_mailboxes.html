@@ -10,11 +10,12 @@
     <button class="btn sm" type="button" data-show-panel="mbe-{{ m.id }}" aria-expanded="false" aria-controls="mbe-{{ m.id }}">{{ 'Fix' if m.last_error else 'Edit' }}</button>
   </div>
   {% if m.last_error %}<p class="error">{{ m|mbproblem }}</p>
-  {% if m.auth_type == 'microsoft' and ms_enabled %}<form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ m.id }}"><button class="btn sm" type="submit">Sign in with Microsoft again</button></form>{% endif %}{% endif %}
-  <p class="d">{% if m.auth_type == 'microsoft' %}Signed in with Microsoft. {% endif %}{{ mb_counts[m.id] }} messages stored.{% if m.last_sync_at and m.months_read < months_target %} {{ m.months_read }} of {{ months_target }} months read. Older mail is still coming in.{% endif %}</p>
+  {% if m.auth_type == 'microsoft' and ms_enabled %}<form method="post" action="/mailboxes/microsoft/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ m.id }}"><button class="btn sm" type="submit">Sign in with Microsoft again</button></form>{% endif %}
+  {% if m.auth_type == 'google' and google_button %}<form method="post" action="/mailboxes/google/start"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mailbox_id" value="{{ m.id }}"><button class="btn sm" type="submit">Sign in with Google</button></form>{% endif %}{% endif %}
+  <p class="d">{% if m.auth_type != 'password' %}Signed in with {{ m.auth_type|title }}. {% endif %}{{ mb_counts[m.id] }} messages stored.{% if m.last_sync_at and m.months_read < months_target %} {{ m.months_read }} of {{ months_target }} months read. Older mail is still coming in.{% endif %}</p>
   <div class="sp-panel" id="mbe-{{ m.id }}" hidden>
-    {% if m.auth_type == 'microsoft' %}
-    <p class="d">This mailbox is signed in with Microsoft ({{ m.username }}). Mailroom holds no password for it.</p>
+    {% if m.auth_type != 'password' %}
+    <p class="d">This mailbox is signed in with {{ m.auth_type|title }} ({{ m.username }}). Mailroom holds no password for it.</p>
     <form method="post" action="/mailboxes/{{ m.id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="imap_host" value="{{ m.imap_host }}"><input type="hidden" name="imap_port" value="{{ m.imap_port }}">
