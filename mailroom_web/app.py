@@ -3123,6 +3123,10 @@ def create_app(settings: Settings | None = None, *, mailer=None,
                         data["smtp_host"], data["smtp_port"] = smtp_host, port
                         break
                 return host, ("ok", "")
+            if "holds your sent mail" in message or "would not list its folders" in message:
+                # The server is found and let this password in; say what is wrong there, not "no server".
+                data["imap_port"] = 993
+                return host, ("fail", providers.plain_error(message, host, True))
             if refused is None and ("rejected the login" in message or "refused the login" in message):
                 refused = (host, message)
         if refused:

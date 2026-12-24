@@ -454,3 +454,19 @@ def test_aol_is_a_code_flow_and_proton_says_why_not():
     assert "Proton" in c.get("/help").text and "AOL" in c.get("/help").text
     assert providers.clean_app_password("ab cd", "imap.aol.com") == "abcd"
     assert domainlookup.provider_from_mx(["mail.protonmail.ch"]) == "proton"
+
+
+def test_a_server_that_let_us_in_but_has_no_sent_folder_is_not_called_missing():
+    from mailroom_web.app import create_app
+    site, calls = Site(), []
+
+    def tester(p):
+        calls.append(p["imap_host"])
+        return False, "Incoming mail: could not tell which folder holds your sent mail (looked for a Sent flag)"
+    site.app = create_app(site.settings, mailer=site.mailer, connection_tester=tester)
+    site.factory = site.app.state.session_factory
+    c = site.login("a@example.com")
+    r = own(site, c)
+    assert "We could not find your mail server" not in r.text and mailboxes(site) == []
+    assert 'value="imap.studio-vale.example"' in r.text
+    assert calls == ["imap.studio-vale.example"]                  # the password is not offered to a second name
