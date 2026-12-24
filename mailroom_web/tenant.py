@@ -261,6 +261,9 @@ class TenantScope(StartMixin, WelcomeMixin, IntakeMixin, SetupMixin, PackMixin, 
         digest = sender.body_hash(ctx["body"])
         # Double-press / retry guard: the same reply to the same message is
         # refused while one is in flight or was sent in the last 10 minutes.
+        # This user's sends take turns (held until the commit below), so two presses at the same moment cannot both
+        # find nothing and both queue. FOR NO KEY UPDATE on Postgres; SQLite (development) has no row locks.
+        self.db.execute(select(User.id).where(User.id == self.user.id).with_for_update(key_share=True))
         recent = self.db.scalars(select(Outbox).where(
             Outbox.user_id == self.user.id, Outbox.message_ref == message_id,
             Outbox.body_hash == digest,

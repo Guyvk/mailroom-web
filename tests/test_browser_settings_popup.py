@@ -143,7 +143,8 @@ def test_a_switch_saves_by_itself_and_goes_back_when_saving_fails(chromium, live
     page.route("**/settings", lambda r: r.fulfill(status=400, content_type="text/html",
                body='<p class="error" role="alert" id="settingsRefused">Pick a time like 08:00 and a timezone from the list.</p>')
                if r.request.method == "POST" else r.continue_())
-    page.locator("#morning_enabled").uncheck()
+    # click, not uncheck(): the switch is put back as soon as the refusal arrives, sometimes before uncheck() has looked
+    page.locator("#morning_enabled").click()
     page.locator("#spp-morning .spstate").first.filter(has_text="Pick a time").wait_for()
     assert page.locator("#morning_enabled").is_checked()                       # put back, with the reason
     with live.factory() as db:
